@@ -16,7 +16,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   let key = '', chain = '', words;
   try { ({ key, chain } = e.data.json()); } catch {}
   try { words = (await (await (await caches.open('reminders')).match('words')).json())[key]; } catch {}
-  if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Straight from the server.' };
+  if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Sent over the internet.' };
   if (key === 'test') words = { title: 'Test 3 of 3', body: 'Reminders work.' };
   if (/^test/.test(key)) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
   const about = /^(?:i|f[12])-(.+)$/.exec(key);

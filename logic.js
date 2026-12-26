@@ -217,7 +217,7 @@
     const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
-      : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];
+      : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'After this week'], ['some', 'Any time']];
     const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
     const zone = i => Math.sign(i.pos || 0);
     const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
@@ -414,7 +414,7 @@
     const out = [['In 10 minutes', now + 6e5], ['In an hour', now + 36e5]];
     if (new Date(now).getHours() < 17) out.push(['This evening', at(0, 18)]);
     out.push(['Tomorrow morning', at(1, 9)]);
-    if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) out.push(['The morning of its date', t]); }
+    if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) out.push(['The morning it’s due', t]); }
     return out;
   }
   // What a check-in says. n is 0 at the chosen time, then 1 and 2 for the follow-ups.
