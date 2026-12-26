@@ -1,21 +1,24 @@
-/* Counting down a pile: marks and one big button under the dial. */
-.now.counting{--rest:366px}.now.counting.going{--rest:334px}
-.tally{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 16px;max-width:340px}
-.tally span{display:flex;gap:5px}
-.tally i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 62%,transparent)}
-.tally .on{background:var(--ring);box-shadow:none}
+/* Counting down a pile: how many are left, and one big button under the dial. */
+.now.counting{--rest:350px}.now.counting.going{--rest:296px}
+/* The tide. A soft edge, and faint enough that every word over it stays easy to read. */
+:root{--tide:#4f8fb5}[data-scene=peak]{--tide:#8fa3cf}[data-light][data-scene=sea]{--tide:#4fa3b8}[data-light][data-scene=peak]{--tide:#93a5c4}[data-scene=pond]{--tide:light-dark(#6f9f8c,#5f9c86)}
+.tide{position:absolute;z-index:-1;inset:0 calc(50% - 50vw) calc(-1*var(--foot));overflow:hidden;pointer-events:none}
+.tide i{position:absolute;inset:0;background:color-mix(in srgb,var(--tide) 24%,transparent);
+  --wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='14'%3E%3Cpath d='M0 7Q49 0 98 7T195 7T293 7T390 7V14H0Z'/%3E%3C/svg%3E");
+  mask:var(--wave) 50% 0/390px 14px repeat-x,linear-gradient(#000 0 0) 0 14px/100% calc(100% - 14px) no-repeat}
+@media(forced-colors:active){.tide{display:none}}
 .tallied{margin-top:-4px}
 .task .onedone{width:100%;min-height:64px;font-size:1.25rem;touch-action:manipulation}
 .onedone:active{opacity:.82}
 .stepnow.offer::before{content:"";width:26px;height:26px;border:0;border-radius:0;background:radial-gradient(circle,currentColor 2.6px,#0000 3.2px) 0 0/8.66px 8.66px}
 @media(hover:hover){.stepnow.offer:hover::before{background:radial-gradient(circle,currentColor 3.4px,#0000 4px) 0 0/8.66px 8.66px}}
 .now:has(.offer):not(.going){--rest:446px}
-@media(min-width:760px){.now.counting.going{--rest:400px}}
-@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:360px}.now.counting.going{--rest:306px}.task .onedone{min-height:56px}}
+@media(min-width:760px){.now.counting.going{--rest:362px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:344px}.now.counting.going{--rest:272px}.task .onedone{min-height:56px}}
 @media(max-height:500px) and (min-width:560px){.now.counting,.now.counting.going{--rest:178px}}
 /* Time's up, and still counting: the dial gives way, so every button shows */
-@media(min-height:501px){body:has(footer[hidden]) .now.counting.going{--rest:346px}}
+@media(min-height:501px){body:has(footer[hidden]) .now.counting.going{--rest:308px}}
 @media(max-height:800px) and (min-height:501px){.counting .sofar{display:none}}
 /* What's coming up next needs its own room above the box for stray thoughts. */
-@media(min-height:501px) and (max-width:759px){.now.counting.going:has(.ahead){--rest:392px}}
-@media(max-height:700px) and (min-height:501px) and (max-width:759px),(max-width:379px) and (min-height:501px){.now.counting.going:has(.ahead){--rest:362px}}
+@media(min-height:501px) and (max-width:759px){.now.counting.going:has(.ahead){--rest:354px}}
+@media(max-height:700px) and (min-height:501px) and (max-width:759px),(max-width:379px) and (min-height:501px){.now.counting.going:has(.ahead){--rest:328px}}

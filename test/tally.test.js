@@ -18,14 +18,6 @@ test('counting stays between none and all, and never changes a shared copy', () 
   assert.equal(T.words(i.tally), 'All 2 done');
   assert.equal(T.words({ of: 40, n: 13 }), '13 done, 27 to go');
 });
-test('the marks agree with the count, and big piles share them', () => {
-  const on = c => (T.marks(c).match(/class="on"/g) || []).length, all = c => (T.marks(c).match(/<i/g) || []).length;
-  for (const of of [2, 7, 40, 60, 61, 100, 101, 500]) for (const n of [0, 1, of - 1, of]) {
-    assert.equal(on({ of, n }), T.size(n, of)); assert.ok(all({ of, n }) <= 60);
-    if (n < of) assert.ok(on({ of, n }) < all({ of, n }), `${n} of ${of} doesn't look finished`);
-  }
-  assert.equal(all({ of: 40, n: 0 }), 40); assert.equal(T.size(100, 100), 50);
-});
 test('a count is kept, checked, and starts again with a repeat', () => {
   const s = L.empty(NOW), [i] = L.add(s, 'grade 40 worksheets', NOW);
   i.tally = { of: 40, n: 13 };

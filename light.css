@@ -6,8 +6,6 @@
   --bg:#eceff4;--ink:#1c2a44;--soft:#4a566f;--field:#f8f9fb;--line:#bfc7d6;--btn:#1c2a44;--onbtn:#fff;--red:#a34834;--face:#fff;--tick:#1c2a44;
   --over:#1c2a44;--top:#1c2a44;--ring:#1c2a44;--track:#1c2a444d;--sky:linear-gradient(#9fc0de,#f3ded5 40%,#a9b6cc 60%,#eceff4)}
 [data-light] :is(header,.ja,.hello,.mins,.strip h1){text-shadow:0 1px 12px var(--bg),0 0 4px var(--bg)!important}
-/* The pond's dial is dark even by day, so its white numbers take no pale glow. */
-[data-light]:not([data-scene=pond]) .counting .dial{text-shadow:0 1px 12px var(--bg),0 0 4px var(--bg)!important}
 [data-light] .p1{--ring:#b8432a}[data-light] .p2{--ring:#8f6a0c}[data-light] .p3{--ring:#2f659b}
 /* Light, dark or automatic */
 .shades{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
