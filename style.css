@@ -180,10 +180,6 @@ body.moving,body.moving *{cursor:grabbing!important}
 .ghost::before{display:none}
 .why:empty{display:none}.why{flex:none;font-size:15px;color:var(--ink);padding-right:6px}.ghost:has(.why:not(:empty)) .play{display:none}
 .edit h1{outline:0}.edit .main{min-width:96px;padding-inline:20px}dialog summary{color:var(--ink);padding-block:4px}dialog summary small{display:block}dialog details .stackup{padding-top:10px}
-.dots{display:flex;flex-wrap:wrap;gap:10px}
-.dots i{width:30px;height:30px;border-radius:50%;background:var(--red)}
-[data-scene=pond] .dots i{background:conic-gradient(from 25deg,#5d8b48 0 318deg,#0000 0)}[data-scene=pond] .dots i:nth-child(3n){rotate:130deg}[data-scene=pond] .dots i:nth-child(4n){rotate:230deg}
-[data-scene=peak] .dots i{background:#fbf3ee}
 
 /* Always there: somewhere to put a thought */
 footer{position:sticky;bottom:calc(var(--nav) + env(safe-area-inset-bottom));z-index:2;background:var(--bg);padding:9px max(var(--side),calc((100vw - 760px)/2))}

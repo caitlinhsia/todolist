@@ -10,7 +10,7 @@ There are four tabs.
 - **Timer.** Pick something from your list or write a new one, press Start and watch the countdown. The bars disappear until you pause or finish.
 - **Home.** The next thing with a Start button, the rest of today, your week (tap a day to see it or add to it), and your map.
 - **Map.** Mind maps, as many as you like, side by side or overlapping. Tap a bubble to add, rename or delete, and drag it to move it.
-- **Done.** What you've finished.
+- **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the minutes focused. No streaks, and an empty day is just quiet. Anything can be put back.
 
 ## Choices worth keeping
 

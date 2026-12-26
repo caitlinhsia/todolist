@@ -376,16 +376,7 @@
   }
 
   /* Done */
-  function done() {
-    const all = L.inState(s, 'done').sort((a, b) => b.doneAt - a.doneAt), t = Date.now();
-    const week = all.filter(i => t - i.doneAt < 7 * L.DAY), older = all.length - week.length;
-    const days = Map.groupBy ? Map.groupBy(week, i => L.dayOf(i.doneAt)) : week.reduce((m, i) => { const k = L.dayOf(i.doneAt); m.set(k, [...(m.get(k) || []), i]); return m; }, new Map());
-    const name = i => L.dayOf(i.doneAt) === L.dayOf(t) ? 'Today' : new Date(i.doneAt - 4 * 36e5).toLocaleDateString([], { weekday: 'long' });
-    return `${strip(week.length ? `${week.length} finished this week` : 'Finished things collect here', week.length ? '' : 'For the days it feels like you got nothing done.')}
-      ${week.length ? `<div class="list dots" aria-hidden="true">${'<i></i>'.repeat(Math.min(week.length, 60))}</div>` : ''}
-      ${[...days.values()].map(d => section(name(d[0]), '', d.map(i => ({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined })), i => `<small>${spentText(i.spent)}</small>${act('again', i, 'Not done')}`)).join('')}
-      ${older ? `<section class="list"><p>And ${older} before that.</p></section>` : ''}`;
-  }
+  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, row: i => li({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined }, `<small>${spentText(i.spent)}</small>${act('again', i, 'Put back', 'quiet')}`) });
 
   function look() {
     if (document.documentElement.dataset.scene !== s.scene) {
@@ -722,6 +713,7 @@
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => L.bringUp(s, i.id, Date.now(), true)); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Kept as a note'),
     task: d => send(d.id, 'later', 'Now a to-do'),
+    lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),
     drop: d => {
       sheet.close();
