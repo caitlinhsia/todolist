@@ -34,10 +34,17 @@
   }
   // Soonest first, things without a date last. Emails are newest first.
   const order = (kind, es) => es.sort((a, b) => kind === 'gmail' ? b.at - a.at : (a.at || Infinity) - (b.at || Infinity) || 0);
+  // The next thing today with a start time, or null.
+  function nextUp(es, now) {
+    const end = new Date(now).setHours(24, 0, 0, 0);
+    return list(es).filter(e => !e.allDay && e.at > now && e.at < end).sort((a, b) => a.at - b.at)[0] || null;
+  }
+  // Everything together, soonest first, so one busy service can't crowd out another.
+  const blend = feed => Object.values(feed).flat().sort((a, b) => (a.at || Infinity) - (b.at || Infinity) || 0);
   // Ready for L.add: one line, with the date kept separately.
   const toThought = e => ({ text: (e.from === 'gmail' ? `Reply to ${e.about}: ${e.title}` : e.from === 'classroom' && e.about ? `${e.title} (${e.about})` : e.title).replace(/\s+/g, ' ').trim(), due: e.due });
 
-  const pure = { assignments, events, emails, order, toThought };
+  const pure = { assignments, events, emails, order, nextUp, blend, toThought };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   const { Auth } = root;
@@ -117,5 +124,5 @@
     const p = read();
     write({ ...p, feed: Object.fromEntries(Object.entries(p.feed).filter(([k]) => Auth.has(k))) });
   });
-  root.Google = { feed, refresh, hide, toThought, request };
+  root.Google = { nextUp, blend, feed, refresh, hide, toThought, request };
 })(globalThis);

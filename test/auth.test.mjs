@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { GET as start } from '../api/auth/start.mjs';
 import { GET as callback } from '../api/auth/callback.mjs';
-import { POST as token } from '../api/auth/token.mjs';
+import { POST as token, GET as setUp } from '../api/auth/token.mjs';
 import { POST as leave } from '../api/auth/leave.mjs';
 import { SERVICES, scopesFor, seal, unseal } from '../api/auth/_google.mjs';
 
@@ -23,6 +23,7 @@ async function signIn(add, scope = scopesFor(add), had = {}) {
 test('says so when it has not been set up', async () => {
   delete process.env.GOOGLE_CLIENT_ID;
   assert.equal(start(req('/api/auth/start')).headers.get('location'), '/?google=setup');
+  assert.deepEqual(await setUp().json(), { ready: false });
   assert.equal((await token(req('/api/auth/token', { method: 'POST' }))).status, 503);
 });
 test('tells the page whether Google is set up', async () => {

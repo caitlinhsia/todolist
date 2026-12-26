@@ -135,7 +135,7 @@
         <label class="sr" for="step">What’s the smallest first step?</label><input id="step" data-id="${esc(i.id)}" value="${esc(i.step)}" placeholder="What’s the smallest first step?" autocomplete="off">
         <div class="row">${act('start', i, 'Start', 'main')}${act('finish', i, 'Done', 'line')}${act('stuck', i, 'I’m stuck', 'quiet')}</div>
         <div class="row tight">${act('remind', i, i.remind ? 'Change reminder' : 'Remind me', 'quiet')}${floatBtn()}</div></div>
-      <div class="next">${rest.length ? `<h2>After this</h2><ul>${rest.map(x => li(x, act('first', x, 'Do first', 'quiet'))).join('')}</ul>` : ''}
+      <div class="next">${ahead()}${rest.length ? `<h2>After this</h2><ul>${rest.map(x => li(x, act('first', x, 'Do first', 'quiet'))).join('')}</ul>` : ''}
         ${more || doneToday ? `<div class="row">${more ? '<button class="quiet" data-a="choose">Pick another for today</button>' : ''}${doneToday ? `<span>${doneToday} done today</span>` : ''}</div>` : ''}</div></section>
       ${section('Coming up', 'These have a date or a reminder and aren’t in today yet.', soon, x => act('today', x, 'Today'))}`;
   }
@@ -153,7 +153,7 @@
       <section class="list"><ul>${open.slice(0, 5).map(i => li(i, act('today', i, 'Today'))).join('')}</ul>
       <div class="row"><button class="main" data-a="pick">Pick for me</button>
       ${today.length ? '<button class="quiet" data-a="unchoose">That’s enough</button>' : ''}
-      ${open.length > 5 ? `<button class="quiet" data-a="go" data-to="thoughts">See all ${open.length}</button>` : ''}</div></section>`;
+      ${open.length > 5 ? `<button class="quiet" data-a="go" data-to="thoughts">See all ${open.length}</button>` : ''}${waiting()}</div></section>`;
   }
   function running(today, t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
@@ -165,7 +165,7 @@
         <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="more">5 more minutes</button><button class="quiet" data-a="stop">Stop here</button></div>`
       : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button><button class="quiet" data-a="stop">Stop</button></div>
         <div class="row tight">${act('stuck', i, 'I’m stuck', 'quiet')}${floatBtn()}${waterBtn()}</div>`}
-      </div></section>`;
+      </div><div class="next">${ahead()}</div></section>`;
   }
   function timeText(t) {
     const f = s.focus, ms = L.left(f, t);
@@ -202,17 +202,27 @@
   const SERVICES = { classroom: ['Classroom', 'Assignments and due dates'], calendar: ['Calendar', 'Events in the next seven days'], sync: ['Same list everywhere', 'Kept in a private folder in your Google Drive'] };
   const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. It’ll be checked again later.' };
   let problems = {};
+  const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([SERVICES[e.from]?.[0], e.about, e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e)].filter(Boolean).join(' · '))}</small></span><button class="line" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
+  // The next event today, with how long there is until it. Kept up to date by tick().
+  const nextUp = () => Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null;
+  function soonText(e) {
+    const m = Math.ceil((e.at - Date.now()) / 6e4);
+    return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}`;
+  }
+  const ahead = () => { const e = nextUp(); return e ? `<p class="ahead" id="ahead">${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
+  // One quiet line where today is chosen; the entries themselves stay in Thoughts.
+  const waiting = () => { const n = Auth.user() && !Auth.expired() ? Google.blend(Google.feed()).length : 0; return n ? `<button class="quiet" data-a="go" data-to="thoughts">${n} from Google to look at</button>` : ''; };
   function tray() {
     if (!Auth.user()) return '';
-    const feed = Google.feed(), all = Object.values(feed).flat().slice(0, 12), bad = Object.keys(problems).filter(k => Auth.has(k) && TROUBLE[problems[k]]);
+    const feed = Google.feed(), all = Google.blend(feed), bad = Object.keys(problems).filter(k => Auth.has(k) && TROUBLE[problems[k]]);
     if (Auth.expired()) return `<section class="list"><h2>From Google</h2><p>Google wants you to sign in again.</p><button class="google" data-a="signin">${G}Sign in again</button></section>`;
     if (!all.length && !bad.length) return '';
-    return `<section class="list"><h2>From Google</h2><p>Add only what you want to do.</p><ul>${all.map(e => `<li><span class="item">${esc(e.title)}<small>${esc([SERVICES[e.from]?.[0], e.about, e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e)].filter(Boolean).join(' · '))}</small></span><button class="line" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`).join('')}</ul>
+    return `<section class="list"><h2>From Google</h2><p>Add only what you want to do.</p><ul>${all.slice(0, 6).map(entry).join('')}</ul>${all.length > 6 ? `<details><summary>${all.length - 6} more</summary><ul>${all.slice(6).map(entry).join('')}</ul></details>` : ''}
       ${bad.map(k => `<p>${SERVICES[k][0]} ${TROUBLE[problems[k]]}</p>`).join('')}</section>`;
   }
   function account() {
     const u = Auth.user();
-    if (!Auth.available()) return '';
+    if (!u && !Auth.available()) return '';
     if (!u) return `<h2>Google</h2><p>Optional. It can bring in Classroom assignments and calendar events, and keep your list the same on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
     return `<h2>Google</h2><p>Signed in as ${esc(u.email)}</p>
       ${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
@@ -221,7 +231,7 @@
   async function refreshGoogle() {
     if (!Auth.user() || Auth.expired()) return;
     problems = await Google.refresh().catch(() => ({}));
-    if (tab === 'thoughts' && !sheet.open && !typing()) render();
+    if (tab !== 'done' && !sheet.open && !typing()) render();
   }
   // Typing is never interrupted: the list changes underneath and is redrawn afterwards.
   const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && view.contains(document.activeElement);
@@ -407,6 +417,7 @@
   function tick() {
     water();
     paintFloat();
+    { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     const f = s.focus, t = Date.now();
     if (!f) return;
     const ms = L.left(f, t);
@@ -549,7 +560,9 @@
   };
   const tap = e => {
     const b = e.target.closest('[data-a]');
-    if (b) actions[b.dataset.a](b.dataset);
+    // Another device may have removed it while this screen was waiting to be redrawn.
+    if (b?.dataset.id && !L.get(s, b.dataset.id)) { if (sheet.open) sheet.close(); else render(); }
+    else if (b) actions[b.dataset.a](b.dataset);
     else if (e.target === sheet) sheet.close();
   };
   // Sound needs a tap first, including after a reload in the middle of a timer.

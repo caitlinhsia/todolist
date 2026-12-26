@@ -73,6 +73,7 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 .task h1{font-size:clamp(25px,2.5vw,34px);font-weight:600}
 .task input{max-width:460px;background:none;border:0;border-bottom:1px solid currentColor;border-radius:0;padding-inline:0}
 .task ::placeholder{color:inherit;opacity:.9}
+.ahead{margin-bottom:12px;font-weight:600}.ahead small{display:block}
 .next h2{font-size:17px}.next small{color:inherit}
 .next li{border-color:color-mix(in srgb,currentColor 35%,transparent)}
 .now{grid-template:"hi ja" auto ". ja" 1fr "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto}

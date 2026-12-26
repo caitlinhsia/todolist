@@ -21,6 +21,14 @@ test('emails: newsletters are left out and senders are readable', () => {
   assert.equal(G.toThought(out[0]).text, 'Reply to Ms Lee: Hi');
 });
 
+test('next up is the soonest timed event left today, and a busy service can’t crowd out another', () => {
+  const e = (title, at, allDay = false) => ({ title, at, allDay });
+  const day = [e('trip', at(1, 0), true), e('past', at(1, 9)), e('late', at(1, 15)), e('soon', at(1, 11)), e('tomorrow', at(2, 9))];
+  assert.equal(G.nextUp(day, at(1)).title, 'soon');
+  assert.equal(G.nextUp(day, at(1, 16)), null);
+  assert.deepEqual(G.blend({ classroom: [e('essay', at(4)), e('no date', 0)], calendar: [e('dentist', at(2))] }).map(x => x.title), ['dentist', 'essay', 'no date']);
+});
+
 const device = () => ({ s: L.empty(at(1)), book: {} });
 const go = (d, now, ...others) => { const r = S.combine(d.s, d.book, others.map(o => o.book), now); d.s = r.state; d.book = r.book; };
 const texts = d => d.s.items.map(i => i.text).sort();
