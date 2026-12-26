@@ -139,7 +139,7 @@
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
       ${f ? w('stop', 'Stop for now', 'It’ll ask where you got to') + w('stuck', 'I’m stuck') : w('finish', 'It’s already done') + w('edit', 'Change it', 'Wording, first step or date') + w('remind', i.remind ? 'Change the reminder' : 'Remind me later', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close the small window' : 'Keep it in view', Float.isOpen() ? '' : 'A small window that stays on top') : ''}
-      ${f ? w('ambient', `${s.ambient ? 'Mute' : 'Play'} the ${NOISE[s.scene]}`) : ''}</div>
+</div>
       ${rest.length || room ? `<h2>Do something else instead</h2><div class="ways">${rest.map(x => w('first', x.text, hint(x), x.id)).join('')}${room ? w('choose', 'Pick another for today') : ''}</div>` : ''}
       <button class="line" data-a="close">Back</button></div>`);
   }
@@ -162,7 +162,7 @@
   function running(t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
     return `<section class="band now going">${hello()}${pane}
-      <div class="clock">${time(L.left(f, t))}${over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : ''}</div>
+      <div class="clock">${time(L.left(f, t))}${over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient">${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}</button>`}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
