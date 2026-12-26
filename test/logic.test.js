@@ -166,3 +166,36 @@ test('a timer can be any length up to three hours, and the last custom one is ke
   assert.equal(jobs.find(j => j.key === 'timer').at, now + 180 * 6e4);
   assert.ok(jobs.some(j => j.at === now + 90 * 6e4));
 });
+test('small steps: the current one moves on, and an old first step is carried over', () => {
+  const i = { text: 'essay', step: 'open the doc' };
+  L.addSteps(i, '- write a title\n2. one bad sentence\n\n');
+  assert.deepEqual(i.steps.map(x => x.text), ['open the doc', 'write a title', 'one bad sentence']);
+  assert.equal(L.doNext(i), 'First: open the doc');
+  const before = i.steps;
+  assert.ok(L.tickStep(i));
+  assert.equal(L.doNext(i), 'Next: write a title');
+  assert.equal(before[0].done, false, 'the old list is left alone, since copies share it');
+  L.addSteps(i, 'find the question', true);
+  assert.equal(i.step, 'find the question');
+  while (L.tickStep(i));
+  assert.equal(i.step, ''); assert.equal(L.doNext(i), '');
+  L.setSteps(i, []);
+  assert.ok(!('steps' in i));
+});
+test('steps are cleaned, and absent when unused', () => {
+  const t = Date.now(), s = L.clean({ items: [{ id: 'a', text: 'a', step: 'x' }, { id: 'b', text: 'b', step: 'old', steps: [{ text: ' one ', done: 1 }, null, { text: '' }, { text: 5 }, { text: 'two' }] }, { id: 'c', text: 'c', steps: 'no' }] }, t);
+  assert.ok(!('steps' in s.items[0]) && !('steps' in s.items[2])); assert.equal(s.items[0].step, 'x');
+  assert.deepEqual(s.items[1].steps, [{ text: 'one', done: true }, { text: 'two', done: false }]);
+  assert.equal(s.items[1].step, 'two');
+  assert.deepEqual(L.clean(s, t).items, s.items);
+});
+test('a repeating thing starts its steps afresh, and undoing it brings the ticks back', () => {
+  const t = Date.now(), s = L.empty(t), [i] = L.capture(s, 'laundry', t, { due: L.addDays(t, 0), repeat: { n: 1, unit: 'day' } }, {});
+  L.addSteps(i, 'gather\nwash'); L.tickStep(i);
+  L.move(s, i.id, 'done', t);
+  assert.deepEqual(i.steps.map(x => x.done), [false, false]); assert.equal(i.step, 'gather');
+  const copy = s.items.find(x => x.state === 'done');
+  assert.deepEqual(copy.steps.map(x => x.done), [true, false]);
+  L.move(s, copy.id, 'later', t);
+  assert.deepEqual(i.steps.map(x => x.done), [true, false]);
+});

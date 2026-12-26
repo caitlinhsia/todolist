@@ -19,6 +19,30 @@
 
   const spots = r => { const out = {}; for (const k of ['w', 'n']) if (Array.isArray(r?.[k]) && r[k].length === 2 && r[k].every(x => Number.isFinite(x) && Math.abs(x) < 2e4)) out[k] = [r[k][0], r[k][1]]; return out.w || out.n ? out : null; };
 
+  // Small steps: [{ text, done }]. `step` always says the current one, so everything that shows a first step shows the right one.
+  // The list is replaced, never changed in place: copies of a to-do may share it.
+  const MAX_STEPS = 50;
+  const tidy = list => (Array.isArray(list) ? list : []).filter(x => x && typeof x.text === 'string' && x.text.trim()).slice(0, MAX_STEPS).map(x => ({ text: x.text.trim().slice(0, 300), done: !!x.done }));
+  const stepsOf = i => i.steps || (i.step ? [{ text: i.step, done: false }] : []);
+  function setSteps(i, list) {
+    const steps = tidy(list);
+    if (steps.length) i.steps = steps; else delete i.steps;
+    i.step = steps.find(x => !x.done)?.text || '';
+  }
+  // Adds one per line at the end, or in front of the current one.
+  function addSteps(i, text, next) {
+    const made = tidy(text.split('\n').map(t => ({ text: t.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/, '') }))), old = stepsOf(i), at = old.findIndex(x => !x.done);
+    setSteps(i, next && at >= 0 ? [...old.slice(0, at), ...made, ...old.slice(at)] : [...old, ...made]);
+  }
+  // Ticks off the current one. Returns false if there isn't one.
+  function tickStep(i) {
+    const list = stepsOf(i), at = list.findIndex(x => !x.done);
+    if (at < 0) return false;
+    setSteps(i, list.map((x, k) => k === at ? { ...x, done: true } : x));
+    return true;
+  }
+  const doNext = i => !i.step ? '' : `${i.steps?.some(x => x.done) ? 'Next' : 'First'}: ${i.step}`;
+
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
     if (!raw || !Array.isArray(raw.items)) return null;
@@ -43,10 +67,16 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // Moved by hand: below 0 sits above everything sorted automatically, over 0 below it.
+        ...(num(r.pos, 0) !== 0 && { pos: r.pos }),
+        // The date a repeat was due on, when just this one was moved to another day.
+        ...(W.valid(r.base) && W.valid(r.due) && (r.of || r.repeat) && { base: r.base }),
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
+        ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
       });
     }
+    for (const i of s.items) if (i.steps) setSteps(i, i.steps);
     untangle(s);
     s.day = str(raw.day) || s.day;
     s.seen = num(raw.seen, now);
@@ -66,6 +96,7 @@
     s.still = !!raw.still;
     s.ambient = raw.ambient !== false;
     s.name = str(raw.name).slice(0, 40);
+    if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
     const f = raw.focus;
@@ -115,11 +146,13 @@
   }
   // Changes the date, time, priority or repeat, keeping them in step: a repeat needs a date, and a time needs one too.
   function plan(i, set, now) {
-    const was = moment(i);
+    const was = moment(i), day = i.due;
     for (const k of ['due', 'at', 'pri', 'repeat']) if (k in set) i[k] = set[k];
     if ('repeat' in set && i.repeat && !i.due) i.due = addDays(now, 0);
     if (!i.due) { i.at = ''; i.repeat = null; }
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
+    if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
+    if (i.due !== day) delete i.pos; // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
     if (was && (i.remind || i.again) === was) ring(i, moment(i), now);
   }
@@ -128,7 +161,8 @@
   const hush = i => { if (i.remind) i.again = i.remind; i.remind = 0; };
   // Moves a repeating thing to its next date, and its reminder with it: to its time, or as many days before as it was.
   function onward(i, now) {
-    const had = i.remind || i.again, was = i.due;
+    const had = i.remind || i.again, was = i.base || i.due;
+    if (i.base) { i.due = i.base; delete i.base; }
     do i.due = W.next(i.repeat, i.due, now); while (i.at && moment(i) <= now);
     if (!had) return;
     const r = new Date(had), early = Math.min(0, Math.round((W.date(ymd(r)) - W.date(was)) / DAY)), d = W.date(i.due);
@@ -157,7 +191,7 @@
 
   // The list, in the order to read it. Anything from before today is simply still for today.
   const rankPri = i => i.pri || 4;
-  function groups(s, now, by = 'date') {
+  function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
     const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.state === 'today' || (i.due && i.due <= today) ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
@@ -165,8 +199,65 @@
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];
     const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
-    const sort = (a, b) => (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
-    return order.map(([k, title]) => ({ key: k, title, items: all.filter(i => key(i) === k).sort(sort) })).filter(g => g.items.length);
+    const zone = i => Math.sign(i.pos || 0);
+    const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
+    return order.map(([k, title]) => ({ key: k, title, items: all.filter(i => key(i) === k).sort(sort) })).filter(g => g.items.length || (empty && !['week', 'after', ''].includes(g.key)));
+  }
+
+  /* Moving things around by hand */
+  // Why something can't go in a group, or '' if it can.
+  function refuses(s, id, key, by, now) {
+    const i = get(s, id), at = i && groups(s, now, by).find(g => g.items.includes(i));
+    if (!at) return 'That’s gone';
+    if (at.key === key) return '';
+    if (by === 'date') {
+      if (key === 'week' || key === 'after') return 'Tap it to pick a date';
+      if (key === 'some' && i.repeat) return 'It repeats, so it needs a date';
+      if (key !== 'today' && s.focus?.id === id) return 'The timer is on this';
+    }
+    if (by === 'topic' && key) for (let p = get(s, key), k = 0; p && k < 99; p = get(s, p.parent), k++) if (p === i) return 'That topic is inside this';
+    return '';
+  }
+  // Puts something in a group, just before another thing there, or last if there's none. Returns false if it can't go there.
+  function put(s, id, key, before, by, now) {
+    if (refuses(s, id, key, by, now)) return false;
+    const i = get(s, id);
+    if (groups(s, now, by).find(g => g.items.includes(i)).key !== key) {
+      if (by === 'pri') plan(i, { pri: +key.slice(1) }, now);
+      else if (by === 'topic') { i.parent = key; delete i.spot; }
+      else {
+        const { repeat, base = i.due } = i, due = key === 'some' ? '' : addDays(now, key === 'tom' ? 1 : 0);
+        plan(i, { due }, now);
+        // Only this one moves. The rest of a repeat stays on its own days.
+        if (repeat) { i.repeat = repeat; if (base !== due) i.base = base; }
+        if (key !== 'today' && i.state === 'today') i.state = 'later';
+        i.carried = false;
+      }
+      i.touched = now;
+    }
+    const list = groups(s, now, by).find(g => g.key === key).items.filter(x => x !== i), at = list.findIndex(x => x.id === before);
+    seat(list, at < 0 ? list.length : at, i);
+    return true;
+  }
+  // Gives i a place at k. Numbers as few others as it can, so two devices rarely change the same things.
+  function seat(list, k, i) {
+    const top = x => x.pos < 0, low = x => x.pos > 0, head = list.slice(0, k), tail = list.slice(k);
+    const up = head.filter(x => !top(x)), down = tail.filter(x => !low(x));
+    if (up.length <= down.length || !list.length) spread(head.filter(top), [...up, i], tail.filter(top), -1);
+    else spread(head.filter(low), [i, ...down], tail.filter(low), 1);
+  }
+  function spread(a, mid, b, side) {
+    const n = mid.length + 1, lo = a.length ? a.at(-1).pos : side > 0 ? 0 : (b.length ? b[0].pos : 0) - n, hi = b.length ? b[0].pos : side < 0 ? 0 : lo + n;
+    mid.forEach((x, k) => x.pos = lo + (hi - lo) * (k + 1) / n);
+    // No numbers left in between: count them all again.
+    const all = [...a, ...mid, ...b];
+    if (all.some((x, k) => !x.pos || (k && x.pos <= all[k - 1].pos))) all.forEach((x, k) => x.pos = side > 0 ? k + 1 : k - all.length);
+  }
+  // One step up (-1) or down (1) within its group. Returns false at the end.
+  function step(s, id, by, dir, now) {
+    const g = groups(s, now, by).find(g => g.items.some(i => i.id === id)), k = g ? g.items.findIndex(i => i.id === id) : -1;
+    if (k < 0 || !g.items[k + dir]) return false;
+    return put(s, id, g.key, g.items[k + (dir > 0 ? 2 : -1)]?.id || '', by, now);
   }
 
   // Returns false when today is already full.
@@ -177,18 +268,23 @@
     if (s.focus?.id === id && state !== 'today') stop(s, now);
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
-      const { again, ...copy } = i;
+      const { again, pos, ...copy } = i;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
       onward(i, now);
+      if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       Object.assign(i, { state: 'later', carried: false, touched: now, spent: 0, left: '' });
       return true;
     }
     // Not done after all: the repeating thing goes back to that date, instead of there being two of it.
     const from = i.state === 'done' && state !== 'done' && i.of && get(s, i.of);
-    if (from && from.repeat && from.due > i.due && i.due) {
+    if (from && from.repeat && i.due && from.due > (i.base || i.due)) {
+      delete from.base;
+      if (i.base) from.base = i.base;
       if (from.remind) hush(from);
       Object.assign(from, { due: i.due, spent: from.spent + i.spent, left: from.left || i.left, touched: now });
       if (from.at && from.again) ring(from, moment(from), now);
+      // Its ticks come back too, unless the steps have been changed since.
+      if (i.steps && from.steps && i.steps.map(x => x.text).join('\n') === from.steps.map(x => x.text).join('\n')) setSteps(from, i.steps);
       remove(s, id);
       return state === 'later' || move(s, from.id, state, now);
     }
@@ -198,6 +294,7 @@
     i.touched = now;
     i.doneAt = state === 'done' ? now : 0;
     i.carried = false;
+    if (state === 'done' || state === 'note') delete i.pos;
     if (state === 'done') { i.remind = 0; delete i.again; }
     else delete i.of;
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
@@ -280,7 +377,7 @@
     const lines = blunt
       ? ['Time to start. Go.', 'Hey! No more procrastinating. Start now.', 'Last check-in. Start 5 minutes, or pick a new time.']
       : ['Time to start, if you’re ready.', 'Want to do just 5 minutes?', 'Last check-in. 5 minutes now, or a new time?'];
-    return i.step ? `${lines[n]} First: ${i.step}` : lines[n];
+    return i.step ? `${lines[n]} ${doNext(i)}` : lines[n];
   }
   const idOf = key => /^(?:i|f[12])-(.+)$/.exec(key)?.[1] || '';
 
@@ -289,7 +386,7 @@
     const jobs = [], words = {};
     for (const i of s.items) if (i.remind && i.state !== 'done') {
       const key = 'i-' + i.id;
-      words[key] = { title: i.text, body: i.follow ? checkIn(i, 0, s.blunt) : i.step ? `First: ${i.step}` : i.remind === moment(i) ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow };
+      words[key] = { title: i.text, body: i.follow ? checkIn(i, 0, s.blunt) : i.step ? doNext(i) : i.remind === moment(i) ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow };
       // Ones nearly a year away are booked nearer the time: the server only looks 360 days ahead.
       if (i.remind > now + 350 * DAY) continue;
       if (i.remind > now) jobs.push({ key, at: i.remind });
@@ -319,7 +416,7 @@
     return { jobs, words };
   }
 
-  const api = { LONGEST, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
