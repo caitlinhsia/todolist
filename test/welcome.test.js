@@ -22,8 +22,8 @@ test('nothing is offered once it is installed', () => {
   assert.equal(way({ ua: UA.chrome, asks: true, installed: true }), '');
 });
 test('the first look stays short', () => {
-  assert.ok(STEPS.length <= 3);
-  for (const [a, b] of STEPS) assert.ok(`${a} ${b}`.split(' ').length <= 14, a);
+  assert.ok(STEPS.length <= 2);
+  for (const [a, b] of STEPS) assert.ok(`${a} ${b}`.split(' ').length <= 10, a);
 });
 test('everything the page needs is kept for opening offline, and exists', () => {
   const files = eval(/const FILES = (\[.*?\]);/s.exec(read('sw.js'))[1]);
