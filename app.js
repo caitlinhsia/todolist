@@ -146,7 +146,7 @@
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
         <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!PRESETS.includes(s.mins)}"${PRESETS.includes(s.mins) ? '' : ` aria-label="Custom, ${s.mins} minutes"`}>Custom</button></div></div>
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
-        ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span>${esc(i.text)}${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
+        ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
           : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
         <div class="row"><button class="main">Start</button>${split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${ahead()}</div></section>`;

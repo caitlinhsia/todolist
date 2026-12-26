@@ -96,7 +96,7 @@ body:has(footer[hidden]){--foot:0px}
 .doing small{display:block;opacity:.94}
 @media(hover:hover){.doing:hover{box-shadow:inset 0 0 0 1px currentColor}}
 .now ::placeholder{color:inherit;opacity:.92}
-.options{display:grid;gap:2px;max-height:min(46dvh,400px);overflow:auto;margin-inline:-10px;scrollbar-width:thin}
+.options{display:grid;grid-auto-rows:max-content;gap:2px;max-height:min(46dvh,400px);overflow:auto;margin-inline:-10px;scrollbar-width:thin}
 .options h2{margin:12px 12px 2px;font-size:16px;color:var(--soft)}.options h2:first-child{margin-top:0}
 .option{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:7px 12px;text-align:start;font-weight:400;line-height:1.35;overflow-wrap:anywhere;border-radius:min(var(--r),14px);outline-offset:-2px;--ring:var(--soft)}
 .option small{display:block;color:var(--soft)}
@@ -278,3 +278,17 @@ nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav
 .upnext .row button{white-space:nowrap}
 /* Time's up, or a break: no box for stray thoughts, but more to choose from */
 body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
+/* Long names keep to a couple of lines here; the whole of it is a tap away. */
+.clip,.doing small,.going .task h1,.upnext h2,.upnext p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.doing small{-webkit-line-clamp:1}.upnext h2{-webkit-line-clamp:3;padding-bottom:.08em}
+[data-scene=pond] .hello{padding-right:min(38vw,340px)}
+/* A phone on its side: the dial on the left, the rest beside it. */
+@media(max-height:500px) and (min-width:560px){
+  .now{--rest:140px;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px clamp(20px,5vw,56px);padding-top:56px}
+  .now .task{justify-self:start}.now .next{grid-column:1/-1}
+  .now.going,.now.going:has(.stepnow,.stepdone),body:has(footer[hidden]) .now.going{--rest:150px}
+  .now.going{padding-bottom:78px}body:has(footer[hidden]) .now.going{padding-bottom:16px}
+}
+.option small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+@media(max-width:350px){.upnext .row{flex-wrap:wrap}}
+@media(max-height:600px) and (max-width:559px){[data-tab=timer] footer{position:static}}
