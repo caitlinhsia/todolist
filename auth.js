@@ -36,6 +36,8 @@
 
   root.Auth = {
     result,
+    // What to show as connectable. Gmail is built but held back: see GOOGLE.md.
+    offered: ['classroom', 'calendar', 'sync'],
     // { name, email, id }, or null. Known straight away, even offline.
     user: () => read().user || null,
     has: name => (read().services || []).includes(name),

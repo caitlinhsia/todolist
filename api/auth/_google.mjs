@@ -14,7 +14,8 @@ export const SERVICES = {
   gmail: [at('gmail.metadata')], // who and what about, never the message itself
   sync: [at('drive.appdata')]
 };
-export const known = names => Object.keys(SERVICES).filter(n => names.includes(n));
+// Gmail waits until after the public launch, because Google's review for it is the strictest. A private test copy can set GOOGLE_GMAIL=on.
+export const known = names => Object.keys(SERVICES).filter(n => names.includes(n) && (n !== 'gmail' || env.GOOGLE_GMAIL === 'on'));
 export const scopesFor = names => [...BASE, ...known(names).flatMap(n => SERVICES[n])].join(' ');
 export const granted = (names, scope) => { const got = new Set(String(scope).split(' ')); return known(names).filter(n => SERVICES[n].every(s => got.has(s))); };
 
