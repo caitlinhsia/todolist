@@ -24,4 +24,4 @@
 @media(min-height:501px) and (max-width:759px){.now.counting.going:has(.ahead){--rest:354px}}
 @media(max-height:700px) and (min-height:501px) and (max-width:759px),(max-width:379px) and (min-height:501px){.now.counting.going:has(.ahead){--rest:328px}}
 /* What to do now is only words: the button under it does the ticking. */
-.stepnow.said{cursor:default;background:none;box-shadow:none;justify-content:center;text-align:center;padding-block:0}.stepnow.said::before{content:none}
+.stepnow.said{cursor:default;background:none;box-shadow:none;padding:0}.stepnow.said::before{content:none}
