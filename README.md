@@ -10,7 +10,7 @@ There are five tabs.
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus. The list is grouped by date, priority or topic, and can be dragged into any order. Tap something to edit it, the circle to finish it, or the arrow to work on it.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with a countdown if the step has one. Stop halfway and it waits until the end of the day.
   *Tidy up* appears under the list once three things are from earlier days, or undated and untouched for two weeks. It goes through them one at a time: today, another day, keep for whenever, or let it go.
-- **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer.
+- **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer. *Speak out loud*, off until you turn it on in *Settings*, says what you're doing, "halfway", "time's up" and each step of a routine.
 - **Sticky notes.** A few words on paper, kept on any tab. On a wide screen they can be dragged anywhere. On a phone they wait behind the button at the top. They're put away while a timer runs.
 - **Keyboard.** On a computer, press ? to see the shortcuts.
 - **Map.** Mind maps, as many as you like. Tap a bubble to add to it, connect it to any other, or delete it, and drag it to move it. Anything can be deleted, whole maps included.
@@ -22,7 +22,7 @@ There are five tabs.
 | --- | --- |
 | Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
 | Starting is the hard part | *Break it down* turns a task into small steps, with ready-made ones for common jobs such as tidying a room, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
-| Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
+| Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. The sea and the mountain are light by day and dark by evening. *Settings* switches between them, holds them still, or keeps them dark all day. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into 40 small marks and one big button. The dial opens onto the scene, and each one done adds a koi, a lantern or a crane. They're still there tomorrow. |
@@ -43,6 +43,8 @@ They can be about a single to-do (with follow-ups if it isn't started), the end 
 *Plan my day* (`dayplan.js`) picks up to three things with a rough length each. `planDay()` in `logic.js` makes them today's, without touching their dates, and the plan is gone the next day.
 
 To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due).
+
+`voice.js` speaks with the browser's own voices, and only ones marked as on the device, because the others send the words to a server. The background sound drops to a quarter while it talks. Phones stop it when they're locked, so notifications stay as they are.
 
 `remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.
 

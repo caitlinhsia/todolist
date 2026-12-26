@@ -84,3 +84,9 @@ test('a timer length comes from the last three times', () => {
   done('Laundry ', 50, 2); done('laundry', 20.4, 3); assert.equal(L.usual(s, i), 20, 'one long day does not stretch it');
   done('laundry', .2, 4); assert.equal(L.usual(s, i), 20); assert.equal(L.lastTime(s, i), 20.4 * MIN);
 });
+test('staying dark in the daytime survives a reload, and is off unless chosen', () => {
+  const s = L.fresh ? L.fresh() : L.clean({}, NOW);
+  assert.equal('dim' in L.clean(s, NOW), false); s.dim = true;
+  assert.equal(L.clean(JSON.parse(JSON.stringify(s)), NOW).dim, true);
+  assert.equal('dim' in L.clean({ dim: 'yes' }, NOW), false);
+});
