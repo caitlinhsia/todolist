@@ -721,9 +721,11 @@
       <button class="main" data-a="close">Close</button></div>`);
     ambient();
   }
+  // Light, dark, or whichever suits the hour.
+  const SHADES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
+  const shaded = () => s.shade ? `Always ${s.shade}.` : 'Light by day, dark in the evening.';
   function scenes() {
-    open(`<div class="stackup"><h1>Choose a look</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
-      <label class="between"><span>Light or dark<small>For Sea and Mountain</small></span><select id="shade">${[['', 'By time of day'], ['light', 'Always light'], ['dark', 'Always dark']].map(([v, t]) => `<option value="${v}"${v === (s.shade || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    open(`<div class="stackup"><h1>Choose a look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -847,6 +849,13 @@
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
+    shade: d => {
+      if (d.k) s.shade = d.k; else delete s.shade;
+      save(); look(); Scene.shade(s.shade);
+      sheet.querySelectorAll('[data-a=shade]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
+      $('shaded').textContent = shaded();
+      sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
+    },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
     link: d => Auth.connect(d.k),
@@ -1037,7 +1046,6 @@
     }
     else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
     else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
-    else if (el.id === 'shade') { if (el.value) s.shade = el.value; else delete s.shade; Scene.shade(s.shade); }
     else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'new') {
