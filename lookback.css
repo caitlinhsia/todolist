@@ -10,7 +10,7 @@
 .look-days b{font-weight:400;font-size:0.875rem;line-height:13px;color:var(--soft);white-space:nowrap}
 /* The faint line is the ground the bars stand on. */
 .look-bar{width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
-.look-bar i{width:min(10px,40%);border-radius:5px 5px 0 0}
+.look-bar i{width:min(10px,40%);border-radius:1px 1px 0 0}
 .look-name{padding-top:6px;font-size:0.875rem;line-height:1.3;color:var(--soft)}
 .look-days button:last-child .look-name,.look-days [aria-pressed=true] .look-name{color:var(--ink);font-weight:500}
 @media(hover:hover){.look-days button:hover{background:var(--field)}}
