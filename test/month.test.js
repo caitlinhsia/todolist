@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const { weeks, shift, move, within, said } = require('../month.js');
+const { marks, weeks, shift, move, within, said } = require('../month.js');
 test('every day of a month is there once, under the right weekday', () => {
   for (const first of [0, 1, 6]) for (let m = 0; m < 30; m++) {
     const d = new Date(2026, m, 1), day = shift('2026-01-01', m), rows = weeks(day, first), all = rows.flat().filter(Boolean);
@@ -27,7 +27,16 @@ test('arrows cross months, and stop a year away', () => {
   assert.ok(within('2025-12-01', t) && !within('2025-11-30', t));
 });
 test('days gone by are never counted', () => {
-  assert.equal(said(3, false), ', 3 to do');
-  assert.equal(said(0, false), ', nothing to do');
-  assert.ok(!/\d/.test(said(3, true)));
+  assert.equal(said(['a', 'b'], false), ', 2 to do: a, b');
+  assert.equal(said(['a', 'b', 'c', 'd', 'e'], false), ', 5 to do: a, b, c, and 2 more');
+  assert.equal(said([], false), ', nothing to do');
+  assert.equal(said(['a'], true), '');
+});
+test('a few pictures a day, then one dot for the rest', () => {
+  const draw = i => i.pic || '', it = (pic, repeat = null) => ({ pic, repeat }), inside = (has, most = 2) => marks(has, most, draw).replace(/^<span class="marksof">|<\/span>$/g, '');
+  assert.equal(inside([]), '');
+  assert.equal(inside([it('A'), it('B')]), 'AB');
+  assert.equal(inside([it('A'), it('B'), it('C'), it('D')]), 'AB<i></i>');
+  assert.equal(inside([it(''), it('B')]), 'B<i></i>', 'no picture');
+  assert.equal(inside([it('A', { n: 1, unit: 'day' }), it('B', { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }), it('C', { n: 1, unit: 'week', days: [2] })]), 'C<i></i>', 'daily things are only a dot');
 });
