@@ -16,8 +16,8 @@
 [data-bars=focus] #thought:placeholder-shown:not(:focus){width:11em;border-color:transparent;text-align:center;cursor:pointer}
 [data-bars=focus] #thought:placeholder-shown:not(:focus)::placeholder{color:inherit;opacity:.86}
 /* How long: one button, and its choices */
-.length{display:flex;align-items:center;gap:6px;font-weight:400;border-radius:22px}.length .icon{width:18px;height:18px}
-.amounts [aria-pressed=true]{background:var(--pebble);border-radius:22px}
+.length{display:flex;align-items:center;gap:6px;font-weight:400;border-radius:var(--r)}.length .icon{width:18px;height:18px}
+.amounts [aria-pressed=true]{font-weight:500;text-decoration:underline 1px;text-underline-offset:7px}
 .lengths{gap:4px}.lengths button{flex:1;min-width:52px;padding-inline:4px;margin:0!important}
 /* The shortest phones: a smaller dial, so the link clears the tabs */
 @media(max-height:600px) and (max-width:559px){.now.going:has(.aside){--dial:clamp(130px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px)}}
