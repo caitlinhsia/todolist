@@ -5,6 +5,9 @@ export const ready = () => !!(process.env.QSTASH_TOKEN && process.env.QSTASH_CUR
 export const qstash = () => new Client({ token: process.env.QSTASH_TOKEN });
 export const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
+// This site's own address. Always https: push services refuse a plain http contact address, and http here only redirects.
+export const site = request => { const u = new URL('/', request.url); u.protocol = 'https:'; return u; };
+
 // The push key pair is derived from the QStash token, so there is only one secret to set up.
 // If the token changes, the key changes, and each device signs up again when the app is next opened.
 export function vapid() {
