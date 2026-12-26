@@ -408,6 +408,7 @@
     const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
+    Motion.before(view);
     view.innerHTML = { home, todo, timer, map, done }[tab]();
     const back = inView && ((id && $(id)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
@@ -423,6 +424,7 @@
     document.title = 'Just This';
     look();
     tick();
+    Motion.after(view, tab, tab !== 'timer' ? '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
   }
 
   /* Sheets */

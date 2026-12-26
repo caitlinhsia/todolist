@@ -242,7 +242,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
     // A short, quiet moment for something finished. Nothing moves if the scene is held still.
     glow() { if (!frozen()) lit = performance.now(); },
-    still(on) { still = on; lit = -1e9; dirty = true; },
+    still(on) { still = on; html.toggleAttribute('data-still', !!on); lit = -1e9; dirty = true; },
     thumb(el, k) { if (k === 'peak') shown = [[el, k]]; thumbs.push([el, k]); dirty = true; },
     place, view
   };
