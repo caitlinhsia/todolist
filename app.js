@@ -148,8 +148,8 @@
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
         ${offered.length ? `<div class="picks" role="group" aria-label="From your list">${offered.map(id => L.get(s, id)).map(x => `<button type="button" data-a="take-up" data-id="${esc(x.id)}" aria-pressed="${!fresh.trim() && x === i}">${esc(cut(x.text))}</button>`).join('')}${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}</div>` : ''}
         ${about ? `<p class="about">${esc(about)}</p>` : ''}
-        <div class="go"><label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go"><button class="main">Start</button></div>
-        <div class="row">${split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
+        <div class="go"><label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go"><button class="main">Start</button>${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div>
+        ${split(i)}</form>
       <div class="next">${ahead()}</div></section>`;
   }
   // Everything else you can do with the task on screen.
@@ -165,12 +165,12 @@
   function running(t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
     return `<section class="band now going">${hello()}
-      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${s.ambient ? 'Mute' : 'Play'}<span class="what"> ${NOISE[s.scene]}</span></button>`)}</div>
+      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient">${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}</button>`)}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${stepNow(i, over)}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
         <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="stop">Stop here</button></div>`
-      : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${act('more', i, 'More', 'quiet')}</div>`}
+      : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${ahead()}</div></section>`;
   }
 
@@ -403,12 +403,12 @@
   }
   /* Small steps */
   // On the Timer: a button before starting, and only the current step while it runs.
-  const split = i => `<button type="button" class="quiet" data-a="split" data-id="${esc(i?.id || '')}">${!i?.steps ? 'Break it down' : s.focus ? 'See all steps' : `Steps, ${count(i)}`}</button>`;
+  const split = i => `<button type="button" class="quiet" data-a="split" data-id="${esc(i?.id || '')}">${!i?.steps ? 'Break it down' : s.focus ? 'Steps' : `Steps, ${count(i)}`}</button>`;
   function stepNow(i, over) {
-    if (!i.step && !i.steps) return over ? '' : split(i);
-    if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>${over ? '' : split(i)}`;
+    if (!i.step && !i.steps) return '';
+    if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>`;
     const n = i.steps ? i.steps.findIndex(x => !x.done) + 1 : 1;
-    return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>${over ? '' : split(i)}`;
+    return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
   }
   const stepList = i => L.stepsOf(i).map((x, k) => { const b = (a, label, mark, cls = '') => `<button type="button" class="${cls}" data-a="${a}" data-id="${esc(i.id)}" data-n="${k}" aria-label="${label}: ${esc(x.text)}"${a === 'steptick' ? ` aria-pressed="${x.done}"` : ''}>${mark}</button>`;
     return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<input data-n="${k}" value="${esc(x.text)}" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');

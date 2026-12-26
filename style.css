@@ -60,7 +60,7 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 .band{color:var(--over)}
 #scene[hidden]~main .band{background:var(--sky)}
 /* The timer: a dial in the middle, and everything else under it in one column. --rest is what the column needs besides the dial. */
-.now{--rest:418px;--dial:clamp(150px,min(80vw,100svh - var(--rest)),420px);position:relative;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(60px + env(safe-area-inset-top)) var(--side) 14px;display:grid;gap:10px;align-content:start;justify-items:center;grid-template-columns:minmax(0,1fr)}
+.now{--rest:404px;--dial:clamp(150px,min(80vw,100svh - var(--rest)),420px);position:relative;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(60px + env(safe-area-inset-top)) var(--side) 14px;display:grid;gap:10px;align-content:start;justify-items:center;grid-template-columns:minmax(0,1fr)}
 body:has(footer[hidden]){--foot:0px}
 .hi{font-size:clamp(20px,2.2vw,28px);line-height:1.25;text-align:center;padding-inline:26px}
 .ja{position:absolute;top:calc(64px + env(safe-area-inset-top));right:var(--side);writing-mode:vertical-rl;letter-spacing:.3em;line-height:1;font-size:clamp(15px,1.6vw,21px)}
@@ -76,7 +76,6 @@ body:has(footer[hidden]){--foot:0px}
 .time i{display:inline-block;width:.56em;text-align:center;font-style:normal}.time b{display:inline-block;width:.3em;text-align:center;font-weight:400}
 .dial>.quiet,#state{position:absolute;top:67%;font-size:16px;white-space:nowrap}
 #state{padding-top:8px;font-weight:600}
-@container(max-width:215px){.what{display:none}}
 .pane{display:none}
 [data-scene=pond] .pane{display:block}
 /* The pond itself is the dial's face. */
@@ -99,7 +98,7 @@ body:has(footer[hidden]){--foot:0px}
 .next{text-align:center}.next:empty{display:none}
 .ahead{font-weight:600}.ahead small{display:block;color:inherit}
 @media(min-width:760px){
-  .now{--rest:404px;padding-bottom:20px}.task{width:min(640px,100%)}.go{width:min(520px,100%)}
+  .now{--rest:378px;padding-bottom:20px}.task{width:min(640px,100%)}.go{width:min(520px,100%)}
   .mins button{min-width:48px}.mins{gap:4px}
   .picks{justify-content:safe center}
   /* The box for stray thoughts sits under the task, on the scene itself. */
@@ -249,13 +248,11 @@ nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav
 .stepnow::before{content:"";flex:none;width:26px;height:26px;border:2px solid;border-radius:50%}
 .stepnow small{display:block}
 @media(hover:hover){.stepnow:hover::before{background:currentColor}}
-/* On the timer the step takes room, so the dial gives some up on short screens. */
-.now:has(.stepnow){--rest:474px}.stepnow{max-width:460px}
-@media(min-width:760px){.now:has(.stepnow){--rest:436px}.going .task:has(.stepnow){grid-template-columns:minmax(0,460px) auto;justify-content:center;align-items:center}.going .task:has(.stepnow)>:not(.stepnow,.stepnow+.quiet){grid-column:1/-1}}
-@media(max-height:700px){.now .about{display:none}}
+.task>.quiet{margin-left:-8px}
 .steps{list-style:none;margin:0;padding:0 3px 0 10px;max-height:min(38dvh,300px);overflow:auto}.steps:empty{display:none}
 .steps li{gap:4px;--ring:var(--soft)}.steps li>button{flex:none;width:44px;padding:0;font-size:20px;font-weight:400}
 .steps input{flex:1;min-height:44px;padding-inline:8px;border-color:transparent;background:none}
 .steps .did .tick::before{background:var(--ink);border-color:var(--ink)}.steps .did input{color:var(--soft);text-decoration:line-through}
 #stepadd{gap:0}
 .steps input{text-overflow:ellipsis}@media(max-width:420px){.steps{padding-inline:4px 0}.steps li{gap:0}.steps li>button:not(.tick){width:38px}dialog:has(.steps){padding-inline:16px}}
+@media(max-width:420px){.going .row{gap:6px}.going .row .main{min-width:84px;padding-inline:14px}.going .row button{padding-inline:11px}}
