@@ -211,3 +211,10 @@ test('a break stops the timer, is remembered for a while, and calls back', () =>
   assert.ok(!('rest' in L.clean({ ...s, rest: { id: 'x', at: 'a', total: 5 } }, now)));
   L.start(s, i.id, 15, now); assert.ok(!('rest' in s));
 });
+test('a length typed with something is kept, and survives saving', () => {
+  const now = Date.now(), s = L.empty(now), [a, b] = L.capture(s, 'read for 20 min\nmilk', now);
+  assert.deepEqual([a.text, a.est, 'est' in b], ['read', 20, false]);
+  const kept = L.clean(JSON.parse(JSON.stringify(s)), now); assert.deepEqual(kept.items.map(i => i.est), [20, undefined]);
+  assert.ok(!('est' in L.clean({ ...s, items: [{ ...a, est: 9999 }] }, now).items[0]));
+  assert.equal(L.capture(s, 'nap for 20 min', now, { est: 0 })[0].text, 'nap for 20 min');
+});
