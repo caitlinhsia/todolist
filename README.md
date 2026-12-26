@@ -14,7 +14,7 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 | --- | --- |
 | Long lists are overwhelming | *Now* shows one task large. Today holds three at most. |
 | Starting is the hard part | It asks for the smallest first step. *I'm stuck* offers a way in for each reason. |
-| Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond (with a waterfall you can mute), or the clouds thin over the mountains. Scene, at the top, switches between them or holds them still. |
+| Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond, or the clouds thin over the mountains. Scene, at the top, switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | *Keep in view* opens a small window that stays on top of other apps, with the one thing and the time left (Chrome and Edge on a computer). |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
