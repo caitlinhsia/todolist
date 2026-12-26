@@ -85,3 +85,11 @@ test('sync: letting go of the only thing still counts', () => {
   a.s.items = []; go(a, at(1, 11)); go(b, at(1, 12), a);
   assert.deepEqual(texts(b), []);
 });
+test('sync: a new day tidying up on one device doesn’t undo what was done on another', () => {
+  const a = device(), b = device(); L.add(a.s, 'x\ny', at(1)); L.move(a.s, a.s.items[0].id, 'today', at(1)); go(a, at(1)); go(b, at(1), a);
+  const id = L.inState(a.s, 'today')[0].id;
+  L.move(a.s, id, 'done', at(1, 21)); a.book = S.note(a.book, a.s.items, at(1, 21)); // finished in the evening, with no signal
+  L.rollover(b.s, at(2)); go(b, at(2)); assert.equal(L.get(b.s, id).carried, true); // the other one opens first next morning
+  go(a, at(2, 11), b); go(b, at(2, 12), a);
+  assert.deepEqual([L.get(a.s, id).state, L.get(b.s, id).state], ['done', 'done']);
+});

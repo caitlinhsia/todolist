@@ -14,7 +14,7 @@
       up.set(i.id, p);
     }
     const kids = new Map();
-    for (const i of [...items].sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : 1))) { const p = up.get(i.id); kids.set(p, [...(kids.get(p) || []), i]); }
+    for (const i of [...items].sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : 1))) { const p = up.get(i.id), have = kids.get(p); have ? have.push(i) : kids.set(p, [i]); }
     const node = i => ({ item: i, kids: (kids.get(i.id) || []).map(node).filter(Boolean) });
     // A finished thing stays only while something unfinished hangs from it.
     const prune = n => { n.kids = n.kids.map(prune).filter(Boolean); return n.item.state === 'done' && !done && !n.kids.length ? null : n; };
@@ -431,8 +431,11 @@
       }
       if (grip) { const p = drawn.at[view.on]; grip.style.left = `${p.x + p.w / 2 - 11}px`; grip.style.top = `${p.y - 26}px`; }
     }
+    let room = ''; // the space it was last arranged for
+    const space = () => `${port.clientWidth} ${port.clientHeight}`;
     function arrange() {
       const w = port.clientWidth, wide = isWide();
+      room = space();
       if (!w || !any) return;
       stage.style.setProperty('--w', `${wide ? 210 : Math.max(110, w / 2 - 50)}px`);
       nodes.forEach((b, id) => sizes.set(id, { w: b.offsetWidth, h: b.offsetHeight }));
@@ -453,10 +456,10 @@
       place();
     }
     arrange();
-    const watch = new ResizeObserver(arrange);
+    const watch = new ResizeObserver(() => { if (space() !== room) arrange(); }); // it also calls once at the start, with nothing new
     watch.observe(port);
     signal.addEventListener('abort', () => { watch.disconnect(); drop(); });
-    document.fonts?.ready.then(() => { if (!signal.aborted) arrange(); });
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (!signal.aborted) arrange(); });
     globalThis.visualViewport?.addEventListener('resize', () => { if (edit) show(edit.tie || (edit.fresh ? NEW : edit.id || '')); }, { signal });
     port.addEventListener('focusin', e => { port.scrollTop = port.scrollLeft = 0; const id = e.target.dataset.map ?? e.target.dataset.tie; if (e.target.matches(':focus-visible') && id !== undefined) show(id); }, { signal });
     port.addEventListener('wheel', e => {
