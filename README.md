@@ -33,6 +33,8 @@ There are five kinds: work reminders every so often between chosen hours, on a s
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
 
+*Plan my day* (`dayplan.js`) picks up to three things with a rough length each. `planDay()` in `logic.js` makes them today's, without touching their dates, and the plan is gone the next day.
+
 To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due).
 
 `remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.
