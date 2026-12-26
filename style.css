@@ -197,3 +197,5 @@ label.between{display:flex;align-items:center;gap:12px;font-size:17px;font-weigh
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .offer{margin-top:22px;display:grid;gap:8px;justify-items:start}.offer p{color:var(--soft);font-size:16px}
 :is([data-scene=sea],[data-scene=peak]) :is(.ja,.hi,.time,.mins,.strip h1){text-shadow:0 0 14px #0c2540,0 0 5px #0c2540cc,0 0 2px #0c2540}
+/* On phones the sky behind the top line can be bright */
+@media(max-width:759px){body:not([data-tab=map]) header{padding-bottom:22px}:root:not([data-scene=pond]) body:not([data-tab=map]) header{background:linear-gradient(#0a1a2ebf,#0a1a2e80 60%,#0a1a2e00)}}
