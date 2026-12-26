@@ -301,7 +301,7 @@
     const fold = (id, to) => { (to ?? !view.closed.has(id)) ? view.closed.add(id) : view.closed.delete(id); keep(); again(); };
 
     /* The map itself: a real nested list, with each entry placed over the lines */
-    const typing = hint => h('input', { id: 'map-type', value: edit.text, placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', maxLength: edit.tie || edit.id === null ? 40 : 300 });
+    const typing = hint => h('textarea', { id: 'map-type', rows: 1, value: edit.text, placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', maxLength: edit.tie || edit.id === null ? 40 : 300 });
     const button = (n, colour, top) => {
       const i = n.item, open = !view.closed.has(i.id), size = n.kids.length, me = edit && (edit.fresh ? i.id === NEW : edit.id === i.id);
       const kind = `map-node ${top ? 'top' : 'leaf'} ${i.state}`;
@@ -464,7 +464,8 @@
     /* Typing into a bubble */
     const box = el.querySelector('#map-type');
     if (box) {
-      const wide = () => { box.style.width = `${Math.min(26, Math.max(8, (box.value || box.placeholder).length + 1))}ch`; };
+      // As wide as the words, then taller, so large letters are never cut off.
+      const wide = () => { box.style.width = `${Math.min(26, Math.max(8, (box.value || box.placeholder).length + 1))}ch`; box.style.height = 'auto'; box.style.height = `${box.scrollHeight}px`; };
       wide();
       arrange();
       box.addEventListener('input', () => { view.edit.text = box.value; wide(); arrange(); }, { signal });
@@ -534,7 +535,7 @@
       addEventListener('keydown', k => { if (k.key === 'Escape') { k.stopImmediatePropagation(); end(false); } }, { ...on, capture: true });
     };
     port.addEventListener('pointerdown', e => {
-      if (e.button || e.target.closest('.map-menu,.map-tools,.map-empty,input')) return;
+      if (e.button || e.target.closest('.map-menu,.map-tools,.map-empty,textarea')) return;
       if (grip && e.target === grip) return pull(e);
       const b = e.target.closest('[data-map]');
       if (!fingers.size) moved = false;
@@ -578,7 +579,7 @@
     // The click that ends a drag isn't a press.
     port.addEventListener('click', e => {
       if (moved && e.detail) { moved = false; return; }
-      if (e.target.closest('.map-menu,.map-tools,.map-empty,input')) return;
+      if (e.target.closest('.map-menu,.map-tools,.map-empty,textarea')) return;
       const id = e.target.closest('[data-map]')?.dataset.map;
       if (view.linking !== null) { if (id !== undefined) join(view.linking, id); return; }
       const knot = e.target.closest('[data-tie]')?.dataset.tie;

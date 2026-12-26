@@ -14,6 +14,8 @@ The browser reads from Google directly. The server only swaps sign-in keys and h
 
 ## Set up once
 
+`GOOGLE-SETUP.md` has this in small steps. In short:
+
 In Google Cloud: create a project; enable the Classroom, Calendar and Drive APIs; set up the consent screen as External and add each person as a test user; create an OAuth client of type *Web application* with the redirect address `https://tw2dolist.vercel.app/api/auth/callback`.
 
 In Vercel: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as environment variables, then redeploy. While the consent screen's publishing status is *Testing*, Google ends each sign-in after 7 days. `Auth.expired()` turns true, and `Auth.signIn()` reconnects the same services. Moving it to *In production* lifts that limit, but Google may require its review first.

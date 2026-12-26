@@ -44,7 +44,12 @@
   const remove = (s, id) => { s.pages = (s.pages || []).filter(p => p.id !== id); };
   // Cards to go through: only those with both sides.
   const ready = p => (p.rows || []).map((r, k) => [r, k]).filter(([r]) => str(r.q).trim() && str(r.a).trim()).map(([, k]) => k);
-  const pure = { KINDS, tidy, put, remove, title, lines, blank, ready };
+  // Every word has to be there, in any order. Accents and capitals don't matter.
+  const plain = x => str(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase();
+  const match = (hay, q) => { const h = plain(hay), w = plain(q).split(/\s+/).filter(Boolean); return w.length > 0 && w.every(x => h.includes(x)); };
+  // The line that was looked for, to tell one note from another.
+  const excerpt = (p, q) => { const w = plain(q).split(/\s+/).filter(Boolean), own = lines(p).filter(x => x !== title(p)), x = own.find(l => w.every(y => plain(l).includes(y))) || own.find(l => w.some(y => plain(l).includes(y))) || own[0] || '', at = Math.max(0, Math.min(...w.map(y => plain(x).indexOf(y)).filter(n => n >= 0), x.length) - 30); return x.length <= 90 ? x : `${at && at < x.length ? '…' : ''}${x.slice(at < x.length ? at : 0).slice(0, 90)}…`; };
+  const pure = { KINDS, match, excerpt, tidy, put, remove, title, lines, blank, ready };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. A is what app.js lends. */
@@ -64,25 +69,30 @@
 
   /* The list */
   function maps() {
-    const s = A.s();
-    return root.MindMap.maps(s.items, s.hub).map(m => { const on = L().onMap(s, m.id), own = m.id && L().get(s, m.id); return { id: m.id, kind: 'map', name: m.name || 'New map', about: `${m.n} ${m.n === 1 ? 'thing' : 'things'}`, touched: Math.max(0, own?.touched || 0, ...on.map(i => i.touched || 0)), hay: [m.name, ...on.map(i => i.text)].join(' ') }; });
+    const s = A.s(), short = A.alone();
+    return root.MindMap.maps(s.items, s.hub).map(m => { const on = L().onMap(s, m.id), own = m.id && L().get(s, m.id); return { id: m.id, kind: 'map', name: m.name || 'New map', about: `${m.n} ${m.n === 1 ? 'thing' : 'things'}`, touched: Math.max(0, own?.touched || 0, ...on.map(i => i.touched || 0)), topics: on.filter(i => i.state === 'note' && !short(i)).map(i => i.text) }; });
   }
   function entries() {
-    const s = all().map(p => ({ id: p.id, kind: p.kind, name: title(p), about: lines(p).filter(x => x !== title(p)).slice(0, 4).join('\n'), touched: p.touched, hay: words(p).join(' ') }));
+    const s = all().map(p => ({ id: p.id, kind: p.kind, name: title(p), about: lines(p).filter(x => x !== title(p)).slice(0, 4).join('\n'), touched: p.touched, p }));
     return [...s, ...maps()].sort((a, b) => b.touched - a.touched);
   }
   const card = e => `<li class="n-card"><button type="button" class="n-open" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><b>${A.esc(e.name)}</b>${e.about ? `<span class="n-about">${A.esc(e.about)}</span>` : ''}<small>${KINDS[e.kind][0]} · ${e.touched ? day(e.touched) : 'New'}</small></button><button type="button" class="n-bin" data-a="note-drop" data-nid="${A.esc(e.id)}" data-kind="${e.kind}" aria-label="Delete: ${A.esc(e.name)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.600L14 6"/></svg></button></li>`;
-  function cards(list) {
-    const q = find.trim().toLowerCase(), hits = q ? list.filter(e => e.hay.toLowerCase().includes(q)) : list;
-    return hits.length ? `<ul class="n-cards" role="list">${hits.map(card).join('')}</ul>` : q ? '<p class="none">No notes with those words.</p>' : '';
+  // Notes with these words, for the search here and the one on To do. The to-dos on a map are found as to-dos.
+  function search(q) {
+    const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || e.about }));
+    return hits.length ? `<section class="list n-hits"><h2>Notes <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(e => `<li><button type="button" class="item" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><span class="clip">${A.esc(e.name)}</span><small>${A.esc([KINDS[e.kind][0], e.line].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul></section>` : '';
   }
+  const listed = list => find.trim() ? A.found(find.trim(), true) : `<section class="list n-list">${list.length ? `<ul class="n-cards" role="list">${list.map(card).join('')}</ul>` : ''}</section>${A.loose()}`;
   function list() {
-    const every = entries(), many = every.length > 8;
+    const every = entries(), many = every.length > 3 || (every.length && A.s().items.length > 5);
     if (!many) find = '';
-    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep. Tap New note to start.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find" autocomplete="off"></label>` : ''}</div><div id="n-all">${cards(every)}</div></section>${A.loose()}`;
+    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep. Tap New note to start.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${listed(every)}</div>`;
   }
+  // The two that suit most things. The rest are there for when they're wanted.
+  const FIRST = ['page', 'map'];
   function choose() {
-    A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1><div class="ways n-kinds">${Object.entries(KINDS).map(([k, [name, about]]) => `<button type="button" data-a="note-make" data-kind="${k}">${pic(k)}<span>${name}<small>${about}</small></span></button>`).join('')}</div><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
+    const ways = ks => `<div class="ways n-kinds">${ks.map(k => `<button type="button" data-a="note-make" data-kind="${k}">${pic(k)}<span>${KINDS[k][0]}<small>${KINDS[k][1]}</small></span></button>`).join('')}</div>`;
+    A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1>${ways(FIRST)}<details class="n-rest"><summary><span>More layouts<small>For studying, comparing and steps</small></span></summary>${ways(Object.keys(KINDS).filter(k => !FIRST.includes(k)))}</details><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('[data-kind]').focus();
   }
 
@@ -143,7 +153,7 @@
   const row = (p, k) => { p.rows ||= []; while (p.rows.length <= k) p.rows.push({}); return p.rows[k]; };
   view.addEventListener('input', e => {
     const t = e.target, f = t.dataset?.f;
-    if (t.id === 'n-find') { find = t.value; $('n-all').innerHTML = cards(entries()); return; }
+    if (t.id === 'n-find') { find = t.value; $('n-all').innerHTML = listed(entries()); return; }
     if (!f || !cur || !t.closest('.n-note')) return;
     if (f === 'text' || f.startsWith('col-')) { const v = t.value.replace(/\n/g, ' '); if (v !== t.value) t.value = v; }
     const [k, c] = f.split('-');
@@ -187,7 +197,7 @@
   }
   const actions = {
     'note-new': choose, 'note-make': d => make(d.kind), 'note-drop': drop, 'note-lines': pickLines,
-    'note-open': d => { if (d.kind === 'map') return openMap(d.nid); shut(); cur = d.nid; start(); },
+    'note-open': d => { A.here(); if (d.kind === 'map') return openMap(d.nid); shut(); cur = d.nid; start(); },
     'note-list': () => { shut(); start(); },
     'note-more': () => { let k; write(p => { k = Math.min(ROWS - 1, Math.max(1, (p.rows || []).length)); row(p, k); }); if (k === undefined) return; to(`n-${k}-${page()?.kind === 'steps' ? 'a' : 'q'}`); },
     'note-less': d => { const id = cur; A.change(s => { const p = structuredClone(page()); p.rows.splice(+d.k, 1); p.touched = Date.now(); draft = p; if (!blank(p)) put(s, p); else remove(s, id); }, 'Removed'); $('n-more')?.focus({ preventScroll: true }); },
@@ -200,5 +210,5 @@
     'note-stop': () => { deal = null; to('n-go'); },
     'note-todo': d => { const x = lines(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; A.todo(x.slice(0, 200)); b.textContent = 'Added'; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', 'Added'); }
   };
-  root.Notes = { ...pure, actions, screen, after, home: shut, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
+  root.Notes = { ...pure, actions, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
 })(globalThis);
