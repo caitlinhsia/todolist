@@ -1,6 +1,6 @@
 // Schedules and cancels pushes. Holds no task text: only a time, a random key and a push address.
 import { randomUUID } from 'node:crypto';
-import { cleanSub, json, qstash, ready } from './_push.mjs';
+import { cleanSub, json, qstash, ready, site } from './_push.mjs';
 
 const DAY = 864e5;
 const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return /^[\w+\-/]{1,50}$/.test(tz); } catch { return false; } };
@@ -13,7 +13,7 @@ export async function POST(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
   const b = await read(request), sub = cleanSub(b?.sub), now = Date.now();
   if (!sub || !/^(daily|timer|mid|test|(i|f[12])-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
-  const to = new URL('/api/send', request.url).href;
+  const to = new URL('/api/send', site(request)).href;
   const schedule = async (cron, extra) => {
     const scheduleId = `jt-${randomUUID()}`;
     await qstash().schedules.create({ destination: to, scheduleId, cron, retries: 3, body: JSON.stringify({ sub, key: b.key, schedule: scheduleId, ...extra }), headers: { 'content-type': 'application/json' } });

@@ -1,7 +1,7 @@
 // Called by QStash when a reminder is due. Passes it on to the person's browser.
 import { Receiver } from '@upstash/qstash';
 import { sendNotification } from 'web-push';
-import { cleanSub, json, qstash, ready, vapid } from './_push.mjs';
+import { cleanSub, json, qstash, ready, site, vapid } from './_push.mjs';
 
 const TTL = { timer: 600, test: 600, daily: 6 * 3600, mid: 300 };
 // A follow-up that arrives late is just noise.
@@ -23,7 +23,7 @@ export async function POST(request) {
   try {
     await sendNotification(sub, JSON.stringify({ key }), {
       TTL: ttl(key), urgency: 'high', timeout: 8000,
-      vapidDetails: { subject: new URL('/', request.url).href, ...vapid() }
+      vapidDetails: { subject: site(request).href, ...vapid() }
     });
   } catch (e) {
     // Gone means the person turned notifications off or removed the app.

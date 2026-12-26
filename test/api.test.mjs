@@ -37,6 +37,13 @@ test('with QStash connected', async t => {
     assert.ok(c.url.endsWith('/https://app.test/api/send'), c.url);
     assert.equal(+c.headers['upstash-not-before'], Math.ceil(at / 1000));
   });
+  await t.test('always uses https for its own address', async () => {
+    const { site } = await import('../api/_push.mjs');
+    assert.equal(site(new Request('http://app.test/api/send')).href, 'https://app.test/');
+    const r = req('POST', { key: 'test', at: Date.now() + 1e4, sub });
+    await POST(new Request(r.url.replace('https:', 'http:'), { method: 'POST', body: await r.text() }));
+    assert.ok(calls.at(-1).url.endsWith('/https://app.test/api/send'), calls.at(-1).url);
+  });
   await t.test('accepts follow-ups and the halfway check', async () => {
     for (const key of ['f1-abc', 'f2-abc', 'mid']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
     assert.equal((await POST(req('POST', { key: 'f3-abc', at: Date.now() + 1e5, sub }))).status, 400);
