@@ -89,3 +89,40 @@ test('answering a reminder makes room when today is full', () => {
   assert.equal(L.inState(s, 'today')[0], d);
   assert.equal(L.inState(s, 'today').length, 3);
 });
+test('check-ins follow up until the thing is started', () => {
+  const s = setup('essay'), i = s.items[0], t = at(1), m = 6e4;
+  i.remind = t + 5 * m; i.follow = true; i.step = 'open the doc';
+  const n = L.notices(s, t);
+  assert.deepEqual(n.jobs, [{ key: 'i-' + i.id, at: t + 5 * m }, { key: 'f1-' + i.id, at: t + 15 * m }, { key: 'f2-' + i.id, at: t + 30 * m }]);
+  assert.match(n.words['f1-' + i.id].body, /procrastinating.*open the doc/);
+  s.blunt = false;
+  assert.doesNotMatch(L.notices(s, t).words['f1-' + i.id].body, /procrastinating/);
+  assert.deepEqual(L.notices(s, t + 16 * m).jobs.map(j => j.key), ['f2-' + i.id]);
+  assert.equal(L.idOf('f2-' + i.id), i.id);
+  L.bringUp(s, i.id, t); L.start(s, i.id, 5, t + 16 * m);
+  assert.deepEqual(L.notices(s, t + 16 * m).jobs.map(j => j.key), ['timer']);
+});
+test('the halfway check is optional, follows pauses, and skips short timers', () => {
+  const s = setup('a'), i = s.items[0], t = at(1), m = 6e4, mid = now => L.notices(s, now).jobs.find(j => j.key === 'mid')?.at;
+  L.move(s, i.id, 'today', t); L.start(s, i.id, 20, t);
+  assert.equal(mid(t), undefined);
+  s.midway = true;
+  assert.equal(mid(t), t + 10 * m);
+  L.pause(s, t + 4 * m);
+  assert.equal(mid(t + 5 * m), undefined);
+  L.pause(s, t + 30 * m);
+  assert.equal(mid(t + 30 * m), t + 36 * m);
+  L.start(s, i.id, 5, t);
+  assert.equal(mid(t), undefined);
+});
+test('old saves keep single reminders single', () => {
+  const s = L.clean({ items: [{ text: 'x', remind: at(2) }] }, at(1));
+  assert.equal(L.notices(s, at(1)).jobs.length, 1);
+});
+test('putting a thing aside stops its check-ins, but sorting a new thought keeps its time', () => {
+  const s = setup('a', 'b', 'c'), [a, b, c] = s.items, t = at(1);
+  L.move(s, a.id, 'today', t);
+  for (const i of [a, b, c]) { i.remind = t + 5000; i.follow = true; }
+  L.move(s, a.id, 'later', t); L.move(s, b.id, 'note', t); L.move(s, c.id, 'later', t);
+  assert.deepEqual([a, b, c].map(i => i.remind), [0, 0, t + 5000]);
+});
