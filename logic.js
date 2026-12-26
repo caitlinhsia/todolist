@@ -3,8 +3,9 @@
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
   const N = typeof module !== 'undefined' && module.exports ? require('./stickies.js') : root.Stickies;
-  const P = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
+  const Pages = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
+  const P = typeof module !== 'undefined' && module.exports ? require('./pace.js') : root.Pace;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];
@@ -92,6 +93,8 @@
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
         // How many of it there are, and how many are done.
         ...(T.tidy(r.tally) && { tally: T.tidy(r.tally) }),
+        // How much is enough today, and whether that was reached. Gone the next day.
+        ...(P.tidy(r.enough, dayOf(now)) && { enough: P.tidy(r.enough, dayOf(now)) }), ...(r.off === dayOf(now) && r.state === 'later' && { off: r.off }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
@@ -136,14 +139,15 @@
     if (run) s.run = run;
     const stickies = N.tidy(raw.stickies);
     if (stickies) s.stickies = stickies;
-    const pages = P.tidy(raw.pages, now);
+    const pages = Pages.tidy(raw.pages, now);
     if (pages) s.pages = pages;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
-      s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
+      s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }) };
+    if (P.sets(raw.sets)) s.sets = P.sets(raw.sets);
     // A break that ended over an hour ago is forgotten.
     const b = raw.rest;
-    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total };
+    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total, ...(P.round(b.r) && { r: P.round(b.r) }) };
     return s;
   }
 
@@ -270,7 +274,7 @@
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) ? 'tom' : s.focus?.id === i.id || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'After this week'], ['some', 'Any time']];
@@ -304,6 +308,7 @@
       if (by === 'pri') plan(i, { pri: +key.slice(1) }, now);
       else if (by === 'topic') { i.parent = key; delete i.spot; }
       else {
+        delete i.off;
         const { repeat, base = i.due } = i, due = key === 'some' ? '' : addDays(now, key === 'tom' ? 1 : 0);
         plan(i, { due }, now);
         // Only this one moves. The rest of a repeat stays on its own days.
@@ -344,6 +349,8 @@
     if (!i) return false;
     if (state === 'today' && i.state !== 'today' && inState(s, 'today').length >= MAX_TODAY) return false;
     if (s.focus?.id === id && state !== 'today') stop(s, now);
+    delete i.off;
+    if (state === 'done') delete i.enough;
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
       const { again, pos, mins, links, ...copy } = i;
@@ -430,10 +437,18 @@
     if (s.focus && left(s.focus, now) > 0 && s.focus.since !== null) return false;
     if (s.day === dayOf(now)) return false;
     if (s.focus) stop(s, now);
+    for (const i of s.items) { delete i.enough; delete i.off; }
     // A plan is only for its own day.
     for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
     s.day = dayOf(now);
     return true;
+  }
+  // Enough for today: put down without being done, and out of the way until tomorrow.
+  function enough(s, id, now) {
+    move(s, id, 'later', now);
+    const i = get(s, id);
+    delete i.enough; delete i.pos;
+    i.off = dayOf(now);
   }
 
   const dueSoon = (i, now, days = 2) => !!i.due && i.due <= addDays(now, days);
@@ -445,7 +460,7 @@
     const today = addDays(now, 0), rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
     // What's due now comes before what slipped, and the latest slip before older ones.
     const near = (a, b) => (a.due < today) - (b.due < today) || (a.due < today ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due));
-    return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !resting(i, now))
+    return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && i.off !== dayOf(now) && !early(i, now) && !resting(i, now))
       .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? !a.due || !b.due ? !a.due - !b.due : near(a, b) : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
   }
   function pickForMe(s, now, rnd = Math.random) {
@@ -456,28 +471,38 @@
 
   // How long a thing has had so far, the timer that's going included.
   const spentOn = (s, i, now) => i.spent + (s.focus?.id === i.id ? used(s.focus, now) : 0);
-  // How long a repeating thing took the last time it was finished with the timer. 0 if that isn't known.
-  const lastTime = (s, i) => i.repeat ? s.items.filter(x => x.state === 'done' && x.of === i.id && x.spent >= MIN).sort((a, b) => b.doneAt - a.doneAt)[0]?.spent || 0 : 0;
+  // The times a thing was finished with the timer before, latest first: earlier ones of a repeat, or the same words.
+  const past = (s, i) => { const same = i.text.trim().toLowerCase(); return s.items.filter(x => x.state === 'done' && x.id !== i.id && x.spent >= MIN && (x.of === i.id || x.text.trim().toLowerCase() === same)).sort((a, b) => b.doneAt - a.doneAt); };
+  // How long it took last time. 0 if that isn't known.
+  const lastTime = (s, i) => past(s, i)[0]?.spent || 0;
+  // A timer length from the last three times: the middle one, rounded up to five minutes. 0 if there haven't been any.
+  function usual(s, i) {
+    const all = past(s, i).slice(0, 3).map(x => x.spent).sort((a, b) => a - b);
+    return all.length ? Math.min(LONGEST, Math.ceil(all[Math.floor((all.length - 1) / 2)] / MIN / 5 - .1) * 5 || 5) : 0;
+  }
+  // A repeat that's done for now: its next turn is another day, so it isn't offered yet.
+  const early = (i, now) => !!i.repeat && i.due > addDays(now, 0) && i.state !== 'today' && !(i.remind > 0 && i.remind <= now);
   // Something else to do in place of a boring thing: due by today if there is any, chores first, then whatever's shortest.
   function swap(s, id, now) {
     const today = addDays(now, 0), due = i => i.state === 'today' || (!!i.due && i.due <= today), size = i => i.est || LONGEST;
-    return s.items.filter(i => i.id !== id && ['inbox', 'today', 'later'].includes(i.state) && !resting(i, now) && !(i.due > today))
+    return s.items.filter(i => i.id !== id && ['inbox', 'today', 'later'].includes(i.state) && i.off !== dayOf(now) && !resting(i, now) && !(i.due > today))
       .sort((a, b) => due(b) - due(a) || !!b.repeat - !!a.repeat || size(a) - size(b) || a.made - b.made)[0] || null;
   }
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
   const left = (f, now) => f.total - used(f, now);
   // A break: the timer stops, and something calls you back when it's over.
-  function rest(s, id, mins, now) {
+  // at: when it began, if that was a while ago. r: the round it comes before.
+  function rest(s, id, mins, now, at = now, r) {
     if (s.focus) stop(s, now);
-    s.rest = { id, at: now, total: mins * MIN };
+    s.rest = { id, at, total: mins * MIN, ...(r && { r }) };
   }
-  function start(s, id, mins, now) {
+  function start(s, id, mins, now, r) {
     delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
     hush(get(s, id));
-    s.focus = { id, total: mins * 6e4, used: 0, since: now };
+    s.focus = { id, total: mins * 6e4, used: 0, since: now, ...(r && { r }) };
   }
   function pause(s, now) {
     const f = s.focus;
@@ -526,8 +551,11 @@
       });
     }
     if (s.focus && s.focus.since !== null) {
-      words.timer = { title: 'Time’s up', body: get(s, s.focus.id).text };
-      if (left(s.focus, now) > 0) jobs.push({ key: 'timer', at: s.focus.since + s.focus.total - s.focus.used });
+      const r = s.focus.r, up = P.next(r), end = s.focus.since + s.focus.total - s.focus.used;
+      words.timer = up ? { title: 'Time for a break', body: `Round ${r.k} of ${r.of} done.` } : { title: r ? `${r.of} rounds done` : 'Time’s up', body: get(s, s.focus.id).text };
+      if (left(s.focus, now) > 0) jobs.push({ key: 'timer', at: end });
+      // The break starts by itself, so its end is booked too, in case the app is closed by then.
+      if (up && end + r.rest * MIN > now) { words.rest = { title: 'Break’s over', body: `Ready for round ${up.k}?` }; jobs.push({ key: 'rest', at: end + r.rest * MIN }); }
       if (s.midway && s.focus.total >= 10 * MIN) {
         const at = s.focus.since + s.focus.total / 2 - s.focus.used;
         words.mid = { title: 'Still on it?', body: `${get(s, s.focus.id).text}. If you drifted off, just come back.` };
@@ -537,7 +565,7 @@
     const over = s.rest ? s.rest.at + s.rest.total : 0;
     if (over > now) {
       const i = get(s, s.rest.id);
-      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${i.text}?` : 'Pick one thing. One is plenty.' };
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${s.rest.r ? `round ${s.rest.r.k}` : i.text}?` : 'Pick one thing. One is plenty.' };
       jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
@@ -550,7 +578,7 @@
     return { jobs, words };
   }
 
-  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
+  const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

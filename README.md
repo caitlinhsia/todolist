@@ -21,11 +21,13 @@ There are five tabs.
 | Problem | What the app does |
 | --- | --- |
 | Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
-| Starting is the hard part | *Break it down* turns a task into small steps, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
+| Starting is the hard part | *Break it down* turns a task into small steps, with ready-made ones for common jobs such as tidying a room, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
 | Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into 40 small marks and one big button. The dial opens onto the scene, and each one done adds a koi, a lantern or a crane. They're still there tomorrow. |
+| Long stretches wear you out | *Rounds* are short sprints with breaks built in. The break starts by itself, but the next round waits for a tap, so wandering off never counts as work. |
+| It never feels like enough | *How much is enough today?* draws a line at 10 worksheets, a step or 20 minutes. Reaching it makes *Stop here* the big button, and the rest is there tomorrow. A line that's missed says nothing. |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
 | Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month stay on the list but stop being suggested. |
@@ -58,4 +60,8 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
+<<<<<<< HEAD
 The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `notes.js` (the Notes tab), `map.js` (mind maps), `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `herd.js` (where each koi, lantern or crane is), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+=======
+The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `pace.js` (rounds, and enough for today), `herd.js` (where each koi, lantern or crane is), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+>>>>>>> origin/claude/modest-einstein-5hue1g
