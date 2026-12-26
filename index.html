@@ -18,10 +18,11 @@
 <link rel="stylesheet" href="dayplan.css">
 <link rel="stylesheet" href="lookback.css">
 <link rel="stylesheet" href="routines.css">
+<link rel="stylesheet" href="stickies.css">
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
-<header><b>Just This<i lang="ja">これだけ</i></b><button id="settings" class="quiet" data-a="settings">Settings</button></header>
+<header><b>Just This<i lang="ja">これだけ</i></b><span class="acts"><button id="sticky-new" class="quiet" data-a="sticky-new"><span>Sticky note</span></button><button id="settings" class="quiet" data-a="settings">Settings</button></span></header>
 <nav aria-label="Main">
   <button data-a="go" data-to="home">Home</button>
   <button data-a="go" data-to="todo">To do<span id="count"></span></button>
@@ -30,6 +31,7 @@
   <button data-a="go" data-to="done">Done</button>
 </nav>
 <main id="view"></main>
+<div id="stickies" role="group" aria-label="Sticky notes"></div>
 <div id="toast" role="status"></div>
 <footer>
   <form id="capture">
@@ -41,6 +43,7 @@
 <dialog id="sheet"></dialog>
 <script src="when.js"></script>
 <script src="routines.js"></script>
+<script src="stickies.js"></script>
 <script src="logic.js"></script>
 <script src="auth.js"></script>
 <script src="google.js"></script>
