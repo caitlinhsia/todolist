@@ -65,3 +65,59 @@ test('damaged links and new fields are repaired', () => {
   const again = L.clean(JSON.parse(JSON.stringify(s)), at(3));
   assert.deepEqual(again, s);
 });
+
+test('starting a repeating thing does not lose its reminder for next time', () => {
+  const s = make('gym every day 6pm'), i = s.items[0];
+  i.remind = L.moment(i);
+  L.bringUp(s, i.id, at(3, 18)); L.start(s, i.id, 5, at(3, 18));
+  assert.equal(i.remind, 0);
+  L.move(s, i.id, 'done', at(3, 19));
+  assert.deepEqual([i.due, i.remind, i.again], ['2026-06-04', at(4, 18), undefined]);
+  assert.equal(L.notices(s, at(3, 19), 'UTC').jobs.filter(j => j.key === 'i-' + i.id).length, 1);
+});
+test('a reminder on a repeat without a time keeps its hour and its days before', () => {
+  const s = make('rent every month'), i = s.items[0];
+  L.plan(i, { due: '2026-06-10' }, at(3)); i.remind = at(8, 9);
+  L.move(s, i.id, 'done', at(9));
+  assert.deepEqual([i.due, i.remind], ['2026-07-10', new Date(2026, 6, 8, 9).getTime()]);
+});
+test('finished late or after midnight, the next reminder is still ahead', () => {
+  const s = make('pills every day 1am'), i = s.items[0];
+  assert.equal(i.due, '2026-06-04');
+  i.remind = L.moment(i);
+  L.move(s, i.id, 'done', at(9, 2));
+  assert.ok(i.remind > at(9, 2));
+  assert.equal(i.remind, L.moment(i));
+});
+test('"not done" puts a repeating thing back instead of making a second one', () => {
+  const s = make('gym every day 6pm'), i = s.items[0];
+  i.remind = L.moment(i);
+  L.move(s, i.id, 'done', at(3, 12));
+  const c = L.clean(JSON.parse(JSON.stringify(s)), at(3, 12));
+  L.move(c, L.inState(c, 'done')[0].id, 'later', at(3, 13));
+  assert.deepEqual(c.items.map(x => [x.id, x.state, x.due, x.remind]), [[i.id, 'later', '2026-06-03', at(3, 18)]]);
+});
+test('a reminder comes back when its date is moved on, and not when it was removed', () => {
+  const s = make('call 11am', 'post 11am');
+  for (const i of s.items) i.remind = L.moment(i);
+  L.start(s, s.items[0].id, 5, at(3, 11));
+  const i = s.items[0];
+  L.plan(i, { due: '2026-06-05' }, at(3, 12));
+  assert.equal(i.remind, at(5, 11));
+  const j = s.items[1]; j.remind = 0;
+  L.plan(j, { due: '2026-06-05' }, at(3, 12));
+  assert.equal(j.remind, 0);
+});
+test('a date that does not exist is dropped, and far reminders wait to be booked', () => {
+  const s = L.clean({ items: [{ text: 'a', due: '2026-13-45', at: '10:00', repeat: { unit: 'day' } }, { id: 'far', text: 'b', remind: at(3) + 364 * L.DAY }] }, at(3));
+  assert.deepEqual([s.items[0].due, s.items[0].at, s.items[0].repeat], ['', '', null]);
+  assert.equal(L.notices(s, at(3), 'UTC').jobs.length, 0);
+});
+test('making room in a full day never pushes out the thing being timed', () => {
+  const s = make('a', 'b', 'c', 'd');
+  for (const t of 'abc') L.move(s, by(s, t).id, 'today', at(3));
+  s.focus = { id: by(s, 'c').id, total: 6e5, used: 0, since: at(3) };
+  L.bringUp(s, by(s, 'd').id, at(3), true);
+  assert.equal(by(s, 'c').state, 'today');
+  assert.equal(L.inState(s, 'today').length, 3);
+});

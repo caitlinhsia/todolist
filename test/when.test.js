@@ -81,3 +81,28 @@ test('a damaged repeat is refused or repaired', () => {
   assert.equal(W.repeat({ unit: 'hour' }), null);
   assert.deepEqual(W.repeat({ n: -2, unit: 'week', days: [9, 1, 1, 'x'] }), { n: 1, unit: 'week', days: [1], on: 0 });
 });
+
+test('ranges keep their words', () => {
+  for (const [t, at] of [['meeting from 5pm to 6pm', '17:00'], ['shift 5pm-6pm', '17:00'], ['shift 5-6pm', '17:00'], ['shift 11-1pm', '11:00']]) assert.deepEqual([p(t).text, p(t).at], [t, at]);
+  due('trip june 5 to june 7', '2026-06-05', 'trip june 5 to june 7');
+});
+test('times in the middle, or before the day', () => {
+  for (const [t, text, d, at] of [['call mum at 5 tomorrow', 'call mum', '2026-06-04', '17:00'], ['essay due 5pm', 'essay', '2026-06-03', '17:00'], ['dentist by 5:30', 'dentist', '2026-06-03', '17:30'], ['class at 9:15 room 4', 'class room 4', '2026-06-04', '09:15']])
+    assert.deepEqual([p(t).text, p(t).due, p(t).at], [text, d, at], t);
+});
+test('more ordinary words are left alone', () => {
+  for (const t of ['sit in the sun', 'see dr sun', 'put on sun cream', 'plan the weekend trip', 'meet on the 5th floor', 'buy everyday shoes', 'on SAT prep', 'study for SAT', 'daily planner setup']) assert.deepEqual([p(t).text, p(t).due], [t, ''], t);
+  due('finish this today', '2026-06-03', 'finish this');
+  due('work on this tomorrow', '2026-06-04', 'work on this');
+  due('exam 31/12', '2026-12-31', 'exam');
+});
+test('a repeat whose time has gone today starts with the next one', () => {
+  assert.equal(p('pills every day 8am').due, '2026-06-04');
+  assert.equal(p('gym every wed 6am').due, '2026-06-10');
+  assert.equal(p('pills daily 8pm').due, '2026-06-03');
+});
+test('finishing after midnight does not skip a day', () => {
+  const r = p('x every day').repeat;
+  assert.equal(W.next(r, '2026-06-03', new Date(2026, 5, 4, 1).getTime()), '2026-06-04');
+  assert.equal(W.next(r, '2026-06-03', new Date(2026, 5, 4, 5).getTime()), '2026-06-05');
+});

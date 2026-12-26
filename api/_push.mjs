@@ -48,6 +48,8 @@ export function nextTime(p, t) {
   const at = t + p.every * MIN, m = minute(at), a = clock(p.from), b = clock(p.to);
   return (a <= b ? m >= a && m <= b : m >= a || m <= b) ? at : until(at, a);
 }
+// The longest a single message waits.
+export const HOP = 6 * 864e5;
 export const book = (request, msg, at) => qstash().publishJSON({
   url: new URL('/api/send', site(request)).href, body: { ...msg, at }, notBefore: Math.ceil(at / 1000), retries: 3, label: msg.chain, deduplicationId: `${msg.chain}-${at}`
 });
