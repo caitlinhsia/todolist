@@ -3,6 +3,7 @@
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
   const N = typeof module !== 'undefined' && module.exports ? require('./stickies.js') : root.Stickies;
+  const Pages = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const P = typeof module !== 'undefined' && module.exports ? require('./pace.js') : root.Pace;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
@@ -139,6 +140,8 @@
     if (run) s.run = run;
     const stickies = N.tidy(raw.stickies);
     if (stickies) s.stickies = stickies;
+    const pages = Pages.tidy(raw.pages, now);
+    if (pages) s.pages = pages;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }) };

@@ -310,14 +310,12 @@
     const routine = Routines.screen();
     if (routine) return routine;
     const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), due = L.groups(s, t).find(g => g.key === 'today')?.items.length || 0;
-    const up = new Set(L.topics(s).map(i => i.id)), notes = L.inState(s, 'note').filter(i => !up.has(i.id) && !i.hub).reverse();
     const hint = open > 1 && !s.moved && !query ? `<p class="hint">${matchMedia('(hover:hover)').matches ? 'Drag' : 'Hold and drag'} to put things in your own order</p>` : '';
     return `${strip('To do', welcome || (!open ? 'Add one thing you need to do.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing is due today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
         <div class="pills" id="plan">${plan(open)}</div>${query || !Routines.on() ? '' : Routines.line()}</section>
       ${tray()}
       <div id="found">${listed() + hint
-        + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')
         + (query ? '' : `<section class="list tools">${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}${Tidy.line()}</section>`)}</div>`;
   }
   /* Home: the next thing, the rest of today, and the week. */
@@ -369,8 +367,10 @@
     return hits.length ? `<section class="list"><h2>Found <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '<section class="list"><p>Nothing found.</p></section>';
   }
 
-  /* Map */
-  const map = () => '<h1 class="sr" tabindex="-1">Map</h1><div id="map"></div>';
+  /* Notes, and the maps among them */
+  // To-dos that were made into notes, from before there were pages. The ones on a map are there.
+  function loose() { const up = new Set(L.topics(s).map(i => i.id)), all = L.inState(s, 'note').filter(i => !up.has(i.id) && !i.hub && !i.parent && !i.onmap).reverse(); return section('Short notes', '', all); }
+  const notes = () => Notes.screen();
   const mapTools = { logic: L, get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
     open: id => edit(L.get(s, id)), 
     add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
@@ -445,14 +445,15 @@
     const ticks = a?.matches('.todo .tick') ? [...view.querySelectorAll('.todo .tick')] : [], near = (ticks[ticks.indexOf(a) + 1] || ticks.at(-2))?.id;
     if (tab !== 'todo' && Routines.leave()) save();
     Motion.before(view);
-    view.innerHTML = { home, todo, timer, map, done }[tab]();
+    view.innerHTML = { home, todo, timer, notes, done }[tab]();
     const back = inView && ((same && view.querySelector(same)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (tab === 'map') MindMap.render($('map'), mapTools); else MindMap.close();
+    if ($('map')) MindMap.render($('map'), mapTools); else MindMap.close();
+    if (tab === 'notes') Notes.after();
     { const n = L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0; $('count').textContent = n ? `\u00a0${n}` : ''; }
-    document.body.dataset.tab = tab;
+    document.body.dataset.tab = tab === 'notes' && Notes.inside() ? 'map' : tab; // a note or a map has the page to itself
     document.body.dataset.bars = tab === 'timer' && s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'focus' : '';
     // The other tabs have their own box, so there's only ever one.
     document.querySelector('footer').hidden = tab !== 'timer' || !s.focus || L.left(s.focus, Date.now()) <= 0;
@@ -828,13 +829,15 @@
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   Stickies.use({ s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
+  // An Undo still on offer keeps whatever has been written in a note since.
+  Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, render, strip, loose, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
   let ticked = { id: '', at: 0 };
   const actions = {
-    ...Routines.actions, ...Tidy.actions, ...Stickies.actions,
-    go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
+    ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
+    go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes, choose, hear, keys, notify,
     day: d => daySheet(d.day, d.from),
     month: d => monthSheet(d.day, d.at),
@@ -1201,7 +1204,7 @@
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
   });
   // Single keys, for a computer. Never while typing, with a sheet open, or with Ctrl, Alt or Cmd held.
-  const KEYS = [['N', 'Add something'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Map, Done'], ['?', 'This list']];
+  const KEYS = [['N', 'Add something'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Notes, Done'], ['?', 'This list']];
   function keys() {
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1><dl class="keys">${KEYS.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl>
       <label class="check"><input type="checkbox" id="keys" ${s.keys === false ? '' : 'checked'}><span>Use these keys</span></label>
@@ -1209,7 +1212,7 @@
   }
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
-    const k = e.key.toLowerCase(), to = ['home', 'todo', 'timer', 'map', 'done'][k - 1];
+    const k = e.key.toLowerCase(), to = ['home', 'todo', 'timer', 'notes', 'done'][k - 1];
     const go = tab => actions.go({ to: tab });
     if (to) go(to);
     else if (k === '?') keys();
