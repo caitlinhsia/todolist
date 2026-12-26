@@ -34,7 +34,7 @@
   const $ = id => document.getElementById(id), layer = $('stickies'), sheet = $('sheet'), view = $('view'), button = $('sticky-new');
   const wide = matchMedia('(min-width:1000px) and (min-height:480px)'), W = 184, TOP = 72;
   let A, held = null, dragged = false, writing = null, spots = new Map();
-  const all = () => A.s().stickies || [], here = () => all().filter(n => n.tab === A.tab()), find = id => all().find(n => n.id === id);
+  const all = () => A?.s().stickies || [], here = () => all().filter(n => n.tab === A.tab()), find = id => all().find(n => n.id === id);
   const paper = (n, more = '') => `<button type="button" class="sticky c${n.c || 0}" data-a="sticky" data-sid="${n.id}" ${more}><span class="sr">Sticky note: </span><span>${A.esc(n.text)}</span></button>`;
   const middle = () => document.documentElement.clientWidth / 2;
   const within = (x, y, h) => ({ x: Math.max(8 - middle(), Math.min(middle() - W - 8, x)), y: Math.max(TOP, Math.min(Math.max(innerHeight, view.offsetTop + view.offsetHeight) - h - 8, y)) });
