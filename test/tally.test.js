@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const T = require('../tally.js'), H = require('../herd.js'), L = require('../logic.js');
+const T = require('../tally.js'), L = require('../logic.js');
 const NOW = new Date(2026, 11, 26, 12).getTime();
 
 test('finds how many there are to do', () => {
@@ -18,13 +18,13 @@ test('counting stays between none and all, and never changes a shared copy', () 
   assert.equal(T.words(i.tally), 'All 2 done');
   assert.equal(T.words({ of: 40, n: 13 }), '13 done, 27 to go');
 });
-test('the marks and the scene agree, and big piles share', () => {
+test('the marks agree with the count, and big piles share them', () => {
   const on = c => (T.marks(c).match(/class="on"/g) || []).length, all = c => (T.marks(c).match(/<i/g) || []).length;
   for (const of of [2, 7, 40, 60, 61, 100, 101, 500]) for (const n of [0, 1, of - 1, of]) {
-    assert.equal(on({ of, n }), H.size(n, of)); assert.ok(all({ of, n }) <= H.MOST);
+    assert.equal(on({ of, n }), T.size(n, of)); assert.ok(all({ of, n }) <= 60);
     if (n < of) assert.ok(on({ of, n }) < all({ of, n }), `${n} of ${of} doesn't look finished`);
   }
-  assert.equal(all({ of: 40, n: 0 }), 40); assert.equal(H.size(100, 100), 50);
+  assert.equal(all({ of: 40, n: 0 }), 40); assert.equal(T.size(100, 100), 50);
 });
 test('a count is kept, checked, and starts again with a repeat', () => {
   const s = L.empty(NOW), [i] = L.add(s, 'grade 40 worksheets', NOW);
@@ -39,24 +39,4 @@ test('a count is kept, checked, and starts again with a repeat', () => {
   assert.equal(copy.tally.n, 40);
   L.move(s, copy.id, 'later', NOW);
   assert.equal(L.get(s, i.id).tally.n, 40);
-});
-test('everything in the scene has a real place, in every scene and shape', () => {
-  assert.equal(H.at('sea', 40, .46, 0, true), null);
-  for (const [n, of] of [[1, 2], [13, 40], [40, 40], [500, 500]]) {
-    H.set(`x${n}`, n, of);
-    for (const kind of ['sea', 'pond', 'peak']) for (const as of [.46, 1, 1.8, 4]) {
-      const r = H.at(kind, 40, as, 0, true), v = [...r.spots.slice(0, r.n * 4)];
-      assert.ok(v.every(Number.isFinite)); assert.equal(r.n, H.size(n, of));
-      for (let k = 0; k < r.n; k++) { assert.ok(Math.abs(v[k * 4]) <= as / 2 + .02 || kind === 'pond'); assert.ok(v[k * 4 + 1] > 0 && v[k * 4 + 1] < 1); }
-    }
-  }
-  H.set(null);
-});
-test('a small window gets larger lanterns and cranes, in the same places', () => {
-  const Herd = require('../herd.js'); Herd.set('small', 5, 40);
-  for (const kind of ['sea', 'peak']) {
-    const a = [...Herd.at(kind, 40, 1.5, 0, true).spots.slice(0, 20)], b = [...Herd.at(kind, 40, 1.5, 0, true, 2).spots.slice(0, 20)];
-    a.forEach((v, k) => assert.ok(Math.abs(b[k] - v * (k % 4 === 2 ? 2 : 1)) < 1e-6));
-  }
-  Herd.set(null);
 });
