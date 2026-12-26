@@ -5,9 +5,9 @@ function worker(site) {
   const kept = new Map(), on = {}, asked = {}, key = k => new URL(k.url || k, AT + 'sw.js').href.replace(/(?<!sw\.js)\?.*/, '');
   const box = m => ({ match: async k => m.get(key(k))?.clone(), put: async (k, r) => { m.set(key(k), r); }, delete: async k => m.delete(key(k)), keys: async () => [...m.keys()].map(url => ({ url })) });
   const caches = { open: async n => { if (!kept.has(n)) kept.set(n, new Map()); return box(kept.get(n)); }, keys: async () => [...kept.keys()], delete: async n => kept.delete(n) };
-  const w = { site, kept };
+  const w = { site, kept, sent: [] };
   const fetch = async u => {
-    const f = new URL(u.url || u, AT).pathname.slice(1) || 'index.html', r = await w.site(f, asked[f] = (asked[f] || 0) + 1);
+    w.sent.push(u.url || u); const f = new URL(u.url || u, AT).pathname.slice(1) || 'index.html', r = await w.site(f, asked[f] = (asked[f] || 0) + 1);
     return r instanceof Response ? r : new Response(r, { headers: { 'content-type': f === 'index.html' ? 'text/html' : 'text/plain' } });
   };
   const self = { registration: { scope: AT }, clients: { get: async () => ({}), claim() {} }, skipWaiting() {}, addEventListener: (n, f) => on[n] = f };
@@ -57,4 +57,17 @@ test('a share is answered here, with its words after the #, and nothing is sent'
   assert.match((await w.ask('share', { method: 'POST', formData: async () => { throw Error(); } })).headers.get('location'), /#add=$/);
   for (const [url, more] of [['api/share', {}], ['', {}], ['share/x', {}], ['', { url: 'https://other.test/share' }]]) assert.equal(await w.ask(url, { ...form({}), ...more }), null);
   assert.deepEqual(sent, []);
+});
+test('words shared from another app never reach the network or the saved copy', async () => {
+  for (const site of [version(1), () => { throw Error('offline'); }, (f, n) => f === 'logic.js' ? new Response('', { status: 500 }) : version(1)(f)]) {
+    const w = worker(site);
+    for (const url of ['?share-text=secret', 'index.html?share-text=secret', '?share-title=secret&share-url=x', '?r=secret']) await w.ask(url, { mode: 'navigate', to: 'p' + url.length }).catch(() => {});
+    assert.ok(w.sent.length);
+    assert.deepEqual(w.sent.filter(u => /secret|\?/.test(u)), []);
+    assert.ok(![...w.kept.values()].some(m => [...m.keys()].some(k => k.includes('secret'))));
+  }
+});
+test('requests from the page do not carry its address, which can hold shared words', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), at = html.indexOf('<meta name="referrer" content="strict-origin">');
+  assert.ok(at > 0 && at < html.search(/<link|<script/));
 });
