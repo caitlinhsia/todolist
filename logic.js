@@ -13,7 +13,7 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, scene: 'sea', still: false, name: '' });
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, scene: 'sea', still: false, water: true, name: '' });
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
@@ -46,6 +46,7 @@
     s.midway = !!raw.midway;
     s.scene = SCENES.includes(raw.scene) ? raw.scene : 'sea';
     s.still = !!raw.still;
+    s.water = raw.water !== false;
     s.name = str(raw.name).slice(0, 40);
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
