@@ -425,8 +425,8 @@
   function look() {
     if (document.documentElement.dataset.scene !== s.scene) {
       Scene.set(s.scene);
-      document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
     } else Scene.place();
+    Scene.tone(s.tone);
     Scene.still(s.still);
     herd();
     if (!s.focus) Scene.progress(0);
@@ -718,8 +718,11 @@
       <button class="main" data-a="close">Close</button></div>`);
     ambient();
   }
+  // Light, dark, or whichever suits the hour.
+  const TONES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
+  const toned = () => s.tone ? `Always ${s.tone}.` : 'Light by day, dark in the evening.';
   function scenes() {
-    open(`<div class="stackup"><h1>Choose a look</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+    open(`<div class="stackup"><h1>Choose a look</h1><div class="tones" role="group" aria-label="Light or dark">${TONES.map(([k, t]) => `<button data-a="tone" data-k="${k}" aria-pressed="${k === (s.tone || '')}">${t}</button>`).join('')}</div><p id="toned">${toned()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -843,6 +846,13 @@
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
+    tone: d => {
+      if (d.k) s.tone = d.k; else delete s.tone;
+      save(); look(); Scene.tone(s.tone);
+      sheet.querySelectorAll('[data-a=tone]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
+      $('toned').textContent = toned();
+      sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
+    },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
     link: d => Auth.connect(d.k),

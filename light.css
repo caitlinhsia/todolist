@@ -1,0 +1,15 @@
+/* Sea and Mountain by day: the same scenes on a light page. scene.js says when. */
+[data-light][data-scene=sea]{color-scheme:light;
+  --bg:#e8eff2;--ink:#12304c;--soft:#41596c;--field:#f6f9fa;--line:#b7c8d2;--btn:#12304c;--onbtn:#fff;--red:#a8432b;--face:#fff;--tick:#12304c;
+  --over:#12304c;--top:#12304c;--ring:#12304c;--track:#12304c4d;--sky:linear-gradient(#7fb2d6,#eadfd8 44%,#6fa3b5 45%,#e8eff2)}
+[data-light][data-scene=peak]{color-scheme:light;
+  --bg:#eceff4;--ink:#1c2a44;--soft:#4a566f;--field:#f8f9fb;--line:#bfc7d6;--btn:#1c2a44;--onbtn:#fff;--red:#a34834;--face:#fff;--tick:#1c2a44;
+  --over:#1c2a44;--top:#1c2a44;--ring:#1c2a44;--track:#1c2a444d;--sky:linear-gradient(#9fc0de,#f3ded5 40%,#a9b6cc 60%,#eceff4)}
+[data-light] :is(header,.ja,.hello,.mins,.strip h1,.counting .dial){text-shadow:0 1px 12px var(--bg),0 0 4px var(--bg)!important}
+[data-light] .p1{--ring:#b8432a}[data-light] .p2{--ring:#8f6a0c}[data-light] .p3{--ring:#2f659b}
+/* Light, dark or automatic */
+.tones{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:min(var(--r),16px);background:var(--field)}
+.tones button{min-height:44px;padding:6px 4px;font-weight:400;border-radius:min(var(--r),12px)}
+.tones [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}
+@media(forced-colors:active){.tones [aria-pressed=true]{outline:3px solid Highlight;outline-offset:-3px}}
+@media(max-width:19.9em){.tones{grid-template-columns:1fr}}
