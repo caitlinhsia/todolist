@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const L = require('../logic.js'), { finish, near, toggle } = require('../dayplan.js');
+const L = require('../logic.js'), { finish, near, toggle, shapes } = require('../dayplan.js');
 const at = (d, h = 10, m = 0) => new Date(2026, 5, d, h, m).getTime(), now = at(3); // Wednesday 3 June 2026
 const make = (...t) => { const s = L.empty(now); t.forEach((x, k) => L.capture(s, x, now + k)); return s; };
 const by = (s, t) => s.items.find(i => i.text === t), list = (s, t = now) => L.groups(s, t).find(g => g.key === 'today')?.items.map(i => i.text) || [];
@@ -61,4 +61,14 @@ test('moving a planned thing to another day takes it out of the plan', () => {
   const s = make('a', 'b'); plan(s, ['a', 5], ['b', 5]);
   L.put(s, by(s, 'a').id, 'tom', '', 'date', now);
   assert.deepEqual([by(s, 'a').due, by(s, 'a').mins, list(s)], ['2026-06-04', undefined, ['b']]);
+});
+
+test('shapes fill the bar, in proportion, and none is too thin', () => {
+  assert.deepEqual(shapes([{ mins: 30 }]), [100]);
+  assert.deepEqual(shapes([{ mins: 60 }, { mins: 30 }, { mins: 30 }]), [50, 25, 25]);
+  for (const m of [[5, 60, 60], [5, 5, 180], [1, 480, 1], [5, 5, 5]]) {
+    const w = shapes(m.map(mins => ({ mins })));
+    assert.ok(Math.abs(w.reduce((a, b) => a + b) - 100) < 1e-9 && Math.min(...w) >= 9 - 1e-9, m.join());
+  }
+  assert.deepEqual(shapes([]), []);
 });
