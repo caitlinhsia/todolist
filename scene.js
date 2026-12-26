@@ -130,23 +130,31 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
  c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`
   };
   // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
-  let night = 0, dawn = 0, light = false, land = null; // the mountain picture, once it has loaded
+  const MELT = 350;
+  let night = 0, dawn = 0, light = false, dark = 0, pale = 0, melted = 0, land = null; // the mountain picture, once it has loaded
   const waiting = new Set(), fetchLand = () => { if (land) return; land = new Image(); land.onload = () => waiting.forEach(f => f()); land.src = 'img/mountain.webp'; };
   function painter(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, onready: null };
-    function program(k) {
-      if (programs[k]) return programs[k];
-      const p = gl.createProgram();
+    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, begin, onready: null };
+    // Preparing a scene takes a while on a slow phone. begin() asks for it ahead of time, and doesn't wait.
+    const begun = {};
+    function begin(k) {
+      if (begun[k]) return begun[k];
+      const p = begun[k] = gl.createProgram();
       for (const [type, code] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [gl.FRAGMENT_SHADER, SHARED + DRAW[k]]]) {
         const o = gl.createShader(type);
         gl.shaderSource(o, code); gl.compileShader(o); gl.attachShader(p, o);
       }
       gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+      return p;
+    }
+    function program(k) {
+      if (programs[k]) return programs[k];
+      const p = begin(k);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('scene', k, gl.getProgramInfoLog(p));
       return programs[k] = { p, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'W'].map(u => [u, gl.getUniformLocation(p, u)])) };
     }
     function setup() {
-      for (const k in programs) delete programs[k];
+      for (const k in begun) { delete programs[k]; delete begun[k]; }
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -163,14 +171,14 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, land);
       me.onready?.();
     }
-    function draw(k, w, h, t, p, K, G = 0, bright = light) {
+    function draw(k, w, h, t, p, K, G = 0, bright = pale) {
       if (k === 'peak') fetchLand();
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       const g = program(k);
       gl.useProgram(g.p);
       gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K); gl.uniform1f(g.G, G);
-      gl.uniform1f(g.N, night); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright ? 1 : 0);
+      gl.uniform1f(g.N, dark); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (gl) {
@@ -189,8 +197,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   const canvas = document.getElementById('scene'), html = document.documentElement;
   const main = painter(canvas), { gl, draw } = main;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let name = 'sea', still = false, goal = 0, now = 0, strip = 0, last = 0, dirty = true, thumbs = [], shown = [], seen = null, budget = 1.3e6, slow = 0;
-  main.onready = () => { dirty = true; thumbs.push(...shown.filter(([el]) => el.isConnected)); };
+  let name = 'sea', still = false, goal = 0, now = 0, strip = 0, last = 0, dirty = true, seen = null, budget = 1.3e6, slow = 0;
+  main.onready = () => { dirty = true; };
 
   // The finished moment lasts a second and a half. 0 when there isn't one.
   let lit = -1e9;
@@ -200,6 +208,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   function lighten() {
     const on = night < .5;
     if (on !== light) { light = on; dirty = true; }
+    if (!html.classList.contains('melt')) { dark = night; pale = on ? 1 : 0; }
     html.toggleAttribute('data-light', on); html.dataset.theme = on ? 'light' : 'dark';
     canvas.style.background = on ? LIGHT[name] : BEHIND[name];
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
@@ -211,9 +220,21 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (shade) at.night = shade === 'dark' ? 1 : 0;
     else if (at.night >= .5) at.night = Math.max(.9, at.night); // white words need a sky this dark, so it steps down as the page turns
     if (at.night === night && at.dawn === dawn) return;
+    // Between light and dark, the colours and the scene melt over. Not at the start, when there is nothing to melt from.
+    if (html.dataset.theme && at.night < .5 !== light && !frozen() && !document.hidden) {
+      html.classList.add('melt');
+      clearTimeout(melted);
+      melted = setTimeout(() => { html.classList.remove('melt'); lighten(); }, MELT + 60);
+    }
     ({ night, dawn } = at); dirty = true;
     html.style.setProperty('--night', night.toFixed(3));
     lighten();
+  }
+  // What is on screen: dark follows night, and pale follows light.
+  function melt(gap) {
+    const on = light ? 1 : 0, step = frozen() ? 1 : Math.min(gap, 100) / MELT, to = (a, b) => a + Math.max(-step, Math.min(step, b - a));
+    if (dark === night && pale === on) return;
+    dark = to(dark, night); pale = to(pale, on); dirty = true;
   }
   const frozen = () => still || calm.matches, clock = t => frozen() ? 40 : 40 + t / 1000 % 1800;
   function frame(t) {
@@ -222,6 +243,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     look(t);
     const gap = t - last;
     if (!dirty && gap < 39) return; // about 24 frames a second: plenty for slow clouds, and kinder to a battery
+    melt(gap);
     if (now !== goal) { // glides to where time is
       now = frozen() || Math.abs(goal - now) < .0004 ? goal : now + (goal - now) * (1 - Math.exp(-Math.min(gap, 100) / 700));
       html.style.setProperty('--p', now.toFixed(4));
@@ -234,7 +256,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     last = t;
     if (!gl) return;
     const secs = clock(t);
-    for (const [el, k] of thumbs.splice(0)) { draw(k, el.width, el.height, 40, .25, 0); el.getContext('2d').drawImage(canvas, 0, 0); }
     const box = canvas.getBoundingClientRect();
     if (box.bottom < 0 || box.top > innerHeight) { dirty = false; return; } // scrolled away
     // Fewer pixels on big screens: the scenes are soft, and it saves battery.
@@ -251,14 +272,14 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       if (w.closed) return;
       w.requestAnimationFrame(step);
       if (t - prev < 39 || gl.isContextLost()) return;
-      look(performance.now()); // the app's own frames stop when its tab is hidden, and evening still comes
+      look(performance.now()); if (document.hidden) melt(t - prev); // the app's own frames stop when its tab is hidden, and evening still comes
       at = frozen() || Math.abs(goal - at) < .0004 ? goal : at + (goal - at) * (1 - Math.exp(-Math.min(t - prev, 100) / 700));
       prev = t;
       const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), secs = clock(t);
-      const next = [name, W, H, secs, at, night, dawn].join();
+      const next = [name, W, H, secs, at, dark, dawn].join();
       if (!W || !H || next === drawn) return;
       drawn = next;
-      draw(name, W, H, secs, at, 0, beam(), false); // its words are always white
+      draw(name, W, H, secs, at, 0, beam(), 0); // its words are always white
     });
   }
   // Puts the picture where the page wants it: the whole band, or the round window.
@@ -291,7 +312,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     // A short, quiet moment for something finished. Nothing moves if the scene is held still.
     glow() { if (!frozen()) lit = performance.now(); },
     still(on) { still = on; html.toggleAttribute('data-still', !!on); lit = -1e9; dirty = true; },
-    thumb(el, k) { if (k === 'peak') shown = [[el, k]]; thumbs.push([el, k]); dirty = true; },
+    // The others, ready for when one is picked.
+    ready() { if (gl && !gl.isContextLost()) for (const k in DRAW) main.begin(k); },
     place, view
   };
 })(globalThis);
