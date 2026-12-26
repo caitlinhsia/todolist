@@ -1,0 +1,30 @@
+# Google sign-in, Classroom, Calendar, Gmail and sync
+
+All optional, each connected on its own. The app works without any of it.
+
+| Connect | What it can see | Where it goes |
+| --- | --- | --- |
+| Sign-in | Name and email address | An encrypted cookie |
+| `classroom` | Classes, assignments, hand-in status, grades (grades aren't used) | This device |
+| `calendar` | Events for the next 7 days | This device |
+| `gmail` | Sender, subject and labels, never the message | This device |
+| `sync` | A hidden folder only this app can open | The person's own Google Drive |
+
+The browser reads from Google directly. The server only swaps sign-in keys and has no database.
+
+## Set up once
+
+In Google Cloud: create a project; enable the Classroom, Calendar, Gmail and Drive APIs; set up the consent screen as External and add each person as a test user; create an OAuth client of type *Web application* with the redirect address `https://tw2dolist.vercel.app/api/auth/callback`.
+
+In Vercel: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as environment variables, then redeploy. Changing the secret signs everyone out. Never commit it.
+
+## Wiring it in
+
+Load `auth.js`, `google.js`, `sync.js` in that order, after `logic.js` and before `app.js`, and add them to `FILES` in `sw.js`.
+
+- `Auth.start()` once on opening. `Auth.result` is `ok`, `partly`, `cancelled`, `blocked`, `setup`, `error` or null after returning from Google.
+- `Auth.user()` is `{ name, email, id }` or null. `Auth.has('gmail')`, `Auth.expired()`, `Auth.onChange(f)`.
+- `Auth.signIn()`, `Auth.connect('classroom', 'calendar', 'gmail', 'sync')`, `Auth.disconnect('gmail')`, `Auth.signOut()`, `Auth.signOut({ everywhere: true })`.
+- `Google.feed()` is `{ classroom: [], calendar: [], gmail: [] }`, saved from last time. `await Google.refresh()` updates it and returns problems, such as `{ classroom: 'blocked' }`.
+- Entries are `{ key, from, title, about, at, allDay, due, link }`. Escape them like any other text. To add one: `const t = Google.toThought(e); L.add(s, t.text, now)[0].due = t.due; Google.hide(e.key)`.
+- `Sync.run(() => s, next => { s = next; save(); render(); })` on opening, on return to the app, and shortly after each save. Clear the undo state when it changes something, and don't redraw while someone is typing.
