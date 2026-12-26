@@ -205,7 +205,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       draw(name, W, H, secs, at, 0);
     });
   }
-  // The opacity in set() isn't for looks: at 1, Chrome can leave a blank strip at the top when the picture runs under the bottom bar.
   // Puts the picture where the page wants it: the whole band, or the round window.
   function place() {
     const band = document.querySelector('.band');
@@ -218,6 +217,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     dirty = true;
   }
   if (!gl) canvas.hidden = true;
+  // Not for looks: when something fully solid covers the bottom edge of the picture, Chrome can cut the same amount off the top instead.
+  document.querySelector('footer').style.opacity = '.999';
   const watch = new ResizeObserver(place);
   watch.observe(document.getElementById('view'));
   addEventListener('resize', place);
@@ -226,7 +227,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
 
   root.Scene = {
     names: { sea: ['Sea', 'The sun sets as time passes'], pond: ['Koi pond', 'A paper screen slides shut'], peak: ['Mountain', 'The clouds clear as you work'] },
-    set(k) { name = k; html.dataset.scene = k; canvas.style.background = BEHIND[k]; canvas.style.opacity = '.999'; place(); },
+    set(k) { name = k; html.dataset.scene = k; canvas.style.background = BEHIND[k]; place(); },
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
     still(on) { still = on; dirty = true; },
     thumb(el, k) { if (k === 'peak') shown = [[el, k]]; thumbs.push([el, k]); dirty = true; },
