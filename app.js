@@ -124,12 +124,13 @@
     const [en, ja] = greeting();
     return `<p class="hi">${en}</p><p class="ja" lang="ja" aria-hidden="true">${ja}</p>`;
   }
-  const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
+  const pane = '<div class="pane" aria-hidden="true"></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
   const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return [...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join(''); };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
   // The dial: the number in the middle, and a ring that shrinks as the time goes.
   const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}<p class="time${long(ms)}" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
+  const gone = f => Math.min(1, 1 - L.left(f, Date.now()) / f.total).toFixed(4), left = f => Math.max(0, Math.ceil(L.left(f, Date.now()) / 6e4));
   const PRESETS = [5, 10, 15, 25, 45];
   const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
   // The Timer tab, on one screen: how long, what you're doing (from the list or new), and Start.
@@ -274,7 +275,7 @@
         <div class="pills" id="plan">${plan(0)}</div></section>
       ${show.length ? `<section class="list"><h2>${today.length ? 'Today' : 'You could start with'}</h2><ul role="list">${show.map(i => todoRow(i, 'today')).join('')}</ul>${open > show.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${open}</button>` : ''}</section>` : ''}
       <section class="list cards" aria-label="Go to">
-        ${card('timer', f ? 'Timer is running' : 'Focus timer', f ? esc(cut(L.get(s, f.id).text)) : `${s.mins} minutes, one thing`, `<span class="art clockface" aria-hidden="true"><i>${f ? '' : s.mins}</i></span>`)}
+        ${card('timer', f ? 'Timer is running' : 'Focus timer', f ? esc(cut(L.get(s, f.id).text)) : `${s.mins} minutes, one thing`, `<span class="art clockface" id="face" aria-hidden="true" style="--gone:${f ? gone(f) : 0}"><i>${f ? left(f) : s.mins}</i></span>`)}
         ${card('map', maps ? 'Mind maps' : 'Mind map', drawn ? 'See how it all connects' : 'Get it out of your head', `<span class="art">${MindMap.sketch(drawn ? s.items : SAMPLE)}</span>`)}
         ${soon && !today.includes(soon.items[0]) ? card('todo', 'Coming up', `${esc(cut(soon.items[0].text))}, ${esc(dayText(soon.items[0].due))}`, `<span class="art big" aria-hidden="true">${+soon.items[0].due.slice(8)}<i>${new Date(soon.items[0].due + 'T12:00').toLocaleDateString([], { month: 'short' })}</i></span>`) : ''}
         ${card('done', 'Done', won ? `${won === 1 ? '1 thing' : `${won} things`} this week` : 'Finished things collect here', `<span class="art big" aria-hidden="true">${won}</span>`)}
@@ -585,6 +586,8 @@
     if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (tab === 'timer') render(); else toast('Time’s up'); return; }
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
+    const face = $('face');
+    if (face) { face.style.setProperty('--gone', gone(f)); face.firstChild.textContent = left(f); }
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
