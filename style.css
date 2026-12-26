@@ -350,7 +350,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
   nav button[aria-current]:not(:focus-visible){outline:0}nav [aria-current]::after{background:CanvasText;forced-color-adjust:none}
   :is(.ways button+button,.sets details+details){border-top-color:CanvasText}
-  :focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}
+  :focus-visible:not(h1){outline:3px solid Highlight!important;outline-offset:2px!important}
   .tick::before{border-color:ButtonText!important}.did .tick::before{background:Highlight!important;forced-color-adjust:none}
   select{appearance:auto;background-image:none;padding-right:12px}dialog{border:2px solid CanvasText}.land,.dots i{background:Highlight;forced-color-adjust:none}
 }
@@ -402,7 +402,7 @@ kbd{font:inherit;font-weight:500}
 #found .fold{padding-block:8px 0}#found .list:not(.fold)+.fold{padding-top:26px}.fold .tools{margin:0}
 .fold.into summary{border-radius:var(--r);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
 #plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;font-size:1rem;color:var(--soft)}
-/* Work on it waits for the mouse or the keyboard. On a phone it is on the to-do's own page. */
+/* Work on it waits for the mouse or the keyboard. On a phone, Start is on the to-do's own page. */
 @media(hover:hover){.todo .play{opacity:0}.todo:is(:hover,:focus-within) .play{opacity:1}}
 @media(hover:none){.todo .play{display:none}}
 /* Tidy up (tidy.js) */
