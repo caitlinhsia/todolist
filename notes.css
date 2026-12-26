@@ -56,3 +56,5 @@
 @media(max-width:759px){body:has(.n-over+h1+#map .map-tabs) #toast{top:calc(162px + env(safe-area-inset-top))}}
 /* Very large text: the top line stays one line, and “All notes” stays clear of it */
 @media(max-width:19.9em){header{font-size:clamp(1rem,7vw,1.5rem)}header #settings,header #sticky-new{font-size:inherit;white-space:nowrap;overflow-wrap:normal;flex:none}.n-note{padding-top:calc(4.6rem + env(safe-area-inset-top))}.n-over{top:calc(3.6rem + env(safe-area-inset-top))}.n-over+h1+#map{--map-h:calc(100dvh - 7rem);padding-top:calc(7rem + env(safe-area-inset-top))}}
+/* On a wide page, lines of writing stay short enough to find the next one. */
+@media(min-width:760px){.n-note .n-paper textarea{padding-right:max(18px,calc(100% - 78ch))}}
