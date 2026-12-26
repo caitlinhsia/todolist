@@ -6,6 +6,8 @@
   const Pages = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const P = typeof module !== 'undefined' && module.exports ? require('./pace.js') : root.Pace;
+  // One of these files didn't arrive. Without it a good save would look broken and be replaced by an empty list, so nothing starts (app.js tries again).
+  if (!W || !R || !N || !Pages || !T || !P) throw Error('Part of the app is missing');
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];
@@ -97,6 +99,8 @@
         // How many of it there are, and how many are done.
         ...(T.tidy(r.tally) && { tally: T.tidy(r.tally) }),
         // How much is enough today, and whether that was reached. Gone the next day.
+        // Spread over the days until it's due, or offered to be.
+        ...(P.spreads(r.spread) && { spread: P.spreads(r.spread) }),
         ...(P.tidy(r.enough, dayOf(now)) && { enough: P.tidy(r.enough, dayOf(now)) }), ...(r.off === dayOf(now) && r.state === 'later' && { off: r.off }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
@@ -132,6 +136,7 @@
     if (['rain', 'hum', 'fire'].includes(raw.hum)) s.hum = raw.hum;
     if (Number.isInteger(raw.loud) && raw.loud >= 1 && raw.loud <= 10 && raw.loud !== 5) s.loud = raw.loud;
     if (raw.voice === true) s.voice = true; // the timer speaks
+    if (raw.shown === true) s.shown = true; // the buttons stay while a timer runs
     s.name = str(raw.name).slice(0, 40);
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
@@ -148,11 +153,11 @@
     if (pages) s.pages = pages;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
-      s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }) };
+      s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }), ...(P.mark(f.was) && { was: P.mark(f.was) }) };
     if (P.sets(raw.sets)) s.sets = P.sets(raw.sets);
     // A break that ended over an hour ago is forgotten.
     const b = raw.rest;
-    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total, ...(P.round(b.r) && { r: P.round(b.r) }) };
+    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total, ...(P.round(b.r) && { r: P.round(b.r) }), ...(P.mark(b.was) && { was: P.mark(b.was) }) };
     return s;
   }
 
@@ -205,13 +210,47 @@
     // "Every weekday", picked on a Saturday, starts on Monday. A date picked with it is left alone.
     const on = 'repeat' in set && !set.due && i.repeat?.unit === 'week' && i.repeat.days || [];
     if (on.length) for (let k = 0; k < 7 && !on.includes(W.date(i.due).getDay()); k++) { const d = W.date(i.due); i.due = W.ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); }
-    if (!i.due) { i.at = ''; i.repeat = null; }
+    if (!i.due) { i.at = ''; i.repeat = null; delete i.spread; }
+    if (i.due !== day) reshare(i);
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
     if (i.due !== day) { delete i.pos; delete i.mins; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
     if (was && rung(i) === was) ring(i, moment(i), now);
   }
+  /* Something big, spread over the days it has left. The sums are in pace.js. */
+  const open = i => ['inbox', 'today', 'later'].includes(i.state);
+  const spreading = i => !!i.spread?.on && !!i.due && !i.repeat && open(i) && P.kind(i) !== 'mins';
+  const reached = (i, now) => spreading(i) && !!P.along(i, 0, dayOf(now))?.met;
+  // Done with for today, though not finished.
+  const rested = (i, now) => i.off === dayOf(now) || reached(i, now);
+  // Its share is worked out again at the next save.
+  const reshare = i => { if (i.spread?.on) i.spread = { ...i.spread, day: '' }; };
+  // Gives each its share, once a day. A share that was cleared stays cleared until tomorrow.
+  function shareOut(s, now) {
+    const day = dayOf(now);
+    for (const i of s.items) if (spreading(i) && i.spread.day !== day) {
+      const e = P.share(i, day);
+      if (e) i.enough = e; else delete i.enough;
+      i.spread = { ...i.spread, day };
+    }
+  }
+  // With the number in its words, if it isn't being counted yet: "grade 28 worksheets".
+  const pile = i => { const f = !i.tally && !i.steps && !i.step && T.find(i.text); return f ? { ...i, tally: { of: f.of, n: 0 } } : i; };
+  // Where the sums start from: this morning, or tomorrow for one that's put down for today.
+  const since = (i, now) => { const day = dayOf(now), e = P.tidy(i.enough, day); return i.off === day ? [ymd(new Date(W.date(day).getTime() + 1.5 * DAY)), undefined] : [day, e?.kind === P.kind(i) ? e.from : undefined]; };
+  const perDay = (i, now) => P.rate(pile(i), ...since(i, now));
+  const spreadable = (i, now) => open(i) && P.big(pile(i), dayOf(now));
+  // The one to offer it for: the soonest due. Offered on one day only, and not to someone who has just written it down.
+  const offer = (s, now) => s.items.filter(i => (i.spread ? !i.spread.on && i.spread.day === dayOf(now) : now - i.made > 60 * MIN) && spreadable(i, now)).sort((a, b) => !!b.spread - !!a.spread || a.due.localeCompare(b.due))[0] || null;
+  // n: more a day than it needs, to be done sooner.
+  function spreadOut(i, n, now) {
+    const { tally } = pile(i), least = perDay({ ...i, spread: null }, now)?.n;
+    if (tally) i.tally = tally;
+    i.spread = { on: true, day: '', ...(n > least && { n }) }; i.touched = now;
+  }
+  function unspread(i, now) { if (i.spread?.on) delete i.enough; i.spread = { on: false, day: '' }; i.touched = now; }
+
   // Sets a reminder, or just remembers it if the time has gone, so that a repeat or a new date can bring it back.
   function ring(i, at, now) { i.remind = at > now ? at : 0; delete i.again; if (at && at <= now) i.again = at; }
   // When its reminder was really for. `late` is there when "Later" on a notification put it off for a few minutes, and counts only until the reminder is changed.
@@ -303,7 +342,7 @@
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) ? 'tom' : s.focus?.id === i.id || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'After this week'], ['some', 'Any time']];
@@ -339,7 +378,10 @@
       else {
         delete i.off;
         const { repeat, base = i.due } = i, due = key === 'some' ? '' : addDays(now, key === 'tom' ? 1 : 0);
-        plan(i, { due }, now);
+        // One that's spread out keeps the day it's due. Only today's share is taken up or left.
+        if (!spreading(i) || !due) plan(i, { due }, now);
+        else if (key === 'today') again(i, now);
+        else i.off = dayOf(now);
         // Only this one moves. The rest of a repeat stays on its own days.
         if (repeat) { i.repeat = repeat; if (base !== due) i.base = base; }
         if (key !== 'today') { if (i.state === 'today') i.state = 'later'; delete i.mins; }
@@ -485,6 +527,8 @@
     s.day = dayOf(now);
     return true;
   }
+  // Taken up again after its share was done: the line goes, for today.
+  function again(i, now) { if (reached(i, now)) delete i.enough; }
   // Enough for today: put down without being done, and out of the way until tomorrow.
   function enough(s, id, now) {
     move(s, id, 'later', now);
@@ -499,10 +543,10 @@
 
   // What to offer when choosing: dates and reminders first, then what was left over, then the newest.
   function suggest(s, now) {
-    const today = addDays(now, 0), rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
+    const today = addDays(now, 0), rank = i => pressing(i, now) || spreading(i) ? 0 : i.carried ? 1 : 2;
     // What's due now comes before what slipped, and the latest slip before older ones.
     const near = (a, b) => (a.due < today) - (b.due < today) || (a.due < today ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due));
-    return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && i.off !== dayOf(now) && !early(i, now) && !resting(i, now))
+    return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !rested(i, now) && !early(i, now) && !resting(i, now))
       .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? !a.due || !b.due ? !a.due - !b.due : near(a, b) : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
   }
   function pickForMe(s, now, rnd = Math.random) {
@@ -527,7 +571,7 @@
   // Something else to do in place of a boring thing: due by today if there is any, chores first, then whatever's shortest.
   function swap(s, id, now) {
     const today = addDays(now, 0), due = i => i.state === 'today' || (!!i.due && i.due <= today), size = i => i.est || LONGEST;
-    return s.items.filter(i => i.id !== id && ['inbox', 'today', 'later'].includes(i.state) && i.off !== dayOf(now) && !resting(i, now) && !(i.due > today))
+    return s.items.filter(i => i.id !== id && ['inbox', 'today', 'later'].includes(i.state) && !rested(i, now) && !resting(i, now) && !(i.due > today))
       .sort((a, b) => due(b) - due(a) || !!b.repeat - !!a.repeat || size(a) - size(b) || a.made - b.made)[0] || null;
   }
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
@@ -535,16 +579,20 @@
   // A break: the timer stops, and something calls you back when it's over.
   // at: when it began, if that was a while ago. r: the round it comes before.
   function rest(s, id, mins, now, at = now, r) {
+    const was = s.focus?.id === id && s.focus.was;
     if (s.focus) stop(s, now);
-    s.rest = { id, at, total: mins * MIN, ...(r && { r }) };
+    s.rest = { id, at, total: mins * MIN, ...(r && { r }), ...(was && { was }) };
   }
-  function start(s, id, mins, now, r) {
+  // was: how far along it was to begin with. Carrying on, or coming back from a break, is still the same go at it.
+  function start(s, id, mins, now, r, was) {
+    was ||= [s.focus, s.rest].find(x => x?.id === id)?.was || P.mark(P.here(get(s, id)));
     delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
+    again(get(s, id), now);
     get(s, id).touched = now;
     hush(get(s, id), now + Math.max(60, mins) * MIN);
-    s.focus = { id, total: mins * 6e4, used: 0, since: now, ...(r && { r }) };
+    s.focus = { id, total: mins * 6e4, used: 0, since: now, ...(r && { r }), ...(was && { was }) };
   }
   function pause(s, now) {
     const f = s.focus;
@@ -660,7 +708,7 @@
     return { jobs, words };
   }
 
-  const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

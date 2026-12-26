@@ -151,12 +151,12 @@
     A.open(`<div class="stackup"><h1 tabindex="-1">${A.esc(short(title(p), 60))}</h1><div class="ways">
       ${some ? way('note-lines', 'Turn a line into a to-do') : ''}${some && root.Voice.supported() && p.kind !== 'explain' ? way('note-read', 'Read it to me', 'With a voice that stays on this device') : ''}
       ${points(p).length > 1 ? way('note-map', 'Make a mind map from it', 'Its main points become the branches') : ''}${p.kind === 'compare' && (p.cols || []).length < 3 ? way('note-third', 'Compare a third thing') : ''}
-      ${way('note-drop', 'Delete this note', '', ` data-nid="${p.id}" data-kind="${p.kind}"`)}</div><button type="button" class="line" data-a="close">Back</button></div>`);
+      ${way('note-drop', 'Delete this note', '', ` data-nid="${p.id}" data-kind="${p.kind}"`)}</div><button type="button" class="quiet back" data-a="close">Close</button></div>`);
     sheet.querySelector('h1').focus();
   }
   function rowMenu(k) {
     const p = page(), n = rowsOf(p).length, what = ONE[p.kind], at = ` data-k="${k}"`;
-    A.open(`<div class="stackup"><h1 tabindex="-1">${what[0].toUpperCase() + what.slice(1)} ${k + 1}</h1><div class="ways">${p.kind === 'steps' && !str(p.rows?.[k]?.q).trim() ? way('note-when', 'Say when it happens', '', at) : ''}${k ? way('note-up', 'Move up', '', at) : ''}${k < n - 1 ? way('note-down', 'Move down', '', at) : ''}${n > 1 ? way('note-less', 'Remove', '', at) : ''}</div><button type="button" class="line" data-a="close">Back</button></div>`);
+    A.open(`<div class="stackup"><h1 tabindex="-1">${what[0].toUpperCase() + what.slice(1)} ${k + 1}</h1><div class="ways">${p.kind === 'steps' && !str(p.rows?.[k]?.q).trim() ? way('note-when', 'Say when it happens', '', at) : ''}${k ? way('note-up', 'Move up', '', at) : ''}${k < n - 1 ? way('note-down', 'Move down', '', at) : ''}${n > 1 ? way('note-less', 'Remove', '', at) : ''}</div><button type="button" class="quiet back" data-a="close">Close</button></div>`);
     sheet.querySelector('h1').focus();
   }
   // Read out by the device's own voice. The button says Stop until it's finished.

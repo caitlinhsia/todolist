@@ -49,7 +49,7 @@
     try { had = JSON.parse(localStorage.getItem('just-this')).items.length > 0; } catch {}
     const steps = document.createElement('div');
     steps.tabIndex = -1;
-    steps.innerHTML = `<ol class="w-how">${HOW[b.dataset.w].map(x => `<li>${x}</li>`).join('')}</ol>${b.dataset.w !== 'android' && had ? '<p>It opens with an empty list. To bring yours, copy a backup first, under Your data.</p>' : ''}`;
+    steps.innerHTML = `<ol class="w-how">${HOW[b.dataset.w].map(x => `<li>${x}</li>`).join('')}</ol>${b.dataset.w !== 'android' && had ? '<p>It opens with an empty list. To bring yours, copy a backup first: More, then Your data.</p>' : ''}`;
     document.getElementById('w-install').append(steps);
     b.remove();
     steps.focus();
