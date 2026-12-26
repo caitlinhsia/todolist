@@ -11,12 +11,8 @@
 #dp-day{display:flex;gap:4px;width:100%;height:56px}
 #dp-day:empty{border:1.5px dashed var(--line);border-radius:14px}
 #dp-day div{flex:0 1 0;min-width:0;overflow:hidden;container-type:inline-size;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:14px;background:color-mix(in srgb,var(--ring) 20%,var(--bg));color:var(--ink);transition:flex-grow .35s cubic-bezier(.2,.8,.2,1)}
-/* Something in the calendar is an outline, with its start time: it's fixed, not picked */
-#dp-day .event{background:none;box-shadow:inset 0 0 0 1.5px var(--soft)}
-#dp-day b{font-size:1rem;font-weight:600}#dp-day span{white-space:nowrap;font-size:1rem}#dp-day .pic{width:17px;height:17px}
+#dp-day b{font-size:1rem;font-weight:600}#dp-day span{white-space:nowrap;font-size:1rem}#dp-day .pic{flex:none;width:20px;height:20px}
 @container (max-width:5.6rem){#dp-day span{display:none}}
-/* A clock time is longer than a length, so its picture makes way first */
-@container (min-width:5.61rem) and (max-width:7rem){#dp-day .event .pic{display:none}}
 [data-still] #dp-day div{transition:none}@media(prefers-reduced-motion:reduce){#dp-day div{transition:none}}
 @media(forced-colors:active){#dp-day div{border:1px solid CanvasText}}
 @media(max-height:480px){#dp-day{display:none}}
