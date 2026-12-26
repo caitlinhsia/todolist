@@ -305,7 +305,7 @@
     const zoom = (by, cx = port.clientWidth / 2, cy = port.clientHeight / 2) => { const z = Math.min(2, Math.max(.3, view.z * by)), k = z / view.z; view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.z = z; hold(); };
     function fit(whole) {
       const area = whole ? { ...drawn, cx: drawn.x + drawn.w / 2, cy: drawn.y + drawn.h / 2 } : drawn.each[view.cur];
-      const w = port.clientWidth, t = port.clientHeight - 60, z = Math.min(1.15, (w - 24) / area.w, t / area.h), least = whole ? .3 : isWide() ? .8 : .92;
+      const w = port.clientWidth, t = port.clientHeight - 60, z = Math.min(1.15, (w - 24) / area.w, t / area.h), least = whole ? .3 : z >= .7 ? z : isWide() ? .8 : .92; // a little smaller if that shows all of it
       view.z = Math.max(least, z);
       // When it can't all fit, the middle of the map goes in the middle.
       const all = z >= least;
