@@ -114,13 +114,22 @@
     return { gain: gain.gain, level };
   }
   const built = {};
-  let playing = '', turned = 1;
+  let playing = '', turned = 1, ducked = false;
   // From 1, barely there, to 10. The middle is as loud as it always was.
   const strength = n => 2 ** ((n - 5) / 2);
+  // How loud it should be right now: a quarter of that while something is being said.
+  const level = name => built[name].level * turned * (ducked ? .25 : 1);
   function volume(n) {
     if (turned === strength(n)) return;
     turned = strength(n);
-    if (playing) built[playing].gain.setTargetAtTime(built[playing].level * turned, ctx.currentTime, .08);
+    if (playing) built[playing].gain.setTargetAtTime(level(playing), ctx.currentTime, .08);
+  }
+  function duck(on) {
+    if (ducked === on) return;
+    ducked = on;
+    if (!playing) return;
+    if (!on) wake(); // a phone can stop other sound to speak
+    built[playing].gain.setTargetAtTime(level(playing), ctx.currentTime, on ? .1 : .5);
   }
   // Fades from one scene's sound to another's, or to silence with ''.
   function ambient(name) {
@@ -129,10 +138,10 @@
       if (name) built[name] ||= build(name);
       const t = ctx.currentTime;
       if (playing) built[playing].gain.setTargetAtTime(0, t, .4);
-      if (name) built[name].gain.setTargetAtTime(built[name].level * turned, t, 1);
+      if (name) built[name].gain.setTargetAtTime(level(name), t, 1);
       playing = name;
     } catch {}
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { make, strength, names: Object.keys(scenes) }; return; }
-  root.Sounds = { ambient, volume, wake, play: name => { try { if (ctx) sounds[name](); } catch {} } };
+  root.Sounds = { ambient, volume, duck, wake, play: name => { try { if (ctx) sounds[name](); } catch {} } };
 })(globalThis);

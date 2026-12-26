@@ -16,3 +16,4 @@
 .w-how+p{margin-top:10px;font-size:1rem}
 #w-install div:focus{outline:0}
 @media(max-height:480px){.w-art{display:none}}
+#w-install .line{flex:none}
