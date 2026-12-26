@@ -277,6 +277,8 @@ test('two tabs: what each one changed is kept, and what either deleted stays gon
   assert.deepEqual(out.items.map(i => i.text).sort(), ['a!', 'c!', 'from one', 'from two']);
   assert.deepEqual([out.scene, out.name], ['peak', 'Hana']);
   assert.deepEqual(L.join(copy(base), one, copy(base)), one, 'a tab that did nothing takes it all');
+  const note = id => ({ id, text: id, tab: 'home' }), stuck = L.join(copy(base), { ...copy(base), stickies: [note('n1')] }, { ...copy(base), stickies: [note('n2')] }).stickies;
+  assert.deepEqual(stuck.map(n => n.id).sort(), ['n1', 'n2'], 'sticky notes and routines too');
   const both = copy(base); both.items[0].text = 'mine'; assert.equal(L.join(copy(base), one, both).items[0].text, 'mine');
 });
 test('time spent counts the timer that is going, and a repeat remembers its last time', () => {

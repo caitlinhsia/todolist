@@ -58,15 +58,16 @@
     return { state, book: note(all, state.items, now) };
   }
 
-  // Routines have a book of their own, so a version of the app from before they existed can't mistake them for to-dos.
+  // Routines, and sticky notes, each have a book of their own, so a version of the app from before they existed can't mistake them for to-dos.
   // No list at all means this device has never had any, or lost them: nothing was deleted. An empty list means they were.
-  function routines(s, book, others, now) {
-    const mine = s.routines, all = others.reduce(merge, mine ? note(book, mine, now, true) : book);
+  function aside(kind, s, book, others, now) {
+    const mine = s[kind], all = others.reduce(merge, mine ? note(book, mine, now, true) : book);
     const ids = new Set([...(mine || []).map(r => r.id), ...Object.keys(all)]), list = [...ids].filter(id => all[id]?.item).map(id => all[id].item);
     if (!mine && !list.length) return { state: s, book: all };
-    const state = L.clean({ ...s, routines: list }, now);
-    return { state, book: note(all, state.routines, now, true) };
+    const state = L.clean({ ...s, [kind]: list }, now);
+    return { state, book: note(all, state[kind], now, true) };
   }
+  const routines = (...a) => aside('routines', ...a), stickies = (...a) => aside('stickies', ...a);
 
   // Reminders booked by other devices that nobody needs any more: { cut: [ids], soon }. `soon` when a change is so new that it may still be undone.
   function needless(s, book, others, done, now) {
@@ -82,7 +83,7 @@
   }
   const SETTLE = 15e3;
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { needless, note, merge, apply, combine, routines }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { needless, note, merge, apply, combine, routines, stickies }; return; }
 
   const { Auth, Google } = root;
   const KEY = 'just-this-sync', FILES = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -106,9 +107,9 @@
     const books = await Promise.all(files.map(async f => { const b = await (await Google.request(`${FILES}/${f.id}`, { alt: 'media' })).json().catch(() => null); return b?.v === 1 ? b : {}; }));
     if (Auth.user()?.id !== who || !Auth.has('sync')) return false;
     // From here to setState nothing waits, so anything typed in the meantime is included.
-    const s = getState(), saw = x => JSON.stringify([x.items, x.routines]), before = saw(s), old = read(), now = Date.now();
-    const mid = combine(s, old.book, books.map(b => b.book), now), out = routines(mid.state, old.routines || {}, books.map(b => b.routines), now);
-    p = { ...p, book: mid.book, ...(Object.keys(out.book).length && { routines: out.book }) };
+    const s = getState(), saw = x => JSON.stringify([x.items, x.routines, x.stickies]), before = saw(s), old = read(), now = Date.now();
+    const mid = combine(s, old.book, books.map(b => b.book), now), set = routines(mid.state, old.routines || {}, books.map(b => b.routines), now), out = stickies(set.state, old.stickies || {}, books.map(b => b.stickies), now);
+    p = { ...p, book: mid.book, ...(Object.keys(set.book).length && { routines: set.book }), ...(Object.keys(out.book).length && { stickies: out.book }) };
     localStorage.setItem(KEY, JSON.stringify(p));
     const changed = saw(out.state) !== before;
     if (changed) setState(out.state);
@@ -118,7 +119,7 @@
     const did = cut.length ? await Remind.cut(cut) : [], cuts = [...(p.cut || []).filter(c => c[1] > old14), ...did.map(id => [id, now])];
     if (cuts.length || p.cut) { p = { ...read(), cut: cuts }; localStorage.setItem(KEY, JSON.stringify(p)); }
     Remind.lost(others.flatMap(b => Array.isArray(b.cut) ? b.cut.map(c => c?.[0]) : []));
-    const pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }), ...(b.rings && Object.keys(b.rings).length && { rings: b.rings }), ...(b.cut?.length && { cut: b.cut }) }), body = pack({ ...p, rings: Remind.rings() });
+    const pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }), ...(b.stickies && { stickies: b.stickies }), ...(b.rings && Object.keys(b.rings).length && { rings: b.rings }), ...(b.cut?.length && { cut: b.cut }) }), body = pack({ ...p, rings: Remind.rings() });
     if (mine >= 0) {
       if (pack(books[mine]) !== body) await Google.request(`${UP}/${files[mine].id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
     } else {
@@ -132,7 +133,7 @@
     if (!Auth.has('sync') || !localStorage.getItem(KEY)) return;
     const p = read(), now = Date.now(), before = JSON.stringify(p);
     p.book = note(p.book, s.items, now, false, s.gone);
-    if (s.routines) p.routines = note(p.routines || {}, s.routines, now, true);
+    for (const k of ['routines', 'stickies']) if (s[k]) p[k] = note(p[k] || {}, s[k], now, true);
     const after = JSON.stringify(p);
     if (after !== before) try { localStorage.setItem(KEY, after); } catch {} // the next round tries again
   }

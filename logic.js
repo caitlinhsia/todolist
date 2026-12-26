@@ -2,6 +2,7 @@
 (root => {
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
+  const N = typeof module !== 'undefined' && module.exports ? require('./stickies.js') : root.Stickies;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
@@ -133,6 +134,8 @@
     const routines = R.tidy(raw.routines), run = routines && R.under(raw.run, routines, dayOf(now));
     if (routines) s.routines = routines;
     if (run) s.run = run;
+    const stickies = N.tidy(raw.stickies);
+    if (stickies) s.stickies = stickies;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
@@ -585,10 +588,13 @@
       const v = text(mine[k]) === text(base[k]) ? theirs[k] : mine[k];
       if (v !== undefined) out[k] = v;
     }
-    if (text(mine.items) === text(base.items)) return out;
-    const was = new Map(base.items.map(i => [i.id, text(i)])), now = new Map(theirs.items.map(i => [i.id, i])), have = new Set(mine.items.map(i => i.id));
-    out.items = mine.items.flatMap(i => !was.has(i.id) || was.get(i.id) !== text(i) ? [i] : now.has(i.id) ? [now.get(i.id)] : []);
-    out.items.push(...theirs.items.filter(i => !have.has(i.id) && !was.has(i.id)));
+    // Lists are taken thing by thing.
+    for (const k of ['items', 'routines', 'stickies']) {
+      if (!mine[k] || !theirs[k] || text(mine[k]) === text(base[k])) continue;
+      const was = new Map((base[k] || []).map(i => [i.id, text(i)])), now = new Map(theirs[k].map(i => [i.id, i])), have = new Set(mine[k].map(i => i.id));
+      out[k] = mine[k].flatMap(i => !was.has(i.id) || was.get(i.id) !== text(i) ? [i] : now.has(i.id) ? [now.get(i.id)] : []);
+      out[k].push(...theirs[k].filter(i => !have.has(i.id) && !was.has(i.id)));
+    }
     return out;
   }
 
