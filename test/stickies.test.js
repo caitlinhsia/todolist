@@ -12,7 +12,7 @@ test('anything can be handed in', () => {
   for (const x of [undefined, null, 'x', 5, {}]) assert.equal(N.tidy(x), null);
   assert.deepEqual(N.tidy([null, 3, {}, { id: 'b' }, { id: '__proto__', text: 'x' }, { id: '"><b>', text: 'x' }, { id: 'c', text: '  ' }, a, a]), [a]);
   assert.deepEqual(N.tidy([{ id: 'b', text: ' x ', tab: 'constructor', c: 9, x: 'left', y: 3, junk: 1 }]), [{ id: 'b', text: 'x', tab: 'home' }]);
-  assert.deepEqual(N.tidy([{ id: 'b', text: 'x', tab: 'map', x: 1e9, y: -5 }])[0], { id: 'b', text: 'x', tab: 'map', x: 3000, y: 0 });
+  assert.deepEqual(N.tidy([{ id: 'b', text: 'x', tab: 'notes', x: 1e9, y: -5 }])[0], { id: 'b', text: 'x', tab: 'notes', x: 3000, y: 0 });
   assert.equal([...N.tidy([{ id: 'b', text: '😀'.repeat(400) }])[0].text].length, 280);
 });
 test('changing one leaves an earlier copy alone, so Undo works', () => {
