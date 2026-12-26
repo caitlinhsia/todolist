@@ -106,4 +106,14 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 ::selection{background:var(--red);color:#fff}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:17px}
 .check input{width:24px;height:24px;accent-color:var(--red)}
+dialog h2{font-size:17px}
+.check small{display:block;font-weight:450;font-size:15px;color:var(--soft)}
+
+/* The small window that stays on top */
+.float{background:var(--band);display:grid;grid-template-columns:clamp(64px,26vw,130px) 1fr;gap:14px;align-content:center;align-items:center;padding:12px;min-height:100dvh}
+.float>div{display:grid;gap:8px}
+.float h1{font-size:20px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.float p{color:var(--onband);font-size:15px;line-height:1.35;font-weight:550}
+.float .dial{width:100%}
+.float button{min-height:40px;font-size:15px;padding:6px 14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

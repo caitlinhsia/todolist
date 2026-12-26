@@ -4,7 +4,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, dumping = false, dumped = [];
+  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, dumping = false, dumped = [], idle = { id: '', since: 0, told: false };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
 
   function load() {
@@ -60,7 +60,7 @@
     if (day === L.addDays(now, 1)) return `tomorrow, ${clock(t)}`;
     return `${new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(t)}`;
   }
-  const remindText = i => !i.remind ? '' : i.remind > Date.now() ? `Reminder ${whenText(i.remind)}` : 'You asked for a reminder';
+  const remindText = i => !i.remind ? '' : i.remind > Date.now() ? `${i.follow ? 'Starting' : 'Reminder'} ${whenText(i.remind)}` : i.follow ? 'Time to start' : 'You asked for a reminder';
   const spentText = ms => ms < 6e4 ? '' : `${Math.round(ms / 6e4)} min`;
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
   const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
@@ -85,6 +85,27 @@
       <circle cx="50" cy="51" r="6.5" fill="var(--tick)" opacity=".25"/><circle cx="50" cy="50" r="6.5" fill="var(--face)"/><circle cx="50" cy="50" r="2" fill="var(--tick)"/></svg>`;
   }
 
+  // The small window that stays on top of other apps.
+  const floatBtn = () => Float.supported() ? `<button class="quiet" data-a="float">${Float.isOpen() ? 'Close small window' : 'Keep in view'}</button>` : '';
+  const LATE = 10 * 6e4;
+  function paintFloat() {
+    if (!Float.isOpen()) return;
+    const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
+    const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
+    const show = (title, line, btns, min) => Float.paint(`${dial(0)}<div><h1>${esc(title)}</h1>${line ? `<p>${esc(line)}</p>` : ''}<div class="row">${btns}</div></div>`, min);
+    if (f) {
+      idle = { id: '', since: 0, told: false };
+      const over = L.left(f, t) <= 0;
+      return show(i.text, timeText(t), btn('finish', 'Done', 'main') + (over ? btn('more', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause')), L.left(f, t) / 6e4);
+    }
+    if (!i) return L.suggest(s, t).length ? show('What’s next?', '', btn('pick', 'Pick for me', 'main'), 0) : show('Nothing to do', 'Add a thought in the app.', '', 0);
+    if (idle.id !== i.id) idle = { id: i.id, since: t, told: false };
+    const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
+    if (late && !idle.told) { idle.told = true; if (s.sound) Sounds.play('pick'); }
+    const mins = late ? 5 : s.mins;
+    show(i.text, late ? L.checkIn(i, 1, s.blunt) : i.step ? `First: ${i.step}` : '', btn('start', `Start ${mins} minutes`, 'main', mins) + btn('finish', 'Done'), mins);
+  }
+
   /* Now */
   function now() {
     const t = Date.now(), today = L.inState(s, 'today'), open = L.suggest(s, t);
@@ -99,7 +120,7 @@
       <label>What’s the smallest first step?<input id="step" data-id="${esc(i.id)}" value="${esc(i.step)}" placeholder="Open the laptop. Find the form." autocomplete="off"></label>
       <div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}</div>
       <div class="row">${act('start', i, `Start ${s.mins} minutes`, 'main')}${act('finish', i, 'Done', 'line')}</div>
-      <div class="row tight">${act('stuck', i, 'I’m stuck', 'quiet')}${act('remind', i, i.remind ? 'Change reminder' : 'Remind me', 'quiet')}</div>
+      <div class="row tight">${act('stuck', i, 'I’m stuck', 'quiet')}${act('remind', i, i.remind ? 'Change reminder' : 'Remind me', 'quiet')}${floatBtn()}</div>
       </div></section>
       ${section('After this', '', rest, x => act('first', x, 'Do first'))}
       ${section('Coming up', 'These have a date or a reminder and aren’t in today yet.', soon, x => act('today', x, 'Today'))}
@@ -132,6 +153,7 @@
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
         <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="more">5 more minutes</button><button class="quiet" data-a="stop">Stop here</button></div>`
       : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button><button class="quiet" data-a="stop">Stop</button>${act('stuck', i, 'I’m stuck', 'quiet')}</div>`}
+      ${floatBtn() ? `<div class="row tight">${floatBtn()}</div>` : ''}
       </div></section>`;
   }
   function timeText(t) {
@@ -211,7 +233,7 @@
   }
   function way(k, i) {
     if (k === 'dull') { sheet.close(); return begin(i.id, 5); }
-    if (k === 'not') { sheet.close(); return change(() => L.move(s, i.id, 'later', Date.now()), 'Back in Later'); }
+    if (k === 'not') { sheet.close(); return change(() => { L.move(s, i.id, 'later', Date.now()); if (i.follow) i.remind = 0; }, 'Back in Later'); }
     const big = k === 'big';
     open(`<form id="smaller" data-id="${esc(i.id)}"><h1>${big ? 'What could you do in two minutes?' : 'What do you need to find out?'}</h1>
       <label>${big ? 'It can be silly small' : 'Finding out is the first step'}<input id="small" autocomplete="off" placeholder="${big ? 'Put the letter on the table' : 'Ask Sam which form it is'}"></label>
@@ -225,6 +247,7 @@
     open(`<form id="remindform" data-id="${esc(i.id)}"><h1>When should I remind you?</h1><p>${esc(i.text)}</p>
       <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
       <label>Or pick a time<span class="join"><input id="remindat" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
+      <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>Again after 10 minutes, then once more at 25</small></span></label>
       <p id="said" role="status"></p>
       <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}<button type="button" class="quiet" data-a="close">Never mind</button></div></form>`);
   }
@@ -251,28 +274,37 @@
   }
   const setRemind = (id, at) => {
     if (!(at > Date.now())) { $('said').textContent = 'That time has passed. Pick a later one.'; return; }
+    const follow = $('follow') ? $('follow').checked : L.get(s, id)?.follow;
     withNotices(() => {
+      if ($('follow')) s.follow = follow;
       sheet.close();
-      change(() => { const i = L.get(s, id); if (i) { i.remind = at; i.touched = Date.now(); } }, `Reminder set for ${whenText(at)}`);
+      Remind.clear('i-' + id);
+      change(() => { const i = L.get(s, id); if (i) { i.remind = at; i.follow = !!follow; i.touched = Date.now(); } }, follow ? `I’ll check in ${whenText(at)}` : `Reminder set for ${whenText(at)}`);
     });
   };
   // Opened from a notification.
-  function nudged(key) {
-    const i = key.startsWith('i-') && L.get(s, key.slice(2));
+  function nudged(key, how) {
+    const i = L.get(s, L.idOf(key));
     if (sheet.open) sheet.close();
     if (!i || i.state === 'done') { tab = 'now'; render(); return; }
+    if (s.focus?.id === i.id) { tab = 'now'; render(); return; } // already going
+    if (how === 'start') return begin(i.id, 5);
+    if (how === 'stuck') return stuck(i);
     const t = Date.now();
     open(`<div class="stackup"><h1>${esc(i.text)}</h1>${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
-      <button class="main" data-a="up" data-id="${esc(i.id)}">Do it now</button>
+      <div class="row"><button class="main" data-a="start" data-m="5" data-id="${esc(i.id)}">Start 5 minutes</button><button class="line" data-a="stuck" data-id="${esc(i.id)}">I’m stuck</button></div>
+      <h2>Not now? Pick a new time</h2>
       <div class="ways">${L.times({}, t).map(([label, at]) => `<button class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
       <p id="said" role="status"></p>
-      <div class="row"><button class="line" data-a="didit" data-id="${esc(i.id)}">Already done</button></div></div>`);
+      <div class="row"><button class="line" data-a="didit" data-id="${esc(i.id)}">Already done</button><button class="quiet" data-a="noremind" data-id="${esc(i.id)}">Stop reminding me</button></div></div>`);
   }
   function settings() {
     open(`<div class="stackup"><h1>Settings</h1>
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Little sounds</label>
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me to look, every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
+      <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
+      <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Check on me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
       <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>
       <p id="said" role="status"></p>
       <p>Your thoughts stay in this browser, on this device. Reminders send only a time to the server, never your words.</p>
@@ -286,11 +318,20 @@
   function begin(id, mins) {
     if (s.sound) Sounds.wake();
     rang = false; tab = 'now'; choosing = dumping = false;
-    change(() => { const i = L.get(s, id); L.start(s, id, mins, Date.now()); i.left = ''; });
+    Remind.clear('i-' + id);
+    if (sheet.open) sheet.close();
+    change(() => {
+      const i = L.get(s, id);
+      if (s.focus) L.stop(s, Date.now());
+      if (i.state !== 'today') L.bringUp(s, id, Date.now());
+      L.start(s, id, mins, Date.now());
+      i.left = '';
+    });
     play('start');
     scrollTo(0, 0);
   }
   function tick() {
+    paintFloat();
     const f = s.focus, t = Date.now();
     if (!f) return;
     const ms = L.left(f, t);
@@ -339,7 +380,14 @@
     close: () => sheet.close(),
     undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); } },
     mins: d => change(() => s.mins = +d.m),
-    start: d => begin(d.id, s.mins),
+    start: d => begin(d.id, +d.m || s.mins),
+    float: async () => {
+      if (Float.isOpen()) return Float.close();
+      if (s.sound) Sounds.wake();
+      idle = { id: '', since: 0, told: false };
+      try { await Float.open({ tap, tick, closed: () => render() }); render(); }
+      catch { toast('The small window couldn’t open. Try again.'); }
+    },
     more: () => begin(s.focus.id, 5),
     pause: () => change(() => L.pause(s, Date.now())),
     stop: () => {
@@ -350,6 +398,7 @@
     },
     finish: d => {
       const i = L.get(s, d.id);
+      Remind.clear('i-' + i.id);
       change(() => L.move(s, d.id, 'done', Date.now()), `Done: ${cut(i.text)}`);
       play('done');
       scrollTo(0, 0);
@@ -378,7 +427,6 @@
     remind: d => remind(L.get(s, d.id)),
     setremind: d => setRemind(d.id, +d.at),
     noremind: d => { sheet.close(); change(() => L.get(s, d.id).remind = 0, 'Reminder removed'); },
-    up: d => { sheet.close(); tab = 'now'; choosing = false; change(() => { if (s.focus) L.stop(s, Date.now()); L.bringUp(s, d.id, Date.now()); }); scrollTo(0, 0); },
     didit: d => { sheet.close(); actions.finish(d); },
     testpush: () => withNotices(async said => {
       said.textContent = 'Sending…';
@@ -398,17 +446,23 @@
       change(() => s = next, 'Backup restored');
     }
   };
-  document.addEventListener('click', e => {
+  const tap = e => {
     const b = e.target.closest('[data-a]');
     if (b) actions[b.dataset.a](b.dataset);
     else if (e.target === sheet) sheet.close();
-  });
+  };
+  document.addEventListener('click', tap);
   document.addEventListener('input', e => {
     const el = e.target, d = el.dataset, i = d.id && L.get(s, d.id);
     if (el.id === 'step') i.step = el.value;
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'dumpbox') s.draft = el.value;
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
+    else if (el.id === 'blunt') s.blunt = el.checked;
+    else if (el.id === 'midway') {
+      s.midway = el.checked;
+      if (s.midway && !Remind.isOn()) return void withNotices(said => { save(); said.textContent = 'I’ll check on you halfway.'; }).then(ok => { if (!ok) { s.midway = false; if ($('midway')) $('midway').checked = false; } });
+    }
     else if (el.id === 'nudge' || el.id === 'nudgeat') {
       const time = $('nudgeat').value;
       if (!$('nudge').checked || !time) s.nudge = '';
@@ -457,7 +511,7 @@
     const made = L.add(clone(s), text, Date.now()).length;
     change(() => L.add(s, text, Date.now()), `Added ${made} thoughts`);
   });
-  sheet.addEventListener('close', () => { sheet.innerHTML = ''; render(); });
+  sheet.addEventListener('close', () => { if (!sheet.open) { sheet.innerHTML = ''; render(); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY && !sheet.open) { s = load() || s; toast(''); render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); } });
   // Don't lose a change made just before the phone is locked.
@@ -472,7 +526,7 @@
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   render();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged); });
-  const from = new URLSearchParams(location.search).get('r');
-  if (from) { history.replaceState(null, '', location.pathname); nudged(from); }
+  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); });
+  const asked = new URLSearchParams(location.search), from = asked.get('r');
+  if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
 }

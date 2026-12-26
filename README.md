@@ -15,13 +15,15 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 | Long lists are overwhelming | *Now* shows one task large. Today holds three at most. |
 | Starting is the hard part | It asks for the smallest first step. *I'm stuck* offers a way in for each reason. |
 | Time is hard to feel | The dial shows minutes as a slice of an hour. |
+| One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
+| Out of sight, out of mind | *Keep in view* opens a small window that stays on top of other apps, with the one thing and the time left (Chrome and Edge on a computer). |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
 | Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month fold away. |
 
 ## Reminders
 
-A reminder reaches you when the app is closed. There are three kinds: on a single thought, when a timer ends, and an optional daily one in *Settings*. On iPhone and iPad the app has to be on the Home Screen first.
+A reminder reaches you when the app is closed. There are four kinds: on a single thought (with follow-ups if it isn't started), when a timer ends, an optional check halfway through a timer, and an optional daily one. The last two are in *Settings*, along with how blunt the check-ins are. On iPhone and iPad the app has to be on the Home Screen first.
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
 
@@ -35,4 +37,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js`, the screens in `app.js`, the little sounds in `sounds.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).
+The rules are in `logic.js`, the screens in `app.js`, the small window in `float.js`, the little sounds in `sounds.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).

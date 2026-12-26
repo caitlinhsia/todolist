@@ -3,7 +3,9 @@ import { Receiver } from '@upstash/qstash';
 import { sendNotification } from 'web-push';
 import { cleanSub, json, qstash, ready, vapid } from './_push.mjs';
 
-const TTL = { timer: 600, test: 600, daily: 6 * 3600 };
+const TTL = { timer: 600, test: 600, daily: 6 * 3600, mid: 300 };
+// A follow-up that arrives late is just noise.
+const ttl = key => TTL[key] || (/^f[12]-/.test(key) ? 900 : 86400);
 
 export async function POST(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
@@ -20,7 +22,7 @@ export async function POST(request) {
   if (once && Date.now() > once + 2 * 864e5) { await drop(); return json({ skipped: true }); }
   try {
     await sendNotification(sub, JSON.stringify({ key }), {
-      TTL: TTL[key] || 86400, urgency: 'high', timeout: 8000,
+      TTL: ttl(key), urgency: 'high', timeout: 8000,
       vapidDetails: { subject: new URL('/', request.url).href, ...vapid() }
     });
   } catch (e) {

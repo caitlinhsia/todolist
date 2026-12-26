@@ -1,6 +1,8 @@
 // The rules of the app, with no page code in here, so they can be tested with `node --test`.
 (root => {
-  const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30;
+  const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
+  // Minutes after a reminder to check in again, if the thing hasn't been started.
+  const FOLLOW = [10, 25];
   const STATES = ['inbox', 'today', 'later', 'note', 'done'];
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -10,7 +12,7 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '' });
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false });
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
@@ -26,7 +28,7 @@
         id, text: r.text, step: str(r.step), left: str(r.left),
         state: STATES.includes(r.state) ? r.state : 'inbox',
         due: /^\d{4}-\d\d-\d\d$/.test(r.due) ? r.due : '',
-        remind: Math.max(0, num(r.remind, 0)),
+        remind: Math.max(0, num(r.remind, 0)), follow: !!r.follow,
         made: num(r.made, now), touched: num(r.touched, now),
         doneAt: r.state === 'done' ? num(r.doneAt, now) : 0,
         spent: Math.max(0, num(r.spent, 0)), carried: !!r.carried
@@ -38,6 +40,9 @@
     s.sound = raw.sound !== false;
     s.nudge = /^\d\d:\d\d$/.test(raw.nudge) ? raw.nudge : '';
     s.draft = str(raw.draft);
+    s.follow = raw.follow !== false;
+    s.blunt = raw.blunt !== false;
+    s.midway = !!raw.midway;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
@@ -52,7 +57,7 @@
     const made = text.split('\n')
       .map(l => l.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\[[ xX]?\]\s*)?/, '').trim())
       .filter(Boolean)
-      .map(t => ({ id: newId(now), text: t, step: '', left: '', state: 'inbox', due: '', remind: 0, made: now, touched: now, doneAt: 0, spent: 0, carried: false }));
+      .map(t => ({ id: newId(now), text: t, step: '', left: '', state: 'inbox', due: '', remind: 0, follow: false, made: now, touched: now, doneAt: 0, spent: 0, carried: false }));
     s.items.push(...made);
     return made;
   }
@@ -63,6 +68,8 @@
     if (!i) return false;
     if (state === 'today' && i.state !== 'today' && inState(s, 'today').length >= MAX_TODAY) return false;
     if (s.focus?.id === id && state !== 'today') stop(s, now);
+    // Put aside: stop checking whether it was started. A time set on something not yet in today is kept.
+    if (i.follow && (state === 'note' || (state === 'later' && i.state === 'today'))) i.remind = 0;
     i.state = state;
     i.touched = now;
     i.doneAt = state === 'done' ? now : 0;
@@ -143,23 +150,43 @@
     if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) out.push(['The morning of its date', t]); }
     return out;
   }
+  // What a check-in says. n is 0 at the chosen time, then 1 and 2 for the follow-ups.
+  function checkIn(i, n, blunt) {
+    const lines = blunt
+      ? ['Time to start. Go.', 'Hey! No more procrastinating. Start now.', 'Last check-in. Start 5 minutes, or pick a new time.']
+      : ['Time to start, if you’re ready.', 'Want to do just 5 minutes?', 'Last check-in. 5 minutes now, or a new time?'];
+    return i.step ? `${lines[n]} First: ${i.step}` : lines[n];
+  }
+  const idOf = key => /^(?:i|f[12])-(.+)$/.exec(key)?.[1] || '';
+
   // The notifications that should exist right now, and the words for each.
   function notices(s, now, tz) {
     const jobs = [], words = {};
     for (const i of s.items) if (i.remind && i.state !== 'done') {
       const key = 'i-' + i.id;
-      words[key] = { title: i.text, body: i.step ? `First: ${i.step}` : 'You asked for a reminder.' };
+      words[key] = { title: i.text, body: i.follow ? checkIn(i, 0, s.blunt) : i.step ? `First: ${i.step}` : 'You asked for a reminder.', stay: i.follow };
       if (i.remind > now) jobs.push({ key, at: i.remind });
+      // Starting it, finishing it or picking a new time changes i.remind, which cancels these.
+      if (i.follow) FOLLOW.forEach((mins, k) => {
+        const key = `f${k + 1}-${i.id}`, at = i.remind + mins * MIN;
+        words[key] = { title: i.text, body: checkIn(i, k + 1, s.blunt), stay: true };
+        if (at > now) jobs.push({ key, at });
+      });
     }
     if (s.focus && s.focus.since !== null) {
       words.timer = { title: 'Time’s up', body: get(s, s.focus.id).text };
       if (left(s.focus, now) > 0) jobs.push({ key: 'timer', at: s.focus.since + s.focus.total - s.focus.used });
+      if (s.midway && s.focus.total >= 10 * MIN) {
+        const at = s.focus.since + s.focus.total / 2 - s.focus.used;
+        words.mid = { title: 'Still on it?', body: `${get(s, s.focus.id).text}. If you drifted off, just come back.` };
+        if (at > now) jobs.push({ key: 'mid', at });
+      }
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
     return { jobs, words };
   }
 
-  const api = { DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
