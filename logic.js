@@ -442,6 +442,16 @@
     return pressing(all[0], now) || all[0].carried ? all[0] : all[Math.floor(rnd() * all.length)];
   }
 
+  // How long a thing has had so far, the timer that's going included.
+  const spentOn = (s, i, now) => i.spent + (s.focus?.id === i.id ? used(s.focus, now) : 0);
+  // How long a repeating thing took the last time it was finished with the timer. 0 if that isn't known.
+  const lastTime = (s, i) => i.repeat ? s.items.filter(x => x.state === 'done' && x.of === i.id && x.spent >= MIN).sort((a, b) => b.doneAt - a.doneAt)[0]?.spent || 0 : 0;
+  // Something else to do in place of a boring thing: due by today if there is any, chores first, then whatever's shortest.
+  function swap(s, id, now) {
+    const today = addDays(now, 0), due = i => i.state === 'today' || (!!i.due && i.due <= today), size = i => i.est || LONGEST;
+    return s.items.filter(i => i.id !== id && ['inbox', 'today', 'later'].includes(i.state) && !resting(i, now) && !(i.due > today))
+      .sort((a, b) => due(b) - due(a) || !!b.repeat - !!a.repeat || size(a) - size(b) || a.made - b.made)[0] || null;
+  }
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
   const left = (f, now) => f.total - used(f, now);
   // A break: the timer stops, and something calls you back when it's over.
@@ -528,7 +538,7 @@
     return { jobs, words };
   }
 
-  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
