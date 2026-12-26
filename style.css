@@ -429,3 +429,13 @@ kbd{font:inherit;font-weight:500}
 .todo .clip{-webkit-line-clamp:3}
 /* A title is given the focus so it is read out. It can’t be pressed, so it needs no ring. */
 h1[tabindex="-1"]:focus-visible{outline:0}
+/* On a laptop or a wider screen, what belongs to a heading sits by it instead of across the page. */
+@media(min-width:760px){
+  .fold summary::after{display:none}.fold summary h2{position:relative}
+  .fold summary h2::before{content:"";position:absolute;left:-24px;top:.45em;width:8px;height:8px;border:solid var(--soft);border-width:0 1px 1px 0;rotate:-45deg}
+  .fold [open]>summary h2::before{rotate:45deg}
+  .list h2 #seek{margin-left:12px}.home .head{justify-content:flex-start;gap:20px}
+  #found .fold:has([open]){padding-bottom:18px}
+}
+/* A tall window has more of the scene, and less blank page under a short list. */
+@media(min-width:760px) and (min-height:900px){.strip{min-height:min(30dvh,380px)}}
