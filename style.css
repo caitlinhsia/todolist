@@ -63,7 +63,7 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 .now{--rest:366px;--dial:clamp(168px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px);position:relative;isolation:isolate;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(60px + env(safe-area-inset-top)) var(--side) 16px;display:grid;gap:14px;align-content:safe center;justify-items:center;grid-template-columns:minmax(0,1fr)}
 .now.going{--rest:246px}.now.going:has(.stepnow,.stepdone){--rest:318px}
 /* Shade that eases in and out, so there's no edge to see. */
-:is([data-scene=sea],[data-scene=peak]) .now::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(color-mix(in srgb,var(--bg) 74%,transparent),color-mix(in srgb,var(--bg) 60%,transparent) 48px,color-mix(in srgb,var(--bg) 26%,transparent) 24%,color-mix(in srgb,var(--bg) 30%,transparent) 50%,color-mix(in srgb,var(--bg) 78%,transparent) 76%,color-mix(in srgb,var(--bg) 88%,transparent))}
+:is([data-scene=sea],[data-scene=peak]) .now::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(color-mix(in srgb,var(--bg) 60%,transparent),color-mix(in srgb,var(--bg) 42%,transparent) 48px,color-mix(in srgb,var(--bg) 6%,transparent) 24%,color-mix(in srgb,var(--bg) 14%,transparent) 50%,color-mix(in srgb,var(--bg) 78%,transparent) 76%,color-mix(in srgb,var(--bg) 88%,transparent))}
 body:has(footer[hidden]){--foot:0px}
 .ja{position:absolute;top:calc(64px + env(safe-area-inset-top));right:var(--side);writing-mode:vertical-rl;letter-spacing:.3em;line-height:1;font-size:clamp(15px,1.6vw,21px)}
 @property --gone{syntax:"<number>";inherits:true;initial-value:0}
@@ -117,7 +117,7 @@ body:has(footer[hidden]){--foot:0px}
 /* A strip of the scene above the lists */
 .strip,.hero{position:relative;isolation:isolate}
 /* The scene melts into the page instead of stopping at a line. */
-:is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 72%,transparent),color-mix(in srgb,var(--bg) 52%,transparent) 48px,color-mix(in srgb,var(--bg) 24%,transparent) 34%,color-mix(in srgb,var(--bg) 56%,transparent) 62%,var(--bg) 98%)}
+:is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 60%,transparent),color-mix(in srgb,var(--bg) 40%,transparent) 48px,color-mix(in srgb,var(--bg) 6%,transparent) 34%,color-mix(in srgb,var(--bg) 56%,transparent) 62%,var(--bg) 98%)}
 .strip{min-height:clamp(168px,25dvh,230px);padding:62px max(var(--side),calc((100vw - 760px)/2)) 20px;display:flex;align-items:flex-end}
 .strip>div:last-child{position:relative;max-width:640px}
 .strip p{margin-top:4px}
