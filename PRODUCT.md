@@ -20,11 +20,11 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 
 ## Capabilities and Constraints
 
-- Focus timer first: it leads the app, over an ambient scene such as an ocean or a fireplace.
+- Focus timer first: it leads the app, over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner).
 - Greeting by time of day with the person's name.
-- Sign-in with a Google account; Google Classroom and Gmail to be connected (requested, not built).
+- Optional sign-in with a Google account; Classroom, Calendar and syncing can be connected. Gmail is built but held back (see GOOGLE.md).
 - Existing and kept: brain dump, up to three things for today, "I'm stuck", parked thoughts, notes, done history, reminders by push.
-- Task text is stored on the device today. Google sign-in will change this only if syncing is added (undecided).
+- Task text is stored on the device. With syncing on, it is also in the person's own Google Drive.
 - Static front end with small server functions on Vercel.
 
 ## Brand Commitments

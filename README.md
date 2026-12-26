@@ -6,7 +6,7 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 1. **Empty your head.** Add one thought at a time and watch the list grow. No sorting. There's a box for new thoughts on every screen.
 2. **Pick up to three for today.** Or press *Pick for me*.
-3. **Do one.** Name the smallest first step, set a few minutes, and watch the red shrink.
+3. **Do one.** Name the smallest first step, set a few minutes, and watch the scene change.
 
 ## Choices worth keeping
 
@@ -14,7 +14,7 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 | --- | --- |
 | Long lists are overwhelming | *Now* shows one task large. Today holds three at most. |
 | Starting is the hard part | It asks for the smallest first step. *I'm stuck* offers a way in for each reason. |
-| Time is hard to feel | The dial shows minutes as a slice of an hour. |
+| Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond (with a waterfall you can mute), or the clouds thin over the mountains. Scene, at the top, switches between them or holds them still. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | *Keep in view* opens a small window that stays on top of other apps, with the one thing and the time left (Chrome and Edge on a computer). |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
@@ -37,4 +37,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js`, the screens in `app.js`, the small window in `float.js`, the little sounds in `sounds.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).
+The rules are in `logic.js`, the screens in `app.js`, the small window in `float.js`, the little sounds in `sounds.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.

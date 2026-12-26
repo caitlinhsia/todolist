@@ -15,6 +15,7 @@
     catch { toast('This browser isn’t letting me save. Copy a backup from Settings.'); }
     clearTimeout(syncTimer);
     syncTimer = setTimeout(sync, 400);
+    share(4000);
   }
   // Tells the server about new, changed and cancelled reminders. Anything that fails is tried again next time.
   let warned = false;
@@ -107,6 +108,17 @@
   }
 
   /* Now */
+  const GREET = [['Good morning', 'おはようございます'], ['Good afternoon', 'こんにちは'], ['Good evening', 'こんばんは']];
+  function hello() {
+    const h = new Date().getHours(), [en, ja] = GREET[h < 5 || h >= 18 ? 2 : h < 12 ? 0 : 1];
+    const name = s.name.trim() || (Auth.user()?.name || '').split(' ')[0];
+    return `<p class="hi">${en}${name ? `, ${esc(name)}` : ''}</p><p class="ja" lang="ja" aria-hidden="true">${ja}</p>`;
+  }
+  const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
+  // Digits sit in equal boxes, so nothing shifts as they change.
+  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return [...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join(''); };
+  const time = ms => `<p class="time" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>`;
+  const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
   function now() {
     const t = Date.now(), today = L.inState(s, 'today'), open = L.suggest(s, t);
     if (s.focus) return running(today, t);
@@ -114,46 +126,45 @@
     const i = today[0], rest = today.slice(1);
     const soon = open.filter(x => L.pressing(x, t));
     const doneToday = L.inState(s, 'done').filter(x => L.dayOf(x.doneAt) === s.day).length;
-    return `<section class="band one">${dial(s.mins)}<div>
-      <h1 tabindex="-1">${esc(i.text)}</h1>
-      ${hint({ ...i, step: '' }) ? `<p>${esc(hint({ ...i, step: '' }))}</p>` : ''}
-      <label>What’s the smallest first step?<input id="step" data-id="${esc(i.id)}" value="${esc(i.step)}" placeholder="Open the laptop. Find the form." autocomplete="off"></label>
-      <div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}</div>
-      <div class="row">${act('start', i, `Start ${s.mins} minutes`, 'main')}${act('finish', i, 'Done', 'line')}</div>
-      <div class="row tight">${act('stuck', i, 'I’m stuck', 'quiet')}${act('remind', i, i.remind ? 'Change reminder' : 'Remind me', 'quiet')}${floatBtn()}</div>
-      </div></section>
-      ${section('After this', '', rest, x => act('first', x, 'Do first'))}
-      ${section('Coming up', 'These have a date or a reminder and aren’t in today yet.', soon, x => act('today', x, 'Today'))}
-      <section class="list row">${today.length < L.MAX_TODAY && open.length ? '<button class="line" data-a="choose">Pick another for today</button>' : ''}
-      ${doneToday ? `<p>${doneToday} done today</p>` : ''}</section>`;
+    const more = today.length < L.MAX_TODAY && open.length;
+    return `<section class="band now">${hello()}${pane}
+      <div class="clock">${time(s.mins * 6e4)}
+        <div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<span aria-hidden="true">min</span></div></div>
+      <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
+        ${hint({ ...i, step: '' }) ? `<p>${esc(hint({ ...i, step: '' }))}</p>` : ''}
+        <label class="sr" for="step">What’s the smallest first step?</label><input id="step" data-id="${esc(i.id)}" value="${esc(i.step)}" placeholder="What’s the smallest first step?" autocomplete="off">
+        <div class="row">${act('start', i, 'Start', 'main')}${act('finish', i, 'Done', 'line')}${act('stuck', i, 'I’m stuck', 'quiet')}</div>
+        <div class="row tight">${act('remind', i, i.remind ? 'Change reminder' : 'Remind me', 'quiet')}${floatBtn()}</div></div>
+      <div class="next">${rest.length ? `<h2>After this</h2><ul>${rest.map(x => li(x, act('first', x, 'Do first', 'quiet'))).join('')}</ul>` : ''}
+        ${more || doneToday ? `<div class="row">${more ? '<button class="quiet" data-a="choose">Pick another for today</button>' : ''}${doneToday ? `<span>${doneToday} done today</span>` : ''}</div>` : ''}</div></section>
+      ${section('Coming up', 'These have a date or a reminder and aren’t in today yet.', soon, x => act('today', x, 'Today'))}`;
   }
   function choose(today, open) {
     if (dumping || !open.length) {
       const here = dumped.map(id => L.get(s, id)).filter(Boolean).reverse();
-      return `<section class="band"><div class="dump"><h1 tabindex="-1">${here.length ? 'What else?' : s.items.length ? 'Nothing left to pick. What’s on your mind?' : 'What’s on your mind?'}</h1>
-        <p>Type one thing, then press Add. Tasks, worries, ideas, anything.</p>
-        <form id="dump"><label class="sr" for="dumpbox">One thought</label><input id="dumpbox" value="${esc(s.draft)}" placeholder="${here.length ? 'And another…' : 'Math homework'}" autocomplete="off" enterkeyhint="done"><button class="line">Add</button></form>
-        ${here.length ? `<div class="list"><h2>${here.length} out of your head</h2><ul>${here.map(i => `<li><span class="item">${esc(i.text)}</span>${act('drop', i, 'Remove', 'quiet')}</li>`).join('')}</ul></div>
-        <button class="main" data-a="dumped">That’s everything</button>` : ''}</div></section>`;
+      return `${strip(here.length ? 'What else?' : s.items.length ? 'What’s on your mind?' : hello().match(/>(.*?)</)[1], 'Type one thing, then press Add. Tasks, worries, ideas, anything.')}
+        <section class="list dump"><form id="dump"><label class="sr" for="dumpbox">One thought</label><input id="dumpbox" value="${esc(s.draft)}" placeholder="${here.length ? 'And another…' : 'What’s on your mind?'}" autocomplete="off" enterkeyhint="done"><button class="${here.length ? 'line' : 'main'}">Add</button></form>
+        ${here.length ? `<h2>${here.length} out of your head</h2><ul>${here.map(i => `<li><span class="item">${esc(i.text)}</span>${act('drop', i, 'Remove', 'quiet')}</li>`).join('')}</ul>
+        <button class="main" data-a="dumped">That’s everything</button>` : ''}
+        ${s.items.length || Auth.user() || !Auth.available() ? '' : `<div class="offer"><button class="google" data-a="signin">${G}Continue with Google</button><p>Optional. It can bring in your Classroom assignments and calendar.</p></div>`}</section>`;
     }
     const free = L.MAX_TODAY - today.length;
-    return `<section class="band"><h1 tabindex="-1">${today.length ? 'Pick another?' : 'What would help today?'}</h1>
-      <p>${welcome || (today.length ? `Room for ${free} more. One is fine too.` : 'Pick one. You can have up to three.')}</p>
-      <div class="list"><ul>${open.slice(0, 5).map(i => li(i, act('today', i, 'Today'))).join('')}</ul></div>
-      <div class="row" style="margin-top:14px"><button class="main" data-a="pick">Pick for me</button>
+    return `${strip(today.length ? 'Pick another?' : 'What would help today?', welcome || (today.length ? `Room for ${free} more. One is fine too.` : 'Pick one. You can have up to three.'))}
+      <section class="list"><ul>${open.slice(0, 5).map(i => li(i, act('today', i, 'Today'))).join('')}</ul>
+      <div class="row"><button class="main" data-a="pick">Pick for me</button>
       ${today.length ? '<button class="quiet" data-a="unchoose">That’s enough</button>' : ''}
       ${open.length > 5 ? `<button class="quiet" data-a="go" data-to="thoughts">See all ${open.length}</button>` : ''}</div></section>`;
   }
   function running(today, t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
-    return `<section class="band one">${dial(L.left(f, t) / 6e4)}<div>
-      <h1 tabindex="-1">${esc(i.text)}</h1>
+    return `<section class="band now going">${hello()}${pane}
+      <div class="clock">${time(L.left(f, t))}<p id="state">${over ? 'Time’s up' : f.since === null ? 'Paused' : ''}</p></div>
+      <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
-      <div class="time" id="time">${timeText(t)}</div>
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
         <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="more">5 more minutes</button><button class="quiet" data-a="stop">Stop here</button></div>`
-      : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button><button class="quiet" data-a="stop">Stop</button>${act('stuck', i, 'I’m stuck', 'quiet')}</div>`}
-      ${floatBtn() ? `<div class="row tight">${floatBtn()}</div>` : ''}
+      : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button><button class="quiet" data-a="stop">Stop</button></div>
+        <div class="row tight">${act('stuck', i, 'I’m stuck', 'quiet')}${floatBtn()}${waterBtn()}</div>`}
       </div></section>`;
   }
   function timeText(t) {
@@ -167,10 +178,11 @@
     const t = Date.now(), inbox = L.inState(s, 'inbox'), later = L.inState(s, 'later').reverse(), notes = L.inState(s, 'note').reverse();
     const awake = later.filter(i => !L.resting(i, t)), rest = later.filter(i => L.resting(i, t));
     const card = inbox[skipped % (inbox.length || 1)];
-    const top = card ? `<section class="band sort"><p>${inbox.length} to sort. It’s fine to leave them.</p><h1 tabindex="-1">${esc(card.text)}</h1>
-      <div class="row">${act('today', card, 'Do today', 'main')}${act('later', card, 'Do later')}${act('note', card, 'Just a note')}${act('drop', card, 'Let it go')}</div>
-      ${inbox.length > 1 ? '<div><button class="quiet" data-a="skip">Skip</button></div>' : ''}</section>`
-      : `<section class="band"><h1 tabindex="-1">${later.length || notes.length ? 'All sorted' : 'Nothing here yet'}</h1><p>${later.length || notes.length ? 'New thoughts land here when you add them.' : 'Type anything in the box below. It’ll wait here for you.'}</p></section>`;
+    const any = later.length || notes.length;
+    const top = strip(card ? `${inbox.length} to sort` : any ? 'All sorted' : 'Nothing here yet', card ? 'It’s fine to leave them.' : any ? 'New thoughts land here when you add them.' : 'Type anything in the box below. It’ll wait here for you.')
+      + (card ? `<section class="list sort"><h2>${esc(card.text)}</h2>
+      <div class="row">${act('today', card, 'Do today', 'main')}${act('later', card, 'Do later')}${act('note', card, 'Just a note')}${act('drop', card, 'Let it go')}${inbox.length > 1 ? '<button class="quiet" data-a="skip">Skip</button>' : ''}</div></section>` : '')
+      + tray();
     return top + (s.items.length > 6 ? `<section class="list"><label for="find">Find something<input id="find" type="search" value="${esc(query)}" autocomplete="off"></label></section>` : '')
       + `<div id="found">${query ? found() : lists()}</div>`;
     function lists() {
@@ -185,18 +197,65 @@
     return hits.length ? section('Found', '', hits.slice(0, 50), i => `<small>${where[i.state]}</small>`) : '<section class="list"><p>No match for that.</p></section>';
   }
 
+  /* Google: always optional. Nothing joins the list until it's picked. */
+  const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
+  const SERVICES = { classroom: ['Classroom', 'Assignments and due dates'], calendar: ['Calendar', 'Events in the next seven days'], sync: ['Same list everywhere', 'Kept in a private folder in your Google Drive'] };
+  const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. It’ll be checked again later.' };
+  let problems = {};
+  function tray() {
+    if (!Auth.user()) return '';
+    const feed = Google.feed(), all = Object.values(feed).flat().slice(0, 12), bad = Object.keys(problems).filter(k => Auth.has(k) && TROUBLE[problems[k]]);
+    if (Auth.expired()) return `<section class="list"><h2>From Google</h2><p>Google wants you to sign in again.</p><button class="google" data-a="signin">${G}Sign in again</button></section>`;
+    if (!all.length && !bad.length) return '';
+    return `<section class="list"><h2>From Google</h2><p>Add only what you want to do.</p><ul>${all.map(e => `<li><span class="item">${esc(e.title)}<small>${esc([SERVICES[e.from]?.[0], e.about, e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e)].filter(Boolean).join(' · '))}</small></span><button class="line" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`).join('')}</ul>
+      ${bad.map(k => `<p>${SERVICES[k][0]} ${TROUBLE[problems[k]]}</p>`).join('')}</section>`;
+  }
+  function account() {
+    const u = Auth.user();
+    if (!Auth.available()) return '';
+    if (!u) return `<h2>Google</h2><p>Optional. It can bring in Classroom assignments and calendar events, and keep your list the same on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
+    return `<h2>Google</h2><p>Signed in as ${esc(u.email)}</p>
+      ${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
+      <div class="row"><button class="quiet" data-a="signout">Sign out</button><span id="google" role="status"></span></div>`;
+  }
+  async function refreshGoogle() {
+    if (!Auth.user() || Auth.expired()) return;
+    problems = await Google.refresh().catch(() => ({}));
+    if (tab === 'thoughts' && !sheet.open && !typing()) render();
+  }
+  // Typing is never interrupted: the list changes underneath and is redrawn afterwards.
+  const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && view.contains(document.activeElement);
+  let shareTimer;
+  function share(wait = 0) {
+    clearTimeout(shareTimer);
+    if (!Auth.has('sync') || Auth.expired()) return;
+    shareTimer = setTimeout(() => {
+      if (sheet.open) return share(5000);
+      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).catch(() => {});
+    }, wait);
+  }
+
   /* Done */
   function done() {
     const all = L.inState(s, 'done').sort((a, b) => b.doneAt - a.doneAt), t = Date.now();
     const week = all.filter(i => t - i.doneAt < 7 * L.DAY), older = all.length - week.length;
     const days = Map.groupBy ? Map.groupBy(week, i => L.dayOf(i.doneAt)) : week.reduce((m, i) => { const k = L.dayOf(i.doneAt); m.set(k, [...(m.get(k) || []), i]); return m; }, new Map());
     const name = i => L.dayOf(i.doneAt) === L.dayOf(t) ? 'Today' : new Date(i.doneAt - 4 * 36e5).toLocaleDateString([], { weekday: 'long' });
-    return `<section class="band"><h1 tabindex="-1">${week.length ? `You finished ${week.length} ${week.length === 1 ? 'thing' : 'things'} in the last seven days` : 'Finished things collect here'}</h1>
-      ${week.length ? `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(Math.min(week.length, 60))}</div>` : '<p>For the days it feels like you got nothing done.</p>'}</section>
+    return `${strip(week.length ? `${week.length} finished this week` : 'Finished things collect here', week.length ? '' : 'For the days it feels like you got nothing done.')}
+      ${week.length ? `<div class="list dots" aria-hidden="true">${'<i></i>'.repeat(Math.min(week.length, 60))}</div>` : ''}
       ${[...days.values()].map(d => section(name(d[0]), '', d.map(i => ({ ...i, due: '', remind: 0, left: '', step: '' })), i => `<small>${spentText(i.spent)}</small>${act('again', i, 'Not done')}`)).join('')}
       ${older ? `<section class="list"><p>And ${older} before that.</p></section>` : ''}`;
   }
 
+  const GROUND = { sea: '#0a2137', pond: '#dfe5dc', peak: '#111c30' };
+  function look() {
+    if (document.documentElement.dataset.scene !== s.scene) {
+      Scene.set(s.scene);
+      document.querySelector('meta[name=theme-color]').content = GROUND[s.scene];
+    } else Scene.place();
+    Scene.still(s.still);
+    if (!s.focus) Scene.progress(0);
+  }
   function render(focusTop) {
     const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
     view.innerHTML = { now, thoughts, done }[tab]();
@@ -204,10 +263,11 @@
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    $('count').textContent = L.inState(s, 'inbox').length || '';
+    { const n = L.inState(s, 'inbox').length; $('count').textContent = n ? `\u00a0${n}` : ''; }
     $('capture').hidden = !!$('dump');
     box.placeholder = s.focus ? 'Distracted? Park it here' : 'Got a thought? Put it here';
     document.title = 'Just This';
+    look();
     tick();
   }
 
@@ -300,6 +360,7 @@
   }
   function settings() {
     open(`<div class="stackup"><h1>Settings</h1>
+      <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Little sounds</label>
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me to look, every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
@@ -307,11 +368,20 @@
       <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Check on me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
       <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>
       <p id="said" role="status"></p>
-      <p>Your thoughts stay in this browser, on this device. Reminders send only a time to the server, never your words.</p>
+      ${account()}
+      <h2>Your list</h2><p>${Auth.has('sync') ? 'Your thoughts stay on your devices and in your own Google Drive.' : 'Your thoughts stay in this browser, on this device.'} Reminders send only a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace what’s here</button></div>
       <button class="main" data-a="close">Close</button></div>`);
+  }
+
+  function scenes() {
+    open(`<div class="stackup"><h1>Choose a scene</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+      <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Hold the scene still<small>If moving things pull you away</small></span></label>
+      <label class="check"><input type="checkbox" id="water" ${s.water ? 'checked' : ''}><span>Waterfall sound in the koi pond<small>Plays while the timer runs</small></span></label>
+      <button class="main" data-a="close">Close</button></div>`);
+    sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
   }
 
   /* Timer */
@@ -330,19 +400,21 @@
     play('start');
     scrollTo(0, 0);
   }
+  // The koi pond's waterfall runs with the timer, and while choosing a scene.
+  const flows = () => s.water && s.scene === 'pond' && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector('.scenes')));
+  const water = () => Sounds.water(flows());
+  const waterBtn = () => s.scene === 'pond' ? `<button class="quiet" data-a="water">${s.water ? 'Mute waterfall' : 'Waterfall on'}</button>` : '';
   function tick() {
+    water();
     paintFloat();
     const f = s.focus, t = Date.now();
     if (!f) return;
     const ms = L.left(f, t);
     document.title = ms > 0 ? `${Math.ceil(ms / 6e4)} min · Just This` : 'Time’s up · Just This';
     if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (tab === 'now') render(); else toast('Time’s up'); return; }
-    const w = $('wedge'), e = $('time');
-    if (tab === 'now' && w && e) {
-      w.setAttribute('stroke-dasharray', `${Math.max(0, ms / 6e4)} 60`);
-      const words = timeText(t);
-      if (e.textContent !== words) e.textContent = words;
-    }
+    Scene.progress(1 - ms / f.total);
+    const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
+    if (tab === 'now' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); }
   }
   function arrive() {
     const t = Date.now(), away = t - s.seen;
@@ -367,7 +439,29 @@
   const endDump = () => { dumping = false; dumped = []; };
   const actions = {
     go: d => { tab = d.to; choosing = false; endDump(); query = ''; skipped = 0; render(true); scrollTo(0, 0); },
-    settings,
+    settings, scenes,
+    scene: d => { toast(''); s.scene = d.k; save(); look(); water(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
+    water: () => { s.water = !s.water; save(); render(); },
+    signin: () => Auth.signIn(),
+    link: d => Auth.connect(d.k),
+    unlink: async d => {
+      const said = $('google');
+      try { await Auth.disconnect(d.k); settings(); } catch { said.textContent = 'That didn’t go through. Try again.'; }
+    },
+    signout: async () => {
+      const said = $('google');
+      try { await Auth.signOut(); settings(); } catch { said.textContent = 'That didn’t go through. Try again.'; }
+    },
+    take: d => {
+      const e = Object.values(Google.feed()).flat().find(x => x.key === d.key);
+      if (!e) return;
+      const thought = Google.toThought(e);
+      Google.hide(e.key);
+      change(() => { for (const i of L.add(s, thought.text, Date.now())) i.due = thought.due; });
+      toast('Added to your thoughts');
+      play('add');
+    },
+    wave: d => { Google.hide(d.key); render(); },
     dumped: () => {
       if (s.draft.trim()) jot(s.draft);
       const n = dumped.filter(id => L.get(s, id)).length;
@@ -458,10 +552,15 @@
     if (b) actions[b.dataset.a](b.dataset);
     else if (e.target === sheet) sheet.close();
   };
+  // Sound needs a tap first, including after a reload in the middle of a timer.
+  document.addEventListener('pointerup', () => { if (s.water && s.scene === 'pond') { Sounds.wake(); setTimeout(water, 150); } });
   document.addEventListener('click', tap);
   document.addEventListener('input', e => {
     const el = e.target, d = el.dataset, i = d.id && L.get(s, d.id);
-    if (el.id === 'step') i.step = el.value;
+    if (el.id === 'step') { if (i) i.step = el.value; }
+    else if (el.id === 'name') s.name = el.value;
+    else if (el.id === 'water') { s.water = el.checked; water(); }
+    else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'dumpbox') s.draft = el.value;
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
@@ -520,11 +619,12 @@
   });
   sheet.addEventListener('close', () => { if (!sheet.open) { sheet.innerHTML = ''; render(); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY && !sheet.open) { s = load() || s; toast(''); render(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
   document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });
   addEventListener('online', sync);
   setInterval(tick, 1000);
+  sheet.addEventListener('close', () => water());
 
   s = load() || L.empty(Date.now());
   // Drafts from the old many-line box become separate thoughts.
@@ -532,6 +632,10 @@
   arrive();
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   render();
+  const back = { ok: 'Connected to Google', partly: 'Signed in, but a box was left unticked, so not everything is connected.', cancelled: 'Google sign-in was cancelled.', blocked: 'Your school or workplace blocks this app. An admin can allow it.', setup: 'Google sign-in hasn’t been connected on the server yet.', error: 'Google sign-in didn’t work. Try again.' }[Auth.result];
+  if (back) toast(back);
+  Auth.onChange(() => { if (!sheet.open && !typing()) render(); });
+  Auth.start().then(() => { share(); refreshGoogle(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); });
   const asked = new URLSearchParams(location.search), from = asked.get('r');

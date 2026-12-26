@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Just This</title>
-<meta name="claude:search" content="Just This is a to-do list for people with inattentive ADHD. You empty your head one line at a time, pick up to three things for today, and do one at a time beside a red dial that shrinks as time passes, with reminders. Pink and red, works on a phone. Similar to a brain dump app, focus timer or visual timer.">
+<meta name="claude:search" content="Just This is a focus timer and to-do list for people with inattentive ADHD. You add thoughts one at a time, pick up to three for today, and do one while a calm scene shows time passing: a sea where the sun sets, a koi pond behind a sliding paper screen, or mountains with drifting clouds. Modern Japanese look. Similar to a Pomodoro timer or brain dump app.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A to-do list that shows you one thing at a time.">
-<meta name="theme-color" content="#ffc6d3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#42132f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0a2137">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><b>Just This</b><button id="settings" class="quiet" data-a="settings">Settings</button></header>
+<canvas id="scene" aria-hidden="true"></canvas>
+<header><b>Just This</b><span><button class="quiet" data-a="scenes">Scene</button><button id="settings" class="quiet" data-a="settings">Settings</button></span></header>
 <main id="view"></main>
 <div id="toast" role="status"></div>
 <footer>
@@ -31,6 +31,10 @@
 </footer>
 <dialog id="sheet"></dialog>
 <script src="logic.js"></script>
+<script src="auth.js"></script>
+<script src="google.js"></script>
+<script src="sync.js"></script>
+<script src="scene.js"></script>
 <script src="remind.js"></script>
 <script src="sounds.js"></script>
 <script src="float.js"></script>

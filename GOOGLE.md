@@ -29,6 +29,7 @@ Google's review for email is the strictest, so the public app launches without i
 Load `auth.js`, `google.js`, `sync.js` in that order, after `logic.js` and before `app.js`, and add them to `FILES` in `sw.js`.
 
 - `Auth.start()` once on opening. `Auth.result` is `ok`, `partly`, `cancelled`, `blocked`, `setup`, `error` or null after returning from Google.
+- `Auth.available()` is false until the server has its Google keys. Hide every Google button while it is.
 - `Auth.user()` is `{ name, email, id }` or null. `Auth.has('calendar')`, `Auth.expired()`, `Auth.onChange(f)`.
 - `Auth.signIn()`, `Auth.connect('classroom', 'calendar', 'sync')`, `Auth.disconnect('calendar')`, `Auth.signOut()`, `Auth.signOut({ everywhere: true })`.
 - `Google.feed()` is `{ classroom: [], calendar: [] }` for whatever is connected, saved from last time. `await Google.refresh()` updates it and returns problems, such as `{ classroom: 'blocked' }`.

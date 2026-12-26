@@ -34,8 +34,22 @@
   }
   const go = names => { location.href = `api/auth/start?add=${names.filter(n => NAMES.includes(n)).join(',')}`; };
 
+  // Whether the server has been set up for Google. Remembered, so the buttons don't flicker in on every visit.
+  const SET = 'just-this-google-ready';
+  let set = false;
+  try { set = localStorage.getItem(SET) === '1'; } catch {}
+  async function check() {
+    let now;
+    try { const r = await fetch('api/auth/token'); if (!r.ok) return; now = !!(await r.json()).ready; } catch { return; } // offline: keep what we knew
+    if (now === set) return;
+    set = now;
+    try { localStorage.setItem(SET, now ? '1' : ''); } catch {}
+    tell();
+  }
+
   root.Auth = {
     result,
+    available: () => set || !!read().user,
     // What to show as connectable. Gmail is built but held back: see GOOGLE.md.
     offered: ['classroom', 'calendar', 'sync'],
     // { name, email, id }, or null. Known straight away, even offline.
@@ -49,7 +63,7 @@
     async signOut({ everywhere = false } = {}) { await call('leave', { everywhere }); key = null; write({}); tell(); },
     token,
     // Call once when the page opens.
-    async start() { if (result === 'ok' || result === 'partly' || (read().user && !read().expired)) await token().catch(() => {}); return read().user || null; },
+    async start() { check(); if (result === 'ok' || result === 'partly' || (read().user && !read().expired)) await token().catch(() => {}); return read().user || null; },
     onChange(f) { watchers.add(f); return () => watchers.delete(f); }
   };
 })(globalThis);
