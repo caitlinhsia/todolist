@@ -43,6 +43,14 @@
   }
   const doNext = i => !i.step ? '' : `${i.steps?.some(x => x.done) ? 'Next' : 'First'}: ${i.step}`;
 
+  // Minutes spent on each day, for the look back: { day: ms }, the latest 60 days. Replaced, never changed in place.
+  function daily(...all) {
+    const sum = {};
+    for (const days of all) if (days && typeof days === 'object' && !Array.isArray(days)) for (const [k, ms] of Object.entries(days)) if (W.valid(k) && Number.isFinite(ms) && ms > 0) sum[k] = Math.min(DAY, (sum[k] || 0) + ms);
+    const keys = Object.keys(sum).sort().slice(-60);
+    return keys.length ? Object.fromEntries(keys.map(k => [k, sum[k]])) : null;
+  }
+
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
     if (!raw || !Array.isArray(raw.items)) return null;
@@ -74,6 +82,7 @@
         // The date a repeat was due on, when just this one was moved to another day.
         ...(W.valid(r.base) && W.valid(r.due) && (r.of || r.repeat) && { base: r.base }),
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
+        ...(daily(r.days) && { days: daily(r.days) }),
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
       });
@@ -104,6 +113,9 @@
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
+    // A break that ended over an hour ago is forgotten.
+    const b = raw.rest;
+    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total };
     return s;
   }
 
@@ -274,6 +286,7 @@
       const { again, pos, mins, ...copy } = i;
       delete i.mins;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
+      delete i.days; // they stay with the finished copy
       onward(i, now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       Object.assign(i, { state: 'later', carried: false, touched: now, spent: 0, left: '' });
@@ -286,6 +299,7 @@
       if (i.base) from.base = i.base;
       if (from.remind) hush(from);
       Object.assign(from, { due: i.due, spent: from.spent + i.spent, left: from.left || i.left, touched: now });
+      if (daily(from.days, i.days)) from.days = daily(from.days, i.days);
       if (from.at && from.again) ring(from, moment(from), now);
       // Its ticks come back too, unless the steps have been changed since.
       if (i.steps && from.steps && i.steps.map(x => x.text).join('\n') === from.steps.map(x => x.text).join('\n')) setSteps(from, i.steps);
@@ -364,7 +378,13 @@
 
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
   const left = (f, now) => f.total - used(f, now);
+  // A break: the timer stops, and something calls you back when it's over.
+  function rest(s, id, mins, now) {
+    if (s.focus) stop(s, now);
+    s.rest = { id, at: now, total: mins * MIN };
+  }
   function start(s, id, mins, now) {
+    delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
@@ -379,7 +399,7 @@
   function stop(s, now) {
     if (!s.focus) return;
     const i = get(s, s.focus.id);
-    if (i) i.spent += used(s.focus, now);
+    if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); }
     s.focus = null;
   }
 
@@ -426,17 +446,23 @@
         if (at > now) jobs.push({ key: 'mid', at });
       }
     }
+    const over = s.rest ? s.rest.at + s.rest.total : 0;
+    if (over > now) {
+      const i = get(s, s.rest.id);
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${i.text}?` : 'Pick one thing. One is plenty.' };
+      jobs.push({ key: 'rest', at: over });
+    }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
     if (s.every) {
       // Starts counting again from when the timer ends, so it stays quiet during one and just after.
-      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : 0, top = inState(s, 'today')[0];
+      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today')[0];
       jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
       words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Back to work. Just start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
     }
     return { jobs, words };
   }
 
-  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

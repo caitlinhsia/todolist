@@ -7,10 +7,10 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 There are four tabs.
 
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus that appear. The list is grouped by date, priority or topic. Tap something to change it, the circle to finish it, or the arrow to work on it.
-- **Timer.** Pick something from your list or write a new one, press Start and watch the countdown. The bars disappear until you pause or finish.
+- **Timer.** Pick something from your list or write a new one, press Start and watch the countdown. The bars disappear until you pause or finish. When time's up you can finish, carry on, or take a short break that calls you back.
 - **Home.** The next thing with a Start button, the rest of today, your week (tap a day to see it or add to it), and your map.
 - **Map.** Mind maps, as many as you like, side by side or overlapping. Tap a bubble to add, rename or delete, and drag it to move it.
-- **Done.** What you've finished.
+- **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the minutes focused. No streaks, and an empty day is just quiet. Anything can be put back.
 
 ## Choices worth keeping
 
