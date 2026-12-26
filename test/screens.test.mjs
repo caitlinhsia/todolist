@@ -1,0 +1,81 @@
+// Opens every page and menu that opens over a screen, and every tab, with a few things saved. Any error fails it.
+// When a new one is added, add it here. Skipped where there's no Playwright.
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), need = createRequire(import.meta.url);
+const pw = (() => { for (const p of ['playwright', '/opt/node-tools/node_modules/playwright']) try { return need(p); } catch {} })();
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+
+const DAY = 864e5, now = Date.now(), on = n => new Date(now + n * DAY).toLocaleDateString('sv');
+const it = (id, text, more = {}) => ({ id, text, state: 'today', at: '', made: now, touched: now, ...more });
+const save = {
+  v: 1, seen: now, scene: 'sea', mins: 15, sound: false, still: true,
+  items: [
+    it('a', 'Math homework', { step: 'Open the book', pri: 1 }), it('t', 'Grade 40 worksheets', { tally: { of: 40, n: 7 } }), it('big', 'Read 60 pages', { state: 'later', due: on(5), tally: { of: 60, n: 0 } }),
+    it('b', 'History essay', { state: 'later', due: on(4), at: '15:00' }), it('old', 'Clean my room', { state: 'inbox', made: now - 40 * DAY, touched: now - 40 * DAY }),
+    it('n', 'Biology', { state: 'note' }), it('n1', 'Cells', { state: 'note', parent: 'n' }), it('d', 'Email the coach', { state: 'done', doneAt: now - 36e5 })
+  ],
+  pages: [
+    { id: 'p1', kind: 'page', text: 'Biology notes', a: 'Cells have walls\nPlants make sugar', made: now, touched: now },
+    { id: 'p2', kind: 'steps', text: 'How it works', rows: [{ a: 'Light comes in', q: '' }, { a: 'Sugar comes out', q: '' }], made: now, touched: now }
+  ],
+  stickies: [{ id: 's1', text: 'Ask about the lab', tab: 'home', c: 0, x: 0, y: 0 }],
+  routines: [{ id: 'r1', text: 'Morning', steps: [{ text: 'Drink water' }, { text: 'Pack bag', mins: 5 }] }]
+};
+// [what it is, the presses that open it]. A press is a button's name, and what it carries.
+const SHEETS = [
+  ['Settings', ['settings']], ['Look', ['scenes']], ['Sound', ['hear']], ['Notifications', ['notify']], ['Keyboard shortcuts', ['keys']],
+  ['Length', ['lengths']], ['Rounds', ['roundsedit']], ['What are you doing', ['choose']], ['A day', ['day', { day: on(4) }]], ['Month', ['month']],
+  ['A to-do', ['edit', { id: 'a' }]], ['A to-do with a date', ['edit', { id: 'b' }]], ['A note to-do', ['edit', { id: 'n1' }]], ['Something done', ['edit', { id: 'd' }]],
+  ['Break it down', ['split', { id: 'a' }]], ['A little each day', ['spread', { id: 'big' }]], ['Enough for today', ['enough', { id: 't' }]], ['Count it down', ['tallyask', { id: 'b' }]],
+  ['More', ['more', { id: 'a' }]], ['More, counted', ['more', { id: 't' }]], ['Remind me', ['remind', { id: 'a' }]],
+  ['Stuck', ['stuck', { id: 'a' }]], ['Boring', ['way', { id: 'a', k: 'dull' }]], ['Not sure what to do', ['way', { id: 'a', k: 'unclear' }]],
+  ['Empty your head', ['head']], ['Plan my day', ['planday']], ['Tidy', ['tidy']],
+  ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
+  ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]], ['New note', ['note-new']],
+  ['Note menu', ['note-open', { nid: 'p1', kind: 'page' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
+  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop']]
+];
+const KINDS = ['page', 'map', 'cornell', 'cards', 'compare', 'steps', 'explain'];
+
+test('every page and menu opens without an error', { skip: !pw, timeout: 120000 }, async () => {
+  const srv = http.createServer((q, a) => {
+    const f = path.join(here, new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+    if (!fs.existsSync(f)) { a.writeHead(404); return a.end(); }
+    a.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); a.end(fs.readFileSync(f));
+  });
+  await new Promise(r => srv.listen(0, r));
+  const b = await pw.chromium.launch(), wrong = [];
+  try {
+    const cx = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await cx.newPage();
+    let at = 'Starting';
+    p.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    await p.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify(save));
+    const url = `http://localhost:${srv.address().port}/`, fresh = async () => { await p.goto(url); await p.waitForSelector('#view > *'); };
+    const press = (a, d = {}) => p.evaluate(([a, d]) => { const e = document.createElement('button'); Object.assign(e.dataset, { ...d, a }); document.getElementById('view').append(e); e.click(); e.remove(); }, [a, d]);
+    for (const [name, ...presses] of SHEETS) {
+      at = name;
+      await fresh();
+      for (const x of presses) await press(...x);
+      const words = await p.evaluate(() => { const d = document.querySelector('#sheet[open]'); d?.querySelectorAll('details').forEach(x => { x.open = true; }); return d?.textContent.trim() || ''; });
+      if (!words) wrong.push(`${name}: nothing opened`);
+      if (/\bundefined\b|\bNaN\b|\[object/.test(words)) wrong.push(`${name}: says ${words.match(/.{0,20}(undefined|NaN|\[object).{0,10}/)[0]}`);
+    }
+    at = 'Plan my day, the times'; await fresh(); await press('planday'); await p.click('#dayplan .main'); await p.click('#dayplan .main');
+    at = 'Tidy, another day'; await fresh(); await press('tidy'); await p.waitForTimeout(450); await press('tidy-days'); if (!/day/i.test(await p.textContent('#tidying h1'))) wrong.push(`${at}: didn't open`);
+    at = 'A reminder that was tapped'; await p.goto(`${url}?r=i-a`); if (!await p.locator('#sheet[open] [data-a=setremind]').count()) wrong.push(`${at}: nothing opened`);
+    at = 'The first look'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
+    for (const k of KINDS) { at = `A new note, ${k}`; await fresh(); await p.click('nav [data-to=notes]'); await press('note-new'); await p.evaluate(k => document.querySelector(`#sheet [data-kind=${k}]`).click(), k); await p.waitForTimeout(50); if (await p.evaluate(() => document.body.dataset.tab) !== 'map') wrong.push(`${at}: didn't open`); }
+    for (const t of ['home', 'todo', 'timer', 'notes', 'done']) { at = `The ${t} tab`; await fresh(); await p.click(`nav [data-to=${t}]`); if (!await p.locator('#view h1').count()) wrong.push(`${at}: empty`); }
+    at = 'Find, with something half typed'; await fresh(); await p.click('nav [data-to=todo]'); await p.fill('#new', 'call mum fri'); await press('seek'); if (!await p.locator('#find').count() || await p.inputValue('#new') !== 'call mum fri') wrong.push(`${at}: didn't open`);
+    at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
+    at = 'A routine under way'; await fresh(); for (const x of [['routine-start', { rid: 'r1' }], ['routine-next'], ['routine-back']]) await press(...x);
+    assert.deepEqual(wrong, []);
+  } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
+});

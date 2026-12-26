@@ -94,7 +94,11 @@ On Vercel's free plan, only the version just before the current one can be chose
 
 Nothing is lost by going back. `keep.js` keeps a spare copy of the save (`just-this-spare`), and puts back whatever the earlier version dropped, such as notes, once the newer version is on again. Anything new added to a save has to be named in it; a test checks.
 
+When the app's icon changes, raise the `?v=` on it in `manifest.webmanifest` too. Installed copies may only look for a new icon when its address changes. An iPhone keeps the old one until the app is added to the Home Screen again.
+
 Tests: `node --test`
+
+`test/screens.test.mjs` opens every page and menu in a browser and fails on any error. Add new ones to its list.
 
 `test/upgrade.test.js` and `test/browser.test.mjs` move a save from the live version to this one, back, and up again, and lose files on the way. The live version they start from is kept in `test/live.json` (its commit, four of its files, and a save). The browser ones skip themselves where there's no Playwright or git history. After putting a version live, change `test/live.json` to that commit: put its `logic.js`, `when.js`, `routines.js` and `sync.js` in `files`, and a save made with it in `save`.
 

@@ -408,7 +408,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // Under the add box: the menus while typing, find and group once asked for, or a tip on a short list.
-  const plan = open => s.draft ? fields(draft(), 'n') : seeking || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open > 5 ? '' : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
+  const plan = open => s.draft || seeking || query ? (s.draft ? fields(draft(), 'n') : '') + (seeking || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : '') : open > 5 ? '' : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   // Everything's ticked off, and some of it today: that's worth saying before asking for more.
   const cleared = () => s.items.some(i => i.state === 'done' && L.dayOf(i.doneAt) === L.dayOf(Date.now()));
@@ -1111,7 +1111,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
-    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
+    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();
