@@ -68,6 +68,8 @@
     if (!i) return false;
     if (state === 'today' && i.state !== 'today' && inState(s, 'today').length >= MAX_TODAY) return false;
     if (s.focus?.id === id && state !== 'today') stop(s, now);
+    // Put aside: stop checking whether it was started. A time set on something not yet in today is kept.
+    if (i.follow && (state === 'note' || (state === 'later' && i.state === 'today'))) i.remind = 0;
     i.state = state;
     i.touched = now;
     i.doneAt = state === 'done' ? now : 0;

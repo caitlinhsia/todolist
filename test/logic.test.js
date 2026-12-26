@@ -119,3 +119,10 @@ test('old saves keep single reminders single', () => {
   const s = L.clean({ items: [{ text: 'x', remind: at(2) }] }, at(1));
   assert.equal(L.notices(s, at(1)).jobs.length, 1);
 });
+test('putting a thing aside stops its check-ins, but sorting a new thought keeps its time', () => {
+  const s = setup('a', 'b', 'c'), [a, b, c] = s.items, t = at(1);
+  L.move(s, a.id, 'today', t);
+  for (const i of [a, b, c]) { i.remind = t + 5000; i.follow = true; }
+  L.move(s, a.id, 'later', t); L.move(s, b.id, 'note', t); L.move(s, c.id, 'later', t);
+  assert.deepEqual([a, b, c].map(i => i.remind), [0, 0, t + 5000]);
+});
