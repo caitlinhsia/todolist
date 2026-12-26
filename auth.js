@@ -32,6 +32,16 @@
       throw e;
     }).finally(() => { asking = null; });
   }
+  // Whether this site has Google set up. Remembered, so the button doesn't pop in late on every visit.
+  const READY = 'just-this-google-ready';
+  const available = () => { try { return localStorage.getItem(READY) === '1'; } catch { return false; } };
+  async function check() {
+    let ready;
+    try { const r = await fetch('api/auth/token'); ready = r.ok && (await r.json()).ready === true; } catch { return; } // offline: keep the last answer
+    if (ready === available()) return;
+    try { localStorage.setItem(READY, ready ? '1' : '0'); } catch {}
+    tell();
+  }
   const go = names => { location.href = `api/auth/start?add=${names.filter(n => NAMES.includes(n)).join(',')}`; };
 
   root.Auth = {
@@ -41,6 +51,7 @@
     // { name, email, id }, or null. Known straight away, even offline.
     user: () => read().user || null,
     has: name => (read().services || []).includes(name),
+    available,
     // True when Google wants the person to sign in again.
     expired: () => !!read().expired,
     signIn: (...names) => go(names.length ? names : read().services || []),
@@ -49,7 +60,7 @@
     async signOut({ everywhere = false } = {}) { await call('leave', { everywhere }); key = null; write({}); tell(); },
     token,
     // Call once when the page opens.
-    async start() { if (result === 'ok' || result === 'partly' || (read().user && !read().expired)) await token().catch(() => {}); return read().user || null; },
+    async start() { if (!read().user) await check(); if (result === 'ok' || result === 'partly' || (read().user && !read().expired)) await token().catch(() => {}); return read().user || null; },
     onChange(f) { watchers.add(f); return () => watchers.delete(f); }
   };
 })(globalThis);

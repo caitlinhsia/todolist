@@ -2,6 +2,9 @@
 // so emails, events and assignments never pass through this server.
 import { SESSION, YEAR, client, cookie, google, known, readCookie, ready, reply, sameSite, scopesFor, seal } from './_google.mjs';
 
+// Lets the page leave Google out until it has been set up here.
+export const GET = () => reply({ ready: ready() });
+
 export async function POST(request) {
   if (!ready()) return reply({ error: 'setup' }, 503);
   if (!sameSite(request)) return reply({ error: 'origin' }, 403);
