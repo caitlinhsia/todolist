@@ -354,7 +354,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
-  // Only the first group shows Work on it all the time. On the others it comes with the mouse or the keyboard, and it's in the edit sheet.
+  // Work on it comes with the mouse or the keyboard. On a phone, a tap opens the to-do, and Start is there.
   const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
@@ -617,6 +617,8 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function edit(i) {
     if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
+    // Starting is the hard part, so it comes first. While something else is being timed, Work on it goes back to that instead.
+    const ready = !plain && !s.focus;
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
       ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e', 'due')}</div>
@@ -629,7 +631,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between" id="e-place">${place(i)}</div>
         <div class="row">${act('note', i, 'Make it a note', 'quiet')}</div></div></details>`}
-      <div class="row"><button class="main">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : act('take-up', i, 'Work on it')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:line|quiet)" data-a)/g, '<button type="button" '));
+      <div class="row">${ready ? act('start', i, 'Start', 'main') : ''}<button class="${ready ? 'line' : 'main'}">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : ready ? '' : act('take-up', i, 'Work on it')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:main|line|quiet)" data-a)/g, '<button type="button" '));
   }
   /* Something big, spread over the days it has left */
   const until = i => `${Pace.each(L.pile(i), L.perDay(i, Date.now()).n)} until ${dayText(i.due)}`;
