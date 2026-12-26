@@ -118,7 +118,7 @@ body:has(footer[hidden]){--foot:0px}
 /* A strip of the scene above the lists */
 .strip,.hero{position:relative;isolation:isolate}
 /* The scene melts into the page instead of stopping at a line. */
-:is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 60%,transparent),color-mix(in srgb,var(--bg) 40%,transparent) 48px,color-mix(in srgb,var(--bg) 6%,transparent) 34%,color-mix(in srgb,var(--bg) 56%,transparent) 62%,var(--bg) 98%)}
+:is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) calc(60% - 45%*var(--night,0)),transparent),color-mix(in srgb,var(--bg) calc(40% - 32%*var(--night,0)),transparent) 48px,color-mix(in srgb,var(--bg) calc(6% - 6%*var(--night,0)),transparent) 34%,color-mix(in srgb,var(--bg) calc(56% - 28%*var(--night,0)),transparent) 62%,var(--bg) 98%)}
 .strip{min-height:clamp(168px,25dvh,230px);padding:62px max(var(--side),calc((100vw - 760px)/2)) 20px;display:flex;align-items:flex-end}
 .strip>div:last-child{position:relative;max-width:640px}
 .strip p{margin-top:4px}
@@ -381,3 +381,9 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 @media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}
 @media(max-width:350px){header i{display:none}}
 #toast button{white-space:nowrap;flex:none}@media(max-width:759px){#toast{padding:2px 6px 2px 14px;gap:2px}#toast span{padding-right:4px}#toast button{padding-inline:8px}}
+/* The tabs sit beside the name here, and there isn't room for both */
+@media(min-width:760px) and (max-width:899px){header i{display:none}}
+.notify .between{flex-wrap:wrap}.notify .between>:first-child{flex:1 1 9em}
+@media(max-width:19.9em){header .mark{display:none}.notify input[type=time]{width:100%;max-width:100%;flex:1 1 100%;font-size:.8em;padding-inline:8px}.notify .check{flex-basis:100%}}
+/* On phones the pond stays clear of the task's name under it. */
+@media(max-width:759px){[data-scene=pond] .hero .pane{width:min(26vw,120px)}}
