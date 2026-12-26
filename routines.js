@@ -125,7 +125,7 @@
     const mine = A.s().routines || [], names = new Set(mine.map(r => r.text)), more = EXAMPLES.map((x, k) => [...x, k]).filter(x => !names.has(x[0]));
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Routines</h1>
       ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small></span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>`
-        : '<p>For things you do the same way each time. You see one step at a time, so there’s nothing to remember.</p>'}
+        : '<p>For things you do the same way each time. One step at a time.</p>'}
       ${more.length ? `<div><h2>${mine.length ? 'More ideas' : 'Add one of these, and change it any time'}</h2><ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul></div>` : ''}
       <div class="row between"><button type="button" class="line" data-a="routine-edit">Make my own</button><button type="button" class="quiet" data-a="close">Back</button></div></div>`);
   }

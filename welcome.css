@@ -1,10 +1,9 @@
 /* The first look, and the steps for putting the app on a device */
 #welcome{width:min(380px,calc(100vw - 32px));padding:28px;text-align:center}
 #welcome h1{font-size:1.625rem;outline:0;margin-top:20px;text-wrap:balance}
-#welcome p{min-height:3em;line-height:1.5;margin-top:8px;font-size:1.125rem;text-wrap:balance}
+#welcome p{line-height:1.5;margin-top:8px;font-size:1.125rem;text-wrap:balance}
 #welcome .row{justify-content:center;margin-top:20px}
 .w-art{height:104px;display:grid;place-items:center}
-.w-art img{border-radius:18px}
 .w-type{padding:12px 18px;border:1px solid var(--soft);border-radius:min(var(--r),14px);background:var(--field);font-size:1.1875rem}
 .w-type::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:3px;vertical-align:-.2em;background:var(--red)}
 .w-ring{width:100px;height:100px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(closest-side,var(--bg) 88%,#0000 90%),conic-gradient(var(--line) 30%,var(--ring) 0)}
