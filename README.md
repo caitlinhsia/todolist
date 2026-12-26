@@ -6,13 +6,13 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 There are five tabs.
 
-- **Home.** The next thing with a Start button, a box to add, the rest of today folded into one line (tap to open it), and your week. Each day shows up to three small pictures of what's on it, and a dot if there's more. Tap a day to see it or add to it, or *Month* for the whole month. *Plan my day* picks up to three things and says when they'd be done.
+- **Home.** The next thing with a Start button, a box to add, the rest of today folded into one line (tap to open it), and your week. Each day shows up to three small pictures of what's on it, and a dot if there's more. Tap a day to see it or add to it, or *Month* for the whole month. *Plan my day* asks which three things, then how long each will take, and says when they'd be done.
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus. Today is open, and on a longer list each later group is one line that says what's in it: tap to open it. *Find or sort* looks through the list, or groups it by date, priority or topic. Anything can be dragged into any order, and holding it over a closed group opens it. Tap something to edit it, the circle to finish it, or the arrow to work on it. Priority, repeat, *Move up* and *Delete* are under *More* when you edit.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with its picture, a row showing how far along you are, and a countdown if the step has one. *Morning*, *Homework* and *Before bed* can be added in one tap and changed later. Stop halfway and it waits until the end of the day.
   *Tidy up* appears under the list once three things are from earlier days, or undated and untouched for two weeks. It goes through them one at a time: today, another day, keep for whenever, or let it go.
 - **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer. *Speak out loud*, off until you turn it on in *Settings*, says what you're doing, "halfway", "time's up" and each step of a routine.
 - **Notes.** Pages to keep, in a few layouts: a blank page, a mind map, questions and notes, flashcards, compare, steps, and talk it through. *Test yourself* hides the notes, or the steps to come, until you've said them. *Hear it back* reads your own words out. Everything saves as you type. *More* has the rest: turn a line into a to-do, have it read to you, or make a mind map from it. The three dots by a card or a step move or remove it. *Find*, here or on *To do*, looks through notes and to-dos together. In a mind map, tap a bubble to add, rename or delete, and drag it to move it.
-- **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
+- **Done.** What you've finished, by day, with its picture. *The last 7 days* opens to a dot for each thing and a bar for the time focused, showing only days that had something in them. There are no totals. Tap anything to put it back.
 
 And on every tab:
 
@@ -30,8 +30,9 @@ And on every tab:
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). While you count a pile, it has *One done*. |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into one big button, *One done*. Soft water rises up the page as the pile goes down, and it's still there tomorrow. |
 | Long stretches wear you out | *Rounds* are short sprints with breaks built in. The break starts by itself, but the next round waits for a tap, so wandering off never counts as work. |
+| Big things wait until the last night | Something with a number or steps, due in a few days, is offered once on *Home*: *7 a day until Friday*. Spread out, it's in *Today* with only that day's share, and reaching it makes *Stop here* the big button. What's left is shared out afresh each morning, so a missed day needs nothing done about it and nothing is said. The day before it's due is the last one counted. It's never offered while writing something down. Change or stop it from the to-do itself. |
 | It never feels like enough | *How much is enough today?* draws a line at 10 worksheets, a step or 20 minutes. Reaching it makes *Stop here* the big button, and the rest is there tomorrow. A line that's missed says nothing. |
-| Buttons are a distraction too | Five seconds into a timer, everything but the dial, the task and its main button fades. Moving the mouse, pressing a key or tapping an empty spot brings it all back, and the first tap never presses something hidden. *Keep buttons showing*, in *Settings* under *Timer*, turns this off. |
+| Buttons are a distraction too | Five seconds into a timer, everything but the dial, the task and its main button fades. Moving the mouse, pressing a key or tapping an empty spot brings it all back, and the first tap never presses something hidden. *Keep buttons showing*, in *Settings* under *More* and *Timer*, turns this off. |
 | Distracting thoughts mid-task | *Park a thought* stays in sight, so it can be written down without leaving the timer. |
 | Drifting off partway | Coming back to a running timer after three minutes away asks *Still with it?* *I drifted* gives a fresh 5 minutes. The time away isn't counted, and nothing notes that it happened. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
@@ -65,7 +66,7 @@ How reminders are kept from getting lost or doubled:
 - A repeat left unticked still reminds on its next dates, up to a week of them ahead (`coming()` in `logic.js`).
 - Repeating and far-off ones are booked afresh every three days when the app is opened, in case one was dropped on the way.
 
-`sw.js` keeps one complete copy of the app and opens the newest version if it arrives within 2.5 seconds, or the saved copy if not. A new file only needs to be named in `index.html`. Fonts, pictures and icons also need to be in its `FILES` list to work offline.
+`sw.js` keeps one complete copy of the app and opens the newest version if it arrives within 2.5 seconds, or the saved copy if not. A new file only needs to be named in `index.html`, with `defer`, so that all of them are fetched at once. Only `first.js` holds up the page: it sets the colours before anything is drawn. If a file doesn't arrive, `app.js` starts nothing and saves nothing, and opens again. Fonts, pictures and icons also need to be in its `FILES` list to work offline.
 
 ## Run it
 
@@ -75,14 +76,23 @@ On Android, the installed app is also in the Share menu: what you share lands in
 
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
 
+Buttons keep to one name for one thing. *Close* leaves a sheet, *Back* goes to the sheet before, and *Cancel* drops what was picked; they're always last and plain. *Stop for now* keeps your place. *Put back* takes something out of Done. A screen has one solid button at most.
+
 Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
 
 ## Going back a version
 
-In Vercel, open *Deployments*, choose the last good one and pick *Instant Rollback*. It needs no new build. Phones and laptops change over the next time or two the app is opened. After fixing the problem, undo the rollback there, or new versions won't go live.
+If something breaks after new work goes live:
+
+1. In Vercel, open the project and choose *Deployments*. Find the last good one. (Before the big update of December 2026, that is the one from commit `9803561`.)
+2. Press its ⋯ menu, choose *Instant Rollback*, and confirm. It takes effect straight away, with nothing to build.
+3. On each phone and computer, open the app, close it, and open it again. The second time it's the old version.
+4. Once the problem is fixed, press *Manage* on the current deployment to undo the rollback. Until then, new versions don't go live by themselves.
+
+On Vercel's free plan, only the version just before the current one can be chosen. If something else has gone live since, revert the merge on `main` in GitHub instead (open the pull request and press *Revert*), and merge that.
 
 Nothing is lost by going back. `keep.js` keeps a spare copy of the save (`just-this-spare`), and puts back whatever the earlier version dropped, such as notes, once the newer version is on again. Anything new added to a save has to be named in it; a test checks.
 
 Tests: `node --test`
 
-The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `pictures.js` (the small picture for a to-do, from its words or its topic, in the topic's colour from the map), `lookback.js` (the Done tab), `month.js` (the month view), `notes.js` (the Notes tab), `map.js` (mind maps), `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `tide.js` (the water that rises with it), `quiet.js` (what fades while a timer runs: anything marked `data-fades`), `pace.js` (rounds, and enough for today), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. `first.js` runs before anything shows, so the app opens in its own colours. In the mini player the scene is one still picture, so it uses almost no power. The font (Zen Kaku Gothic New) is under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `pictures.js` (the small picture for a to-do, from its words or its topic, in the topic's colour from the map), `lookback.js` (the Done tab), `month.js` (the month view), `notes.js` (the Notes tab), `map.js` (mind maps), `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `tide.js` (the water that rises with it), `quiet.js` (what fades while a timer runs: anything marked `data-fades`), `pace.js` (rounds, and enough for today), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. In the mini player the scene is one still picture, so it uses almost no power. The font (Zen Kaku Gothic New) is under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.

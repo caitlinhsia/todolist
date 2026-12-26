@@ -2,7 +2,7 @@
 // An earlier version drops notes, sticky notes and anything else it hasn't heard of the first time it saves, and writes v: 1.
 // This keeps a spare copy of each v: 2 save. When it next finds a v: 1 save, it puts back what's missing. It runs before app.js reads anything.
 (root => {
-  const TOP = ['pages', 'stickies', 'sets', 'shade', 'hum', 'loud', 'keys', 'voice', 'shown'], ITEM = ['url', 'est', 'links', 'tally', 'enough'];
+  const TOP = ['pages', 'stickies', 'sets', 'shade', 'hum', 'loud', 'keys', 'voice', 'shown'], ITEM = ['url', 'est', 'links', 'tally', 'enough', 'spread'];
   // What the earlier version changed stays changed. Only what it couldn't have known is filled in.
   function refill(old, spare) {
     const out = { ...old, v: spare.v }, was = new Map((Array.isArray(spare.items) ? spare.items : []).filter(Boolean).map(i => [i.id, i]));

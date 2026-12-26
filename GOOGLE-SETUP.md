@@ -72,7 +72,7 @@ Before you start, open Vercel in a second tab (part 5, steps 1 to 3). The secret
 
 ## Part 6. Try it
 
-1. Open <https://tw2dolist.vercel.app>, then *Settings*, then *Google*.
+1. Open <https://tw2dolist.vercel.app>, then *Settings*, *More*, *Google*.
 2. Press **Continue with Google** and choose the account you added in part 3.
 3. Google may say it hasn't checked this app. That's expected while it's in Testing. This is your own app, so press **Continue**.
 4. Back in *Settings*, press **Connect** beside Calendar first. It's the easiest one to check.

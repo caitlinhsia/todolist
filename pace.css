@@ -14,3 +14,7 @@
 @media(max-height:700px) and (max-width:759px){body:has(footer[hidden]) .now.going:has(.stepnow){--rest:370px}}
 /* “Still with it?” is the only question on the page: the box for stray thoughts waits, unless there's something in it. */
 body:has([data-a=still]) footer:has(#thought:placeholder-shown:not(:focus)){visibility:hidden}
+/* Something big, spread over the days it has left: one quiet line on Home */
+.spread{display:flex;align-items:center;gap:4px}.spread p{flex:1;overflow-wrap:anywhere}.spread small{display:block;color:var(--soft)}.spread button{flex:none}.spread .quiet{margin-right:-8px}
+#e-spread{display:grid}#e-spread:not(:empty){border-top:1px solid var(--rule)}.ways [aria-pressed=true]{font-weight:500}
+@media(max-width:19.9em){.spread{flex-wrap:wrap}.spread p{flex-basis:100%}}

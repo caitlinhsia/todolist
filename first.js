@@ -1,19 +1,18 @@
-// Runs before anything is drawn, so the app opens in its own colours instead of starting dark and changing.
-// scene.js takes over from here. The hours are when its sky is half way between day and night.
+// Runs before anything is drawn, so the page opens in its own colours instead of turning from dark to light. Kept short: the page waits for it.
 (root => {
-  const SCENES = ['sea', 'pond', 'peak'], DAWN = 5.75, DUSK = 18.25;
-  // From what's saved, and the hour: { scene, shade, light }.
-  function first(raw, hour) {
-    let s = null;
-    try { s = JSON.parse(raw); } catch {}
-    const shade = ['light', 'dark'].includes(s?.shade) ? s.shade : '';
-    return { scene: SCENES.includes(s?.scene) ? s.scene : 'sea', shade, light: shade === 'light' || shade !== 'dark' && hour > DAWN && hour < DUSK };
-  }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { first }; return; }
-  let raw = null;
-  try { raw = localStorage.getItem('just-this'); } catch {}
-  const now = new Date(), html = document.documentElement, { scene, light } = root.First = first(raw, now.getHours() + now.getMinutes() / 60);
-  html.dataset.scene = scene; html.dataset.theme = light ? 'light' : 'dark';
-  html.toggleAttribute('data-light', light);
+  const ease = (a, b, v) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
+  // What the light is doing at this hour: night falls and lifts over an hour and a half, and the morning's warmth fades by eleven.
+  const sky = h => ({ night: Math.max(ease(17.5, 19, h), 1 - ease(5, 6.5, h)), dawn: ease(5, 6.5, h) * (1 - ease(9, 11, h)) });
+  // From the raw save. Quotes inside someone's own words are written \" there, so these can only be the settings themselves.
+  const opening = (raw, h) => {
+    const shade = /"shade":"(light|dark)"/.exec(raw)?.[1];
+    return { scene: /"scene":"(sea|pond|peak)"/.exec(raw)?.[1] || 'sea', light: shade ? shade === 'light' : sky(h).night < .5 };
+  };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { sky, opening }; return; }
+  let raw = '';
+  try { raw = localStorage.getItem('just-this') || ''; } catch {}
+  const d = new Date(), { scene, light } = opening(raw, d.getHours() + d.getMinutes() / 60), html = document.documentElement;
+  html.dataset.scene = scene; html.dataset.theme = light ? 'light' : 'dark'; html.toggleAttribute('data-light', light);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim();
+  root.Daylight = { sky };
 })(globalThis);
