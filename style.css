@@ -357,3 +357,5 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
   .dial .ends{font-size:min(1rem,5vw)}.now{align-content:start}
 }
 @media(min-width:760px) and (max-width:47em){.ja,header i{display:none}.week small{font-size:.75rem}.strip,.hero{padding-top:84px}}
+/* Tidy up (tidy.js) */
+.tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
