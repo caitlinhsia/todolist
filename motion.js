@@ -40,7 +40,18 @@
   sheet.addEventListener('cancel', e => { if (e.target === sheet && !e.defaultPrevented) leave(); });
   document.addEventListener('submit', e => { if (e.target.method === 'dialog' && !e.defaultPrevented) leave(); });
 
+  // The ring round the time shortens over the second, in steps too small to see. A CSS transition would redraw it on every frame of the screen, all the time the timer runs.
+  let ringing = 0;
+  function ring(dial, gone) {
+    clearTimeout(ringing);
+    const from = +dial.style.getPropertyValue('--gone') || 0, by = gone - from, to = v => dial.style.setProperty('--gone', v.toFixed(5));
+    const steps = calm() ? 1 : Math.min(20, Math.max(1, Math.ceil(Math.abs(by) * dial.offsetWidth * 3 * (devicePixelRatio || 1) / .5))); // half a dot each
+    let n = 0;
+    (function step() { to(from + by * ++n / steps); if (n < steps && dial.isConnected) ringing = setTimeout(step, 1000 / steps); })();
+  }
+
   root.Motion = {
+    ring,
     // One sheet giving way to another: the new words fade in.
     turn(e) { if (!calm()) for (const c of e.children) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }); },
     before(view) {

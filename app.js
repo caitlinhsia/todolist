@@ -856,7 +856,7 @@
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
     if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (ms > -6e4) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   function tick() {
     // Left open overnight: the new day starts by itself, unless something is going on.
@@ -892,7 +892,7 @@
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / f.total)); }
   }
   // Coming back partway through something: a timer still going opens on the Timer. A paused or finished one waits on Home, with one button to carry on.
   // One still going also asks “Still with it?”, once, and only here: never beside the other.
@@ -964,7 +964,7 @@
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
-    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
+    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   let ticked = { id: '', at: 0 };
   const actions = {
     ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
