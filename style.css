@@ -213,7 +213,7 @@ dialog{border:0;border-radius:0;background:var(--bg);color:var(--ink);width:100%
   --in:max(var(--side,20px),calc((100vw - 480px)/2));padding:max(44px,calc(env(safe-area-inset-top) + 24px)) var(--in) calc(32px + env(safe-area-inset-bottom));align-content:start}
 @media(min-width:760px){dialog{padding-top:max(72px,14dvh)}}
 dialog::backdrop{background:var(--bg)}
-dialog form,dialog .stackup{display:grid;gap:16px}dialog :is(form,.stackup)>:is(.main,.line,.quiet){justify-self:start}
+dialog form,dialog .stackup{display:grid;gap:16px}dialog :is(form,.stackup)>:is(.main,.line,.quiet){justify-self:start;padding-inline:0;text-align:start}
 dialog h1{font-size:1.75rem;margin-bottom:6px}dialog h2{font-size:1.125rem;margin-top:8px}
 dialog p,dialog small{color:var(--soft)}
 /* Choices are plain rows, a fine line between them */
