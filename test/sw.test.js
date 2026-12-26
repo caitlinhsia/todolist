@@ -108,3 +108,15 @@ test('the open app can show one that never got sent off, unless it has been deal
   await p.tell({ show: 'i-a', at: 5 }); await p.tell({ show: 'i-b', at: 5 });
   assert.deepEqual(p.shown.map(n => n.title), ['Essay']);
 });
+test('back online with the app closed: reminders left behind are sent off, and kept if that fails', async () => {
+  for (const ok of [true, false]) {
+    const on = {}, sent = [], box = new Map([['unsent', JSON.stringify({ book: [{ key: 'i-a', at: Date.now() + 9e5, id: 'x1' }, { key: 'i-old', at: 5, id: 'x2' }], cancel: ['c:jt-9'] })]]);
+    const caches = { open: async () => ({ match: async k => box.has(k) ? new Response(box.get(k)) : undefined, put: async (k, r) => { box.set(k, await r.text()); }, delete: async k => box.delete(k) }) };
+    vm.runInNewContext(code, { self: { addEventListener: (n, f) => on[n] = f }, navigator: {}, caches, fetch: async (u, o) => { const b = JSON.parse(o.body); sent.push(`${o.method} ${b.key || b.id}`); return new Response('{}', { status: ok || o.method === 'DELETE' ? 200 : 502 }); }, location: {}, Response, Date, Promise, JSON, Error });
+    let p; on.sync({ tag: 'remind', waitUntil: x => { p = x; } });
+    if (ok) await p; else await assert.rejects(p);
+    assert.deepEqual(sent.sort(), ['DELETE c:jt-9', 'POST i-a']);
+    assert.deepEqual(JSON.parse(box.get('did')), ok ? ['c:jt-x1', 'c:jt-9'] : ['c:jt-9']);
+    assert.equal(box.has('unsent'), !ok); if (!ok) assert.deepEqual(JSON.parse(box.get('unsent')).book.map(j => j.id), ['x1']);
+  }
+});

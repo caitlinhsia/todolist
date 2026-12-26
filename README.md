@@ -46,7 +46,8 @@ To-dos can be put in any order: `arrange.js` works out where something was dropp
 How reminders are kept from getting lost or doubled:
 
 - `remind.js` writes down each booking, under a name it picks itself, before asking the server. If the answer is lost, it can still cancel or ask again.
-- Failed bookings are retried while the app is open. One that comes due unbooked is shown by the open app. With the app closed and no connection, it waits until the app is next opened.
+- Failed bookings are retried while the app is open. One that comes due unbooked is shown by the open app. One made offline, with the app then closed, is sent off by `sw.js` once there's a connection (Chrome, Edge and Android). iPhones and Firefox can't do that, so it waits until the app is next opened.
+- With syncing on, finishing something on one device cancels its reminders on the others (`needless()` in `sync.js`). Each device's file in the person's own Drive names its bookings, so our server learns nothing new.
 - `sw.js` shows a second copy, or one for something finished or moved, without a sound. (Browsers don't allow showing nothing.)
 - A repeat left unticked still reminds on its next dates, up to a week of them ahead (`coming()` in `logic.js`).
 - Repeating and far-off ones are booked afresh every three days when the app is opened, in case one was dropped on the way.

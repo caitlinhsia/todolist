@@ -68,13 +68,28 @@
     return { state, book: note(all, state.routines, now, true) };
   }
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { note, merge, apply, combine, routines }; return; }
+  // Reminders booked by other devices that nobody needs any more: { cut: [ids], soon }. `soon` when a change is so new that it may still be undone.
+  function needless(s, book, others, done, now) {
+    // The time says which one is meant: finishing one of a repeat changes the names of the next ones.
+    const wanted = new Set(L.notices({ ...s, focus: null }, now).jobs.map(j => `${L.idOf(j.key)}@${j.at}`)), cut = [];
+    let soon = false;
+    for (const b of others) for (const [key, r] of Object.entries(b?.rings || {})) {
+      const id = L.idOf(key);
+      if (!id || typeof r?.id !== 'string' || !(r.at > now) || !book[id] || done.includes(r.id) || wanted.has(`${id}@${r.at}`)) continue;
+      if (book[id].at > now - SETTLE) soon = true; else cut.push(r.id);
+    }
+    return { cut, soon };
+  }
+  const SETTLE = 15e3;
+
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { needless, note, merge, apply, combine, routines }; return; }
 
   const { Auth, Google } = root;
   const KEY = 'just-this-sync', FILES = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   const read = () => { try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.who === Auth.user()?.id) return p; } catch {} return { who: Auth.user()?.id, device: crypto.randomUUID(), book: {} }; };
 
   // getState returns the list as it is now; setState is called only if another device changed something.
+  // Returns 'soon' if it's worth another round in a moment.
   async function round(getState, setState) {
     if (!Auth.has('sync')) return false;
     const who = Auth.user().id;
@@ -97,14 +112,20 @@
     localStorage.setItem(KEY, JSON.stringify(p));
     const changed = saw(out.state) !== before;
     if (changed) setState(out.state);
-    const mine = files.findIndex(f => f.name === mineName), pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }) }), body = pack(p);
+    const mine = files.findIndex(f => f.name === mineName), others = books.filter((b, k) => k !== mine), { Remind } = root;
+    // Each device's file also names the reminders it has booked, and those of others that it cancelled.
+    const old14 = now - 14 * L.DAY, { cut, soon } = needless(out.state, p.book, others, (p.cut || []).map(c => c[0]), now);
+    const did = cut.length ? await Remind.cut(cut) : [], cuts = [...(p.cut || []).filter(c => c[1] > old14), ...did.map(id => [id, now])];
+    if (cuts.length || p.cut) { p = { ...read(), cut: cuts }; localStorage.setItem(KEY, JSON.stringify(p)); }
+    Remind.lost(others.flatMap(b => Array.isArray(b.cut) ? b.cut.map(c => c?.[0]) : []));
+    const pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }), ...(b.rings && Object.keys(b.rings).length && { rings: b.rings }), ...(b.cut?.length && { cut: b.cut }) }), body = pack({ ...p, rings: Remind.rings() });
     if (mine >= 0) {
       if (pack(books[mine]) !== body) await Google.request(`${UP}/${files[mine].id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
     } else {
       const { id } = await (await Google.request(FILES, { fields: 'id' }, { method: 'POST', body: JSON.stringify({ name: mineName, parents: ['appDataFolder'], mimeType: 'application/json' }), headers: { 'content-type': 'application/json' } })).json();
       await Google.request(`${UP}/${id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
     }
-    return changed;
+    return soon ? 'soon' : changed;
   }
   // Dates each change when it's made, not when there's next a connection. Otherwise an old change made offline would beat a newer one from elsewhere.
   function mark(s) {

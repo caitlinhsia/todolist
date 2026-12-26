@@ -128,6 +128,21 @@ async function nudge({ key = '', chain = '', at = 0 }, pushed) {
   });
 }
 self.addEventListener('push', e => { let sent = {}; try { sent = e.data.json(); } catch {} e.waitUntil(nudge(sent, true)); });
+// Back online with the app closed: sends off what remind.js had to leave behind, under the names it already gave them.
+async function catchUp() {
+  const box = await caches.open('reminders'), left = await box.match('unsent').then(r => r?.json());
+  if (!left) return;
+  left.book = left.book.filter(j => !(j.at <= Date.now()));
+  const did = [], ask = (method, body, id) => fetch('api/remind', { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }).then(r => { if (!r.ok) throw Error(r.status); did.push(id); });
+  const all = await Promise.allSettled([...left.book.map(j => ask('POST', j, `c:jt-${j.id}`)), ...left.cancel.map(id => ask('DELETE', { id }, id))]);
+  await box.put('did', new Response(JSON.stringify(did)));
+  if (all.some(x => x.status === 'rejected')) {
+    await box.put('unsent', new Response(JSON.stringify({ book: left.book.filter(j => !did.includes(`c:jt-${j.id}`)), cancel: left.cancel.filter(id => !did.includes(id)) })));
+    throw Error('some left'); // the browser tries again later
+  }
+  await box.delete('unsent');
+}
+self.addEventListener('sync', e => { if (e.tag === 'remind') e.waitUntil(navigator.locks ? navigator.locks.request('just-this-push', catchUp) : catchUp()); });
 // From remind.js, for one that couldn't be sent off in time while the app was open.
 self.addEventListener('message', e => { if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); });
 self.addEventListener('notificationclick', e => {

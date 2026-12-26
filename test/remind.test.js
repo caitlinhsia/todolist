@@ -21,7 +21,7 @@ function device() {
   class Clock extends Date { static now() { return d.now; } }
   const Notification = { permission: 'granted', requestPermission: async () => 'granted' };
   const page = () => { const g = { navigator: d.nav, Notification, PushManager: 1, fetch, Response, AbortSignal, atob, crypto, Date: Clock, setTimeout, setInterval: f => { d.tick = f; },
-    localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { if (d.full) throw Error('full'); kept[k] = v; } }, caches: { open: async () => ({ put: async (k, r) => { cache[k] = await r.json(); } }) } };
+    localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { if (d.full) throw Error('full'); kept[k] = v; } }, caches: { open: async () => ({ put: async (k, r) => { cache[k] = await r.json(); }, match: async k => cache[k] && Response.json(cache[k]), delete: async k => delete cache[k] }) } };
   g.window = g; vm.runInNewContext(code, g); return g.Remind; };
   d.page = page; d.left = () => [...d.booked.values()].map(j => j.key).sort();
   return d;
@@ -72,4 +72,20 @@ test('offline: nothing is lost, and one that comes due with the app open is show
 test('full storage doesn’t mean booking the same thing over and over', async () => {
   const [d, r] = await ready(); d.full = true;
   await r.sync(soon(d), {}); await r.sync(soon(d), {}); assert.equal(d.booked.size, 2);
+});
+test('offline: what couldn’t be sent is left for sw.js, and what it sent isn’t sent again', async () => {
+  const [d, r] = await ready(); await r.sync(soon(d), {}); d.calls.length = 0; d.net = () => 'down'; d.nav.onLine = false;
+  const jobs = [{ key: 'i-b', at: d.now + 6e5 }, { key: 'daily', time: '10:00', tz: 'UTC', sig: 'daily 10' }];
+  for (let k = 0; k < 3; k++) await assert.rejects(r.sync(jobs, {}));
+  const { book, cancel } = d.cache.unsent;
+  assert.deepEqual([book.map(j => j.key).sort(), cancel.length], [['daily', 'i-b'], 2], 'trying again adds nothing');
+  assert.ok(book.every(j => j.sub && j.id));
+  d.cache.did = [...book.map(j => `c:jt-${j.id}`), ...cancel]; d.net = () => 'ok'; d.nav.onLine = true;
+  await d.page().sync(jobs, {}); assert.deepEqual(d.calls, []); assert.ok(!d.cache.unsent);
+});
+test('a booking another device cancelled is made again only if it is still wanted', async () => {
+  const [d, r] = await ready(), [a] = soon(d), b = { key: 'i-b', at: d.now + 7e5 }; await r.sync([a, b], {});
+  const all = r.rings(); assert.deepEqual(Object.keys(all).sort(), ['i-a', 'i-b']); d.calls.length = 0;
+  r.lost([all['i-a'].id, 'c:jt-other']); await r.sync([a, b], {}); assert.deepEqual(d.calls, ['POST i-a']);
+  const now = r.rings(); d.calls.length = 0; r.lost([now['i-b'].id]); await r.sync([a], {}); assert.ok(!d.calls.includes('POST i-b') || !d.left().includes('i-b'));
 });

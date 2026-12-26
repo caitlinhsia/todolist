@@ -427,10 +427,12 @@
   let shareTimer;
   function share(wait = 0) {
     clearTimeout(shareTimer);
+    shareTimer = 0;
     if (!Auth.has('sync') || Auth.expired()) return;
     shareTimer = setTimeout(() => {
+      shareTimer = 0;
       if (sheet.open) return share(5000);
-      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).catch(() => {});
+      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { if (r === 'soon') share(16e3); }, () => {});
     }, wait);
   }
 
@@ -1162,7 +1164,7 @@
   addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (syncTimer) sync(); if (shareTimer) share(); } });
   // With the phone keyboard up, Start stays in sight under the box.
   globalThis.visualViewport?.addEventListener('resize', () => { if (document.activeElement?.id === 'freshbox') view.querySelector('#fresh .main')?.scrollIntoView({ block: 'nearest' }); });
   addEventListener('online', sync);

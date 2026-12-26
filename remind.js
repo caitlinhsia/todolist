@@ -75,20 +75,24 @@
     await cache.put('words', Response.json(words));
     let sub = await current(await (await navigator.serviceWorker.ready).pushManager.getSubscription());
     const p = read(), fresh = !sub || sub.endpoint !== p.endpoint;
+    // What sw.js managed to send off by itself since, once there was a connection.
+    const did = await cache.match('did').then(r => r?.json()).catch(() => null) || [];
+    for (const j of Object.values(p.jobs)) if (did.includes(j.id)) delete j.open;
+    p.gone = p.gone.filter(g => !did.includes(g.id));
+    await Promise.all([cache.delete('did'), cache.delete('unsent')]);
     const keep = () => write({ ...read(), jobs: p.jobs, gone: p.gone, endpoint: p.endpoint });
     const wanted = new Map(jobs.map(j => [j.key, j]));
     for (const [k, old] of Object.entries(p.jobs)) {
       const j = wanted.get(k);
       // Asked again under the same name, a single one can't be booked twice.
-      if (j && !fresh && sig(j) === old.sig && !worn(old, j, now) && !(old.open && j.sig)) continue;
+      if (j && !fresh && sig(j) === old.sig && !worn(old, j, now) && !(old.open && j.sig && navigator.onLine !== false)) continue;
       delete p.jobs[k];
       if (!(Number(old.sig) < now)) p.gone.push({ id: old.id, until: Number(old.sig) || 0 });
     }
-    p.gone = p.gone.filter(g => !g.until || g.until > now).slice(-100);
+    p.gone = p.gone.filter(g => !g.until || g.until > now).slice(-300);
     // Soonest first. What's new goes before what's cancelled: sw.js can tell when an old one turns up.
     const needed = jobs.filter(j => (!p.jobs[j.key] || p.jobs[j.key].open) && !(j.at <= now)).sort((a, b) => (a.at || 0) - (b.at || 0));
     keep();
-    if (navigator.onLine === false && (needed.length || p.gone.length)) throw fail('offline');
     let trouble;
     if (needed.length) {
       try {
@@ -100,14 +104,34 @@
       } catch (e) { trouble = e; }
     }
     await cache.put('ids', Response.json(Object.fromEntries(Object.entries(p.jobs).map(([k, j]) => [k, j.id]))));
+    const off = navigator.onLine === false && (needed.length || p.gone.length) ? fail('offline') : null;
+    if (off) { await leave(cache, needed, p, sub); throw off; }
     if (needed.length && !trouble) trouble = await each(needed, async j => {
       const { open, ...job } = p.jobs[j.key], { id } = await call('POST', { ...j, id: job.id.slice(5), sub });
       p.jobs[j.key] = { ...job, id };
       keep();
     });
     const stuck = await each([...p.gone], async g => { await call('DELETE', { id: g.id }); p.gone = p.gone.filter(x => x !== g); keep(); });
-    if (trouble || stuck) throw trouble || stuck;
+    if (trouble || stuck) { await leave(cache, needed, p, sub); throw trouble || stuck; }
   }
+  // Leaves what couldn't be sent for sw.js, which the browser wakes when there's a connection, even with the app closed. (Not on iPhone or in Firefox.)
+  async function leave(cache, needed, p, sub) {
+    const book = sub ? needed.filter(j => p.jobs[j.key]?.open).map(j => ({ ...j, id: p.jobs[j.key].id.slice(5), sub })) : [];
+    await cache.put('unsent', Response.json({ book, cancel: p.gone.map(g => g.id) }));
+    try { await (await navigator.serviceWorker.ready).sync?.register('remind'); } catch {}
+  }
+  /* For sync.js, so that something finished on one device stops ringing on the others. The names of bookings are shared, never through our server. */
+  const rings = () => Object.fromEntries(Object.entries(read().jobs).filter(([k, j]) => /^(i|f[12]|n\d+)-/.test(k) && !j.open).map(([k, j]) => [k, { id: j.id, at: Number(j.sig) }]));
+  // Cancels bookings of another device. Returns those that worked.
+  async function cut(ids) { const done = []; await each(ids, async id => { await call('DELETE', { id }); done.push(id); }); return done; }
+  // Another device cancelled these. Any that are wanted after all are booked again.
+  const lost = ids => {
+    const has = () => Object.values(read().jobs).some(j => ids.includes(j.id));
+    if (!has()) return;
+    const drop = async () => { const p = read(); for (const [k, j] of Object.entries(p.jobs)) if (ids.includes(j.id)) delete p.jobs[k]; write(p); };
+    queue = queue.catch(() => {}).then(() => navigator.locks ? navigator.locks.request(KEY, drop) : drop());
+    if (latest) sync(latest.jobs, latest.words).catch(() => {});
+  };
   // One that never got booked, with the app still open when its time comes: shown from here instead.
   const shown = new Set();
   setInterval(() => {
@@ -146,5 +170,5 @@
       return { shown, direct: got.has('testnow'), code: direct.sent || direct.failed, sent: !!direct.sent, queued, scheduled: got.has('test') };
     } finally { navigator.serviceWorker.removeEventListener('message', hear); }
   }
-  root.Remind = { enable, isOn, sync, test, clear };
+  root.Remind = { rings, cut, lost, enable, isOn, sync, test, clear };
 })(globalThis);
