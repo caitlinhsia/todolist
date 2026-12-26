@@ -19,5 +19,5 @@
 @media(hover:hover){.stepnow.offer:hover::before{background:radial-gradient(circle,currentColor 3.4px,#0000 4px) 0 0/8.66px 8.66px}}
 .now:has(.offer):not(.going){--rest:446px}
 @media(min-width:760px){.now.counting.going{--rest:438px}}
-@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:398px}.now.counting.going{--rest:338px}.task .onedone{min-height:56px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:398px}.now.counting.going{--rest:344px}.task .onedone{min-height:56px}}
 @media(max-height:500px) and (min-width:560px){.now.counting,.now.counting.going{--rest:178px}}
