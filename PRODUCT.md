@@ -20,10 +20,13 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 
 ## Capabilities and Constraints
 
-- Focus timer first: it leads the app, over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner).
+- Four tabs, always visible except while a timer runs: To do, Timer, Map, Done.
+- To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus.
+- Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner).
+- Map: a mind map that lays itself out, sharing its topics with the list.
 - Greeting by time of day with the person's name.
 - Optional sign-in with a Google account; Classroom, Calendar and syncing can be connected. Gmail is built but held back (see GOOGLE.md).
-- Existing and kept: brain dump, up to three things for today, "I'm stuck", parked thoughts, notes, done history, reminders by push.
+- Existing and kept: "I'm stuck", parked thoughts, notes, done history, reminders by push.
 - Task text is stored on the device. With syncing on, it is also in the person's own Google Drive.
 - Static front end with small server functions on Vercel.
 
