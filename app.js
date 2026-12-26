@@ -232,8 +232,11 @@
 
   /* Map */
   const map = () => '<h1 class="sr" tabindex="-1">Map</h1><div id="map"></div>';
-  const mapTools = { get items() { return s.items; }, change, open: id => edit(L.get(s, id)), start: id => actions['take-up']({ id }),
-    add: (text, parent = '', state = 'later') => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }, 'Added to the map'); return made; } };
+  const mapTools = { get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
+    // What hung from something deleted moves up, and stays on the map.
+    remove: (ids, msg) => change(() => { for (const id of ids) { const kids = s.items.filter(i => i.parent === id); L.remove(s, id); kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; }); } }, msg),
+    open: id => edit(L.get(s, id)), 
+    add: (text, parent = '', state = 'later') => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 
   /* Google: always optional. Nothing joins the list until it's picked. */
   const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';

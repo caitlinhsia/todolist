@@ -1,10 +1,11 @@
-// The mind map. A topic is a note; anything can sit under anything else through its `parent`.
-// Positions are worked out each time and never saved, so the map can't get messy.
+// The mind map: a middle, with coloured branches spreading out from it. A topic is a note; anything can sit
+// under anything else through its `parent`. It lays itself out, and anything dragged stays where it was put (`spot`).
 (root => {
   /* The tree and its layout: no page code, so it can be tested. */
   const isTask = i => i.state !== 'note' && i.state !== 'done';
   // { topics: [{ item, kids, colour }], loose: [items] }. Missing parents and loops are treated as no parent.
-  function tree(items, { done = false } = {}) {
+  // slots: each topic's own number, for its colour and its side, so nothing swaps about when others come and go.
+  function tree(items, { done = false, slots = {} } = {}) {
     const by = new Map(items.map(i => [i.id, i])), up = new Map();
     for (const i of items) {
       let p = by.has(i.parent) ? i.parent : '';
@@ -20,63 +21,114 @@
     for (const i of kids.get('') || []) {
       const n = prune(node(i));
       if (!n) continue;
-      if (i.state === 'note' || n.kids.length) topics.push(n);
+      if (i.state === 'note' || i.onmap || n.kids.length) topics.push(n);
       else if (isTask(i)) loose.push(i);
     }
-    topics.forEach((n, c) => { n.colour = c % 6; });
+    const used = new Set(topics.map(n => slots[n.item.id]));
+    for (const n of topics) { if (!(n.item.id in slots)) { let k = 0; while (used.has(k)) k++; used.add(k); slots[n.item.id] = k; } n.slot = slots[n.item.id]; n.colour = n.slot % 6; }
+    topics.sort((a, b) => a.slot - b.slot);
     return { topics, loose };
   }
-  // Everywhere a thing can go, in map order, leaving out itself and whatever hangs from it.
-  function places(topics, id) {
-    const out = [], walk = (n, depth) => { if (n.item.id === id) return; out.push({ id: n.item.id, text: n.item.text, depth }); n.kids.forEach(k => walk(k, depth + 1)); };
-    topics.forEach(n => walk(n, 0));
+  // Everything under a thing, nearest first, finished or not.
+  function under(items, id) {
+    const out = [], seen = new Set([id]);
+    for (let next = [id]; next.length;) { next = items.filter(i => next.includes(i.parent) && !seen.has(i.id)).map(i => i.id); next.forEach(x => { seen.add(x); out.push(x); }); }
     return out;
   }
-  // size(id) gives { w, h }; '' is the middle. Returns { at: { id: { x, y, w, h } }, lines, w, h }.
-  function layout(topics, size, { wide = true, closed = new Set(), gx = 46, gy = 12 } = {}) {
-    const at = {}, lines = [], c = size(''), shown = n => closed.has(n.item.id) ? [] : n.kids;
+  // size(id) gives { w, h }; '' is the middle, whose centre is always 0,0. Returns { at: { id: { x, y, w, h, dir } }, lines, x, y, w, h }.
+  // Wide: branches fan out to both sides. Narrow: they go up and down from the middle, so a phone can show them.
+  function layout(topics, size, { wide = true, closed = new Set(), gx = 44, gy = 12 } = {}) {
+    const at = {}, lines = [], c = size(''), hub = at[''] = { x: -c.w / 2, y: -c.h / 2, ...c, dir: 1 }, mid = b => [b.x + b.w / 2, b.y + b.h / 2];
+    const shown = n => closed.has(n.item.id) ? [] : n.kids, spot = n => n.item.spot?.[wide ? 'w' : 'n'], auto = n => shown(n).filter(k => !spot(k)), set = n => shown(n).filter(spot);
+    const id = n => n.item.id, sum = (a, gap) => a.reduce((t, k) => t + k + gap, -gap);
+    // A thick line from the middle, thinning as it goes.
+    const branch = (n, x, y) => {
+      const d = x < 0 ? -1 : 1, a = wide ? [x * .22, y * .78] : [0, y * .6], b = wide ? [x - d * Math.min(60, Math.abs(x) * .5), y] : [0, y];
+      const side = (px, py, r) => { const l = Math.hypot(px, py) || 1; return [-py / l * r, px / l * r]; };
+      const [sx, sy] = side(...a, 6), [mx, my] = side(b[0] - a[0] || a[0], b[1] - a[1] || a[1], 3.6), [ex, ey] = side(x - b[0], y - b[1], 1.8);
+      lines.push({ id: id(n), fill: true, d: `M${sx} ${sy}C${a[0] + mx} ${a[1] + my} ${b[0] + mx} ${b[1] + my} ${x + ex} ${y + ey}L${x - ex} ${y - ey}C${b[0] - mx} ${b[1] - my} ${a[0] - mx} ${a[1] - my} ${-sx} ${-sy}Z` });
+    };
+    // Smaller things sit on their line. It leaves a topic from its side, and other things from the end of their own line.
+    const twig = (n, from, top) => {
+      const b = at[id(n)], d = b.dir, x2 = d > 0 ? b.x : b.x + b.w, y2 = b.y + b.h - 1;
+      if (wide || spot(n)) {
+        const x1 = d > 0 ? from.x + from.w : from.x, y1 = top ? from.y + from.h / 2 : from.y + from.h - 1, k = Math.max(14, Math.abs(x2 - x1) * .55) * d;
+        lines.push({ id: id(n), d: `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` });
+      } else {
+        const x1 = (d > 0 ? from.x : from.x + from.w) + d * (top ? 16 : 1), y1 = top ? from.y + from.h / 2 : from.y + from.h - 1;
+        lines.push({ id: id(n), d: `M${x1} ${y1}C${x1} ${y2} ${x1} ${y2} ${x2} ${y2}` });
+      }
+    };
+    const tall = n => n.tall = Math.max(size(id(n)).h, sum(auto(n).map(tall), gy));
+    // Wide: what hangs from a thing is stacked beside it, level with its middle.
+    const beside = (n, top) => {
+      const b = at[id(n)], ks = auto(n);
+      let y = b.y + b.h / 2 - sum(ks.map(k => k.tall), gy) / 2;
+      for (const k of ks) { const s = size(id(k)); at[id(k)] = { x: b.dir > 0 ? b.x + b.w + gx : b.x - gx - s.w, y: y + (k.tall - s.h) / 2, ...s, dir: b.dir }; twig(k, b, top); beside(k); y += k.tall + gy; }
+      placed(n, top);
+    };
+    // Narrow: it runs on from it, away from the middle, a little further in each time. Gives back where it ended.
+    const along = (n, y, way, top) => {
+      const b = at[id(n)];
+      for (const k of auto(n)) {
+        const s = size(id(k)), step = top ? 30 : 20;
+        at[id(k)] = { x: b.dir > 0 ? b.x + step : b.x + b.w - step - s.w, y: way > 0 ? y + gy : y - gy - s.h, ...s, dir: b.dir };
+        twig(k, b, top);
+        y = along(k, way > 0 ? y + gy + s.h : y - gy - s.h, way);
+      }
+      placed(n, top);
+      return y;
+    };
+    const grow = (n, way, top) => { const b = at[id(n)]; if (wide) { tall(n); beside(n, top); } else along(n, way > 0 ? b.y + b.h : b.y, way, top); };
+    // Whatever was dragged somewhere stays there, that far from what it hangs from, and its own things follow.
+    const put = (k, from, top) => {
+      const s = size(id(k)), [px, py] = mid(from), [dx, dy] = spot(k);
+      at[id(k)] = { x: px + dx - s.w / 2, y: py + dy - s.h / 2, ...s, dir: dx < 0 ? -1 : 1 };
+      top ? branch(k, dx, dy) : twig(k, from, from.top);
+      grow(k, dy < 0 ? -1 : 1, top);
+    };
+    const placed = (n, top) => set(n).forEach(k => put(k, { ...at[id(n)], top }));
+
+    const free = topics.filter(n => !spot(n));
     if (wide) {
-      const tall = n => n.tall = Math.max(size(n.item.id).h, shown(n).reduce((sum, k) => sum + tall(k) + gy, -gy));
-      // Each topic goes to whichever side is shorter so far.
-      const right = [], left = [];
-      let r = 0, l = 0;
-      for (const n of topics) { const t = tall(n) + gy * 2; if (r <= l) { right.push(n); r += t; } else { left.push(n); l += t; } }
-      const put = (n, x, y, dir, from) => {
-        const s = size(n.item.id), box = at[n.item.id] = { x: dir > 0 ? x : x - s.w, y: y + (n.tall - s.h) / 2, ...s };
-        const x1 = dir > 0 ? from.x + from.w : from.x, y1 = from.y + from.h / 2, x2 = dir > 0 ? box.x : box.x + s.w, y2 = box.y + s.h / 2, m = (x1 + x2) / 2;
-        lines.push({ id: n.item.id, d: `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}` });
-        const total = shown(n).reduce((sum, k) => sum + k.tall + gy, -gy);
-        let ky = y + (n.tall - total) / 2;
-        for (const k of shown(n)) { put(k, dir > 0 ? box.x + s.w + gx : box.x - gx, ky, dir, box); ky += k.tall + gy; }
-      };
-      at[''] = { x: -c.w / 2, y: -c.h / 2, ...c };
-      for (const [side, dir] of [[right, 1], [left, -1]]) {
-        let y = -(side.reduce((sum, n) => sum + n.tall + gy * 2, -gy * 2)) / 2;
-        for (const n of side) { put(n, dir * (c.w / 2 + gx * 1.4), y, dir, at['']); y += n.tall + gy * 2; }
+      const sides = [[1, []], [-1, []]], high = side => sum(side.map(n => n.tall), gy * 3);
+      for (const n of free) { tall(n); sides[n.slot % 2][1].push(n); }
+      for (const [dir, side] of sides) {
+        const all = high(side);
+        let y = -all / 2;
+        for (const n of side) {
+          // The nearer the top or bottom, the closer in it can come, so the branches fan out all round.
+          const s = size(id(n)), cy = y + n.tall / 2, t = all ? Math.min(1, Math.abs(cy) / (all / 2 + 30)) : 0, clear = Math.max(y, -(y + n.tall)) > c.h / 2 + 16;
+          const x = (clear ? 34 : c.w / 2 + 46) + 64 * Math.sqrt(1 - t * t);
+          at[id(n)] = { x: dir > 0 ? x : -x - s.w, y: cy - s.h / 2, ...s, dir };
+          branch(n, ...mid(at[id(n)]));
+          beside(n, true);
+          y += n.tall + gy * 3;
+        }
       }
     } else {
-      // On a narrow screen it runs down the page, each level a little further in.
-      let y = c.h + gy * 1.5;
-      at[''] = { x: 0, y: 0, ...c };
-      const put = (n, depth, from) => {
-        const s = size(n.item.id), box = at[n.item.id] = { x: Math.min(depth, 6) * 24, y, ...s }, x1 = from.x + 11, y1 = from.y + from.h, y2 = y + s.h / 2;
-        lines.push({ id: n.item.id, d: box.x > x1 ? `M${x1} ${y1}V${y2 - 9}Q${x1} ${y2} ${x1 + 9} ${y2}H${box.x}` : `M${x1} ${y1}V${y}` });
-        y += s.h + gy * .75;
-        shown(n).forEach(k => put(k, depth + 1, box));
-      };
-      topics.forEach((n, i) => { if (i) y += gy; put(n, 1, at['']); });
+      // Four corners round the middle, then whichever has most room.
+      const ends = [[1, -1], [-1, 1], [-1, -1], [1, 1]].map(([dir, way]) => ({ dir, way, y: way * (c.h / 2 + 26) }));
+      for (const n of free) {
+        const e = ends[n.slot] || ends.reduce((a, b) => Math.abs(b.y) < Math.abs(a.y) ? b : a), s = size(id(n));
+        const b = at[id(n)] = { x: e.dir > 0 ? 14 : -14 - s.w, y: e.way > 0 ? e.y : e.y - s.h, ...s, dir: e.dir };
+        branch(n, ...mid(b));
+        e.y = along(n, e.way > 0 ? b.y + b.h : b.y, e.way, true) + e.way * gy * 2.5;
+      }
     }
+    topics.filter(spot).forEach(n => put(n, hub, true));
     const b = Object.values(at), x0 = Math.min(...b.map(p => p.x)), y0 = Math.min(...b.map(p => p.y));
     return { at, lines, x: x0, y: y0, w: Math.max(...b.map(p => p.x + p.w)) - x0, h: Math.max(...b.map(p => p.y + p.h)) - y0 };
   }
-  const pure = { tree, places, layout };
+  const pure = { tree, under, layout };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. Everything is built with textContent, so nothing typed can become markup. */
-  const KEY = 'just-this-map', SVG = 'http://www.w3.org/2000/svg';
-  const view = { closed: new Set(), done: false, x: 0, y: 0, z: 1, fitted: '', on: '', moving: false, mine: false, draft: '', tray: false, want: '' };
-  try { const p = JSON.parse(localStorage.getItem(KEY)); view.closed = new Set(p.closed); view.done = !!p.done; } catch {}
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ closed: [...view.closed], done: view.done })); } catch {} };
+  const KEY = 'just-this-map', SVG = 'http://www.w3.org/2000/svg', NEW = '*new';
+  // on: what's selected ('' is the middle, null is nothing). menu: which buttons it shows. edit: what's being typed.
+  const view = { closed: new Set(), done: false, x: 0, y: 0, z: 1, fitted: '', on: null, menu: '', edit: null, moving: '', mine: false, tray: false, want: '', slots: {} };
+  try { const p = JSON.parse(localStorage.getItem(KEY)); view.closed = new Set(p.closed); view.done = !!p.done; view.slots = p.slots || {}; } catch {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ closed: [...view.closed], done: view.done, slots: view.slots })); } catch {} };
   const h = (tag, props = {}, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== false) k in e && k !== 'list' && k !== 'form' ? e[k] = v : e.setAttribute(k, v === true ? '' : v);
@@ -87,114 +139,161 @@
   let host = null, opts = null, stop = null, drawn = null;
 
   function close() { stop?.abort(); stop = null; host = null; }
+  function leave() { close(); view.on = null; view.edit = null; view.menu = view.moving = ''; }
   function again() { if (host?.isConnected) render(host, opts); }
   function render(el, o) {
     const had = host === el && el.contains(document.activeElement) ? document.activeElement.id : '';
     close();
     host = el; opts = o; stop = new AbortController();
-    const { signal } = stop, { topics, loose } = tree(o.items, { done: view.done }), find = id => o.items.find(i => i.id === id);
-    const listed = new Map(); // id → node, for what is on the map
-    const list = n => { listed.set(n.item.id, n); n.kids.forEach(list); };
+    const { signal } = stop, items = o.items, find = id => items.find(i => i.id === id), { topics, loose } = tree(items, { done: view.done, slots: view.slots });
+    const listed = new Map(), list = n => { listed.set(n.item.id, n); n.kids.forEach(list); };
     topics.forEach(list);
-    if (view.on && !listed.has(view.on) && !loose.some(i => i.id === view.on)) { view.on = ''; view.moving = false; }
-    const on = find(view.on), finished = o.items.some(i => i.state === 'done' && i.parent);
-    const select = (id, focus = true) => { view.on = id; view.moving = false; if (focus) view.want = id ? `map-n-${id}` : 'map-n-'; again(); };
+    keep();
+    if (view.on && !listed.has(view.on)) { view.on = null; view.menu = ''; }
+    if (view.moving && !listed.has(view.moving)) view.moving = '';
+    if (view.edit && (view.edit.id ? !listed.has(view.edit.id) : view.edit.parent && !listed.has(view.edit.parent))) view.edit = null;
+    const edit = view.edit, name = o.hub || 'My map', textOf = id => id ? find(id).text : name;
+    // What's being typed takes its place on the map straight away.
+    if (edit?.fresh) {
+      const n = { item: { id: NEW, text: '', state: edit.parent ? 'inbox' : 'note', parent: edit.parent }, kids: [] };
+      if (!edit.parent) { const used = new Set(topics.map(t => t.slot)); n.slot = 0; while (used.has(n.slot)) n.slot++; n.colour = n.slot % 6; }
+      (edit.parent ? listed.get(edit.parent).kids : topics).push(n);
+    }
 
-    /* The map itself: a real nested list, with each entry placed over the lines */
-    const button = (n, colour) => {
-      const i = n.item, open = !view.closed.has(i.id), size = n.kids.length;
-      const b = h('button', { type: 'button', id: `map-n-${i.id}`, className: `map-node ${i.state === 'note' ? 'topic' : i.state}`, 'data-map': i.id, 'aria-pressed': String(i.id === view.on), 'aria-expanded': size ? String(open) : undefined },
-        h('span', {}, i.text), i.state === 'note' ? null : h('span', { className: 'sr' }, i.state === 'done' ? ', done' : ', to do'), i.state === 'today' ? h('small', {}, 'Today') : null, size && !open ? h('small', {}, `${size} hidden`) : null);
-      return h('li', { className: `map-c${colour}` }, b, size && open ? h('ul', {}, n.kids.map(k => button(k, colour))) : null);
+    /* What can be done */
+    const select = (id, menu = '') => { view.on = id; view.menu = menu; view.want = id === null ? '' : `map-n-${id}`; again(); };
+    const write = (parent, id = '') => { view.edit = { parent, id, fresh: !id && id !== null, text: id === null ? name : id ? find(id).text : '' }; view.on = null; view.menu = view.moving = ''; view.tray = false; if (parent) { view.closed.delete(parent); keep(); } view.want = 'map-type'; again(); };
+    // Saves what was typed. next: 'more' for another beside it, 'under' for one below it.
+    const commit = next => {
+      const e = view.edit;
+      if (!e) return;
+      const text = e.text.replace(/\s+/g, ' ').trim();
+      view.edit = null;
+      if (!e.fresh) {
+        view.on = e.id || ''; if (next) view.want = `map-n-${e.id || ''}`;
+        if (text && text !== textOf(e.id || '')) return o.change(s => { if (e.id) s.items.find(i => i.id === e.id).text = text; else s.hub = text.slice(0, 40); });
+        return again();
+      }
+      if (!text) { if (next) view.want = `map-n-${e.parent}`; return again(); }
+      const made = o.add(text, e.parent, e.parent ? 'inbox' : 'note');
+      if (next && made) { view.edit = { parent: next === 'under' ? made.id : e.parent, id: '', fresh: true, text: '' }; view.want = 'map-type'; again(); }
     };
-    const middle = h('button', { type: 'button', id: 'map-n-', className: 'map-node middle', 'data-map': '', 'aria-pressed': String(!view.on) }, 'My map');
-    const lines = document.createElementNS(SVG, 'svg'), stage = h('div', { className: 'map-stage' }, middle, topics.length ? h('ul', { 'aria-label': 'Topics' }, topics.map(n => button(n, n.colour))) : null);
-    lines.setAttribute('aria-hidden', 'true');
-    stage.prepend(lines);
-    const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage,
-      topics.length ? null : h('div', { className: 'map-empty' }, h('p', {}, 'Start with one big thing. Smaller things hang from it.'), h('div', {}, ['School', 'Home', 'Work'].map(t => h('button', { type: 'button', className: 'line', onclick: () => { view.want = 'map-text'; const i = opts.add(t, '', 'note'); if (i) view.on = i.id; again(); } }, t)))));
-    const tool = (label, name, act) => h('button', { type: 'button', 'aria-label': name, onclick: act }, label);
-    const tools = h('div', { className: 'map-tools' }, finished ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
-      topics.length ? [tool('−', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('+', 'Zoom in', () => { view.mine = true; zoom(1.25); }), h('button', { type: 'button', className: 'quiet', onclick: () => { view.mine = false; fit(true); } }, 'Fit')] : null);
-
-    /* Things that aren't on the map yet */
-    const tray = loose.length ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, `Not on the map yet (${loose.length})`),
-      h('ul', {}, loose.map(i => h('li', {}, h('button', { type: 'button', id: `map-n-${i.id}`, className: 'map-chip', 'data-map': i.id, 'aria-pressed': String(i.id === view.on) }, i.text))))) : null;
-
-    /* One panel for whatever is selected */
-    const add = state => {
-      const box = document.getElementById('map-text'), text = box.value.replace(/\s+/g, ' ').trim();
-      if (!text) return box.focus();
-      const parent = listed.has(view.on) ? view.on : '';
-      view.draft = ''; view.want = 'map-text';
-      view.closed.delete(parent); keep();
-      opts.add(text, parent, state);
-      again();
+    const erase = (id, ids) => {
+      const up = find(id).parent, one = ids.length === 1;
+      view.on = null; view.menu = ''; view.want = `map-n-${listed.has(up) ? up : ''}`;
+      o.remove(ids, one ? `Deleted: ${cut(find(id).text)}` : `Deleted ${ids.length} things`);
     };
+    const del = id => { if (!id) return; if (under(items, id).length) { select(id, 'delete'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); } else erase(id, [id]); };
+    const can = (id, to) => to !== id && (find(id).parent || '') !== to && !under(items, id).includes(to);
     const go = (id, to) => {
-      const i = find(id), p = find(to);
-      if (!i || i.parent === to || (to && !places(topics, id).some(x => x.id === to))) return false;
-      if (!to && i.state !== 'note' && !listed.has(id)) return false;
-      view.moving = false; view.want = `map-n-${id}`;
+      view.moving = '';
+      if (!can(id, to)) { again(); return false; }
+      view.want = `map-n-${id}`; view.on = id; view.menu = '';
       if (to) { view.closed.delete(to); keep(); }
-      opts.change(s => { const x = s.items.find(x => x.id === id); if (x) x.parent = to; }, p ? `Moved under ${cut(p.text)}` : i.state === 'note' || listed.get(id)?.kids.length ? 'Now a main topic' : 'Taken off the map');
-      again();
+      o.change(s => { const x = s.items.find(x => x.id === id); x.parent = to; delete x.spot; if (to) delete x.onmap; else if (x.state !== 'note') x.onmap = true; }, to ? `Moved under ${cut(textOf(to))}` : 'Now a main topic');
       return true;
     };
-    const mover = i => {
-      const spots = places(topics, i.id).filter(p => p.id !== i.parent), off = listed.has(i.id) && i.parent;
-      if (!spots.length && !off) return h('p', {}, 'Add another topic first, then you can put this under it.');
-      const pick = h('select', { id: 'map-to' }, off ? h('option', { value: '' }, i.state === 'note' || listed.get(i.id).kids.length ? 'Main topic' : 'Take it off the map') : null, spots.map(p => h('option', { value: p.id }, '\u2003'.repeat(p.depth) + cut(p.text))));
-      if (spots.length) pick.value = spots[0].id;
-      return h('form', { className: 'map-row', onsubmit: e => { e.preventDefault(); go(i.id, pick.value); } }, h('label', { for: 'map-to' }, listed.has(i.id) ? 'Move under' : 'Put under'), pick, h('button', { className: 'line' }, listed.has(i.id) ? 'Move' : 'Put there'));
+    const fold = (id, to) => { (to ?? !view.closed.has(id)) ? view.closed.add(id) : view.closed.delete(id); keep(); again(); };
+
+    /* The map itself: a real nested list, with each entry placed over the lines */
+    const typing = hint => h('input', { id: 'map-type', value: edit.text, placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', maxLength: edit.id === null ? 40 : 300 });
+    const button = (n, colour, top) => {
+      const i = n.item, open = !view.closed.has(i.id), size = n.kids.length, me = edit && (edit.fresh ? i.id === NEW : edit.id === i.id);
+      const kind = `map-node ${top ? 'top' : 'leaf'} ${i.state}`;
+      const b = me ? h('div', { className: `${kind} typing`, id: `map-n-${i.id}`, 'data-map': i.id }, typing(edit.fresh ? top ? 'New topic' : `Under ${cut(textOf(edit.parent))}` : 'Name'))
+        : h('button', { type: 'button', id: `map-n-${i.id}`, className: kind, 'data-map': i.id, 'aria-pressed': String(i.id === view.on), 'aria-expanded': size ? String(open) : undefined },
+          h('span', {}, i.text), i.state === 'note' ? null : h('span', { className: 'sr' }, i.state === 'done' ? ', done' : ', to do'), size && !open ? h('small', {}, `+${size}`) : null);
+      return h('li', { className: `map-c${colour}` }, b, size && open ? h('ul', {}, n.kids.map(k => button(k, colour))) : null);
     };
-    const adder = (label, hint, main) => h('form', { className: 'map-row', onsubmit: e => { e.preventDefault(); add(main); } },
-      h('label', { className: 'sr', for: 'map-text' }, label), h('input', { id: 'map-text', value: view.draft, placeholder: hint, autocomplete: 'off', enterkeyhint: 'done', oninput: e => { view.draft = e.target.value; } }),
-      h('button', { className: 'line' }, 'Add'), main === 'note' ? null : h('button', { type: 'button', className: 'quiet map-as', onclick: () => add('note') }, 'Add as a topic, not a to-do'));
-    const quiet = (id, label, act) => h('button', { type: 'button', id, className: 'quiet', onclick: act }, label);
-    const node = listed.get(view.on);
-    const panel = h('div', { className: 'map-panel' },
-      !on ? adder('A new topic', topics.length ? 'Add a topic' : 'Or type your own', 'note')
-        : !node ? [h('b', {}, on.text), mover(on), h('div', { className: 'map-row' }, quiet('map-open', 'Open', () => opts.open(on.id)), quiet('map-shut', 'Close', () => select('')))]
-        : [h('b', {}, on.text), view.moving ? mover(on) : on.state === 'done' ? null : adder(`Add under ${on.text}`, `Add under ${cut(on.text)}`, 'inbox'),
-          h('div', { className: 'map-row' }, isTask(on) ? quiet('map-start', 'Start', () => opts.start(on.id)) : null, quiet('map-open', 'Open', () => opts.open(on.id)),
-            quiet('map-move', view.moving ? 'Cancel' : 'Move', () => { view.moving = !view.moving; view.want = view.moving ? 'map-to' : 'map-move'; again(); }),
-            node.kids.length ? quiet('map-fold', view.closed.has(on.id) ? 'Unfold' : 'Fold', () => fold(on.id)) : null, quiet('map-shut', 'Close', () => select('')))]);
-    const fold = (id, to) => { const shut = to ?? !view.closed.has(id); shut ? view.closed.add(id) : view.closed.delete(id); keep(); again(); };
-    el.replaceChildren(h('div', { className: 'map' }, h('div', { className: 'map-top' }, port, tools), tray, panel));
+    const middle = edit?.id === null ? h('div', { id: 'map-n-', className: 'map-node middle typing', 'data-map': '' }, typing('Name of your map'))
+      : h('button', { type: 'button', id: 'map-n-', className: 'map-node middle', 'data-map': '', 'aria-pressed': String(view.on === '') }, h('span', {}, name));
+    const lines = document.createElementNS(SVG, 'svg'), stage = h('div', { className: 'map-stage' }, middle, topics.length ? h('ul', { 'aria-label': 'Topics' }, topics.map(n => button(n, n.colour, true))) : null);
+    lines.setAttribute('aria-hidden', 'true');
+    stage.prepend(lines);
+
+    /* The buttons that float by whatever is selected */
+    const act = (label, fn, cls = '') => h('button', { type: 'button', className: cls, onclick: fn }, label);
+    const menu = () => {
+      if (view.on === null || edit || view.moving) return null;
+      const id = view.on, i = id && find(id), n = listed.get(id);
+      if (!id) return [act('Add', () => write('')), act('Rename', () => write('', null)), act('Close', () => select(null))];
+      if (view.menu === 'delete') { const all = under(items, id); return [act(`Delete all ${all.length + 1}`, () => erase(id, [...all.reverse(), id]), 'bad'), act('Just this one', () => erase(id, [id]), 'bad'), act('Cancel', () => select(id))]; }
+      if (view.menu === 'more') return [isTask(i) ? act('Done', () => { view.on = null; view.menu = ''; o.finish(id); }) : null, n.kids.length ? act(view.closed.has(id) ? 'Unfold' : 'Fold', () => { view.menu = ''; fold(id); }) : null,
+        act('Move', () => { view.moving = id; view.on = null; view.menu = ''; view.want = 'map-n-'; again(); }), act('Details', () => o.open(id)),
+        i.state !== 'note' && !n.kids.length ? act('Take off', () => { view.on = null; view.menu = ''; o.change(s => { const x = s.items.find(x => x.id === id); x.parent = ''; delete x.spot; delete x.onmap; }, 'Taken off the map. It’s still in To do'); }) : null, act('Back', () => select(id))];
+      return [i.state === 'done' ? null : act('Add', () => write(id)), act('Rename', () => write(i.parent, id)), act('Delete', () => del(id), 'bad'), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
+    };
+    const does = menu(), bar = does && h('div', { className: 'map-menu', role: 'group', 'aria-label': `For ${textOf(view.on)}` }, does);
+
+    const tool = (label, title, fn) => h('button', { type: 'button', 'aria-label': title, onclick: fn }, label), strayed = items.some(i => i.spot);
+    const tools = h('div', { className: 'map-tools' }, items.some(i => i.state === 'done' && i.parent) ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
+      strayed ? h('button', { type: 'button', id: 'map-tidy', className: 'quiet', onclick: () => { view.mine = false; o.change(s => s.items.forEach(i => { delete i.spot; }), 'Tidied up'); } }, 'Tidy up') : null,
+      topics.length ? [tool('−', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('+', 'Zoom in', () => { view.mine = true; zoom(1.25); }), h('button', { type: 'button', className: 'quiet', onclick: () => { view.mine = false; fit(true); } }, 'Fit')] : null);
+    const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, bar, tools,
+      topics.length ? null : h('div', { className: 'map-empty' }, h('p', {}, 'What’s on your mind? Start with one big thing.'), h('div', {}, ['School', 'Home', 'Work'].map(t => act(t, () => { const m = o.add(t, '', 'note'); if (m) write(m.id); }, 'line')))));
+
+    /* Along the bottom */
+    const toMap = ids => { view.tray = false; if (ids.length === 1) { view.on = ids[0]; view.menu = ''; view.want = `map-n-${ids[0]}`; } o.change(s => ids.forEach(id => { s.items.find(i => i.id === id).onmap = true; }), ids.length > 1 ? 'All on the map' : 'On the map. Drag it onto a topic'); };
+    const tray = loose.length ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, `From your to-dos (${loose.length})`),
+      h('div', {}, loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null, loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)))) : null;
+    const hint = view.moving ? `Where should “${cut(textOf(view.moving))}” go? Pick a bubble.` : edit ? edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : topics.length ? 'Tap to edit or delete. Drag to move.' : '';
+    const foot = h('div', { className: 'map-foot' }, hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : act('New topic', () => write(''), 'main'), view.moving || edit ? null : tray));
+    el.replaceChildren(h('div', { className: `map${view.moving ? ' moving' : ''}` }, port, foot));
 
     /* Placing, panning and zooming */
-    const nodes = new Map([...stage.querySelectorAll('.map-node')].map(b => [b.dataset.map, b]));
-    const place = () => { stage.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; };
+    let press = 0, held = null, over = null, edge = 0, last = null, gap = 0, moved = false;
+    const nodes = new Map([...stage.querySelectorAll('.map-node')].map(b => [b.dataset.map, b])), sizes = new Map(), isWide = () => port.clientWidth >= 700;
+    const place = () => {
+      stage.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+      const p = bar && drawn?.at[view.on];
+      if (!p) return;
+      // The buttons go under it, or over it when there's no room.
+      const w = bar.offsetWidth, t = bar.offsetHeight, x = (p.x + p.w / 2) * view.z + view.x - w / 2, low = (p.y + p.h) * view.z + view.y + 8, high = p.y * view.z + view.y - t - 8;
+      const y = low + t > port.clientHeight - 6 && high > 6 ? high : low;
+      bar.style.translate = `${Math.max(8, Math.min(port.clientWidth - w - 8, x))}px ${Math.max(6, Math.min(port.clientHeight - t - 6, y))}px`;
+    };
     // Some of the map always stays in sight.
     const hold = () => { const m = 60, z = view.z; view.x = Math.min(port.clientWidth - m - drawn.x * z, Math.max(m - (drawn.x + drawn.w) * z, view.x)); view.y = Math.min(port.clientHeight - m - drawn.y * z, Math.max(m - (drawn.y + drawn.h) * z, view.y)); place(); };
-    const zoom = (by, cx = port.clientWidth / 2, cy = port.clientHeight / 2) => { const z = Math.min(2, Math.max(.35, view.z * by)), k = z / view.z; view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.z = z; hold(); };
+    const zoom = (by, cx = port.clientWidth / 2, cy = port.clientHeight / 2) => { const z = Math.min(2, Math.max(.3, view.z * by)), k = z / view.z; view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.z = z; hold(); };
     function fit(whole) {
-      const w = port.clientWidth, t = port.clientHeight, pad = 20, wide = w >= 700;
-      const z = Math.min(1, (w - pad * 2) / drawn.w, wide || whole ? (t - pad * 2) / drawn.h : 1);
-      view.z = Math.max(whole ? .35 : .7, z);
-      view.x = wide ? w / 2 - (whole ? drawn.x + drawn.w / 2 : z < view.z ? 0 : drawn.x + drawn.w / 2) * view.z : pad - drawn.x * view.z;
-      view.y = wide ? t / 2 - (z < view.z ? 0 : drawn.y + drawn.h / 2) * view.z : pad - drawn.y * view.z;
+      const w = port.clientWidth, t = port.clientHeight - 60, z = Math.min(1.15, (w - 24) / drawn.w, t / drawn.h), least = whole ? .3 : isWide() ? .8 : .92;
+      view.z = Math.max(least, z);
+      // When it can't all fit, the middle of the map goes in the middle.
+      const all = z >= least;
+      view.x = w / 2 - (all || drawn.w * view.z <= w - 24 ? drawn.x + drawn.w / 2 : 0) * view.z;
+      view.y = t / 2 + 8 - (all || drawn.h * view.z <= t ? drawn.y + drawn.h / 2 : 0) * view.z;
       hold();
     }
-    function arrange() {
-      const w = port.clientWidth, wide = w >= 700;
-      if (!w) return;
-      stage.classList.toggle('down', !wide);
-      stage.style.setProperty('--w', `${wide ? 210 : Math.max(150, w - 130)}px`);
-      drawn = layout(topics, id => { const b = nodes.get(id); return { w: b.offsetWidth, h: b.offsetHeight }; }, { wide, closed: view.closed });
-      for (const [id, p] of Object.entries(drawn.at)) { const b = nodes.get(id); b.style.left = `${p.x}px`; b.style.top = `${p.y}px`; }
-      lines.replaceChildren(...drawn.lines.map(l => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', l.d); p.setAttribute('class', nodes.get(l.id).closest('li').className); return p; }));
-      const shape = wide ? 'wide' : 'down';
-      // It keeps fitting itself on a wide screen until the person moves it.
-      if (view.fitted !== shape || (wide && !view.mine)) { view.fitted = shape; fit(); } else hold();
+    function draw() {
+      drawn = layout(topics, id => sizes.get(id), { wide: isWide(), closed: view.closed });
+      if (held?.up) {
+        // Only what's being dragged moves. Everything else keeps still, so there's something to aim at.
+        const { base, ids, pid } = held, dx = base.at[pid].x - drawn.at[pid].x, dy = base.at[pid].y - drawn.at[pid].y, at = { ...base.at };
+        for (const id of ids) if (drawn.at[id]) at[id] = { ...drawn.at[id], x: drawn.at[id].x + dx, y: drawn.at[id].y + dy };
+        drawn = { ...base, at, lines: [...base.lines.filter(l => !ids.has(l.id)), ...drawn.lines.filter(l => ids.has(l.id)).map(l => ({ ...l, shift: `translate(${dx} ${dy})` }))] };
+      }
+      for (const [id, p] of Object.entries(drawn.at)) { const b = nodes.get(id); b.style.left = `${p.x}px`; b.style.top = `${p.y}px`; b.classList.toggle('left', p.dir < 0); }
+      lines.replaceChildren(...drawn.lines.map(l => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', l.d); if (l.shift) p.setAttribute('transform', l.shift); p.setAttribute('class', `${nodes.get(l.id).closest('li').className}${l.fill ? ' thick' : ''}`); return p; }));
     }
-    // Brings a node into sight without moving anything if it already is.
+    function arrange() {
+      const w = port.clientWidth, wide = isWide();
+      if (!w) return;
+      stage.style.setProperty('--w', `${wide ? 210 : Math.max(110, w / 2 - 50)}px`);
+      nodes.forEach((b, id) => sizes.set(id, { w: b.offsetWidth, h: b.offsetHeight }));
+      draw();
+      const shape = wide ? 'wide' : 'narrow';
+      // It keeps fitting itself until the person moves it.
+      // While typing it only moves enough to keep the box in sight.
+      if (view.fitted !== shape || !(view.mine || edit)) { view.fitted = shape; view.mine = false; fit(); } else hold();
+      if (edit) show(edit.fresh ? NEW : edit.id || '');
+    }
+    // Brings a thing into sight without moving anything if it already is. On a phone, that means above the keyboard.
     function show(id) {
       const p = drawn?.at[id]; if (!p) return;
-      const m = 16, z = view.z, w = port.clientWidth, t = port.clientHeight, x = p.x * z + view.x, y = p.y * z + view.y;
+      const r = port.getBoundingClientRect(), v = globalThis.visualViewport, m = 16, z = view.z, w = port.clientWidth, x = p.x * z + view.x, y = p.y * z + view.y;
+      const t = Math.max(120, Math.min(port.clientHeight, (v ? v.offsetTop + v.height : innerHeight) - r.top)), top = 12;
       view.x += x < m ? m - x : x + p.w * z > w - m ? Math.max(w - m - x - p.w * z, m - x) : 0;
-      view.y += y < m ? m - y : y + p.h * z > t - m ? t - m - y - p.h * z : 0;
+      view.y += y < top ? top - y : y + p.h * z > t - m ? Math.max(t - m - y - p.h * z, top - y) : 0;
       place();
     }
     arrange();
@@ -202,6 +301,7 @@
     watch.observe(port);
     signal.addEventListener('abort', () => { watch.disconnect(); drop(); });
     document.fonts?.ready.then(() => { if (!signal.aborted) arrange(); });
+    globalThis.visualViewport?.addEventListener('resize', () => { if (edit) show(edit.fresh ? NEW : edit.id || ''); }, { signal });
     port.addEventListener('focusin', e => { port.scrollTop = port.scrollLeft = 0; if (e.target.matches(':focus-visible') && e.target.dataset.map !== undefined) show(e.target.dataset.map); }, { signal });
     port.addEventListener('wheel', e => {
       if (!topics.length) return;
@@ -211,42 +311,67 @@
       view.x -= e.shiftKey ? e.deltaY : e.deltaX; view.y -= e.shiftKey ? 0 : e.deltaY; hold();
     }, { signal, passive: false });
 
-    /* Dragging. A mouse drags straight away; a finger holds first, so a swipe still moves the map. */
+    /* Typing into a bubble */
+    const box = el.querySelector('#map-type');
+    if (box) {
+      const wide = () => { box.style.width = `${Math.min(26, Math.max(8, (box.value || box.placeholder).length + 1))}ch`; };
+      wide();
+      arrange();
+      box.addEventListener('input', () => { view.edit.text = box.value; wide(); arrange(); }, { signal });
+      box.addEventListener('keydown', e => {
+        if (e.isComposing) return; // still choosing letters, as in Japanese
+        if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && edit.fresh && box.value.trim())) { e.preventDefault(); e.stopPropagation(); commit(e.key === 'Tab' ? 'under' : 'more'); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view.edit = null; select(edit.fresh ? edit.parent : edit.id || ''); }
+      }, { signal });
+      box.addEventListener('blur', () => { if (document.hasFocus()) commit(); }, { signal });
+      // A press elsewhere on the map keeps the box until the click lands, so the click isn't lost.
+      el.firstChild.addEventListener('mousedown', e => { if (e.target !== box) e.preventDefault(); }, { signal });
+      el.firstChild.addEventListener('click', e => { if (e.target === box || view.edit !== edit) return; const id = e.target.closest('[data-map]')?.dataset.map; commit(); if (id !== undefined && id !== NEW) select(id); }, { signal, capture: true });
+    }
+
+    /* Dragging. A mouse drags straight away; a finger holds first, unless the thing is already selected, so a swipe still moves the map. */
     const fingers = new Map();
-    let press = 0, held = null, ghost = null, over = null, edge = 0, last = null, gap = 0, moved = false;
-    const target = (x, y) => { const t = document.elementFromPoint(x, y)?.closest('.map-node'); return t && el.contains(t) && t.dataset.map !== held.id ? t : null; };
+    const spotKey = () => isWide() ? 'w' : 'n', carried = id => [id, ...under(items, id)].map(x => nodes.get(x)).filter(Boolean);
     const lift = () => {
-      held.up = true; moved = true;
-      ghost = h('div', { className: 'map-ghost' }, find(held.id).text);
-      ghost.style.font = getComputedStyle(port).font;
-      document.body.append(ghost);
+      const n = listed.get(held.id), p = drawn.at[held.id], pid = listed.has(n.item.parent) ? n.item.parent : '', from = drawn.at[pid];
+      Object.assign(held, { base: drawn, pid, ids: new Set([held.id, ...under(items, held.id)]) });
+      held.up = true; moved = true; view.mine = true;
+      held.n = n; held.was = n.item.spot; held.from = [from.x + from.w / 2, from.y + from.h / 2];
+      // Where on the thing it was picked up, so it doesn't jump.
+      const [mx, my] = point(held.x, held.y);
+      held.off = [p.x + p.w / 2 - mx, p.y + p.h / 2 - my];
+      if (bar) bar.hidden = true;
+      carried(held.id).forEach(b => b.classList.add('lifted'));
       navigator.vibrate?.(10);
       drag(held.x, held.y);
       edge = requestAnimationFrame(slide);
     };
+    const point = (x, y) => { const r = port.getBoundingClientRect(); return [(x - r.left - view.x) / view.z, (y - r.top - view.y) / view.z]; };
     const drag = (x, y) => {
       last = { x, y };
-      ghost.style.translate = `${x + 10}px ${y + 10}px`;
-      const t = target(x, y);
-      if (t !== over) { over?.classList.remove('over'); over = t; over?.classList.add('over'); }
+      const [mx, my] = point(x, y);
+      // Only for drawing: it is saved when it's let go.
+      held.n.item = { ...held.n.item, spot: { ...held.was, [spotKey()]: [Math.round(mx + held.off[0] - held.from[0]), Math.round(my + held.off[1] - held.from[1])] } };
+      draw();
+      const t = document.elementFromPoint(x, y)?.closest('.map-node'), ok = t && el.contains(t) && !t.classList.contains('typing') && can(held.id, t.dataset.map) ? t : null;
+      if (ok !== over) { over?.classList.remove('over'); over = ok; over?.classList.add('over'); }
     };
     // Near an edge the map slides along, so places out of sight can be reached.
     const slide = () => {
-      if (!ghost) return;
-      const r = port.getBoundingClientRect(), { x, y } = last, m = 28, inside = Math.hypot(x - held.x, y - held.y) > 24 && x > r.left - 8 && x < r.right + 8 && y > r.top - 8 && y < r.bottom + 8;
-      const dx = !inside ? 0 : x < r.left + m ? 6 : x > r.right - m ? -6 : 0, dy = !inside ? 0 : y < r.top + m ? 6 : y > r.bottom - m ? -6 : 0;
-      if (dx || dy) { view.mine = true; view.x += dx; view.y += dy; hold(); drag(x, y); }
+      if (!held?.up) return;
+      const r = port.getBoundingClientRect(), { x, y } = last, m = 28, near = x < r.left + m || x > r.right - m || y < r.top + m || y > r.bottom - m, far = held.clear ||= !near; // not until it has left the edge it started at
+      const dx = !far ? 0 : x < r.left + m ? 6 : x > r.right - m ? -6 : 0, dy = !far ? 0 : y < r.top + m ? 6 : y > r.bottom - m ? -6 : 0;
+      if (dx || dy) { view.x += dx; view.y += dy; hold(); drag(x, y); }
       edge = requestAnimationFrame(slide);
     };
-    const drop = () => { clearTimeout(press); cancelAnimationFrame(edge); ghost?.remove(); ghost = null; over?.classList.remove('over'); over = null; held = null; };
-    el.firstChild.addEventListener('pointerdown', e => {
-      if (e.button) return;
-      const b = e.target.closest('[data-map]'), inPort = port.contains(e.target);
-      if (!b && !inPort) return;
+    const drop = () => { clearTimeout(press); cancelAnimationFrame(edge); over?.classList.remove('over'); over = null; if (held?.up) carried(held.id).forEach(b => b.classList.remove('lifted')); held = null; };
+    port.addEventListener('pointerdown', e => {
+      if (e.button || e.target.closest('.map-menu,.map-tools,.map-empty,input')) return;
+      const b = e.target.closest('[data-map]');
       if (!fingers.size) moved = false;
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, inPort });
-      if (fingers.size > 1) { drop(); moved = true; const [p, q] = [...fingers.values()]; gap = Math.hypot(p.x - q.x, p.y - q.y); return; }
-      if (b?.dataset.map) { held = { id: b.dataset.map, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse', up: false }; if (!held.mouse) press = setTimeout(() => held && lift(), 320); }
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size > 1) { const up = held?.up; drop(); moved = true; if (up) again(); const [p, q] = [...fingers.values()]; gap = q ? Math.hypot(p.x - q.x, p.y - q.y) : 0; return; }
+      if (b?.dataset.map && !edit && !view.moving) { held = { id: b.dataset.map, x: e.clientX, y: e.clientY, now: e.pointerType === 'mouse' || b.dataset.map === view.on, up: false }; if (!held.now) press = setTimeout(() => held && lift(), 320); }
     }, { signal });
     addEventListener('pointermove', e => {
       const f = fingers.get(e.pointerId);
@@ -262,42 +387,52 @@
       }
       if (held?.up) return drag(e.clientX, e.clientY);
       if (!moved && Math.hypot(dx, dy) < 7) return;
-      if (held?.mouse) return lift();
+      if (held?.now) return lift();
       clearTimeout(press); held = null;
-      if (!f.inPort) return;
       moved = true;
       f.x = e.clientX; f.y = e.clientY;
       if (topics.length) { view.mine = true; view.x += dx; view.y += dy; hold(); }
     }, { signal });
     const lifted = e => {
       if (!fingers.delete(e.pointerId)) return;
-      const id = held?.up && e.type === 'pointerup' ? held.id : '', to = id ? target(e.clientX, e.clientY)?.dataset.map : undefined;
+      const was = held, to = over?.dataset.map;
       drop();
-      if (to !== undefined) go(id, to);
+      if (!was?.up) return;
+      if (e.type !== 'pointerup') return again();
+      if (to !== undefined) return void go(was.id, to);
+      const { spot } = was.n.item;
+      o.change(s => { s.items.find(i => i.id === was.id).spot = spot; });
     };
     addEventListener('pointerup', lifted, { signal });
     addEventListener('pointercancel', lifted, { signal });
-    // Once something is lifted, the browser mustn't start scrolling the page or the tray.
-    el.firstChild.addEventListener('touchmove', e => { if (ghost) e.preventDefault(); }, { signal, passive: false });
-    el.firstChild.addEventListener('contextmenu', e => { if (held || ghost) e.preventDefault(); }, { signal });
-    el.firstChild.addEventListener('click', e => {
-      if (moved && e.detail) { moved = false; if (e.target.closest('[data-map]') || port.contains(e.target)) { e.preventDefault(); return; } }
-      const b = e.target.closest('[data-map]');
-      if (b) select(b.dataset.map);
-      else if (port.contains(e.target) && view.on) select('', false);
+    port.addEventListener('contextmenu', e => { if (held) e.preventDefault(); }, { signal });
+    // The click that ends a drag isn't a press.
+    port.addEventListener('click', e => {
+      if (moved && e.detail) { moved = false; return; }
+      if (e.target.closest('.map-menu,.map-tools,.map-empty,input')) return;
+      const id = e.target.closest('[data-map]')?.dataset.map;
+      if (view.moving) { if (id !== undefined) go(view.moving, id); return; }
+      if (id === NEW) return;
+      if (id === undefined) { if (view.on !== null) select(null); }
+      else if (view.on === id && !view.menu) id ? write(find(id).parent, id) : write('', null); // pressing it again renames it
+      else select(id);
     }, { signal });
     addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || !(ghost || (view.on && el.contains(document.activeElement)))) return;
-      if (ghost) return drop();
-      if (view.moving) { view.moving = false; view.want = 'map-move'; again(); } else select('');
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      if (held?.up) { drop(); fingers.clear(); again(); }
+      else if (view.moving) { const id = view.moving; view.moving = ''; select(id); }
+      else if (view.menu) select(view.on);
+      else if (view.on !== null) { const id = view.on; view.on = null; view.want = `map-n-${id}`; again(); }
     }, { signal });
 
-    /* Arrow keys: up and down through the map, right to unfold, left to fold or go to the parent */
+    /* Arrow keys: up and down through the map, right to unfold, left to fold or go to the parent. Delete deletes. */
     stage.addEventListener('keydown', e => {
-      const b = e.target.closest('.map-node'), all = [...nodes.values()], n = b && listed.get(b.dataset.map);
+      const b = e.target.closest('button.map-node'), all = [...nodes.values()], n = b && listed.get(b.dataset.map);
       if (!b || e.ctrlKey || e.metaKey || e.altKey) return;
       const shut = n && view.closed.has(n.item.id);
       let to;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (n) del(n.item.id); return; }
+      if (e.key === 'Tab' && !e.shiftKey && bar && b.dataset.map === view.on) { e.preventDefault(); return bar.querySelector('button').focus(); }
       if (e.key === 'ArrowDown') to = all[all.indexOf(b) + 1];
       else if (e.key === 'ArrowUp') to = all[all.indexOf(b) - 1];
       else if (e.key === 'Home') to = all[0];
@@ -312,8 +447,8 @@
     const want = view.want || had;
     view.want = '';
     const f = want && document.getElementById(want);
-    if (f && el.contains(f)) f.focus({ preventScroll: true });
-    if (view.on && f) show(view.on);
+    if (f && el.contains(f)) { f.focus({ preventScroll: true }); if (f === box && !edit.fresh && want === 'map-type') f.select(); }
+    if (view.on !== null && !view.edit) show(view.on);
   }
-  root.MindMap = { render, close, ...pure };
+  root.MindMap = { render, close: leave, ...pure };
 })(globalThis);

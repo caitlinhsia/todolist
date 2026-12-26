@@ -23,9 +23,31 @@ test('the map keeps its order when the list is reordered', () => {
   const items = [it('a', '', 'note'), it('b', '', 'note'), it('c', '', 'note')];
   assert.deepEqual(names(M.tree([...items].reverse()).topics), names(M.tree(items).topics));
 });
-test('nothing can be moved into itself or its own branch', () => {
-  const { topics } = M.tree([it('a', '', 'note'), it('b', 'a'), it('c', 'b'), it('d', '', 'note')]);
-  assert.deepEqual(M.places(topics, 'b').map(p => [p.id, p.depth]), [['a', 0], ['d', 0]]);
+test('everything under a thing is found, however deep, and a loop ends', () => {
+  assert.deepEqual(M.under([it('a'), it('b', 'a'), it('c', 'b', 'done'), it('d')], 'a'), ['b', 'c']);
+  assert.deepEqual(M.under([it('a', 'b'), it('b', 'a')], 'a'), ['b']);
+});
+test('topics keep their side and colour when others come and go', () => {
+  const [a, b, c] = [it('a', '', 'note'), it('b', '', 'note'), it('c', '', 'note')], slots = {}, look = items => Object.fromEntries(M.tree(items, { slots }).topics.map(n => [n.item.id, n.slot]));
+  assert.deepEqual(look([a, b, c]), { a: 0, b: 1, c: 2 });
+  assert.deepEqual(look([b, c]), { b: 1, c: 2 });
+  assert.deepEqual(look([it('d', '', 'note'), b, c]), { d: 0, b: 1, c: 2 });
+});
+test('a to-do can be put on the map by itself', () => {
+  const t = M.tree([{ ...it('milk'), onmap: true }, it('eggs')]);
+  assert.deepEqual([names(t.topics), t.loose.map(i => i.id)], [['milk'], ['eggs']]);
+});
+test('a dragged thing stays where it was put, takes its own things along, and only on that kind of screen', () => {
+  const items = [{ ...it('t', '', 'note'), spot: { w: [-300, 80] } }, it('k', 't'), it('u', '', 'note')], size = () => ({ w: 80, h: 44 });
+  const { at } = M.layout(M.tree(items).topics, size, { wide: true });
+  assert.deepEqual([at.t.x + 40, at.t.y + 22], [-300, 80]);
+  assert.ok(at.k.x + 80 <= at.t.x, 'its things are on the far side of it');
+  assert.notEqual(M.layout(M.tree(items).topics, size, { wide: false }).at.t.x + 40, -300);
+});
+test('where things were put survives a save, and nonsense does not', () => {
+  const L = require('../logic.js'), s = L.clean({ hub: 'Life', items: [{ id: 'a', text: 'a', onmap: true, spot: { w: [1, 2], n: ['x', 2] } }, { id: 'b', text: 'b', onmap: 1, spot: { w: [NaN, 1] } }] }, 1e12);
+  assert.deepEqual([s.hub, s.items[0].onmap, s.items[0].spot], ['Life', true, { w: [1, 2] }]);
+  assert.ok(!('spot' in s.items[1]) && !('onmap' in s.items[1]));
 });
 test('no two things overlap, wide or narrow, and folding hides a branch', () => {
   const items = [];

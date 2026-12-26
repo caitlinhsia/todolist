@@ -14,7 +14,9 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', by: 'date' });
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
+
+  const spots = r => { const out = {}; for (const k of ['w', 'n']) if (Array.isArray(r?.[k]) && r[k].length === 2 && r[k].every(x => Number.isFinite(x) && Math.abs(x) < 2e4)) out[k] = [r[k][0], r[k][1]]; return out.w || out.n ? out : null; };
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
@@ -39,7 +41,9 @@
         repeat: W.valid(r.due) && r.state !== 'done' ? W.repeat(r.repeat, r.due) : null,
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
-        ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of })
+        ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
+        ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
       });
     }
     untangle(s);
@@ -60,6 +64,7 @@
     s.still = !!raw.still;
     s.ambient = raw.ambient !== false;
     s.name = str(raw.name).slice(0, 40);
+    s.hub = str(raw.hub).slice(0, 40);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)

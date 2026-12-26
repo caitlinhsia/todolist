@@ -23,7 +23,7 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 - Four tabs, always visible except while a timer runs: To do, Timer, Map, Done.
 - To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus.
 - Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner).
-- Map: a mind map that lays itself out, sharing its topics with the list.
+- Map: a real mind map, branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
 - Greeting by time of day with the person's name.
 - Optional sign-in with a Google account; Classroom, Calendar and syncing can be connected. Gmail is built but held back (see GOOGLE.md).
 - Existing and kept: "I'm stuck", parked thoughts, notes, done history, reminders by push.
