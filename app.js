@@ -99,7 +99,11 @@
   // How far along the small steps are, or just the first one.
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
   const stepText = i => !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
-  const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+  const hint = i => [remindText(i), dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+
+  // How long it's had, or how long it took last time. For Home and the Timer.
+  const sofar = i => { const n = L.spentOn(s, i, Date.now()), last = n < 6e4 && L.lastTime(s, i); return n >= 6e4 ? `${LookBack.minutes(n)} so far` : last ? `Last time it took ${LookBack.minutes(last)}` : ''; };
+  const facts = i => [hint(i), sofar(i)].filter(Boolean).join(' · ');
 
   /* Pieces */
   const li = (i, btn = '') => `<li><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</button>${btn}</li>`;
@@ -180,7 +184,7 @@
   function timer() {
     if (s.focus) return running(Date.now());
     if (s.rest) return resting(Date.now());
-    const i = current(), about = i && hint(i), mins = len(i), ms = mins * 6e4;
+    const i = current(), about = i && facts(i), mins = len(i), ms = mins * 6e4;
     return `<section class="band now">
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
         <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!PRESETS.includes(mins)}"${PRESETS.includes(mins) ? '' : ` aria-label="Custom, ${mins} minutes"`}>Custom</button></div></div>
@@ -230,7 +234,7 @@
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${stepNow(i, over)}
-      ${over ? `<p>Stopping here counts. So does carrying on.</p>
+      ${over ? `<p>${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>
         <div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
       : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${ahead()}</div></section>`;
@@ -272,7 +276,7 @@
     return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
-  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${Pictures.draw(i.text)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   const group = g => {
@@ -335,16 +339,16 @@
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
     const now = today.filter(x => x !== i), rest = now.length ? now : every.filter(x => x !== i), show = rest.slice(0, 3);
-    const [en, ja] = greeting(), about = i && hint(i);
+    const [en, ja] = greeting(), about = i && facts(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
-      ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>` : about ? `<p>${esc(about)}</p>` : ''}
+      ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
       <div class="home">
-        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft ? plan(0) : ''}</div></section>
+        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${show.length ? `<section class="part"><div class="head"><h2>${now.length ? 'Also today' : 'Also on your list'}</h2>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo" aria-label="See all ${every.length} to-dos">See all ${every.length}</button>` : ''}</div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
-        <section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section></div>`;
+        ${!every.length ? '' : `<section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>`}</div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
   const falls = (i, day) => {
@@ -381,9 +385,7 @@
 
   /* Map */
   const map = () => '<h1 class="sr" tabindex="-1">Map</h1><div id="map"></div>';
-  const mapTools = { get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
-    // What hung from something deleted moves up, and stays on the map.
-    remove: (ids, msg) => change(() => { for (const id of ids) { const kids = s.items.filter(i => i.parent === id); L.remove(s, id); kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; }); } }, msg),
+  const mapTools = { logic: L, get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
     open: id => edit(L.get(s, id)), 
     add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 
@@ -542,12 +544,26 @@
     open(`<div class="stackup"><h1>What’s in the way?</h1><div class="ways">
       ${w('big', 'It’s too big', 'Break it into small steps')}
       ${w('unclear', 'I don’t know what to do', 'Find out one thing first')}
-      ${w('dull', 'It’s boring', 'Do 5 minutes, then you can stop')}
+      ${w('dull', 'It’s boring', 'Four ways to make it easier')}
       ${w('not', 'Not today', 'Put it back in the list')}</div>
       <button class="quiet" data-a="close">Back</button></div>`);
   }
+  // Boring things need something added, not more willpower. Each of these starts straight away.
+  function dull(i) {
+    const w = (k, a, b, to = i) => `<button data-a="spice" data-k="${k}" data-id="${esc(to.id)}">${a}<small>${esc(b)}</small></button>`, other = L.swap(s, i.id, Date.now());
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Make it less boring</h1><div class="ways">
+      ${w('race', 'Beat the clock', 'Race a 10 minute timer')}
+      ${w('place', 'Do it somewhere else', 'Another room, for 5 minutes')}
+      ${w('music', 'Put something on', 'Music or a podcast, 5 minutes')}
+      ${other ? w('swap', 'Swap it', `5 minutes of “${cut(other.text)}”`, other) : ''}</div>
+      <button class="quiet" data-a="stuck" data-id="${esc(i.id)}">Back</button></div>`);
+  }
+  function spice(k, id) {
+    begin(id, k === 'race' ? 10 : 5);
+    toast({ race: 'Go! See how far you get.', place: 'Take it with you. The timer’s going.', music: 'Press play on something you like.' }[k] || '');
+  }
   function way(k, i) {
-    if (k === 'dull') { sheet.close(); return begin(i.id, 5); }
+    if (k === 'dull') return dull(i);
     if (k === 'big') return breakDown(i);
     if (k === 'not') { sheet.close(); return change(() => { const t = Date.now(), x = L.get(s, i.id); if (!x) return; L.move(s, x.id, 'later', t); if (x.follow) L.hush(x, L.tonight(t)); }, 'Back in the list'); }
     open(`<form id="smaller" data-id="${esc(i.id)}"><h1>What do you need to find out?</h1>
@@ -755,6 +771,7 @@
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); },
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
+  let ticked = { id: '', at: 0 };
   const actions = {
     ...Routines.actions, ...Tidy.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
@@ -786,7 +803,7 @@
     },
     wave: d => { Google.hide(d.key); render(); },
     close: () => sheet.close(),
-    undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
+    undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     custom: () => {
@@ -822,6 +839,9 @@
       $('left').focus();
     },
     finish: d => {
+      // A double tap finishes a repeating thing once, not tomorrow's as well.
+      if (d.id === ticked.id && Date.now() - ticked.at < 700) return;
+      ticked = { id: d.id, at: Date.now() };
       const i = L.get(s, d.id), timed = s.focus?.id === d.id;
       Remind.clear('i-' + i.id);
       change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
@@ -856,6 +876,7 @@
     stepup: d => { const i = L.get(s, d.id), n = +d.n, list = [...L.stepsOf(i)]; [list[n - 1], list[n]] = [list[n], list[n - 1]]; resteps(i, list, `Now step ${n}`); n > 1 ? stepBtn('stepup', n - 1) : stepBtn('steptick', 0); },
     stepoff: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i); resteps(i, list.filter((x, k) => k !== n), 'Removed'); stepBtn('stepoff', Math.min(n, list.length - 2)); },
     way: d => way(d.k, L.get(s, d.id)),
+    spice: d => spice(d.k, d.id),
     remind: d => { remind(L.get(s, d.id)); if (d.at) setRemind(d.id, +d.at); },
     setremind: d => setRemind(d.id, +d.at),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
