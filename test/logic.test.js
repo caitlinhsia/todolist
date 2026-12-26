@@ -218,3 +218,22 @@ test('a length typed with something is kept, and survives saving', () => {
   assert.ok(!('est' in L.clean({ ...s, items: [{ ...a, est: 9999 }] }, now).items[0]));
   assert.equal(L.capture(s, 'nap for 20 min', now, { est: 0 })[0].text, 'nap for 20 min');
 });
+
+test('time spent counts the timer that is going, and a repeat remembers its last time', () => {
+  const now = new Date(2026, 5, 17, 12).getTime(), s = L.empty(now), [i] = L.capture(s, 'dishes every day', now), min = 6e4;
+  assert.equal(L.lastTime(s, i), 0);
+  L.bringUp(s, i.id, now); L.start(s, i.id, 15, now);
+  assert.equal(L.spentOn(s, i, now + 12 * min), 12 * min);
+  L.move(s, i.id, 'done', now + 12 * min);
+  assert.equal(L.spentOn(s, i, now + 13 * min), 0); assert.equal(L.lastTime(s, i), 12 * min);
+  L.move(s, i.id, 'done', now + 13 * min); // finished without the timer: the time before still stands
+  assert.equal(L.lastTime(s, i), 12 * min);
+  const [once] = L.capture(s, 'letter', now); assert.equal(L.lastTime(s, once), 0);
+});
+test('something to swap to is ready now, and chores come first', () => {
+  const now = new Date(2026, 5, 17, 12).getTime(), s = L.empty(now), [a] = L.capture(s, 'tax form today', now);
+  assert.equal(L.swap(s, a.id, now), null);
+  L.capture(s, 'party next fri', now); assert.equal(L.swap(s, a.id, now), null, 'not something for later');
+  const [b] = L.capture(s, 'read', now); assert.equal(L.swap(s, a.id, now), b);
+  const [c] = L.capture(s, 'dishes every day', now); c.due = L.addDays(now, 0); assert.equal(L.swap(s, a.id, now), c);
+});

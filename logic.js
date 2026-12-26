@@ -3,6 +3,7 @@
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
   const N = typeof module !== 'undefined' && module.exports ? require('./stickies.js') : root.Stickies;
+  const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];
@@ -88,6 +89,8 @@
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
         ...(daily(r.days) && { days: daily(r.days) }),
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
+        // How many of it there are, and how many are done.
+        ...(T.tidy(r.tally) && { tally: T.tidy(r.tally) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
@@ -346,6 +349,7 @@
       delete i.days; // they stay with the finished copy
       onward(i, now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+      if (i.tally) i.tally = { of: i.tally.of, n: 0 };
       Object.assign(i, { state: 'later', carried: false, touched: now, spent: 0, left: '' });
       return true;
     }
@@ -360,6 +364,7 @@
       if (from.at && from.again) ring(from, moment(from), now);
       // Its ticks come back too, unless the steps have been changed since.
       if (i.steps && from.steps && i.steps.map(x => x.text).join('\n') === from.steps.map(x => x.text).join('\n')) setSteps(from, i.steps);
+      if (i.tally && from.tally?.of === i.tally.of) from.tally = i.tally;
       remove(s, id);
       return state === 'later' || move(s, from.id, state, now);
     }
@@ -382,6 +387,7 @@
     if (!i?.repeat || !i.due) return false;
     onward(i, now);
     if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+    if (i.tally) i.tally = { of: i.tally.of, n: 0 };
     delete i.pos; delete i.mins;
     Object.assign(i, { state: 'later', carried: false, touched: now, left: '' });
     return true;
@@ -445,6 +451,16 @@
     return pressing(all[0], now) || all[0].carried ? all[0] : all[Math.floor(rnd() * all.length)];
   }
 
+  // How long a thing has had so far, the timer that's going included.
+  const spentOn = (s, i, now) => i.spent + (s.focus?.id === i.id ? used(s.focus, now) : 0);
+  // How long a repeating thing took the last time it was finished with the timer. 0 if that isn't known.
+  const lastTime = (s, i) => i.repeat ? s.items.filter(x => x.state === 'done' && x.of === i.id && x.spent >= MIN).sort((a, b) => b.doneAt - a.doneAt)[0]?.spent || 0 : 0;
+  // Something else to do in place of a boring thing: due by today if there is any, chores first, then whatever's shortest.
+  function swap(s, id, now) {
+    const today = addDays(now, 0), due = i => i.state === 'today' || (!!i.due && i.due <= today), size = i => i.est || LONGEST;
+    return s.items.filter(i => i.id !== id && ['inbox', 'today', 'later'].includes(i.state) && !resting(i, now) && !(i.due > today))
+      .sort((a, b) => due(b) - due(a) || !!b.repeat - !!a.repeat || size(a) - size(b) || a.made - b.made)[0] || null;
+  }
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
   const left = (f, now) => f.total - used(f, now);
   // A break: the timer stops, and something calls you back when it's over.
@@ -531,7 +547,7 @@
     return { jobs, words };
   }
 
-  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

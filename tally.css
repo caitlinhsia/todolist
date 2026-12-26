@@ -1,0 +1,23 @@
+/* Counting down a pile. The dial opens up: its middle is the scene, and the time sits just under it. */
+.now.counting{--rest:404px}.now.counting.going{--rest:372px}
+.counting .dial{margin-bottom:38px}
+.counting .dial::before{content:none}
+[data-scene=pond] .counting .dial .pane{inset:7%;background:none}
+.counting .time,.counting .time.long{position:absolute;top:calc(100% + 8px);right:calc(50% + 21px);translate:none;font-size:1.75rem}
+.counting .ends{top:calc(100% + 8px);left:calc(50% - 7px);line-height:1.75rem;white-space:nowrap}
+.counting .hush{top:100%;left:calc(50% + 108px)}
+[data-scene=pond] .counting .dial{color:var(--ink)}
+:is([data-scene=sea],[data-scene=peak]) .counting .dial{text-shadow:0 1px 10px #0c2540b3}
+.tally{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 16px;max-width:340px}
+.tally span{display:flex;gap:5px}
+.tally i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 62%,transparent)}
+.tally .on{background:var(--ring);box-shadow:none}
+.tallied{margin-top:-4px}
+.task .onedone{width:100%;min-height:64px;font-size:1.25rem;touch-action:manipulation}
+.onedone:active{opacity:.82}
+.stepnow.offer::before{content:"";width:26px;height:26px;border:0;border-radius:0;background:radial-gradient(circle,currentColor 2.6px,#0000 3.2px) 0 0/8.66px 8.66px}
+@media(hover:hover){.stepnow.offer:hover::before{background:radial-gradient(circle,currentColor 3.4px,#0000 4px) 0 0/8.66px 8.66px}}
+.now:has(.offer):not(.going){--rest:446px}
+@media(min-width:760px){.now.counting.going{--rest:438px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:398px}.now.counting.going{--rest:338px}.task .onedone{min-height:56px}}
+@media(max-height:500px) and (min-width:560px){.now.counting,.now.counting.going{--rest:178px}}
