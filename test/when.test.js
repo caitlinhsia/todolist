@@ -153,3 +153,16 @@ test('how long something takes', () => {
   for (const x of ['run 5k in 30 min', 'drink water every 20 min', 'watch the first 10 min', 'drive for 9 hours', '20 min', 'buy 5 m rope']) assert.deepEqual(p(x).slice(0, 2), [x, 0]);
   assert.deepEqual(p('read for 20 min', { not: ['long'] }), ['read for 20 min', 0, '', '']);
 });
+test('nothing is lost or left half said', () => {
+  const now = new Date(2026, 11, 28, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at, r.topic]; };
+  assert.deepEqual(p('dentist 5 jan 14:30'), ['dentist', '2027-01-05', '14:30', '']);
+  assert.deepEqual(p('dentist 4:30 tomorrow'), ['dentist', '2026-12-29', '16:30', '']);
+  assert.deepEqual(p('gym every mon 18:30'), ['gym', '2026-12-28', '18:30', '']);
+  assert.deepEqual(p('read 3:16'), ['read 3:16', '', '', '']);
+  assert.deepEqual(p('fix bug #42'), ['fix bug #42', '', '', '']);
+  assert.deepEqual(p('sums #4maths'), ['sums', '', '', '4maths']);
+  for (const x of ['shop sat or sun', 'call today or tomorrow at 5', 'report every last friday', 'club first monday of the month']) assert.deepEqual(p(x), [x, '', '', '']);
+  assert.deepEqual(p('tidy or shop sat'), ['tidy or shop', '2027-01-02', '', '']);
+  for (const x of ['stretch daily for 10 min', 'stretch daily 10 min']) { const r = W.parse(x, now); assert.deepEqual([r.text, r.repeat?.unit, r.long], ['stretch', 'day', 10]); }
+  assert.equal(W.parse('sort the daily 5 news', now).repeat, null);
+});
