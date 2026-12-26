@@ -104,8 +104,18 @@
     for (const o of out) for (const v of o) sum += v * v;
     return { out, level: loud / Math.sqrt(sum / len / 2) };
   }
-  function build(name) {
-    const { out, level } = make(name), buf = ctx.createBuffer(2, out[0].length, RATE), from = ctx.createBufferSource(), gain = ctx.createGain();
+  // Making a sound takes seconds on a slow phone, so this same file does it again off to the side, in a worker, and the page never waits.
+  if (typeof document === 'undefined' && typeof importScripts === 'function') {
+    root.onmessage = e => { const m = make(e.data); root.postMessage(m, m.out.map(o => o.buffer)); };
+    return;
+  }
+  const made = name => new Promise(done => {
+    let w;
+    const end = m => { w?.terminate(); done(m || make(name)); }; // no worker: made here after all
+    try { w = new Worker('sounds.js'); w.onmessage = e => end(e.data); w.onerror = () => end(); w.postMessage(name); } catch { end(); }
+  });
+  function build({ out, level }) {
+    const buf = ctx.createBuffer(2, out[0].length, RATE), from = ctx.createBufferSource(), gain = ctx.createGain();
     out.forEach((o, c) => buf.copyToChannel(o, c));
     from.buffer = buf; from.loop = true;
     gain.gain.value = 0;
@@ -113,8 +123,8 @@
     from.start();
     return { gain: gain.gain, level };
   }
-  const built = {};
-  let playing = '', turned = 1, ducked = false;
+  const built = {}, coming = {};
+  let playing = '', wanted = '', turned = 1, ducked = false;
   // From 1, barely there, to 10. The middle is as loud as it always was.
   const strength = n => 2 ** ((n - 5) / 2);
   // How loud it should be right now: a quarter of that while something is being said.
@@ -133,9 +143,16 @@
   }
   // Fades from one scene's sound to another's, or to silence with ''.
   function ambient(name) {
-    if (name === playing || (name && ctx?.state !== 'running')) return;
+    if (name === wanted || (name && ctx?.state !== 'running')) return;
+    wanted = name;
+    if (name && !built[name]) coming[name] ||= made(name).then(m => { built[name] = build(m); swap(); }).catch(() => { delete coming[name]; });
+    swap();
+  }
+  // What was playing goes on until the new one is ready.
+  function swap() {
+    const name = wanted;
+    if (name === playing || (name && !built[name])) return;
     try {
-      if (name) built[name] ||= build(name);
       const t = ctx.currentTime;
       if (playing) built[playing].gain.setTargetAtTime(0, t, .4);
       if (name) built[name].gain.setTargetAtTime(level(name), t, 1);

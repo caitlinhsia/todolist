@@ -241,7 +241,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .scenes button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;align-items:center;text-align:start;padding:8px;border-radius:min(var(--r),16px)}
 .scenes [aria-pressed=true]{background:var(--field)}
 @media(hover:hover){.scenes button:hover{background:var(--field)}}
-.scenes canvas{width:100%;display:block;border-radius:min(var(--r),9px)}
+.scenes .views{display:grid;overflow:hidden;border-radius:min(var(--r),9px)}.scenes img{grid-area:1/1;width:100%;height:auto;display:block}:root:not([data-light]) .views img:first-child,[data-light] .views img:last-child{visibility:hidden}
 .scenes small{display:block}
 
 @media(min-width:760px){
@@ -249,7 +249,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
   nav{position:absolute;inset:max(8px,env(safe-area-inset-top)) auto auto 50%;translate:-50%;height:auto;padding:0;gap:6px;background:none;border:0}
   nav button,nav [aria-current]{color:var(--top);padding-inline:14px}nav [aria-current]::after{bottom:1px}[data-tab=map] nav button{color:var(--ink)}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}}
 :is([data-scene=sea],[data-scene=peak]) :is(.ja,.hello,.mins,.strip h1){text-shadow:0 1px 14px #0c2540b3,0 0 4px #0c254080}
 /* Short screens: Start has to fit without scrolling, so the extras go */
 #fresh .main{scroll-margin-bottom:16px}
@@ -321,10 +321,16 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 /* Movement (motion.js does the rest). None of it with reduced motion, or with the scene held still. */
 @media(prefers-reduced-motion:no-preference){
   :root:not([data-still]) #sheet[open]{animation:arrive .2s cubic-bezier(.2,.7,.3,1)}
-  :root:not([data-still]) #sheet[open]::backdrop{animation:appear .2s ease-out}
+  :root:not([data-still]) #sheet[open]::backdrop,:root:not([data-still]) #toast{animation:appear .2s ease-out}
 }
 @keyframes arrive{from{opacity:0;transform:translateY(8px)}}
 @keyframes appear{from{opacity:0}}
+/* Light melting into dark: scene.js puts .melt on the page while it happens. */
+@property --bg{syntax:'<color>';inherits:true;initial-value:#000}@property --ink{syntax:'<color>';inherits:true;initial-value:#000}@property --soft{syntax:'<color>';inherits:true;initial-value:#000}@property --field{syntax:'<color>';inherits:true;initial-value:#000}@property --line{syntax:'<color>';inherits:true;initial-value:#000}@property --btn{syntax:'<color>';inherits:true;initial-value:#000}@property --onbtn{syntax:'<color>';inherits:true;initial-value:#000}@property --red{syntax:'<color>';inherits:true;initial-value:#000}@property --face{syntax:'<color>';inherits:true;initial-value:#000}@property --tick{syntax:'<color>';inherits:true;initial-value:#000}@property --over{syntax:'<color>';inherits:true;initial-value:#000}@property --top{syntax:'<color>';inherits:true;initial-value:#000}@property --ring{syntax:'<color>';inherits:true;initial-value:#000}@property --track{syntax:'<color>';inherits:true;initial-value:#000}
+@property --night{syntax:'<number>';inherits:true;initial-value:0}
+.melt{transition:--bg .35s,--ink .35s,--soft .35s,--field .35s,--line .35s,--btn .35s,--onbtn .35s,--red .35s,--face .35s,--tick .35s,--over .35s,--top .35s,--ring .35s,--track .35s,--night .35s}
+/* The scrollbar is always there on a computer, so pages don't slide sideways. Scrolling to the end of a sheet doesn't go on to move the page. */
+html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 [data-still] .check input,[data-still] .check input::before{transition:none}
 .leaving{box-sizing:border-box;overflow:hidden}.shade{position:fixed;inset:0;z-index:5;pointer-events:none;background:#0a16268c}
 .leaving.ticked .tick::before{background:var(--ring)}
