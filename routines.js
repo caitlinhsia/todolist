@@ -91,8 +91,8 @@
     return `<section class="band now going run${ms === null ? '' : ' timed'}">
       ${ms === null ? POND : `<div class="clock">${A.dial(ms, 1 - ms / (x.mins * MIN), face(ms))}</div>`}
       <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p>${bars(r, run.n)}<h1 tabindex="-1">${root.Pictures.draw(x.text)}${A.esc(x.text)}</h1>
-        <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button><button class="line" data-a="routine-next">Skip</button></div>
-        <div class="row">${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
+        <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button></div>
+        <div class="row"><button class="quiet" data-a="routine-next">Skip</button>${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
   }
   // Each step out loud, if that's on. The first one comes with the routine's name.
   function speak() {
@@ -123,11 +123,12 @@
   /* The sheets */
   function all() {
     const mine = A.s().routines || [], names = new Set(mine.map(r => r.text)), more = EXAMPLES.map((x, k) => [...x, k]).filter(x => !names.has(x[0]));
+    const ideas = `${more.length ? `<ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul>` : ''}<div class="row"><button type="button" class="line" data-a="routine-edit">Make my own</button></div>`;
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Routines</h1>
       ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small></span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>`
         : '<p>For things you do the same way each time. One step at a time.</p>'}
-      ${more.length ? `<div><h2>${mine.length ? 'More ideas' : 'Add one of these, and change it any time'}</h2><ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul></div>` : ''}
-      <div class="row between"><button type="button" class="line" data-a="routine-edit">Make my own</button><button type="button" class="quiet" data-a="close">Back</button></div></div>`);
+      ${mine.length ? `<div class="sets"><details><summary><span>Add a routine<small>${more.length ? `${more.map(x => x[0]).join(', ')} or your own` : 'Make your own'}</small></span></summary>${ideas}</details></div>` : ideas}
+      <button type="button" class="quiet back" data-a="close">Close</button></div>`);
   }
   function edit(d) {
     const r = d.rid && find(A.s(), d.rid), [name, steps] = r ? [r.text, write(r.steps)] : ['', ''];
@@ -135,7 +136,7 @@
       <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" required autocomplete="off" placeholder="After school"></label>
       <label>Steps, one on each line<textarea id="r-steps" rows="7" required placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
       <p>End a line with a time, like “5 min”, to get a countdown.</p>
-      <div class="row"><button class="main">Save</button><button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="line r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
+      <div class="row"><button class="main">Save</button><button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="quiet r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
     $(name ? 'r-steps' : 'r-name').focus();
     sheet.scrollTop = 0;
   }

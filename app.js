@@ -233,14 +233,14 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <div class="row amounts lengths" role="group" aria-label="Minutes">${PRESETS.map(m => `<button type="button" class="line" data-a="mins" data-m="${m}" aria-pressed="${!r && m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}</div>
       <label>Or type the minutes<span class="join"><input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${odd ? mins : ''}" placeholder="${s.custom || 30}"><button class="line">Set</button></span></label>
       <div class="ways"><button type="button" data-a="roundsedit">Rounds<small>${r ? `On. ${Pace.say(r)}` : 'Short sprints, with breaks between'}</small></button></div>
-      <div class="row"><button type="button" class="quiet" data-a="close">Back</button></div></form>`);
+      ${out()}</form>`);
   }
   // Choosing what to do: the whole list by day, or something new.
   function choose() {
     open(`<form id="choose" class="stackup"><h1 tabindex="-1" autofocus>What are you doing?</h1>
       <label><span class="sr">Find it, or type something new</span><input id="chosen" autocomplete="off" enterkeyhint="go" placeholder="Find it, or type something new"></label>
       <div class="options" id="options">${options('')}</div>
-      <div class="row between">${list().length > 1 ? '<button type="button" class="line" data-a="pick">Pick for me</button>' : '<span></span>'}<button type="button" class="quiet" data-a="close">Back</button></div></form>`);
+      <div class="row between">${list().length > 1 ? '<button type="button" class="line" data-a="pick">Pick for me</button>' : '<span></span>'}<button type="button" class="quiet" data-a="close">Close</button></div></form>`);
   }
   function options(q) {
     const now = current()?.id, find = q.trim().toLowerCase(), all = L.groups(s, Date.now()).map(g => ({ ...g, items: g.items.filter(i => i.text.toLowerCase().includes(find)) })).filter(g => g.items.length);
@@ -263,7 +263,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (upfront ? enough + w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
       <div class="sets"><details><summary><span>Timer options<small>Sound, counting and when to stop</small></span></summary><div class="ways">${extras}</div></details></div>
-      <button class="line" data-a="close">Back</button></div>`);
+      ${out()}</div>`);
   }
   const REST = ['Stand up and stretch.', 'Get some water.', 'Look at something far away.', 'Take a slow breath.', 'Walk to another room and back.'];
   const restLeft = t => s.rest.at + s.rest.total - t;
@@ -461,7 +461,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     open(`<form id="dayform" class="stackup" data-day="${day}" data-from="${from}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
       <ul role="list" id="daylist">${dayList(day)}</ul>
       ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>`}
-      <button type="button" class="quiet back" ${from ? `data-a="month" data-day="${day}"` : 'data-a="close"'}>Back</button></form>`);
+      ${from ? `<button type="button" class="quiet back" data-a="month" data-day="${day}">Back</button>` : out()}</form>`);
   }
   const touch = matchMedia('(pointer:coarse)').matches;
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>', MIC = 'You can talk instead of typing. Tap the microphone on your keyboard.';
@@ -530,7 +530,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   }
 
   /* Done */
-  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, row: i => li({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined }, `<small>${spentText(i.spent)}</small>${act('again', i, 'Put back', 'quiet')}`) });
+  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, fold, row: i => `<li><span class="slot">${face(i)}</span><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${spentText(i.spent) ? `<small>${spentText(i.spent)}</small>` : ''}</button></li>` });
 
   let scene = '';
   function look() {
@@ -697,7 +697,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       ${w('unclear', 'I don’t know what to do', 'Find out one thing first')}
       ${w('dull', 'It’s boring', 'Four ways to make it easier')}
       ${w('not', 'Not today', 'Put it back in the list')}</div>
-      <button class="quiet" data-a="close">Back</button></div>`);
+      ${out()}</div>`);
   }
   // Boring things need something added, not more willpower. Each of these starts straight away.
   function dull(i) {
@@ -800,30 +800,35 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (kept && said.length) toast(said.length > 1 ? `${said.length} changes from your notifications` : said[0], before);
   }
   const takePresses = () => { if ('caches' in window) Remind.presses(pressed).catch(() => {}); };
+  // The way out of a sheet is always last and always plain. Back goes to the sheet before, Close goes back to the page, and Cancel drops what was picked.
+  const out = from => `<button type="button" class="quiet back" data-a="${from || 'close'}">${from ? 'Back' : 'Close'}</button>`;
   function settings() {
     // Folded into groups, and a group that was open stays open when this is redrawn.
     const was = new Set([...sheet.querySelectorAll('details[open]')].map(d => d.id));
     const group = (id, title, about, inside) => inside && `<details id="set-${id}" ${was.has(`set-${id}`) ? 'open' : ''}><summary><span>${title}<small>${about}</small></span></summary><div class="stackup">${inside}</div></details>`;
-    open(`<div class="stackup"><h1>Settings</h1>
-      <div class="row between"><span>Notifications<small id="noted">${notices()}</small></span><button class="line" data-a="notify" aria-label="Change notifications">Change</button></div>
-      <div class="row between"><span>Look<small>${Scene.names[s.scene][0]}. Picture and colors</small></span><button class="line" data-a="scenes" aria-label="Change the look">Change</button></div>
-      <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
-      ${Welcome.row()}
-      <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and what stays on screen' : 'Sounds and what stays on screen', `
+    // What people change most is in sight, and says how it is now. The rest is under More.
+    const way = (a, title, now) => `<button data-a="${a}" data-from="settings">${title}<small${a === 'notify' ? ' id="noted"' : ''}>${now}</small></button>`, google = account();
+    const rest = `<div class="sets">${group('name', 'Your name', esc(s.name || 'Not set'), `
+      <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>`)}
+      ${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and what stays on screen' : 'Sounds and what stays on screen', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
-      <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
-      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>` : ''}
       <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs, until you tap or move</small></span></label>
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
-      ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
+      ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', google)}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}</div>
+      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}
+      ${group('help', 'Help', 'A look around, and tips', `${touch ? `<p>${MIC}</p>` : ''}
+      <div class="row"><button class="quiet" data-a="tour">Show me around again</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>`)}</div>`;
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Settings</h1>
+      <div class="ways">${way('scenes', 'Look', `${Scene.names[s.scene][0]}. ${shaded()}`)}${way('hear', 'Background sound', hearing())}${way('notify', 'Notifications', notices())}</div>
+      ${Welcome.row()}
+      <div class="sets rest-of">${group('more', 'More', `Your name, timer, ${google ? 'Google, ' : ''}your data and help`, rest)}</div>
       <p id="said" role="status"></p>
-      <div class="row"><button class="quiet" data-a="tour">Show me around again</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>
-      <button class="main" data-a="close">Close</button></div>`);
+      ${out()}</div>`);
   }
 
   /* When notifications come: each one, its time, and whether it's on */
@@ -838,32 +843,32 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <section><label class="between"><span>Through the day<small>A nudge to start something</small></span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div></section>
       <section><p><b>For one to-do</b><br>Open it, then More, then Remind me. Or type a time when you add it, like <i>essay fri 3pm</i>.</p></section>
-      <details><summary><span>While a timer runs<small>Halfway, and a buzz to bring you back</small></span></summary><div class="stackup"><label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
+      <details><summary><span>More<small>While a timer runs, and how blunt to be</small></span></summary><div class="stackup"><label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
       <label class="between"><span>Buzz while a timer runs<small>A soft sound and a buzz, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      </div></details>
       <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
+      <div class="row"><button type="button" class="quiet" data-a="testpush">Send a test</button></div>
+      </div></details>
       <p id="said" role="status"></p>
-      <div class="row"><button class="main" data-a="settings">Done</button><button class="quiet" data-a="testpush">Send a test</button></div></div>`);
+      ${out('settings')}</div>`);
   }
 
   /* The sound behind the timer */
   const HEAR = { '': 'Goes with the scene', rain: 'Steady rain', hum: 'Low hum', fire: 'Crackling fire', off: 'Off' };
   const hears = () => s.ambient ? s.hum || '' : 'off', hearing = () => HEAR[hears()];
-  function hear() {
+  function hear(from) {
     open(`<div class="stackup hears"><h1 tabindex="-1" autofocus>Background sound</h1><p>Plays while a timer runs, and gets softer near the end. Tap one to try it.</p>
       <fieldset class="picks"><legend class="sr">Sound</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
       <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
-      <button class="main" data-a="close">Close</button></div>`);
+      ${out(from)}</div>`);
     ambient();
   }
   // Light, dark, or whichever suits the hour.
   const SHADES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
   const shaded = () => s.shade ? `Always ${s.shade}.` : 'Light by day, dark in the evening.';
-  function scenes() {
-    open(`<div class="stackup"><h1>Choose a look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><span class="views" aria-hidden="true">${['light', 'dark'].map(m => `<img src="img/${k}-${m}.webp" width="480" height="280" alt="">`).join('')}</span><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+  function scenes(from) {
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><span class="views" aria-hidden="true">${['light', 'dark'].map(m => `<img src="img/${k}-${m}.webp" width="480" height="280" alt="">`).join('')}</span><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
-      <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
-      <button class="main" data-a="close">Close</button></div>`);
+      ${out(from)}</div>`);
     Scene.ready();
   }
 
@@ -1021,7 +1026,9 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   const actions = {
     ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
     go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); else Notes.unfind(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
-    settings, scenes, choose, hear, keys, notify,
+    settings, choose, keys, notify,
+    scenes: d => scenes(d.from),
+    hear: d => hear(d.from),
     day: d => daySheet(d.day, d.from),
     month: d => monthSheet(d.day, d.at),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
@@ -1422,7 +1429,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function keys() {
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1><dl class="keys">${KEYS.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl>
       <label class="check"><input type="checkbox" id="keys" ${s.keys === false ? '' : 'checked'}><span>Use these keys</span></label>
-      <button class="main" data-a="close">Close</button></div>`);
+      ${out()}</div>`);
   }
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
