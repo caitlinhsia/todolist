@@ -101,3 +101,35 @@ test('deleting everything by hand is not undone by sync, but a lost save still i
   assert.equal(S.combine(after, r.book, [], 1e12 + 9).state.items.length, 0);
   assert.equal(S.combine(Lg.empty(1e12), r.book, [], 1e12 + 9).state.items.length, 2);
 });
+
+test('two things can be connected once, whichever way round, and never a thing to itself', () => {
+  const s = saved([thing('a'), thing('b', 'a'), thing('h', '', 'note', { hub: true })]), had = s.items.map(i => i.parent);
+  assert.ok(Lg.link(s, 'a', 'h')); assert.ok(!Lg.link(s, 'h', 'a')); assert.ok(!Lg.link(s, 'a', 'a')); assert.ok(!Lg.link(s, 'a', 'gone'));
+  assert.ok(Lg.link(s, '', 'b'), 'the first middle'); assert.ok(!Lg.link(s, 'b', ''));
+  assert.deepEqual(s.items.map(i => i.parent), had);
+  Lg.relabel(s, 'h', 'a', '  because   of '); assert.equal(Lg.linkOf(s, 'h', 'a').link.text, 'because of');
+  const back = Lg.clean(JSON.parse(JSON.stringify(s)), 1e12); assert.deepEqual(back.items, s.items);
+  Lg.unlink(s, 'h', 'a'); Lg.unlink(s, '', 'b'); assert.ok(s.items.every(i => !('links' in i)));
+});
+test('connections go with what they were joined to', () => {
+  const s = saved([thing('a'), thing('b', 'a'), thing('h', '', 'note', { hub: true }), thing('p', 'h')]);
+  Lg.link(s, 'a', 'p'); Lg.link(s, 'h', 'b'); Lg.link(s, 'p', '');
+  Lg.remove(s, 'p'); assert.equal(Lg.linkOf(s, 'a', 'p'), null);
+  Lg.link(s, 'h', ''); Lg.wipe(s, ''); assert.deepEqual(s.items.map(i => [i.id, i.links]), [['h', undefined]]);
+});
+test('nonsense connections are cleaned away', () => {
+  const s = saved([thing('a', '', 'note', { links: [{ to: 'b', text: 5 }, { to: 'b' }, { to: 'a' }, { to: 'gone' }, null, { to: 7 }, 'b'] }), thing('b', '', 'note', { links: [{ to: 'a', text: 'twice' }] }), thing('c', '', 'note', { links: 'no' })]);
+  assert.deepEqual(s.items.map(i => i.links), [[{ to: 'b' }], undefined, undefined]);
+});
+test('connections reach other devices', () => {
+  const s = saved([thing('a'), thing('b')]), one = S.combine(s, {}, [], 1e12), two = S.combine(Lg.empty(1e12), {}, [one.book], 1e12);
+  Lg.link(two.state, 'a', 'b'); Lg.relabel(two.state, 'a', 'b', 'why');
+  const sent = S.combine(two.state, two.book, [], 1e12 + 5), got = S.combine(one.state, one.book, [sent.book], 1e12 + 9);
+  assert.equal(Lg.linkOf(got.state, 'a', 'b').link.text, 'why');
+});
+test('a connection bends round what is in its way', () => {
+  const box = (x, y) => ({ x, y, w: 80, h: 40 }), boxes = { a: box(0, 0), b: box(400, 0), c: box(200, 0) }, t = M.tie(boxes, 'a', 'b');
+  const pts = [...t.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [+m[1], +m[2]]);
+  assert.ok(pts.length > 5 && pts.every(([x, y]) => !(x > 200 && x < 280 && y > 0 && y < 40)));
+  assert.ok(!/NaN/.test(M.tie({ a: box(0, 0), b: box(0, 0) }, 'a', 'b').d));
+});

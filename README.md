@@ -11,7 +11,7 @@ There are five tabs.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with a countdown if the step has one. Stop halfway and it waits until the end of the day.
 - **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer.
 - **Keyboard.** On a computer, press ? to see the shortcuts.
-- **Map.** Mind maps, as many as you like. Tap a bubble to add, rename or delete, and drag it to move it.
+- **Map.** Mind maps, as many as you like. Tap a bubble to add to it, connect it to any other, or delete it, and drag it to move it. Anything can be deleted, whole maps included.
 - **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
 
 ## Choices worth keeping
