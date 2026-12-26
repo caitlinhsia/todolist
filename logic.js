@@ -521,6 +521,7 @@
     if (s.focus && left(s.focus, now) > 0 && s.focus.since !== null) return false;
     if (s.day === dayOf(now)) return false;
     if (s.focus) stop(s, now);
+    if (s.rest && s.rest.at + s.rest.total < now - 60 * MIN) delete s.rest;
     for (const i of s.items) { delete i.enough; delete i.off; }
     // A plan is only for its own day.
     for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
@@ -599,10 +600,11 @@
     if (f.since === null) f.since = now;
     else { f.used = used(f, now); f.since = null; }
   }
+  // The time counts for the day it was spent on, even if the app wasn't opened again until the next.
   function stop(s, now) {
     if (!s.focus) return;
-    const i = get(s, s.focus.id);
-    if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); hush(i, now); }
+    const f = s.focus, i = get(s, f.id), day = f.since !== null ? dayOf(Math.min(now, f.since + f.total - f.used)) : s.day < dayOf(now) ? s.day : dayOf(now);
+    if (i) { const ms = used(f, now); i.spent += ms; if (ms) i.days = daily(i.days, { [day]: ms }); hush(i, now); }
     s.focus = null;
   }
 
@@ -621,8 +623,8 @@
   // What a check-in says. n is 0 at the chosen time, then 1 and 2 for the follow-ups.
   function checkIn(i, n, blunt) {
     const lines = blunt
-      ? ['Time to start. Go.', 'Hey! No more procrastinating. Start now.', 'Last check-in. Start 5 minutes, or pick a new time.']
-      : ['Time to start, if you’re ready.', 'Want to do just 5 minutes?', 'Last check-in. 5 minutes now, or a new time?'];
+      ? ['Time to start. Go.', 'Hey! Just begin. Start now.', 'My last reminder. Start 5 minutes, or pick a new time.']
+      : ['Time to start, if you’re ready.', 'Want to do just 5 minutes?', 'My last reminder. 5 minutes now, or a new time?'];
     return i.step ? `${lines[n]} ${doNext(i)}` : lines[n];
   }
   const idOf = key => /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key)?.[1] || '';
@@ -703,7 +705,7 @@
       // Starts counting again from when the timer ends, so it stays quiet during one and just after.
       const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today')[0];
       jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
-      words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Back to work. Just start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
+      words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Just begin. Start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
     }
     return { jobs, words };
   }

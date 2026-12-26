@@ -4,7 +4,7 @@ const at = (d, h = 10) => new Date(2026, 5, d, h).getTime();
 
 test('assignments: only what is still to hand in, with the due time in local time', () => {
   const due = new Date(at(5, 20)), w = (id, o) => ({ id, courseId: 'c', title: id, creationTime: new Date(at(1)).toISOString(), ...o });
-  const dueDate = { year: due.getUTCFullYear(), month: due.getUTCMonth() + 1, day: due.getUTCDate() }, dueTime = { hours: due.getUTCHours() };
+  const dueDate = { year: due.getUTCFullYear(), month: due.getUTCMonth() + 1, day: due.getUTCDate() }, dueTime = { hours: due.getUTCHours(), minutes: due.getUTCMinutes() };
   const out = G.assignments({ id: 'c', name: 'Biology' }, [w('essay', { dueDate, dueTime }), w('handed in'), w('no date'), w('ancient', { dueDate: { year: 2026, month: 1, day: 1 } })],
     [{ courseWorkId: 'essay', state: 'CREATED' }, { courseWorkId: 'handed in', state: 'TURNED_IN' }, { courseWorkId: 'no date', state: 'NEW' }, { courseWorkId: 'ancient', state: 'NEW' }], at(2));
   assert.deepEqual(out.map(e => [e.title, e.at, e.due]), [['essay', at(5, 20), '2026-06-05'], ['no date', 0, '']]);
