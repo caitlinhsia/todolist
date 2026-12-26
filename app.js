@@ -242,7 +242,8 @@
 
   /* To do */
   const PRI = ['No priority', 'High', 'Medium', 'Low'];
-  const dayText = due => { const x = dueText({ due }).replace(/^(From|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
+  // A day that's gone keeps its “From”, so last Wednesday can't be read as the next one.
+  const dayText = due => { const x = dueText({ due }).replace(/^Due /, ''); return x[0].toUpperCase() + x.slice(1); };
   const atText = i => { const m = L.moment(i); return m ? clock(m) : ''; };
   // The words show what's chosen (or the menu's name), and the real menu lies over them, so a pill is only as wide as it needs to be.
   const menu = (label, words, attrs, now, opts, set = words !== label) => `<label class="pill${set ? ' set' : ''}"><span class="sr">${label}</span><span aria-hidden="true">${esc(words)}</span><select ${attrs}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -791,7 +792,7 @@
     play('add');
     $('new')?.focus({ preventScroll: true });
   }
-  const whenDay = i => { const d = dayText(i.due); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
+  const whenDay = i => { const d = dayText(i.due).replace(/^From /, ''); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
 
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
