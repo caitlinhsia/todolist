@@ -7,7 +7,12 @@
   function refill(old, spare) {
     const out = { ...old, v: spare.v }, was = new Map((Array.isArray(spare.items) ? spare.items : []).filter(Boolean).map(i => [i.id, i]));
     const fill = (to, from, names) => { for (const k of names) if (to[k] === undefined && from[k] !== undefined) to[k] = from[k]; return to; };
-    out.items = old.items.map(i => i && was.has(i.id) ? fill({ ...i }, was.get(i.id), ITEM) : i);
+    out.items = old.items.map(i => {
+      const w = i && was.get(i.id), x = w ? fill({ ...i }, w, ITEM) : i;
+      // A repeat that was finished there has moved on to its next date, and starts counting afresh.
+      if (w && x.tally && !i.tally && i.repeat && i.due > w.due) x.tally = { of: x.tally.of, n: 0 };
+      return x;
+    });
     return fill(out, spare, TOP);
   }
   // The raw text of both. Returns what to save, or nothing if all is well.
