@@ -53,7 +53,7 @@
     if (held) return;
     const mine = here(), n = mine.length, focused = layer.contains(document.activeElement) && document.activeElement.id;
     hush();
-    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>${wide.matches || !n ? 'Sticky note' : `Sticky notes ${n}`}</span>`;
+    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${wide.matches || !n ? 'Sticky note' : `Sticky notes ${n}`}</span><span class="short" aria-hidden="true">${wide.matches || !n ? 'Note' : `Notes ${n}`}</span>`;
     if (!wide.matches || !n || layer.hidden) { layer.innerHTML = ''; return; }
     layer.innerHTML = mine.map(x => paper(x, `id="st-${x.id}" aria-describedby="st-how" style="visibility:hidden"`)).join('') + '<span id="st-how" hidden>Press Enter to change it, or the arrow keys to move it.</span><span class="sr" role="status" id="st-said"></span>';
     const els = [...layer.querySelectorAll('.sticky')];
@@ -86,11 +86,10 @@
     set(held.b, within(held.from.x + dx, held.from.y + dy, held.b.offsetHeight));
   });
   const drop = ok => { const h = held; held = null; if (!h?.on) return; h.b.classList.remove('lifted'); if (ok) keep(h.id, at(h.b)); draw(); };
-  // The click that ends a move comes at once, or not at all if it ended off the note.
-  layer.addEventListener('pointerup', () => { drop(true); setTimeout(() => { dragged = false; }); });
+  layer.addEventListener('pointerup', () => drop(true));
   layer.addEventListener('pointercancel', () => drop(false));
-  // Letting go after a move is not a tap.
-  layer.addEventListener('click', e => { if (dragged) { e.stopPropagation(); dragged = false; } });
+  // Letting go after a move is not a tap. A key press (detail 0) always counts.
+  layer.addEventListener('click', e => { if (dragged && e.detail) { e.stopPropagation(); dragged = false; } });
   layer.addEventListener('keydown', e => {
     const b = e.target.closest('.sticky'), way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (e.key === 'Escape' && held) { e.preventDefault(); return drop(false); }

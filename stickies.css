@@ -21,8 +21,12 @@ textarea.paper::placeholder{color:#1d2a33b8}
 .papers input:checked{outline:2px solid var(--ink);outline-offset:3px}.papers input:focus-visible{outline:3px dashed var(--ink);outline-offset:4px}
 .acts{display:flex;align-items:center;gap:10px}
 #sticky-new{display:flex;align-items:center;gap:7px;white-space:nowrap;text-decoration:none;margin-right:0}
-#sticky-new svg{flex:none}
+#sticky-new svg{flex:none}#sticky-new .short{display:none}
 @media(max-width:480px){header b i{display:none}}
+/* Small phones: a shorter name, though it's still read out in full */
+@media(max-width:389px){#sticky-new .short{display:inline}.acts{gap:2px}}
+@media(max-width:389px),(min-width:760px) and (max-width:1099px){#sticky-new .long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* Between a phone and a laptop the tabs need the room */
-@media(min-width:760px) and (max-width:1099px){#sticky-new span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#sticky-new{min-width:44px;justify-content:center}}
+@media(min-width:760px) and (max-width:1099px){header b i{display:none}#sticky-new .short{display:inline}.acts{gap:2px}}
+@media(min-width:760px) and (max-width:899px){nav{gap:0}nav button,nav [aria-current]{padding-inline:9px}}
 @media(forced-colors:active){.sticky,.papers input{border:1px solid ButtonBorder}.papers input{appearance:auto}}
