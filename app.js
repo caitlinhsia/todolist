@@ -355,7 +355,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   // Work on it comes with the mouse or the keyboard. On a phone, a tap opens the to-do, and Start is there.
-  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   // On a longer list only the first group is open. The others are a line each, saying what's in them, and stay as they're left until the app is closed.
@@ -1293,6 +1293,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       $('loud').disabled = !s.ambient;
       Sounds.wake(); setTimeout(ambient, 100);
     }
+    else if (el.id === 'jotbox') { s.draft = el.value; chosen = {}; saveSoon(); }
     else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
     else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
     else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
@@ -1409,6 +1410,12 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       play('add');
     } else if (f.id === 'add') {
       put($('new').value);
+    } else if (f.id === 'jot') {
+      const text = $('jotbox').value;
+      if (!text.trim()) return $('jotbox').focus();
+      $('jotbox').removeAttribute('id'); // added, so closing has nothing to keep
+      sheet.close();
+      put(text);
     } else if (f.id === 'fresh') {
       const text = $('freshbox')?.value || '';
       // Straight to begin(), with nothing waited for: the mini player may only open right after a press.
@@ -1473,24 +1480,74 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
   });
   // Single keys, for a computer. Never while typing, with a sheet open, or with Ctrl, Alt or Cmd held.
-  const KEYS = [['N', 'Add something'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Notes, Done'], ['?', 'This list']];
+  // D and L only work on a to-do that has been moved to, so typing with no box open can't finish anything.
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const KEYS = [['Anywhere', [['N', 'Note a thought, without leaving the page'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Notes, Done'], [MAC ? '⌘ Z' : 'Ctrl Z', 'Undo, while Undo is showing']]],
+    ['In your list', [['↑ ↓', 'Move from one to the next'], ['Enter', 'Open it'], ['S', 'Start it'], ['D', 'Done'], ['L', 'Later: move it on a day']]]];
   function keys() {
-    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1><dl class="keys">${KEYS.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl>
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1>${KEYS.map(([name, all]) => `<section><h2>${name}</h2><dl class="keys">${all.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl></section>`).join('')}
       <label class="check"><input type="checkbox" id="keys" ${s.keys === false ? '' : 'checked'}><span>Use these keys</span></label>
       ${out()}</div>`);
   }
+  // A thought from anywhere: the box on this page if there is one, or a small one over it. What's typed is kept if it's closed.
+  function jot() {
+    const here = [box, $('new')].find(e => e?.checkVisibility?.() ?? e?.offsetParent);
+    if (here) return here.focus();
+    open(`<form id="jot"><h1>What’s on your mind?</h1><label class="sr" for="jotbox">Add something to do</label><span class="join"><input id="jotbox" autocomplete="off" enterkeyhint="done" placeholder="Add something…" value="${esc(s.draft)}"><button class="main">Add</button></span>
+      ${out()}</form>`);
+    const e = $('jotbox'); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
+  }
+  // Up and down go through what's next on Home, folded lines and to-dos. Past either end, the page scrolls as usual.
+  const stops = () => [...view.querySelectorAll('.upnext .main, .fold summary, .todo .item')].filter(e => e.checkVisibility?.() ?? true);
+  const stopOf = e => { const row = e?.closest?.('.todo'); return row ? row.querySelector('.item') : e; };
+  function step(dir) {
+    const all = stops(), a = document.activeElement, at = all.indexOf(stopOf(a)), next = at < 0 ? dir > 0 && (!view.contains(a) || a.matches('h1,#new')) && all[0] : all[at + dir] || (dir < 0 && $('new'));
+    if (!next) return false;
+    next.focus({ preventScroll: true }); next.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  // The to-do that's been moved to, or nothing.
+  const chosenId = () => { const a = document.activeElement; return (a?.closest?.('.todo') || a?.closest?.('.upnext [data-id]'))?.dataset.id; };
+  // Does something to it, then goes to the one that took its place.
+  function onward(id, fn) {
+    const all = stops(), at = all.indexOf(stopOf(document.activeElement)), near = [...all.slice(at + 1), ...all.slice(0, at).reverse()].filter(e => e.dataset.id !== id).map(e => e.id).filter(Boolean);
+    fn();
+    const next = near.map($).find(e => e && (e.checkVisibility?.() ?? true)) || stops()[0] || $('new');
+    next?.focus({ preventScroll: true }); next?.scrollIntoView({ block: 'nearest' });
+  }
+  // From today or no day to tomorrow, and from a later day to the day after it.
+  function putOff(id) {
+    const now = Date.now(), i = L.get(s, id), key = L.groups(s, now).find(g => g.items.includes(i))?.key;
+    if (!key) return;
+    const near = key === 'today' || key === 'some', why = s.focus?.id === id ? 'The timer is on this' : near ? L.refuses(s, id, 'tom', 'date', now) : L.spreading(i) ? 'It’s spread over the days until it’s due' : '';
+    if (why) return toast(why);
+    onward(id, () => {
+      const day = near ? L.addDays(now, 1) : L.addDays(When.date(i.due).getTime() + 12 * 36e5, 1);
+      Remind.clear('i-' + id);
+      change(() => { if (near) L.put(s, id, 'tom', '', 'date', now); else Tidy.decide(s, id, day, now); }, () => `${dayText(day)}: ${cut(L.get(s, id).text)}`);
+      play('add');
+    });
+  }
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
-    const k = e.key.toLowerCase(), to = ['home', 'todo', 'timer', 'notes', 'done'][k - 1];
-    const go = tab => actions.go({ to: tab });
-    if (to) go(to);
+    const typing = e.target.closest?.('input,textarea,select,[contenteditable]');
+    if (e.defaultPrevented || e.isComposing || e.altKey || s.keys === false || document.querySelector('dialog[open]')) return;
+    const k = e.key.toLowerCase(), arrow = { arrowdown: 1, arrowup: -1 }[k];
+    if (e.ctrlKey || e.metaKey) { if (k === 'z' && !e.shiftKey && !typing && !e.repeat && undoTo) { e.preventDefault(); actions.undo(); } return; }
+    // Down from an empty add box goes into the list.
+    if (arrow) { if (!e.shiftKey && ['home', 'todo'].includes(tab) && (!typing || (typing.id === 'new' && !typing.value && arrow > 0)) && step(arrow)) e.preventDefault(); return; }
+    if (typing || e.repeat) return;
+    const to = ['home', 'todo', 'timer', 'notes', 'done'][k - 1], id = chosenId();
+    const page = to => actions.go({ to });
+    if (to) page(to);
     else if (k === '?') keys();
-    else if (k === 'n') { if (!$('new')) go('todo'); $('new').focus(); }
-    else if (k === 'f') { if (!$('find')) { if (tab !== 'todo') go('todo'); actions.seek(); } $('find')?.focus(); }
+    else if (k === 'n') jot();
+    else if (k === 'f') { if (!$('find')) { if (tab !== 'todo') page('todo'); actions.seek(); } $('find')?.focus(); }
+    else if (k === 'd' && id) onward(id, () => actions.finish({ id }));
+    else if (k === 'l' && id) putOff(id);
     else if (k === 's' && !(s.rest && restLeft(Date.now()) > 0)) {
       if (s.focus && L.left(s.focus, Date.now()) > 0) actions.pause();
-      else if (!s.focus && current()) begin(current().id, len(current()));
-      else return go('timer');
+      else if (!s.focus && (id || current())) go(id || current().id);
+      else return page('timer');
     } else return;
     e.preventDefault();
   });

@@ -18,7 +18,7 @@ There are five tabs.
 And on every tab:
 
 - **Sticky notes.** A few words on paper, kept on any tab. On a wide screen they can be dragged anywhere. On a phone they wait behind the button at the top. They're put away while a timer runs.
-- **Keyboard.** On a computer, press ? to see the shortcuts.
+- **Keyboard.** On a computer, *N* takes a thought from any tab without leaving it. Up and down move through Home and the list, and on a to-do *S* starts it, *D* finishes it and *L* moves it on a day. Press ? to see them all, or to turn them off. *D* and *L* do nothing until a to-do has been moved to, so stray typing can't finish something.
 
 ## Choices worth keeping
 
