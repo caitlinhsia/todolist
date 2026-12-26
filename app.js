@@ -4,7 +4,8 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, audio;
+  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, dumping = false, dumped = [];
+  const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
 
   function load() {
     try { return L.clean(JSON.parse(localStorage.getItem(KEY)), Date.now()); } catch { return null; }
@@ -106,13 +107,13 @@
       ${doneToday ? `<p>${doneToday} done today</p>` : ''}</section>`;
   }
   function choose(today, open) {
-    if (!open.length) {
-      const any = s.items.length;
-      return `<section class="band"><form class="dump" id="dump"><h1 tabindex="-1">${any ? 'Nothing left to pick. What’s on your mind?' : 'Empty your head'}</h1>
-        <p>One thing per line. Tasks, worries, ideas, anything. Don’t tidy it, that comes later.</p>
-        <label class="sr" for="dumpbox">Your thoughts, one per line</label>
-        <textarea id="dumpbox" placeholder="Reply to Sam&#10;That weird noise the fridge makes&#10;Birthday present idea">${esc(s.draft)}</textarea>
-        <button class="main">Put it all down</button></form></section>`;
+    if (dumping || !open.length) {
+      const here = dumped.map(id => L.get(s, id)).filter(Boolean).reverse();
+      return `<section class="band"><div class="dump"><h1 tabindex="-1">${here.length ? 'What else?' : s.items.length ? 'Nothing left to pick. What’s on your mind?' : 'What’s on your mind?'}</h1>
+        <p>Type one thing, then press Add. Tasks, worries, ideas, anything.</p>
+        <form id="dump"><label class="sr" for="dumpbox">One thought</label><input id="dumpbox" value="${esc(s.draft)}" placeholder="${here.length ? 'And another…' : 'Math homework'}" autocomplete="off" enterkeyhint="done"><button class="line">Add</button></form>
+        ${here.length ? `<div class="list"><h2>${here.length} out of your head</h2><ul>${here.map(i => `<li><span class="item">${esc(i.text)}</span>${act('drop', i, 'Remove', 'quiet')}</li>`).join('')}</ul></div>
+        <button class="main" data-a="dumped">That’s everything</button>` : ''}</div></section>`;
     }
     const free = L.MAX_TODAY - today.length;
     return `<section class="band"><h1 tabindex="-1">${today.length ? 'Pick another?' : 'What would help today?'}</h1>
@@ -269,7 +270,7 @@
   }
   function settings() {
     open(`<div class="stackup"><h1>Settings</h1>
-      <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Soft chime when time’s up</label>
+      <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Little sounds</label>
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me to look, every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
       <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>
@@ -283,26 +284,18 @@
 
   /* Timer */
   function begin(id, mins) {
-    try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
-    rang = false; tab = 'now'; choosing = false;
+    if (s.sound) Sounds.wake();
+    rang = false; tab = 'now'; choosing = dumping = false;
     change(() => { const i = L.get(s, id); L.start(s, id, mins, Date.now()); i.left = ''; });
+    play('start');
     scrollTo(0, 0);
-  }
-  function chime() {
-    if (!s.sound || !audio) return;
-    try { [523, 659].forEach((hz, k) => {
-      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + k * .35;
-      o.frequency.value = hz; o.connect(g).connect(audio.destination);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + 1.6);
-      o.start(t); o.stop(t + 1.7);
-    }); } catch {}
   }
   function tick() {
     const f = s.focus, t = Date.now();
     if (!f) return;
     const ms = L.left(f, t);
     document.title = ms > 0 ? `${Math.ceil(ms / 6e4)} min · Just This` : 'Time’s up · Just This';
-    if (ms <= 0 && !rang) { rang = true; chime(); if (tab === 'now') render(); else toast('Time’s up'); return; }
+    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (tab === 'now') render(); else toast('Time’s up'); return; }
     const w = $('wedge'), e = $('time');
     if (tab === 'now' && w && e) {
       w.setAttribute('stroke-dasharray', `${Math.max(0, ms / 6e4)} 60`);
@@ -320,11 +313,29 @@
     return turned;
   }
 
+  // Adds what was typed on the 'What’s on your mind?' screen and shows it in the list there.
+  function jot(text) {
+    dumping = true;
+    change(() => { dumped.push(...L.add(s, text, Date.now()).map(i => i.id)); s.draft = ''; });
+    play('add');
+    $('dumpbox')?.focus({ preventScroll: true });
+  }
+
   /* Actions */
   const put = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
+  const endDump = () => { dumping = false; dumped = []; };
   const actions = {
-    go: d => { tab = d.to; choosing = false; query = ''; skipped = 0; render(true); scrollTo(0, 0); },
+    go: d => { tab = d.to; choosing = false; endDump(); query = ''; skipped = 0; render(true); scrollTo(0, 0); },
     settings,
+    dumped: () => {
+      if (s.draft.trim()) jot(s.draft);
+      const n = dumped.filter(id => L.get(s, id)).length;
+      endDump();
+      welcome = `${n === 1 ? 'Your thought is' : `All ${n} are`} saved in Thoughts. Pick one to do first. The rest can wait.`;
+      toast('');
+      render(true);
+      scrollTo(0, 0);
+    },
     close: () => sheet.close(),
     undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); } },
     mins: d => change(() => s.mins = +d.m),
@@ -340,16 +351,18 @@
     finish: d => {
       const i = L.get(s, d.id);
       change(() => L.move(s, d.id, 'done', Date.now()), `Done: ${cut(i.text)}`);
+      play('done');
       scrollTo(0, 0);
     },
     first: d => { change(() => L.first(s, d.id)); scrollTo(0, 0); },
     choose: () => { choosing = true; render(true); scrollTo(0, 0); },
     unchoose: () => { choosing = false; render(true); },
-    pick: () => { const i = L.pickForMe(s, Date.now()); choosing = false; change(() => L.move(s, i.id, 'today', Date.now())); scrollTo(0, 0); },
+    pick: () => { const i = L.pickForMe(s, Date.now()); choosing = false; change(() => L.move(s, i.id, 'today', Date.now())); play('pick'); scrollTo(0, 0); },
     today: d => {
       if (L.inState(s, 'today').length >= L.MAX_TODAY) return put(d.id, 'later', 'Today has its three. Saved in Later.');
       choosing = false;
       put(d.id, 'today', 'Added to today');
+      play('pick');
     },
     later: d => put(d.id, 'later', 'In Later'),
     note: d => put(d.id, 'note', 'Kept as a note'),
@@ -395,7 +408,7 @@
     if (el.id === 'step') i.step = el.value;
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'dumpbox') s.draft = el.value;
-    else if (el.id === 'sound') s.sound = el.checked;
+    else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
     else if (el.id === 'nudge' || el.id === 'nudgeat') {
       const time = $('nudgeat').value;
       if (!$('nudge').checked || !time) s.nudge = '';
@@ -415,12 +428,11 @@
       if (!box.value.trim()) return;
       const text = box.value;
       box.value = '';
-      change(() => L.add(s, text, Date.now()), s.focus ? 'Parked. Back to it.' : 'Got it');
+      change(() => L.add(s, text, Date.now()), s.focus ? 'Parked. Back to it.' : 'Saved in Thoughts');
+      play('add');
     } else if (f.id === 'dump') {
       const text = $('dumpbox').value;
-      if (!text.trim()) return $('dumpbox').focus();
-      change(() => { L.add(s, text, Date.now()); s.draft = ''; });
-      scrollTo(0, 0);
+      if (text.trim()) jot(text); else $('dumpbox').focus();
     } else if (f.id === 'remindform') {
       setRemind(f.dataset.id, new Date($('remindat').value).getTime());
     } else if (f.id === 'smaller') {
@@ -435,10 +447,13 @@
     }
   });
   // A pasted list becomes separate thoughts, even in the one-line box.
-  box.addEventListener('paste', e => {
+  document.addEventListener('paste', e => {
+    if (e.target !== box && e.target.id !== 'dumpbox') return;
     const text = e.clipboardData.getData('text');
     if (!text.trim().includes('\n')) return;
     e.preventDefault();
+    if (e.target !== box) return jot(text);
+    play('add');
     const made = L.add(clone(s), text, Date.now()).length;
     change(() => L.add(s, text, Date.now()), `Added ${made} thoughts`);
   });
@@ -451,6 +466,8 @@
   setInterval(tick, 1000);
 
   s = load() || L.empty(Date.now());
+  // Drafts from the old many-line box become separate thoughts.
+  if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
   arrive();
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   render();
