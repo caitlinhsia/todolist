@@ -87,24 +87,26 @@
   }
 
   // The small window that stays on top of other apps.
-  const floatBtn = () => Float.supported() ? `<button class="quiet" data-a="float">${Float.isOpen() ? 'Close small window' : 'Keep in view'}</button>` : '';
+  const floatBtn = () => Float.supported() ? `<button class="quiet" data-a="float">${Float.isOpen() ? 'Close mini player' : 'Mini player'}</button>` : '';
   const LATE = 10 * 6e4;
   function paintFloat() {
     if (!Float.isOpen()) return;
     const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
     const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
-    const show = (title, line, btns, min) => Float.paint(`${dial(0)}<div><h1>${esc(title)}</h1>${line ? `<p>${esc(line)}</p>` : ''}<div class="row">${btns}</div></div>`, min);
+    // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
+    const show = (title, ms, btns, { note = '', wait = true } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), note, btns, wait });
     if (f) {
       idle = { id: '', since: 0, told: false };
       const over = L.left(f, t) <= 0;
-      return show(i.text, timeText(t), btn('finish', 'Done', 'main') + (over ? btn('more', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause')), L.left(f, t) / 6e4);
+      return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('more', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause', 'main') + btn('finish', 'Done'),
+        { note: over ? 'Time’s up' : f.since === null ? 'Paused' : '', wait: over || f.since === null });
     }
-    if (!i) return L.suggest(s, t).length ? show('What’s next?', '', btn('pick', 'Pick for me', 'main'), 0) : show('Nothing to do', 'Add a thought in the app.', '', 0);
+    if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { note: 'Add a thought in the app.' });
     if (idle.id !== i.id) idle = { id: i.id, since: t, told: false };
     const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
     if (late && !idle.told) { idle.told = true; if (s.sound) Sounds.play('pick'); }
     const mins = late ? 5 : s.mins;
-    show(i.text, late ? L.checkIn(i, 1, s.blunt) : i.step ? `First: ${i.step}` : '', btn('start', `Start ${mins} minutes`, 'main', mins) + btn('finish', 'Done'), mins);
+    show(i.text, mins * 6e4, btn('start', late ? 'Start 5 minutes' : 'Start', 'main', mins) + btn('finish', 'Done'), { note: late ? L.checkIn({}, 1, s.blunt) : '' });
   }
 
   /* Now */
