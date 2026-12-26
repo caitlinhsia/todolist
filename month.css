@@ -12,4 +12,6 @@
 @media(hover:hover){.month [role=gridcell] button:hover{background:var(--field)}}
 @media(max-width:379px){.month h1{font-size:1.125rem}.m-go{gap:0}.month [role=grid]{margin-inline:-10px}.month .marksof{gap:1px}.month .marksof .pic{width:13px;height:13px}}
 .month .m-daily{font-size:1rem}
+/* Zoomed right in: one under the other, so they stay inside their day */
+@media(max-width:260px){.month .marksof{flex-direction:column;height:auto;gap:3px}}
 @media(forced-colors:active){.marksof .pic{stroke:CanvasText}.marksof .pic text{fill:CanvasText}.marksof i{background:CanvasText!important;forced-color-adjust:none}}
