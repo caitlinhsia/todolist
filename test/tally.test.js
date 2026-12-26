@@ -52,3 +52,11 @@ test('everything in the scene has a real place, in every scene and shape', () =>
   }
   H.set(null);
 });
+test('a small window gets larger lanterns and cranes, in the same places', () => {
+  const Herd = require('../herd.js'); Herd.set('small', 5, 40);
+  for (const kind of ['sea', 'peak']) {
+    const a = [...Herd.at(kind, 40, 1.5, 0, true).spots.slice(0, 20)], b = [...Herd.at(kind, 40, 1.5, 0, true, 2).spots.slice(0, 20)];
+    a.forEach((v, k) => assert.ok(Math.abs(b[k] - v * (k % 4 === 2 ? 2 : 1)) < 1e-6));
+  }
+  Herd.set(null);
+});

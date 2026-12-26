@@ -16,6 +16,7 @@ function device(cloud, clock) {
   const g = { Logic: L, Auth: { user: () => ({ id: 'me' }), has: () => true }, Google: cloud, navigator: {}, crypto, Response, Date: Clock, localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } },
     Remind: { rings: () => d.booked, cut: async ids => { d.cut.push(...ids); return ids; }, lost: ids => d.lost.push(...ids) } };
   vm.runInNewContext(code, g);
+  d.mark = () => g.Sync.mark(d.s);
   d.sync = () => g.Sync.run(() => d.s, x => { d.s = x; });
   return d;
 }
@@ -45,4 +46,16 @@ test('once both are up to date, nothing more is sent', async () => {
   const ask = cloud.request; cloud.request = (u, q, o) => { if (o?.method) sent++; return ask(u, q, o); };
   for (const d of [a, b, a, b]) { clock.now += 1e5; await d.sync(); }
   assert.equal(sent, 0); assert.equal(b.s.items.length, 2);
+});
+test('changes made offline are dated when made, in every list, so an old one doesn’t beat a newer one', async () => {
+  const thing = { routines: { steps: [{ text: 'x' }] }, stickies: { tab: 'home' }, pages: {}, items: {} };
+  for (const [k, more] of Object.entries(thing)) {
+    const clock = { now: Date.now() }, cloud = drive(), phone = device(cloud, clock), laptop = device(cloud, clock);
+    const say = (d, text) => { d.s = L.clean({ ...d.s, [k]: [{ id: 'a', ...more, text, title: text }] }, clock.now); }, got = d => JSON.stringify(d.s[k]);
+    say(phone, 'first'); assert.ok(got(phone)?.includes('first'), k); await phone.sync(); await laptop.sync(); assert.ok(got(laptop)?.includes('first'), `${k} reach the other device`);
+    clock.now += 6e4; say(phone, 'old, offline'); phone.mark();
+    clock.now += 6e4; say(laptop, 'newer'); laptop.mark(); await laptop.sync();
+    clock.now += 6e4; await phone.sync(); await laptop.sync();
+    for (const d of [phone, laptop]) assert.ok(got(d).includes('newer') && !got(d).includes('offline'), `mark() in sync.js leaves out “${k}”`);
+  }
 });

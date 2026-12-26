@@ -394,3 +394,8 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 /* With more room, the task's name wraps beside the pond instead of running under it. */
 @media(min-width:760px){[data-scene=pond] .hero .upnext{max-width:calc(100% - min(34vw,320px,56dvh - 90px) - 28px)}}
 @media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}
+/* A way back to the assignment or event a to-do came from */
+.source{display:inline-flex;align-items:center;min-height:44px;justify-self:start;color:inherit}.next .source+.ahead{margin-top:4px}
+#sheet .between>.line{flex:none}
+/* One long to-do doesn't take over the list. All of it is there once it's opened. */
+.todo .clip{-webkit-line-clamp:3}

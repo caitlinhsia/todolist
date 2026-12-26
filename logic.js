@@ -3,6 +3,7 @@
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
   const N = typeof module !== 'undefined' && module.exports ? require('./stickies.js') : root.Stickies;
+  const Pages = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const P = typeof module !== 'undefined' && module.exports ? require('./pace.js') : root.Pace;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
@@ -80,6 +81,8 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // The page it came from, in Classroom or Calendar. Checked again before it's shown (google.js).
+        ...(/^https:\/\/[\w.-]+\.google\.com\/\S*$/.test(r.url) && r.url.length <= 600 && { url: r.url }),
         // How long it usually takes, if that was said.
         ...(Number.isInteger(r.est) && r.est > 0 && r.est <= LONGEST && { est: r.est }),
         // How long it was given in today's plan.
@@ -140,6 +143,8 @@
     if (run) s.run = run;
     const stickies = N.tidy(raw.stickies);
     if (stickies) s.stickies = stickies;
+    const pages = Pages.tidy(raw.pages, now);
+    if (pages) s.pages = pages;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }) };
@@ -569,9 +574,10 @@
       const v = text(mine[k]) === text(base[k]) ? theirs[k] : mine[k];
       if (v !== undefined) out[k] = v;
     }
-    // Lists are taken thing by thing.
-    for (const k of ['items', 'routines', 'stickies']) {
-      if (!mine[k] || !theirs[k] || text(mine[k]) === text(base[k])) continue;
+    // Lists of things (to-dos, notes and so on) are taken thing by thing.
+    const list = a => Array.isArray(a) && a.every(i => i?.id);
+    for (const k of Object.keys(mine)) {
+      if (!list(mine[k]) || !list(theirs[k]) || text(mine[k]) === text(base[k])) continue;
       const was = new Map((base[k] || []).map(i => [i.id, text(i)])), now = new Map(theirs[k].map(i => [i.id, i])), have = new Set(mine[k].map(i => i.id));
       out[k] = mine[k].flatMap(i => !was.has(i.id) || was.get(i.id) !== text(i) ? [i] : now.has(i.id) ? [now.get(i.id)] : []);
       out[k].push(...theirs[k].filter(i => !have.has(i.id) && !was.has(i.id)));

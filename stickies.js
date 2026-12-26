@@ -2,7 +2,7 @@
 // On a wide screen they sit on the page and can be moved. On a phone they wait behind the button at the top, so they never cover anything.
 // Kept as s.stickies = [{ id, text, tab, c?, x?, y? }]. x is how far from the middle of the page, y how far down, both in pixels.
 (root => {
-  const TABS = { home: 'Home', todo: 'To do', timer: 'Timer', map: 'Map', done: 'Done' }, COLOURS = ['Sand', 'Blue', 'Green', 'Rose'], LONG = 280, MOST = 60;
+  const TABS = { home: 'Home', todo: 'To do', timer: 'Timer', notes: 'Notes', done: 'Done' }, COLOURS = ['Sand', 'Blue', 'Green', 'Rose'], LONG = 280, MOST = 60;
   const place = (n, lo, hi) => Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : null;
   // Accepts anything. Returns null if there never were any; an empty list means the last one was deleted on purpose.
   function tidy(raw) {
@@ -50,7 +50,7 @@
   function hush() { const b = busy(), was = layer.hidden; layer.hidden = button.hidden = b; return was !== b; }
   const quiet = () => { if (hush()) draw(); };
   function draw() {
-    if (held) return;
+    if (held || !A) return;
     const mine = here(), n = mine.length, focused = layer.contains(document.activeElement) && document.activeElement.id;
     hush();
     button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${wide.matches || !n ? 'Sticky note' : `Sticky notes ${n}`}</span><span class="short" aria-hidden="true">${wide.matches || !n ? 'Note' : `Notes ${n}`}</span>`;
@@ -108,7 +108,7 @@
     if (!n) return draw();
     A.open(`<form method="dialog" id="sticky-form" class="sticky-form"><h1>Sticky note</h1>
       <label class="sr" for="sticky-text">What it says</label><textarea id="sticky-text" class="paper c${n.c || 0}" rows="4" maxlength="${LONG}" placeholder="A few words" autofocus>${A.esc(n.text)}</textarea>
-      <fieldset class="papers"><legend class="sr">Colour</legend>${COLOURS.map((name, k) => `<label class="c${k}"><input type="radio" name="paper" value="${k}" ${k === (n.c || 0) ? 'checked' : ''}><span class="sr">${name}</span></label>`).join('')}</fieldset>
+      <fieldset class="papers"><legend class="sr">Color</legend>${COLOURS.map((name, k) => `<label class="c${k}"><input type="radio" name="paper" value="${k}" ${k === (n.c || 0) ? 'checked' : ''}><span class="sr">${name}</span></label>`).join('')}</fieldset>
       <div class="row between"><button class="main">Done</button>${id ? '<button type="button" class="quiet" data-a="sticky-drop">Delete</button>' : ''}</div>
       ${id ? '<button type="button" class="line" data-a="sticky-todo">Make it a to-do</button>' : ''}</form>`);
     writing = { ...n };

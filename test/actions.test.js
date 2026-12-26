@@ -8,14 +8,14 @@ test('no two buttons share a name: the second would quietly replace the first', 
   assert.deepEqual(names.filter((n, k) => names.indexOf(n) !== k), []);
 });
 const routines = [...read('routines.js').matchAll(/^    '?(routine[\w-]*)'?: /gm)].map(m => m[1]);
-const lent = f => { const t = read(f), at = t.indexOf('  const actions = {'); return [...t.slice(at, t.indexOf('\n  };', at)).matchAll(/(?:^    |, )'?(tidy[\w-]*|sticky[\w-]*)'?: /gm)].map(m => m[1]); };
-const extra = [...routines, ...lent('tidy.js'), ...lent('stickies.js')];
+const lent = f => { const t = read(f), at = t.indexOf('  const actions = {'); return [...t.slice(at, t.indexOf('\n  };', at)).matchAll(/(?:^    |, )'?(tidy[\w-]*|sticky[\w-]*|note-[\w-]+)'?: /gm)].map(m => m[1]); };
+const extra = [...routines, ...lent('tidy.js'), ...lent('stickies.js'), ...lent('notes.js')];
 test('routines, tidy up and sticky notes bring their own names', () => {
   assert.ok(routines.length > 5); assert.equal(lent('tidy.js').length, 5); assert.equal(lent('stickies.js').length, 5);
   assert.deepEqual(extra.filter((n, k) => names.includes(n) || extra.indexOf(n) !== k), []);
 });
 test('every button does something', () => {
-  const all = ['app.js', 'index.html', 'dayplan.js', 'lookback.js', 'welcome.js', 'float.js', 'routines.js', 'month.js', 'tidy.js', 'stickies.js'].map(read).join('\n');
+  const all = ['app.js', 'index.html', 'dayplan.js', 'lookback.js', 'welcome.js', 'float.js', 'routines.js', 'month.js', 'tidy.js', 'stickies.js', 'notes.js'].map(read).join('\n');
   const used = new Set([...all.matchAll(/data-a="([\w-]+)"/g), ...all.matchAll(/\b(?:act|btn)\('([\w-]+)', ?(?:i|')/g)].map(m => m[1]));
   assert.deepEqual([...used].filter(n => ![...names, ...extra].includes(n)), []);
 });
