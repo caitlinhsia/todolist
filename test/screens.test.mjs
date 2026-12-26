@@ -40,7 +40,7 @@ const SHEETS = [
   ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
   ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]], ['New note', ['note-new']],
   ['Note menu', ['note-open', { nid: 'p1', kind: 'page' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
-  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop'], ['leftoff', { id: 'a' }, 'if nothing is open']]
+  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop']]
 ];
 const KINDS = ['page', 'map', 'cornell', 'cards', 'compare', 'steps', 'explain'];
 
@@ -62,7 +62,7 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     for (const [name, ...presses] of SHEETS) {
       at = name;
       await fresh();
-      for (const [a, d, only] of presses) if (!only || !await p.locator('#sheet[open]').count()) await press(a, d);
+      for (const x of presses) await press(...x);
       const words = await p.evaluate(() => { const d = document.querySelector('#sheet[open]'); d?.querySelectorAll('details').forEach(x => { x.open = true; }); return d?.textContent.trim() || ''; });
       if (!words) wrong.push(`${name}: nothing opened`);
       if (/\bundefined\b|\bNaN\b|\[object/.test(words)) wrong.push(`${name}: says ${words.match(/.{0,20}(undefined|NaN|\[object).{0,10}/)[0]}`);
