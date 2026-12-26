@@ -185,7 +185,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   const ease = (a, b, v) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
   const sky = h => ({ night: Math.max(ease(17.5, 19, h), 1 - ease(5, 6.5, h)), dawn: ease(5, 6.5, h) * (1 - ease(9, 11, h)) });
   // Shows if a slow device hasn't finished drawing yet.
-  const BEHIND = { sea: '#0a2137', pond: '#12302f', peak: '#111c30' }, LIGHT = { sea: '#e8eff2', peak: '#eceff4' };
+  const BEHIND = { sea: '#0a2137', pond: '#12302f', peak: '#111c30' }, LIGHT = { sea: '#e8eff2', pond: '#12302f', peak: '#eceff4' };
   const canvas = document.getElementById('scene'), html = document.documentElement;
   const main = painter(canvas), { gl, draw } = main;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -195,12 +195,12 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   // The finished moment lasts a second and a half. 0 when there isn't one.
   let lit = -1e9;
   const beam = () => { const g = (performance.now() - lit) / 1500; return g < 1 ? g : 0; };
-  // By day the sea and the mountain sit on a light page, unless they've been asked to stay dark. The pond follows the device.
+  // The page is light by day and dark in the evening, or always the one that was chosen. Then the scene keeps to that too: daylight, or the moon.
   let looked = -1e9, shade = '';
   function lighten() {
-    const on = name in LIGHT && (shade ? shade === 'light' : night < .5);
+    const on = night < .5;
     if (on !== light) { light = on; dirty = true; }
-    html.toggleAttribute('data-light', on);
+    html.toggleAttribute('data-light', on); html.dataset.theme = on ? 'light' : 'dark';
     canvas.style.background = on ? LIGHT[name] : BEHIND[name];
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
   }
@@ -208,7 +208,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (t - looked < 20000) return;
     looked = t;
     const d = new Date(), at = sky(d.getHours() + d.getMinutes() / 60);
-    if (shade === 'light' && name in LIGHT) at.night = 0;
+    if (shade) at.night = shade === 'dark' ? 1 : 0;
+    else if (at.night >= .5) at.night = Math.max(.9, at.night); // white words need a sky this dark, so it steps down as the page turns
     if (at.night === night && at.dawn === dawn) return;
     ({ night, dawn } = at); dirty = true;
     html.style.setProperty('--night', night.toFixed(3));
@@ -284,7 +285,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   root.Scene = {
     names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily pads, with rain on the water'], peak: ['Mountain', 'The clouds clear as you work'] },
     set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); },
-    // Stay dark all day.
     // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
     shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
