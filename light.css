@@ -5,5 +5,11 @@
 [data-light][data-scene=peak]{color-scheme:light;
   --bg:#eceff4;--ink:#1c2a44;--soft:#4a566f;--field:#f8f9fb;--line:#bfc7d6;--btn:#1c2a44;--onbtn:#fff;--red:#a34834;--face:#fff;--tick:#1c2a44;
   --over:#1c2a44;--top:#1c2a44;--ring:#1c2a44;--track:#1c2a444d;--sky:linear-gradient(#cfe0ee,#f3e6e0 40%,#cdd5e3 60%,#eceff4)}
-[data-light] :is(header,.ja,.hello,.mins,.strip h1,.counting .dial){text-shadow:0 1px 12px var(--bg),0 0 4px var(--bg)!important}
+[data-light] :is(header,.ja,.hello,.mins,.strip h1){text-shadow:0 1px 12px var(--bg),0 0 4px var(--bg)!important}
 [data-light] .p1{--ring:#b8432a}[data-light] .p2{--ring:#8f6a0c}[data-light] .p3{--ring:#2f659b}
+/* Light, dark or automatic */
+.shades{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.shades button{min-height:44px;padding:6px 4px;font-weight:400;border-radius:22px}
+.shades [aria-pressed=true]{background:var(--pebble);color:var(--ink);font-weight:500}
+@media(forced-colors:active){.shades [aria-pressed=true]{outline:3px solid Highlight;outline-offset:-3px}}
+@media(max-width:19.9em){.shades{grid-template-columns:1fr}}
