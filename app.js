@@ -95,7 +95,7 @@
     const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
     const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
     // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
-    const show = (title, ms, btns, { note = '', wait = true } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), note, btns, wait });
+    const show = (title, ms, btns, { note = '', wait = true } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: f && ms !== null ? Math.min(1, 1 - ms / f.total).toFixed(4) : '0', note, btns, wait });
     if (f) {
       idle = { id: '', since: 0, told: false };
       const over = L.left(f, t) <= 0;
@@ -124,7 +124,10 @@
   const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
   const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return [...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join(''); };
-  const time = ms => `<p class="time" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>`;
+  const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
+  // The dial: the number in the middle, and a ring that shrinks as the time goes.
+  const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}<p class="time${long(ms)}" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
+  const PRESETS = [5, 10, 15, 25, 45];
   const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
   // The Timer tab, on one screen: how long, what you're doing (from the list or new), and Start.
   let offered = [], fresh = '';
@@ -136,14 +139,13 @@
     offered = offered.filter(id => all.some(x => x.id === id));
     if (i && (!offered.includes(i.id) || offered.length < Math.min(3, all.length))) offered = [i, ...all.filter(x => x !== i)].slice(0, 3).map(x => x.id);
     const about = i && !fresh.trim() && hint(i);
-    return `<section class="band now">${hello()}${pane}
-      <div class="clock">${time(s.mins * 6e4)}
-        <div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<span aria-hidden="true">min</span></div></div>
+    return `<section class="band now">${hello()}
+      <div class="clock">${dial(s.mins * 6e4, 0)}
+        <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!PRESETS.includes(s.mins)}"${PRESETS.includes(s.mins) ? '' : ` aria-label="Custom, ${s.mins} minutes"`}>Custom</button></div></div>
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
-        ${offered.length ? `<div class="picks" role="group" aria-label="From your list">${offered.map(id => L.get(s, id)).map(x => `<button type="button" data-a="take-up" data-id="${esc(x.id)}" aria-pressed="${!fresh.trim() && x === i}">${esc(cut(x.text))}</button>`).join('')}</div>` : ''}
+        ${offered.length ? `<div class="picks" role="group" aria-label="From your list">${offered.map(id => L.get(s, id)).map(x => `<button type="button" data-a="take-up" data-id="${esc(x.id)}" aria-pressed="${!fresh.trim() && x === i}">${esc(cut(x.text))}</button>`).join('')}${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}</div>` : ''}
         ${about ? `<p class="about">${esc(about)}</p>` : ''}
-        <label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go">
-        <div class="row"><button class="main">Start</button>${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
+        <div class="go"><label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go"><button class="main">Start</button>${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${ahead()}</div></section>`;
   }
   // Everything else you can do with the task on screen.
@@ -158,8 +160,8 @@
   }
   function running(t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
-    return `<section class="band now going">${hello()}${pane}
-      <div class="clock">${time(L.left(f, t))}${over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient">${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}</button>`}</div>
+    return `<section class="band now going">${hello()}
+      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient">${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}</button>`)}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
@@ -489,7 +491,7 @@
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
   function arrive() {
     const t = Date.now(), away = t - s.seen;
@@ -546,6 +548,10 @@
     close: () => sheet.close(),
     undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); } },
     mins: d => change(() => s.mins = +d.m),
+    custom: () => {
+      open(`<form id="customform"><h1>How long?</h1><label>Minutes<input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${s.custom || ''}" placeholder="30"></label><p>Anything from 1 to ${L.LONGEST}.</p><div class="row"><button class="main">Set</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
+      $('custommins').select();
+    },
     start: d => begin(d.id, +d.m || s.mins),
     float: async () => {
       if (Float.isOpen()) return Float.close();
@@ -720,6 +726,11 @@
       sheet.close();
       if (step) L.get(s, id).step = step;
       begin(id, 5);
+    } else if (f.id === 'customform') {
+      const m = Math.round(+$('custommins').value);
+      if (!(m >= 1 && m <= L.LONGEST)) return $('custommins').focus();
+      sheet.close();
+      change(() => { s.mins = s.custom = m; });
     } else if (f.id === 'leftoff') {
       const text = $('left').value.trim(), id = f.dataset.id;
       sheet.close();

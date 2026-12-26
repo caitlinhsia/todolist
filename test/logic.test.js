@@ -151,3 +151,18 @@ test('work reminders start again after a timer, and otherwise stay as they are',
   const odd = L.clean({ ...s, every: 7, buzz: 1, from: '99:00', auto: false }, t);
   assert.deepEqual([odd.every, odd.buzz, odd.from, odd.auto], [0, 0, '09:00', false]);
 });
+
+test('a timer can be any length up to three hours, and the last custom one is kept', () => {
+  const now = Date.now(), mins = m => L.clean({ ...L.empty(now), mins: m, custom: m }, now);
+  assert.equal(mins(180).mins, 180);
+  assert.equal(mins(500).mins, 180);
+  assert.equal(mins(37.4).custom, 37);
+  assert.equal(L.clean({ ...L.empty(now), custom: 'x' }, now).custom, 0);
+  const s = { ...L.empty(now), midway: true };
+  const [i] = L.add(s, 'Essay', now);
+  L.start(s, i.id, 180, now);
+  assert.equal(L.left(s.focus, now + 90 * 6e4), 90 * 6e4);
+  const { jobs } = L.notices(s, now, 'UTC');
+  assert.equal(jobs.find(j => j.key === 'timer').at, now + 180 * 6e4);
+  assert.ok(jobs.some(j => j.at === now + 90 * 6e4));
+});

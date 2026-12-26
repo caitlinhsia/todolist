@@ -59,42 +59,53 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 /* The one thing, over the scene */
 .band{color:var(--over)}
 #scene[hidden]~main .band{background:var(--sky)}
-.now{min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(64px + env(safe-area-inset-top)) var(--side) 26px;display:grid;gap:14px 20px;grid-template:"hi ja" auto ". ja" 1fr "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto}
+/* The timer: a dial in the middle, and everything else under it in one column. --rest is what the column needs besides the dial. */
+.now{--rest:404px;--dial:clamp(150px,min(80vw,100svh - var(--rest)),420px);position:relative;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(60px + env(safe-area-inset-top)) var(--side) 14px;display:grid;gap:10px;align-content:start;justify-items:center;grid-template-columns:minmax(0,1fr)}
 body:has(footer[hidden]){--foot:0px}
-.hi{grid-area:hi;font-size:clamp(23px,2.4vw,32px);line-height:1.25}
-.ja{grid-area:ja;justify-self:end;writing-mode:vertical-rl;letter-spacing:.3em;line-height:1;font-size:clamp(16px,1.6vw,21px)}
-.clock{grid-area:clock}.task{grid-area:task;display:grid;gap:12px;justify-items:start}.next{grid-area:next}.next:empty{display:none}
-.pane{display:none}
-.time{font-size:clamp(76px,9vw,124px);line-height:.95;white-space:nowrap;margin-left:-.03em}
+.hi{font-size:clamp(20px,2.2vw,28px);line-height:1.25;text-align:center;padding-inline:26px}
+.ja{position:absolute;top:calc(64px + env(safe-area-inset-top));right:var(--side);writing-mode:vertical-rl;letter-spacing:.3em;line-height:1;font-size:clamp(15px,1.6vw,21px)}
+/* A little shade at the top, so the greeting reads against any sky. */
+:is([data-scene=sea],[data-scene=peak]) .now::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:132px;background:linear-gradient(color-mix(in srgb,var(--bg) 62%,transparent) 66%,transparent)}
+.clock{display:grid;gap:8px;justify-items:center}
+.dial{--w:9%;width:var(--dial);aspect-ratio:1;position:relative;display:grid;align-content:center;justify-items:center;container-type:size;border-radius:50%;isolation:isolate}
+/* The glass, then the ring over it. The gap grows clockwise from the top. */
+.dial::before{content:"";position:absolute;inset:0;z-index:-2;border-radius:50%;background:color-mix(in srgb,var(--bg) 74%,transparent)}
+.dial::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:conic-gradient(var(--track) calc(var(--gone,0)*1turn),var(--ring) 0);mask:radial-gradient(closest-side,#0000 calc(100% - var(--w)*2 - 1px),#000 calc(100% - var(--w)*2) 99.4%,#0000)}
+:root,[data-scene=sea]{--ring:#f6e3c4;--track:#ffffff2b}[data-scene=peak]{--ring:#f6d3c6;--track:#ffffff2b}[data-scene=pond]{--ring:light-dark(#3f7043,#8fbf7d);--track:light-dark(#1d2d2a24,#e7ede426)}
+.time{font-size:25cqi;line-height:1;white-space:nowrap}.time.long{font-size:22cqi}
 .time i{display:inline-block;width:.56em;text-align:center;font-style:normal}.time b{display:inline-block;width:.3em;text-align:center;font-weight:400}
-#state{margin-top:6px}
-.clock .quiet,.next .quiet{margin-left:-8px}
-.mins{display:flex;align-items:center;gap:2px;margin:6px 0 0 -10px}
-.mins button{padding:6px 10px;min-width:44px;font-weight:400}
+.dial>.quiet,#state{position:absolute;top:67%;font-size:16px;white-space:nowrap}
+#state{padding-top:8px;font-weight:600}
+.pane{display:none}
+[data-scene=pond] .pane{display:block}
+/* The pond itself is the dial's face. */
+[data-scene=pond] .dial{color:#fff}
+[data-scene=pond] .dial .pane{position:absolute;z-index:-1;inset:var(--w);border-radius:50%;background:radial-gradient(closest-side,#0b1f1dd9 52%,#0b1f1d8c 74%,#0b1f1d00)}
+[data-scene=pond] .dial::before{background:none}
+.mins{display:flex;align-items:center;justify-content:center}
+.mins button{padding:6px 8px;min-width:42px;font-weight:400}
 .mins [aria-pressed=true],.picks [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}
-.mins span{padding-left:6px}
-.task h1{font-size:clamp(24px,2.2vw,30px);font-weight:600}
-.picks{max-width:100%;display:flex;flex-wrap:wrap;gap:8px}
-.picks button{text-align:start;font-weight:400;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 65%,transparent)}
-.task input{background:none;border:0;border-bottom:1px solid currentColor;border-radius:0;padding-inline:0}
-.task ::placeholder{color:inherit;opacity:.92}
+.task{width:min(520px,100%);display:grid;gap:10px;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.task h1{font-size:clamp(21px,2vw,27px);font-weight:600}
+.task .row{justify-content:center}
+.picks{max-width:100%;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.picks button{flex:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.picks [aria-pressed]{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 65%,transparent)}
+.go{width:100%;display:flex;gap:8px;align-items:center;scroll-margin-block:80px}.go button{flex:none}.go .main{min-width:92px;padding-inline:20px}
+.go input{flex:1;scroll-margin-block:80px;background:none;border:0;border-bottom:1px solid currentColor;border-radius:0;padding-inline:0;text-overflow:ellipsis}
+.task ::placeholder{color:inherit;opacity:.92;text-overflow:ellipsis}
 .about{font-size:16px}
+.next{text-align:center}.next:empty{display:none}
 .ahead{font-weight:600}.ahead small{display:block;color:inherit}
-[data-scene=pond] .now{grid-template:"pane ja" auto "hi ja" auto "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto;align-content:start}
-[data-scene=pond] .pane{display:block;position:relative;grid-area:pane;width:min(56vw,19dvh);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:inset 0 12px 30px #0b1f1d80,0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
-[data-scene=pond] .pane i{position:absolute;inset:0;transform:translateX(calc(-100.5% + var(--p,0)*100.5%));background:linear-gradient(#58463a,#58463a) right/4px 100% no-repeat,repeating-linear-gradient(90deg,#0000 0 calc(25% - 1.5px),#7a6656 calc(25% - 1.5px) 25%),repeating-linear-gradient(#0000 0 calc(12.5% - 1.5px),#7a6656 calc(12.5% - 1.5px) 12.5%),light-dark(#f6f7f0,#cfd3c6)}
-@media(max-width:759px){[data-scene=pond] .time{font-size:clamp(64px,19vw,84px)}}
-/* On a laptop everything sits together on the left, and the scene has the rest. */
 @media(min-width:760px){
-  .now,[data-scene=pond] .now{padding-top:92px;padding-bottom:40px;gap:16px clamp(24px,5vw,80px);align-content:center;grid-template:"hi pane ja" auto "clock pane ja" auto "task pane ja" auto "next pane ja" auto/minmax(0,430px) minmax(0,1fr) auto}
-  .ja{align-self:start}
-  /* The box for stray thoughts lines up under the task, on the scene itself. */
+  .now{--rest:378px;padding-bottom:20px}.task{width:min(640px,100%)}.go{width:min(520px,100%)}
+  .mins button{min-width:48px}.mins{gap:4px}
+  .picks{justify-content:safe center}
+  /* The box for stray thoughts sits under the task, on the scene itself. */
   [data-tab=timer]{--foot:0px}
-  [data-tab=timer] footer{position:absolute;inset:auto 0 0;background:none;padding:0 var(--side) 24px;pointer-events:none}
-  [data-tab=timer] #capture{width:min(430px,100%);pointer-events:auto}
-  .now.going,[data-scene=pond] .now.going{padding-bottom:104px}
-  .clock{margin-top:6px}.task{margin-top:6px}
-  [data-scene=pond] .pane{width:min(100%,calc(100dvh - 150px));place-self:center}
+  [data-tab=timer] footer{position:absolute;inset:auto 0 0;background:none;padding:0 var(--side) 20px;pointer-events:none}
+  [data-tab=timer] #capture{width:min(430px,100%);margin-inline:auto;pointer-events:auto}
+  .now.going{padding-bottom:88px}
 }
 /* A strip of the scene above the lists */
 .strip{position:relative;min-height:clamp(168px,25dvh,230px);padding:62px max(var(--side),calc((100vw - 760px)/2)) 20px;display:flex;align-items:flex-end}
@@ -200,17 +211,8 @@ label.between{display:flex;align-items:center;gap:12px;font-size:17px;font-weigh
 @media(max-width:759px){body:not([data-tab=map]) header{padding-bottom:22px}:root:not([data-scene=pond]) body:not([data-tab=map]) header{background:linear-gradient(#0a1a2ebf,#0a1a2e80 60%,#0a1a2e00)}}
 /* Short screens: Start has to fit without scrolling, so the extras go */
 #fresh .main{scroll-margin-bottom:16px}
-@media(max-height:720px){
-  .now,[data-scene=pond] .now{gap:10px 20px}.now .task{gap:10px;margin:0;grid-template-columns:minmax(0,1fr)}
-  .now .about{display:none}.picks button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-}
-@media(max-height:720px) and (max-width:759px){
-  .now,[data-scene=pond] .now{padding-top:calc(56px + env(safe-area-inset-top));padding-bottom:14px}
-  .now .ja{display:none}.now .time,[data-scene=pond] .now .time{font-size:68px}[data-scene=pond] .now .pane{width:11dvh}
-  :is([data-scene=sea],[data-scene=peak]) .now:not(.going){background:linear-gradient(#0000 50px,color-mix(in srgb,var(--bg) 64%,transparent) 130px)}
-  [data-scene=pond] .now{grid-template:"pane hi" auto "clock clock" auto "task task" auto "next next" auto/auto minmax(0,1fr)}[data-scene=pond] .now .hi{align-self:end}
-}
-@media(max-height:720px) and (min-width:760px){.now,[data-scene=pond] .now{padding-top:68px;padding-bottom:20px}.now .time,[data-scene=pond] .now .time{font-size:84px}}
+/* Small phones: no room for the Japanese greeting. */
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.ja{display:none}.now{padding-top:calc(52px + env(safe-area-inset-top))}}
 /* The tabs step aside while typing on a phone */
 @media(pointer:coarse) and (max-width:759px){body:has(#freshbox:focus) nav{display:none}}
 /* What just happened stays in sight, however far down the sheet its button was */
