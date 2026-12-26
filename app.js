@@ -93,6 +93,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function toast(msg, before, extra = '') {
     clearTimeout(toastTimer);
     undoTo = before || null;
+    putBack = '';
     toastBox.innerHTML = msg ? `<span>${esc(msg)}</span>${extra}${before ? '<button data-a="undo">Undo</button>' : ''}` : '';
     if (msg) toastTimer = setTimeout(() => toast(''), 8000);
   }
@@ -412,9 +413,8 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     return `${strip('To do', welcome || (!open ? cleared() ? 'All done for now.' : 'Add one thing.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing is due today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
         <div class="pills" id="plan">${plan(open)}</div>${query || !Routines.on() ? '' : Routines.line()}</section>
-      ${tray()}
       <div id="found">${listed() + hint
-        + (query ? '' : tools(open))}</div>`;
+        + (query ? '' : tray() + tools(open))}</div>`;
   }
   /* Home: the next thing, the rest of today folded into one line, and the week. */
   let also = false; // whether that line is open. It stays as it was left until the app is closed.
@@ -487,11 +487,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 
   /* Google: always optional. Nothing joins the list until it's picked. */
-  const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
-  const SERVICES = { classroom: ['Classroom', 'Assignments and due dates'], calendar: ['Calendar', 'Events in the next seven days'], sync: ['Sync', 'The same list on every device, kept in your Google Drive'] };
-  const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. I’ll try again later.' };
+  const SERVICES = { classroom: ['Classroom', 'Pick assignments to add. You still hand them in there.'], calendar: ['Calendar', 'Your next event shows on the Timer, and in Plan my day.'], sync: ['Sync', 'The same list on every device, kept in your Google Drive'] };
+  const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. I’ll try again later.', server: 'isn’t answering. I’ll try again later.' };
   let problems = {};
-  const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([SERVICES[e.from]?.[0], e.about, e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e)].filter(Boolean).join(' · '))}</small></span><button class="line" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
+  const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e), e.about].filter(Boolean).join(' · '))}</small></span><button class="line" id="o-${esc(e.key)}" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
   // The next event today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
   const nextUp = () => Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null;
   function soonText(e) {
@@ -499,24 +498,45 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}`;
   }
   const ahead = () => { const e = nextUp(); return e ? `<p class="ahead" id="ahead"${e.at - Date.now() > 10 * 6e4 ? ' data-fades' : ''}>${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
+  // Everything on offer, kept out of the way in one folded line under the person's own list.
+  let putBack = ''; // what Undo should offer again
+  // Keeps the place in the offers, for a keyboard: the one after the one that's going, or the one before it.
+  const after = key => { const all = [...view.querySelectorAll('[data-a=take]')], k = all.findIndex(b => b.dataset.key === key), id = (all[k + 1] || all[k - 1])?.id; return () => ($(id) || $('f-google'))?.focus({ preventScroll: true }); };
+  const choices = () => Google.choices(Google.feed(), new Set(s.items.map(i => i.url).filter(Boolean)), Date.now());
   function tray() {
     if (!Auth.user()) return '';
-    const feed = Google.feed(), all = Google.blend(feed), bad = Object.keys(problems).filter(k => Auth.has(k) && TROUBLE[problems[k]]);
-    if (Auth.expired()) return `<section class="list"><h2>From Google</h2><p>Your Google sign-in ran out.</p><button class="google" data-a="signin">${G}Sign in again</button></section>`;
-    if (!all.length && !bad.length) return '';
-    return `<section class="list"><h2>From Google</h2><p>Add only what you want to do.</p><ul>${all.slice(0, 6).map(entry).join('')}</ul>${all.length > 6 ? `<details><summary>${all.length - 6} more</summary><ul>${all.slice(6).map(entry).join('')}</ul></details>` : ''}
-      ${bad.map(k => `<p>${SERVICES[k][0]} ${TROUBLE[problems[k]]}</p>`).join('')}</section>`;
+    const { work, events } = choices(), fresh = Google.unseen(work).length, isOpen = opened.has('google');
+    if (isOpen) Google.see(work);
+    // Two kinds, a few at a time. Events are for looking at more than for adding, so they wait for a tap, unless they're all there is.
+    const part = (k, es) => { const some = whole.has(k) || es.length <= FEW + 1 ? es : es.slice(0, FEW); return `<ul role="list">${some.map(entry).join('')}</ul>${some.length < es.length ? more(k, `Show ${es.length - FEW} more`, es[FEW]) : ''}`; };
+    const more = (k, label, next) => `<button class="quiet rest" data-a="unfold" data-k="${k}" data-next="${esc(next.key)}">${label}</button>`;
+    const inside = work.length ? part('g-work', work) + (!events.length ? '' : whole.has('g-events') ? `<h3>This week</h3>${part('g-all', events)}` : more('g-events', 'Calendar events', events[0])) : part('g-all', events);
+    const stale = Object.keys(problems).some(k => Auth.has(k)) && !Auth.expired() ? '<p>I couldn’t check just now, so this is from last time.</p>' : '';
+    const out = Auth.expired() ? `<section class="list ranout"><p>${Auth.has('classroom') || Auth.has('calendar') ? 'Your Google sign-in ran out.' : 'Syncing is paused. Your Google sign-in ran out.'} <button class="quiet" data-a="signin">Sign in again</button></p></section>` : '';
+    return `${work.length || events.length ? `<section class="list fold">${fold('google', work.length ? 'From Classroom' : 'From Calendar', fresh && !isOpen ? `${fresh} new` : 0, (work.length ? work : events).map(e => e.title), stale + inside)}</section>` : ''}${out}`;
   }
   function account() {
     const u = Auth.user();
     if (!u && !Auth.available()) return '';
-    if (!u) return `<p>See Classroom work and calendar events here, and keep the same list on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
-    return `${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
+    const row = k => { const on = Auth.has(k), name = SERVICES[k][0], wrong = on && TROUBLE[problems[k]]; return `<div class="row between"><span>${name}<small>${wrong ? `${name} ${wrong}` : SERVICES[k][1]}</small></span><button class="line" data-a="${on ? 'unlink' : 'link'}" data-k="${k}" aria-label="${on ? 'Disconnect' : 'Connect'} ${name}">${on ? 'Disconnect' : 'Connect'}</button></div>`; };
+    if (Auth.expired()) return `<div class="row between"><span>Your sign-in ran out<small>Your to-dos and notes are still here.</small></span><button class="line" data-a="signin">Sign in again</button></div>
       <div class="row"><button class="quiet" data-a="signout">Sign out</button><span id="google" role="status"></span></div>`;
+    return `<p>${u ? '' : 'Pick any of these. Google asks you to sign in first. '}Nothing joins your list until you add it.</p>${Auth.offered.map(row).join('')}
+      ${u ? '<div class="row"><button class="quiet" data-a="signout">Sign out</button><span id="google" role="status"></span></div>' : ''}`;
+  }
+  // Just back from connecting: says what came of it, once that's known.
+  let joined = '';
+  function welcomeBack(k) {
+    const n = choices().work.length;
+    if (TROUBLE[problems[k]] && k !== 'sync') return [`Connected, but ${SERVICES[k][0]} ${TROUBLE[problems[k]]}`];
+    if (k === 'sync') return ['Connected. Your list will match on every device you connect.'];
+    if (k === 'calendar') return ['Connected. Your next event will show on the Timer.'];
+    return n ? [`Connected. ${n === 1 ? 'One assignment is' : `${n} assignments are`} there to pick from, when you want.`, null, '<button data-a="gopick">Look</button>'] : ['Connected. New assignments will show under To do.'];
   }
   async function refreshGoogle() {
     if (!Auth.user() || Auth.expired()) return;
     problems = await Google.refresh().catch(() => ({}));
+    if (joined) { const how = joined; joined = ''; toast(...welcomeBack(how)); }
     if (tab !== 'done' && !sheet.open && !typing()) render();
   }
   // Typing is never interrupted: the list changes underneath and is redrawn afterwards.
@@ -1068,7 +1088,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
-    link: d => Auth.connect(d.k),
+    link: d => { try { sessionStorage.setItem('just-this-asked', d.k); } catch {} Auth.connect(d.k); },
     unlink: async d => {
       const said = $('google');
       try { await Auth.disconnect(d.k); settings(); } catch { said.textContent = 'That didn’t go through. Try again.'; }
@@ -1080,16 +1100,18 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     take: d => {
       const e = Object.values(Google.feed()).flat().find(x => x.key === d.key);
       if (!e) return;
-      const thought = Google.toThought(e);
+      const thought = Google.toThought(e), next = after(e.key);
       Google.hide(e.key);
-      change(() => { for (const i of L.add(s, thought.text, Date.now())) { i.due = thought.due; if (thought.url) i.url = thought.url; } });
-      toast('Added to your list');
+      change(() => { for (const i of L.add(s, thought.text, Date.now())) { i.due = thought.due; if (thought.url) i.url = thought.url; } }, 'Added to your list');
+      putBack = e.key;
       play('add');
+      next();
     },
-    wave: d => { Google.hide(d.key); render(); },
+    wave: d => { const next = after(d.key); Google.hide(d.key); render(); toast('Hidden', clone(s)); putBack = d.key; next(); },
+    gopick: () => { toast(''); opened.add('google'); tab = 'todo'; render(); $('f-google')?.focus(); $('f-google')?.scrollIntoView({ block: 'center' }); },
     close: () => sheet.close(),
     tour: () => { sheet.close(); Welcome.greet(true); },
-    undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
+    undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
@@ -1503,7 +1525,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   if ((s.focus || s.rest) && !resume) tab = 'timer';
   render();
   const back = { ok: 'Connected to Google', partly: 'Signed in, but one permission was left off. You can connect it in Settings.', cancelled: 'Google sign-in was cancelled.', blocked: 'Your school or workplace blocks this app. An admin can allow it.', setup: 'Google sign-in isn’t set up on this site yet.', error: 'Google sign-in didn’t work. Try again.' }[Auth.result];
-  if (back) toast(back);
+  let meant = '';
+  try { meant = sessionStorage.getItem('just-this-asked'); sessionStorage.removeItem('just-this-asked'); } catch {}
+  if (Auth.result === 'ok' && Object.hasOwn(SERVICES, meant || '')) joined = meant;
+  else if (back) toast(back);
   Auth.onChange(() => { if (!sheet.open && !typing()) render(); });
   Auth.start().then(() => { share(); refreshGoogle(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

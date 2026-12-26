@@ -10,6 +10,14 @@ All optional, each connected on its own. The app works without any of it.
 | `gmail` (off for now) | Sender, subject and labels, never the message | This device |
 | `sync` | A hidden folder only this app can open | The person's own Google Drive |
 
+## What someone sees
+
+- Before connecting: nothing, except a *Google* group in *Settings*, *More*. Each service is connected on its own.
+- After: one folded line at the end of *To do*, *From Classroom*, with a count only when something is new since it was last opened. Inside, five at a time: soonest first, late work last (`Google.choices`). Calendar events wait behind their own button. *Add* and *Hide* can both be undone, and work that's already on the list isn't offered.
+- A long assignment with a number in its name can be spread over its days as soon as it's added (`offer` in `logic.js`).
+- When the sign-in runs out: one plain line on *To do*. What was fetched last stays.
+- When Google can't be reached: the last results stay, with a line saying so inside the fold. The reason is beside the service in *Settings*. A class that keeps its work private doesn't hide the others.
+
 The browser reads from Google directly. The server only swaps sign-in keys and has no database.
 
 ## Set up once

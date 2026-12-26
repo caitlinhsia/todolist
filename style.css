@@ -235,8 +235,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .check input:checked{background:var(--soft);box-shadow:none}.check input:checked::before{background:var(--bg);translate:18px}
 .check input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media(forced-colors:active){.check input{appearance:auto;width:24px;height:24px;transition:none}.check input::before{content:none}}
-.google{display:inline-flex;align-items:center;gap:12px;min-height:50px;padding-inline:20px;background:#fff;color:#1f2733;box-shadow:inset 0 0 0 1px #747775}
-.google svg{width:20px;height:20px;flex:none}
+.ranout p{color:var(--soft);font-size:1rem}#f-google~ul small{display:block;white-space:normal}#f-google~ul .quiet{margin:0}#f-google~.rest{margin-right:20px}.fold h3{margin:18px 0 0;font-size:1rem;font-weight:400;color:var(--soft)}
 .scenes{display:grid;gap:10px}
 .scenes button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;align-items:center;text-align:start;padding:8px;border-radius:min(var(--r),16px)}
 .scenes [aria-pressed=true]{background:var(--field)}
@@ -341,7 +340,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
-  .main,.line,.google,.doing,.stepnow,.ways,.sets,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
+  .main,.line,.doing,.stepnow,.ways,.sets,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
   .main{border-width:2px}
   .hush{background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}

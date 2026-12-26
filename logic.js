@@ -241,8 +241,8 @@
   const since = (i, now) => { const day = dayOf(now), e = P.tidy(i.enough, day); return i.off === day ? [ymd(new Date(W.date(day).getTime() + 1.5 * DAY)), undefined] : [day, e?.kind === P.kind(i) ? e.from : undefined]; };
   const perDay = (i, now) => P.rate(pile(i), ...since(i, now));
   const spreadable = (i, now) => open(i) && P.big(pile(i), dayOf(now));
-  // The one to offer it for: the soonest due. Offered on one day only, and not to someone who has just written it down.
-  const offer = (s, now) => s.items.filter(i => (i.spread ? !i.spread.on && i.spread.day === dayOf(now) : now - i.made > 60 * MIN) && spreadable(i, now)).sort((a, b) => !!b.spread - !!a.spread || a.due.localeCompare(b.due))[0] || null;
+  // The one to offer it for: the soonest due. Offered on one day only, and not to someone who has just written it down. Work picked from Classroom wasn't written down, so that needn't wait.
+  const offer = (s, now) => s.items.filter(i => (i.spread ? !i.spread.on && i.spread.day === dayOf(now) : i.url || now - i.made > 60 * MIN) && spreadable(i, now)).sort((a, b) => !!b.spread - !!a.spread || a.due.localeCompare(b.due))[0] || null;
   // n: more a day than it needs, to be done sooner.
   function spreadOut(i, n, now) {
     const { tally } = pile(i), least = perDay({ ...i, spread: null }, now)?.n;

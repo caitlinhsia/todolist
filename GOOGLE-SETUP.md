@@ -73,11 +73,11 @@ Before you start, open Vercel in a second tab (part 5, steps 1 to 3). The secret
 ## Part 6. Try it
 
 1. Open <https://tw2dolist.vercel.app>, then *Settings*, *More*, *Google*.
-2. Press **Continue with Google** and choose the account you added in part 3.
+2. Press **Connect** beside Calendar, the easiest one to check, and choose the account you added in part 3.
 3. Google may say it hasn't checked this app. That's expected while it's in Testing. This is your own app, so press **Continue**.
-4. Back in *Settings*, press **Connect** beside Calendar first. It's the easiest one to check.
+4. You land back in the app. Connect Classroom and Sync the same way when you're ready.
 
-*It worked if* events from the next seven days show up under *From Google*.
+*It worked if* the app says **Connected**, and events from the next seven days show under *From Calendar* (or *Calendar events* in *From Classroom*) at the end of *To do*.
 
 ## If something goes wrong
 
