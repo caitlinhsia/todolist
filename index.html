@@ -9,6 +9,7 @@
 <meta name="description" content="A to-do list that shows you one thing at a time.">
 <meta name="theme-color" content="#0a2137">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <meta name="apple-mobile-web-app-title" content="Just This">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -21,7 +22,7 @@
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
-<header><b>Just This<i lang="ja">これだけ</i></b><button id="settings" class="quiet" data-a="settings">Settings</button></header>
+<header><b><svg class="mark" viewBox="76 88 358 344" aria-hidden="true"><path d="M138 112C206 134 302 128 372 102 404 92 426 120 408 146 378 188 338 214 298 226 276 232 262 212 276 194 282 186 288 180 294 174 238 184 176 180 122 162 88 150 100 100 138 112Z"/><path d="M122 272C146 260 174 280 166 308 158 342 194 352 262 352 316 352 356 344 390 332 426 320 444 368 412 386 372 410 318 420 258 420 142 420 82 380 92 314 95 294 106 280 122 272Z"/></svg>Just This</b><button id="settings" class="quiet" data-a="settings">Settings</button></header>
 <nav aria-label="Main">
   <button data-a="go" data-to="home">Home</button>
   <button data-a="go" data-to="todo">To do<span id="count"></span></button>
