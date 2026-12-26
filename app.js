@@ -354,7 +354,7 @@
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // One row under the add box: the menus while typing, otherwise find and group, or a tip on a short list. It keeps its height, so nothing below it jumps.
-  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
+  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   // Everything's ticked off, and some of it today: that's worth saying before asking for more.
   const cleared = () => s.items.some(i => i.state === 'done' && L.dayOf(i.doneAt) === L.dayOf(Date.now()));
@@ -420,14 +420,17 @@
   const touch = matchMedia('(pointer:coarse)').matches;
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>', MIC = 'You can talk instead of typing. Tap the microphone on your keyboard.';
   const where = { note: 'Note', done: 'Done' };
-  function found() {
-    const q = query.toLowerCase(), hits = s.items.filter(i => [i.text, i.step, i.left, ...(i.steps || []).map(x => x.text)].join(' ').toLowerCase().includes(q)).reverse();
-    return hits.length ? `<section class="list"><h2>Found <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '<section class="list"><p>Nothing found.</p></section>';
+  // One search for both tabs. The tab it's used on comes first. A map's topics are found with the map.
+  function found(q = query, notesFirst = false) {
+    const short = alone(), hits = s.items.filter(i => (i.state !== 'note' || short(i)) && Notes.match([i.text, i.step, i.left, ...(i.steps || []).map(x => x.text)].join(' '), q)).reverse();
+    const pages = Notes.search(q), todos = hits.length ? `<section class="list"><h2>To-dos <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '';
+    return (notesFirst ? pages + todos : todos + pages) || '<section class="list"><p>Nothing found.</p></section>';
   }
 
   /* Notes, and the maps among them */
   // To-dos that were made into notes, from before there were pages. The ones on a map are there.
-  function loose() { const up = new Set(L.topics(s).map(i => i.id)), all = L.inState(s, 'note').filter(i => !up.has(i.id) && !i.hub && !i.parent && !i.onmap).reverse(); return section('Short notes', '', all); }
+  const alone = (up = new Set(L.topics(s).map(i => i.id))) => i => i.state === 'note' && !up.has(i.id) && !i.hub && !i.parent && !i.onmap;
+  const loose = () => section('Short notes', '', s.items.filter(alone()).reverse());
   const notes = () => Notes.screen();
   const mapTools = { logic: L, get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
     open: id => edit(L.get(s, id)), 
@@ -944,14 +947,14 @@
   Stickies.use({ s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   // An Undo still on offer keeps whatever has been written in a note since.
-  Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, render, strip, loose, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
+  Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
   let ticked = { id: '', at: 0 };
   const actions = {
     ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
-    go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
+    go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); else Notes.unfind(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes, choose, hear, keys, notify,
     day: d => daySheet(d.day, d.from),
     month: d => monthSheet(d.day, d.at),
@@ -1147,7 +1150,7 @@
   document.addEventListener('pointerup', () => { if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); } });
   document.addEventListener('click', tap);
   document.addEventListener('keydown', e => {
-    const row = e.altKey && !e.ctrlKey && !e.metaKey && /^Arrow(Up|Down)$/.test(e.key) && !query && !sheet.open && document.activeElement?.closest('.todo[data-id]');
+    const row = e.altKey && !e.ctrlKey && !e.metaKey && /^Arrow(Up|Down)$/.test(e.key) && !query && tab !== 'notes' && !sheet.open && document.activeElement?.closest('.todo[data-id]');
     if (!row) return;
     e.preventDefault();
     nudge(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);

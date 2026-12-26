@@ -15,7 +15,7 @@
 .map-knot.bare::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink)}
 .map-knot[aria-pressed=true]{background:var(--field);border-radius:12px;box-shadow:0 0 0 1px var(--soft)}
 .map-knot.typing{padding:0 10px;background:var(--field);border-radius:12px;box-shadow:0 0 0 1.5px var(--ink);font-style:normal}
-.map-knot input,.map-knot input:focus{min-height:0;padding:0;border:0;outline:0;background:none;font:inherit;color:inherit;max-width:min(260px,70vw)}
+.map-knot textarea,.map-knot textarea:focus{min-height:0;padding:0;border:0;outline:0;background:none;font:inherit;color:inherit;max-width:min(260px,70vw)}
 .map-grip{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--btn);border:3px solid var(--bg);cursor:crosshair;touch-action:none}
 .map-grip::after{content:"";position:absolute;inset:-8px}
 .linking .map-node{cursor:crosshair}
@@ -23,6 +23,7 @@
 .map-node.top{padding:9px 18px;border:0;border-radius:min(var(--r),16px);background:var(--c);color:light-dark(#fff,#0d1a29);font-weight:500}
 /* Smaller things have no box: they sit on their own branch */
 .map-node.leaf{padding:12px 8px 5px;border:0;border-bottom:1.8px solid var(--c);border-radius:0;background:none;color:var(--ink)}.map-node.leaf.left{text-align:end}
+.map-node.middle:not(.typing){max-width:min(max(var(--w,210px),10.5em),72vw);hyphens:auto}
 .map-node.middle{display:grid;place-items:center;translate:0;min-width:112px;min-height:92px;padding:18px 24px;border:0;border-radius:50%;background:var(--pebble);color:var(--ink);font-size:1.25rem;font-weight:500;text-align:center}
 .map-node.done span:first-child{text-decoration:line-through}.map-node.done.leaf{color:var(--soft)}
 .map-node small{margin-left:.5em;font-weight:500}
@@ -31,8 +32,8 @@
 .map-node.over{outline:2px solid var(--ink);outline-offset:4px;border-radius:min(var(--r),16px)}
 .map-node.lifted{pointer-events:none;opacity:.85;cursor:grabbing}
 .map-node.typing{max-width:none;user-select:auto;-webkit-user-select:auto}
-.map-node input,.map-node input:focus{width:14ch;max-width:min(260px,70vw);min-height:0;padding:0;border:0;border-radius:0;outline:0;background:none;color:inherit;font:inherit;box-shadow:none}
-.map-node input::placeholder{color:inherit;opacity:.75}.map-node.typing.leaf{background:var(--field);border-radius:8px 8px 0 0}.map-node.typing.top{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.map-node textarea,.map-node textarea:focus{display:block;width:14ch;max-width:min(max(260px,14em),66vw);min-height:0;overflow:hidden;resize:none;text-align:inherit;padding:0;border:0;border-radius:0;outline:0;background:none;color:inherit;font:inherit;box-shadow:none}
+.map-node textarea::placeholder{color:inherit;opacity:.75}.map-node.typing.leaf{background:var(--field);border-radius:8px 8px 0 0}.map-node.typing.top{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
 .map-menu{position:absolute;left:0;top:0;z-index:2;display:flex;flex-wrap:wrap;max-width:calc(100% - 16px);padding:3px;background:var(--field);color:var(--ink);border-radius:min(var(--r),16px);box-shadow:0 14px 40px -12px #0006}
 .map-menu[hidden]{display:none}.map-menu button{flex:1 0 auto;min-height:44px;padding:6px 13px;font-size:1rem;font-weight:400;color:inherit;border-radius:10px}.map-menu .bad{color:var(--bad);font-weight:500}
 .map{--bad:light-dark(#a3261c,#ffb0a3)}.map-foot .bad{color:var(--bad)}
@@ -72,3 +73,5 @@
   .wiping .map-node::after{border:1px solid CanvasText}
 }
 .map-menu p{flex:1 0 100%;padding:8px 13px 4px;color:var(--ink);font-size:1rem}
+/* Out of the way of what is being typed */
+.map:has(.typing) .map-tools{visibility:hidden}

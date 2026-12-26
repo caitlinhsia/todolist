@@ -409,3 +409,5 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 #sheet .between>.line{flex:none}
 /* One long to-do doesn't take over the list. All of it is there once it's opened. */
 .todo .clip{-webkit-line-clamp:3}
+/* A title is given the focus so it is read out. It can’t be pressed, so it needs no ring. */
+h1[tabindex="-1"]:focus-visible{outline:0}

@@ -1,7 +1,7 @@
 /* Notes (notes.js) */
 .n-list{padding-top:18px}
 .n-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.n-find{flex:1 1 180px}
-.n-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:22px}
+.n-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:0}
 /* Each one is a plain sheet, a shade off the page */
 .n-card{position:relative;display:grid;align-items:stretch;padding:0;border:0;min-height:176px;background:var(--field);color:var(--ink);border-radius:12px}
 .n-open{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:14px 14px 12px;text-align:start;font-weight:400;border-radius:inherit;text-shadow:none}
@@ -13,6 +13,8 @@
 .n-card :focus-visible{outline-color:var(--ink);outline-offset:-4px}
 @media(hover:hover){.n-card{transition:opacity var(--soften)}.n-card:hover{opacity:.9}.n-bin:hover svg{opacity:1}}
 /* Choosing a layout */
+.n-rest .ways{border-top:1px solid var(--rule)}
+.n-hits small{display:block}
 .n-kinds button{display:flex;gap:14px;align-items:center;padding-block:10px}
 .n-pic{flex:none;width:44px;height:50px;fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .n-pic .n-sheet{fill:var(--field);stroke:none}
@@ -47,3 +49,5 @@
 @media(forced-colors:active){.n-card,.n-face,.n-cover{border:1px solid ButtonBorder}}
 /* Below the row of maps, which “All notes” pushes down */
 @media(max-width:759px){body:has(.n-over+h1+#map .map-tabs) #toast{top:calc(162px + env(safe-area-inset-top))}}
+/* Very large text: the top line stays one line, and “All notes” stays clear of it */
+@media(max-width:19.9em){header{font-size:clamp(1rem,7vw,1.5rem)}header #settings,header #sticky-new{font-size:inherit;white-space:nowrap;overflow-wrap:normal;flex:none}.n-note{padding-top:calc(4.6rem + env(safe-area-inset-top))}.n-over{top:calc(3.6rem + env(safe-area-inset-top))}.n-over+h1+#map{--map-h:calc(100dvh - 7rem);padding-top:calc(7rem + env(safe-area-inset-top))}}

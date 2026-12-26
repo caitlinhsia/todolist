@@ -17,6 +17,12 @@ test('anything can be handed in', () => {
   const long = N.tidy([{ id: 'b', text: 'x'.repeat(119) + '😀', a: 'y'.repeat(50000) }], NOW)[0]; assert.equal(long.text, 'x'.repeat(119)); assert.equal(long.a.length, 40000);
   const once = N.tidy([p, { id: 'z', a: 'hello' }], NOW); assert.deepEqual(N.tidy(once, NOW + 5), once);
 });
+test('finding: every word, in any order, whatever the accents and capitals', () => {
+  assert.ok(N.match('Café notes for Maya’s trip', 'CAFE maya\'s')); assert.ok(!N.match('cats', 'cats dogs')); assert.ok(!N.match('cats', '  '));
+  const long = { text: 'T', a: `first\n${'word '.repeat(30)}osmosis ${'end '.repeat(30)}` };
+  assert.match(N.excerpt(long, 'osmosis'), /^….*osmosis.*…$/); assert.ok(N.excerpt(long, 'osmosis').length <= 92);
+  assert.equal(N.excerpt({ text: 'Osmosis', a: 'water' }, 'osmosis'), 'water'); assert.equal(N.excerpt({ text: 'Osmosis' }, 'osmosis'), '');
+});
 test('a note without a title is known by its first line', () => {
   assert.equal(N.title({ text: ' ', a: '\n- Photosynthesis\nmore' }), 'Photosynthesis'); assert.equal(N.title({ text: '' }), 'Untitled'); assert.equal(N.title({ text: '', cols: ['Cats', ''], a: 'x' }), 'Cats');
   assert.deepEqual(N.lines({ a: '1. one\n\n• two', rows: [{ q: 'three', a: 'four\nfive' }], sum: 'six' }), ['one', 'two', 'three', 'four', 'five', 'six']);
