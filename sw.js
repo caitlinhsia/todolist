@@ -1,6 +1,6 @@
 // Newest version when online, last saved version when not.
-const CACHE = 'just-this-9';
-const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'float.js', 'app.js', 'manifest.webmanifest', 'fonts/sea-400.woff2', 'fonts/sea-600.woff2', 'fonts/sea-ja.woff2', 'fonts/pond-400.woff2', 'fonts/pond-600.woff2', 'fonts/pond-ja.woff2', 'fonts/peak-400.woff2', 'fonts/peak-700.woff2', 'fonts/peak-ja.woff2', 'img/mountain.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'just-this-11';
+const FILES = ['./', 'index.html', 'style.css', 'map.css', 'map.js', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'float.js', 'app.js', 'manifest.webmanifest', 'fonts/sea-400.woff2', 'fonts/sea-600.woff2', 'fonts/sea-ja.woff2', 'fonts/pond-400.woff2', 'fonts/pond-600.woff2', 'fonts/pond-ja.woff2', 'fonts/peak-400.woff2', 'fonts/peak-700.woff2', 'fonts/peak-ja.woff2', 'img/mountain.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('just-this-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -13,20 +13,24 @@ self.addEventListener('fetch', e => {
 
 // The push only carries a key. The words are kept on the device by remind.js.
 self.addEventListener('push', e => e.waitUntil((async () => {
-  let key = '', words;
-  try { key = e.data.json().key; } catch {}
+  let key = '', chain = '', words;
+  try { ({ key, chain } = e.data.json()); } catch {}
   try { words = (await (await (await caches.open('reminders')).match('words')).json())[key]; } catch {}
   if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Straight from the server.' };
   if (key === 'test') words = { title: 'Test 3 of 3', body: 'Reminders work.' };
   if (/^test/.test(key)) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
   const about = /^(?:i|f[12])-(.+)$/.exec(key);
   if (!words && /^(f[12]-|mid$)/.test(key)) words = { title: 'Just This', body: 'Already on it? Carry on.' };
+  // One that was switched off but is still coming: stop it for good.
+  if (!words && chain) await fetch('api/remind', { method: 'DELETE', body: JSON.stringify({ id: `c:${chain}` }), headers: { 'content-type': 'application/json' } }).catch(() => {});
   words ||= { title: 'Just This', body: 'You asked for a reminder.' };
+  // Already being asked to start something? Then this one arrives without a sound.
+  const quiet = key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-'));
   await self.registration.showNotification(words.title, {
     // Check-ins about the same thing replace each other instead of piling up.
-    body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key, icon: 'icons/icon-192.png', data: { key },
+    body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key },
     requireInteraction: !!words.stay,
-    actions: about ? [{ action: 'start', title: 'Start 5 minutes' }, { action: 'stuck', title: 'I’m stuck' }] : []
+    actions: about ? [{ action: 'start', title: 'Start 5 minutes' }, { action: 'stuck', title: 'I’m stuck' }] : key === 'work' && words.start ? [{ action: 'start', title: 'Start 5 minutes' }] : []
   });
 })()));
 self.addEventListener('notificationclick', e => {

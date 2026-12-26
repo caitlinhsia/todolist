@@ -40,7 +40,7 @@
     await subscribe();
   }
 
-  // jobs: [{ key, at } or { key, time, tz }]; words: { key: { title, body } }
+  // jobs: [{ key, at }, or { key, sig, ... } for one that repeats]; words: { key: { title, body } }
   let latest, queue = Promise.resolve();
   function sync(jobs, words) {
     latest = { jobs, words };
@@ -52,7 +52,7 @@
     const { jobs, words } = latest;
     const cache = await caches.open('reminders');
     await cache.put('words', Response.json(words));
-    const p = read(), sig = j => String(j.at ?? `${j.time} ${j.tz}`);
+    const p = read(), sig = j => j.sig || String(j.at);
     const stale = Object.keys(p.jobs).filter(k => !jobs.some(j => j.key === k && sig(j) === p.jobs[k].sig));
     const forget = k => { delete p.jobs[k]; write({ ...read(), jobs: p.jobs }); };
     let sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();

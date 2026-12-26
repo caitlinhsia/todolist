@@ -66,7 +66,7 @@ test('reminders become notices, and stop when the thing is done', () => {
   const s = setup('a', 'b'), [a, b] = s.items, t = at(1);
   a.remind = t + 5000; b.remind = t - 5000; s.nudge = '09:00';
   const n = L.notices(s, t, 'UTC');
-  assert.deepEqual(n.jobs, [{ key: 'i-' + a.id, at: t + 5000 }, { key: 'daily', time: '09:00', tz: 'UTC' }]);
+  assert.deepEqual(n.jobs, [{ key: 'i-' + a.id, at: t + 5000 }, { key: 'daily', time: '09:00', tz: 'UTC', sig: 'daily 09:00 UTC' }]);
   assert.ok(n.words['i-' + b.id], 'words stay for one that is just arriving');
   assert.equal(L.suggest(s, t)[0], b, 'a missed reminder is offered first');
   L.move(s, a.id, 'done', t);
@@ -134,4 +134,20 @@ test('scene, stillness and name survive a reload, and nonsense falls back', () =
   assert.deepEqual([kept.scene, kept.still, kept.name, kept.ambient], ['peak', true, 'Hana', false]);
   const odd = L.clean({ ...s, scene: '<b>', name: 7, still: undefined }, Date.now());
   assert.deepEqual([odd.scene, odd.still, odd.name], ['sea', false, '']);
+});
+test('work reminders start again after a timer, and otherwise stay as they are', () => {
+  const s = setup('essay'), i = s.items[0], t = at(1), m = 6e4, job = now => L.notices(s, now, 'UTC').jobs.find(j => j.key === 'work');
+  assert.equal(job(t), undefined);
+  s.every = 60;
+  assert.equal(job(t).sig, job(t + 90 * m).sig, 'nothing to change as time passes');
+  assert.equal(L.notices(s, t, 'UTC').words.work.start, false);
+  L.move(s, i.id, 'today', t); L.start(s, i.id, 25, t);
+  assert.equal(job(t + 5 * m).after, t + 25 * m);
+  assert.equal(job(t + 5 * m).sig, job(t + 40 * m).sig);
+  assert.equal(L.notices(s, t, 'UTC').words.work.title, 'essay');
+  const running = job(t).sig;
+  L.stop(s, t + 10 * m);
+  assert.notEqual(job(t + 10 * m).sig, running);
+  const odd = L.clean({ ...s, every: 7, buzz: 1, from: '99:00', auto: false }, t);
+  assert.deepEqual([odd.every, odd.buzz, odd.from, odd.auto], [0, 0, '09:00', false]);
 });

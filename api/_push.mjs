@@ -30,9 +30,32 @@ export function cleanSub(sub) {
   } catch { return null; }
 }
 
-const TTL = { timer: 600, test: 600, testnow: 60, daily: 6 * 3600, mid: 300 };
+// Repeating reminders are a chain: each message books the next one, all under one label so they can be cancelled together.
+// (QStash's free plan allows only 10 schedules in total, which would run out after a few people.)
+const MIN = 6e4, clock = t => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t); return m ? m[1] * 60 + +m[2] : -1; };
+const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return /^[\w+\-/]{1,50}$/.test(tz); } catch { return false; } };
+export const cleanPlan = b => !validZone(b.tz) ? null
+  : b.key === 'daily' ? clock(b.time) >= 0 ? { time: b.time, tz: b.tz } : null
+  : [30, 60, 120].includes(b.every) && clock(b.from) >= 0 && clock(b.to) >= 0 ? { every: b.every, from: b.from, to: b.to, tz: b.tz } : null;
+// When a repeating reminder is next due after t: at its time of day, or `every` minutes on, moved to the start of the day if that falls outside their hours.
+export function nextTime(p, t) {
+  const minute = at => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: p.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':'); return h * 60 + +m; };
+  const until = (at, m) => Math.floor(at / MIN) * MIN + ((m - minute(at) + 1440) % 1440) * MIN;
+  if (p.time) {
+    const m = clock(p.time), at = until(t + MIN, m);
+    return minute(at) === m ? at : until(at - 120 * MIN, m); // the clocks changed in between
+  }
+  const at = t + p.every * MIN, m = minute(at), a = clock(p.from), b = clock(p.to);
+  return (a <= b ? m >= a && m <= b : m >= a || m <= b) ? at : until(at, a);
+}
+export const book = (request, msg, at) => qstash().publishJSON({
+  url: new URL('/api/send', site(request)).href, body: { ...msg, at }, notBefore: Math.ceil(at / 1000), retries: 3, label: msg.chain, deduplicationId: `${msg.chain}-${at}`
+});
+export const endChain = chain => qstash().messages.cancel({ filter: { label: chain } });
+
+const TTL = { timer: 600, test: 600, testnow: 60, daily: 6 * 3600, mid: 300, work: 900 };
 // A follow-up that arrives late is just noise.
 const ttl = key => TTL[key] || (/^f[12]-/.test(key) ? 900 : 86400);
-export const push = (sub, key, request) => sendNotification(sub, JSON.stringify({ key }), {
+export const push = (sub, key, request, chain) => sendNotification(sub, JSON.stringify({ key, chain }), {
   TTL: ttl(key), urgency: 'high', timeout: 8000, vapidDetails: { subject: site(request).href, ...vapid() }
 });

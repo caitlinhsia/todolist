@@ -1,5 +1,6 @@
 // The rules of the app, with no page code in here, so they can be tested with `node --test`.
 (root => {
+  const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];
@@ -13,7 +14,7 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, scene: 'sea', still: false, ambient: true, name: '' });
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', by: 'date' });
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
@@ -32,9 +33,14 @@
         remind: Math.max(0, num(r.remind, 0)), follow: !!r.follow,
         made: num(r.made, now), touched: num(r.touched, now),
         doneAt: r.state === 'done' ? num(r.doneAt, now) : 0,
-        spent: Math.max(0, num(r.spent, 0)), carried: !!r.carried
+        spent: Math.max(0, num(r.spent, 0)), carried: !!r.carried,
+        at: /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at) && r.due ? r.at : '',
+        pri: [1, 2, 3].includes(r.pri) ? r.pri : 0,
+        repeat: r.due && r.state !== 'done' ? W.repeat(r.repeat, /^\d{4}-\d\d-\d\d$/.test(r.due) ? r.due : '') : null,
+        parent: str(r.parent)
       });
     }
+    untangle(s);
     s.day = str(raw.day) || s.day;
     s.seen = num(raw.seen, now);
     s.mins = Math.min(60, Math.max(1, num(raw.mins, 15)));
@@ -44,14 +50,31 @@
     s.follow = raw.follow !== false;
     s.blunt = raw.blunt !== false;
     s.midway = !!raw.midway;
+    s.auto = raw.auto !== false;
+    if ([5, 10, 15].includes(raw.buzz)) s.buzz = raw.buzz;
+    if ([30, 60, 120].includes(raw.every)) s.every = raw.every;
+    for (const k of ['from', 'to']) if (/^([01]\d|2[0-3]):[0-5]\d$/.test(raw[k])) s[k] = raw[k];
     s.scene = SCENES.includes(raw.scene) ? raw.scene : 'sea';
     s.still = !!raw.still;
     s.ambient = raw.ambient !== false;
     s.name = str(raw.name).slice(0, 40);
+    if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
     return s;
+  }
+
+  // Everything hangs from something that exists, and never from itself.
+  function untangle(s) {
+    const by = new Map(s.items.map(i => [i.id, i]));
+    for (const i of s.items) {
+      if (!by.has(i.parent)) i.parent = '';
+      for (let p = i, seen = new Set(); p.parent; p = by.get(p.parent) || { parent: '' }) {
+        if (seen.has(p.id)) { i.parent = ''; break; }
+        seen.add(p.id);
+      }
+    }
   }
 
   const get = (s, id) => s.items.find(i => i.id === id);
@@ -62,9 +85,67 @@
     const made = text.split('\n')
       .map(l => l.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\[[ xX]?\]\s*)?/, '').trim())
       .filter(Boolean)
-      .map(t => ({ id: newId(now), text: t, step: '', left: '', state: 'inbox', due: '', remind: 0, follow: false, made: now, touched: now, doneAt: 0, spent: 0, carried: false }));
+      .map(t => ({ id: newId(now), text: t, step: '', left: '', state: 'inbox', due: '', remind: 0, follow: false, made: now, touched: now, doneAt: 0, spent: 0, carried: false, at: '', pri: 0, repeat: null, parent: '' }));
     s.items.push(...made);
     return made;
+  }
+
+  // Adds typed lines, reading the dates and so on in them. `set` holds what was chosen by hand, which wins.
+  function capture(s, text, now, set = {}, opts = {}) {
+    const not = [['due', 'date'], ['repeat', 'repeat'], ['pri', 'pri']].filter(([k]) => k in set && !set[k]).map(x => x[1]);
+    return text.split('\n').flatMap(line => {
+      const made = add(s, line, now);
+      for (const i of made) {
+        const r = W.parse(i.text, now, { ...opts, not });
+        Object.assign(i, { text: r.text, due: r.due, at: r.at, pri: r.pri, repeat: r.repeat });
+        plan(i, set, now);
+        if (r.topic) i.parent = topic(s, r.topic, now).id;
+      }
+      return made;
+    });
+  }
+  // Changes the date, time, priority or repeat, keeping them in step: a repeat needs a date, and a time needs one too.
+  function plan(i, set, now) {
+    const was = moment(i);
+    for (const k of ['due', 'at', 'pri', 'repeat']) if (k in set) i[k] = set[k];
+    if ('repeat' in set && i.repeat && !i.due) i.due = addDays(now, 0);
+    if (!i.due) { i.at = ''; i.repeat = null; }
+    if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
+    if (was && i.remind === was) i.remind = moment(i); // a reminder for that time moves with it
+  }
+  function moment(i) { if (!i.due || !i.at) return 0; const [y, m, d] = i.due.split('-').map(Number), [h, n] = i.at.split(':').map(Number); return new Date(y, m - 1, d, h, n).getTime(); }
+
+  // Topics are notes that other things hang from. They come from "#school" or the map.
+  const topics = s => { const up = new Set(s.items.filter(i => i.state !== 'done').map(i => i.parent)); return s.items.filter(i => i.state === 'note' && up.has(i.id)); };
+  function topic(s, name, now) {
+    const same = s.items.find(i => i.state === 'note' && i.text.toLowerCase() === name.toLowerCase());
+    if (same) return same;
+    const [i] = add(s, name, now);
+    i.state = 'note';
+    return i;
+  }
+  // The topic a thing belongs to, however deep it is.
+  function topicOf(s, i) { let p = i; for (let k = 0; k < 50 && p?.parent; k++) { p = get(s, p.parent); if (p?.state === 'note') return p; } return null; }
+  function remove(s, id) {
+    const i = get(s, id);
+    if (!i) return;
+    if (s.focus?.id === id) s.focus = null;
+    for (const c of s.items) if (c.parent === id) c.parent = i.parent;
+    s.items = s.items.filter(x => x !== i);
+  }
+
+  // The list, in the order to read it. Anything from before today is simply still for today.
+  const rankPri = i => i.pri || 4;
+  function groups(s, now, by = 'date') {
+    const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
+    const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.state === 'today' || (i.due && i.due <= today) ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
+      : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
+      : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];
+    const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
+    const sort = (a, b) => (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
+    return order.map(([k, title]) => ({ key: k, title, items: all.filter(i => key(i) === k).sort(sort) })).filter(g => g.items.length);
   }
 
   // Returns false when today is already full.
@@ -73,6 +154,14 @@
     if (!i) return false;
     if (state === 'today' && i.state !== 'today' && inState(s, 'today').length >= MAX_TODAY) return false;
     if (s.focus?.id === id && state !== 'today') stop(s, now);
+    // A repeating thing leaves a finished copy behind and moves on to its next date.
+    if (state === 'done' && i.repeat && i.due) {
+      s.items.push({ ...i, id: newId(now), state: 'done', repeat: null, remind: 0, follow: false, carried: false, doneAt: now, touched: now });
+      const had = i.remind;
+      Object.assign(i, { due: W.next(i.repeat, i.due, now), state: 'later', carried: false, touched: now, spent: 0, left: '', remind: 0 });
+      if (had && i.at) i.remind = moment(i);
+      return true;
+    }
     // Put aside: stop checking whether it was started. A time set on something not yet in today is kept.
     if (i.follow && (state === 'note' || (state === 'later' && i.state === 'today'))) i.remind = 0;
     i.state = state;
@@ -91,12 +180,12 @@
   }
 
   // Makes something the one thing now, even when today is full.
-  function bringUp(s, id, now) {
+  function bringUp(s, id, now, keep = false) {
     const today = inState(s, 'today');
     if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { today.at(-1).state = 'later'; today.at(-1).carried = true; }
     move(s, id, 'today', now);
     first(s, id);
-    get(s, id).remind = 0;
+    if (!keep) get(s, id).remind = 0;
   }
 
   // A new day starts clean. Unfinished things go back to Later and are offered first.
@@ -117,7 +206,7 @@
   function suggest(s, now) {
     const rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
     return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !resting(i, now))
-      .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.due.localeCompare(b.due) : 0) || b.touched - a.touched);
+      .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.due || '9').localeCompare(b.due || '9') : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
   }
   function pickForMe(s, now, rnd = Math.random) {
     const all = suggest(s, now);
@@ -187,11 +276,17 @@
         if (at > now) jobs.push({ key: 'mid', at });
       }
     }
-    if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
+    if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
+    if (s.every) {
+      // Starts counting again from when the timer ends, so it stays quiet during one and just after.
+      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : 0, top = inState(s, 'today')[0];
+      jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
+      words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Back to work. Just start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
+    }
     return { jobs, words };
   }
 
-  const api = { DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

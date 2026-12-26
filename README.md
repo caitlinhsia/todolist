@@ -6,24 +6,26 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 1. **Empty your head.** Add one thought at a time and watch the list grow. No sorting. There's a box for new thoughts on every screen.
 2. **Pick up to three for today.** Or press *Pick for me*.
-3. **Do one.** Name the smallest first step, set a few minutes, and watch the scene change.
+3. **Do one.** Press Start and watch the scene change. The bars disappear until you pause or finish.
 
 ## Choices worth keeping
 
 | Problem | What the app does |
 | --- | --- |
-| Long lists are overwhelming | *Now* shows one task large. Today holds three at most. |
-| Starting is the hard part | It asks for the smallest first step. *I'm stuck* offers a way in for each reason. |
-| Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond, or the clouds thin over the mountains. Scene, at the top, switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
+| Long lists are overwhelming | *Now* shows one task large, with one main button. The rest is behind *More*. Today holds three at most. |
+| Starting is the hard part | *I'm stuck* offers a way in for each reason, starting with the smallest first step. |
+| Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
-| Out of sight, out of mind | *Keep in view* opens a small window that stays on top of other apps, with the one thing and the time left (Chrome and Edge on a computer). |
+| Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
 | Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month fold away. |
 
 ## Reminders
 
-A reminder reaches you when the app is closed. There are four kinds: on a single thought (with follow-ups if it isn't started), when a timer ends, an optional check halfway through a timer, and an optional daily one. The last two are in *Settings*, along with how blunt the check-ins are. On iPhone and iPad the app has to be on the Home Screen first.
+A reminder reaches you when the app is closed. Repeating ones (daily, and *Remind me to work*) are a chain of single QStash messages, each booking the next, because the free plan allows only 10 schedules.
+
+There are five kinds: work reminders every so often between chosen hours, on a single thought (with follow-ups if it isn't started), when a timer ends, an optional check halfway through a timer, and an optional daily one. The last two are in *Settings*, along with how blunt the check-ins are. On iPhone and iPad the app has to be on the Home Screen first.
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
 
