@@ -1,4 +1,4 @@
-// Notes: pages to keep, in a few layouts. Mind maps are listed here too, but they live among the to-dos (map.js).
+// Notes: pages to keep, in a few layouts. Mind maps are shownAs here too, but they live among the to-dos (map.js).
 // Kept as s.pages = [{ id, kind, text, made, touched, a?, sum?, rows?, cols? }]. text is the title, rows are [{ q?, a?, b?, c? }].
 (root => {
   const str = x => typeof x === 'string' ? x : '', num = (x, d) => Number.isFinite(x) ? x : d;
@@ -95,7 +95,7 @@
   // With a lot of notes, each takes less room, and the older ones wait behind one line until the app is closed.
   const FULL = 6, FIRST_FEW = 10;
   let every = false;
-  const listed = list => {
+  const shownAs = list => {
     if (find.trim()) return A.found(find.trim(), true);
     const some = every || list.length <= FIRST_FEW + 2 ? list : list.slice(0, FIRST_FEW), rest = list.length - some.length;
     return `<section class="list n-list">${list.length ? `<ul class="n-cards${list.length > FULL ? ' n-many' : ''}" role="list">${some.map(card).join('')}</ul>` : ''}${rest ? `<button type="button" class="quiet rest" data-a="note-rest">Show ${rest} more</button>` : ''}</section>${A.loose()}`;
@@ -103,7 +103,7 @@
   function list() {
     const every = entries(), many = every.length > 3 || (every.length && A.s().items.length > 5);
     if (!many) find = '';
-    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${listed(every)}</div>`;
+    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${shownAs(every)}</div>`;
   }
   // The two that suit most things. The rest are there for when they're wanted.
   const FIRST = ['page', 'map'];
@@ -222,7 +222,7 @@
   const row = (p, k) => { p.rows ||= []; while (p.rows.length <= k) p.rows.push({}); return p.rows[k]; };
   view.addEventListener('input', e => {
     const t = e.target, f = t.dataset?.f;
-    if (t.id === 'n-find') { find = t.value; $('n-all').innerHTML = listed(entries()); return; }
+    if (t.id === 'n-find') { find = t.value; $('n-all').innerHTML = shownAs(entries()); return; }
     if (!f || !cur || !t.closest('.n-note')) return;
     if (f === 'text' || f.startsWith('col-')) { const v = t.value.replace(/\n/g, ' '); if (v !== t.value) t.value = v; }
     const [k, c] = f.split('-');
@@ -281,7 +281,7 @@
   const hear = side => { const r = page()?.rows?.[deal?.left[0]]; if (r && A.s().voice) root.Voice.say([r[side]]); };
   function swap(k, by) { sheet.close(); timed.clear(); write(p => { row(p, Math.max(k, k + by)); [p.rows[k], p.rows[k + by]] = [p.rows[k + by], p.rows[k]]; }); to(`n-dots-${k + by}`); }
   const actions = {
-    'note-rest': () => { every = true; $('n-all').innerHTML = listed(entries()); document.querySelectorAll('.n-open')[FIRST_FEW]?.focus({ preventScroll: true }); },
+    'note-rest': () => { every = true; $('n-all').innerHTML = shownAs(entries()); document.querySelectorAll('.n-open')[FIRST_FEW]?.focus({ preventScroll: true }); },
     'note-new': choose, 'note-make': d => make(d.kind), 'note-drop': drop, 'note-lines': pickLines,
     'note-open': d => { A.here(); if (d.kind === 'map') return openMap(d.nid); shut(); cur = d.nid; start(); },
     'note-list': () => { shut(); start(); },
