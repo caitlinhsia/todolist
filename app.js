@@ -71,7 +71,7 @@
   // How far along the small steps are, or just the first one.
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
   const stepText = i => !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
-  const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+  const hint = i => [remindText(i), dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   /* Pieces */
   const li = (i, btn = '') => `<li><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</button>${btn}</li>`;
@@ -314,9 +314,9 @@
       ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
       <div class="home">
-        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft ? plan(0) : ''}</div></section>
+        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${show.length ? `<section class="part"><div class="head"><h2>${now.length ? 'Also today' : 'Also on your list'}</h2>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo" aria-label="See all ${every.length} to-dos">See all ${every.length}</button>` : ''}</div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
-        <section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section></div>`;
+        ${!every.length ? '' : `<section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>`}</div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
   const falls = (i, day) => {
