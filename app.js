@@ -490,10 +490,10 @@
   const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, row: i => li({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined }, `<small>${spentText(i.spent)}</small>${act('again', i, 'Put back', 'quiet')}`) });
 
   function look() {
+    Scene.shade(s.shade); // first, so the app opens in the right one
     if (document.documentElement.dataset.scene !== s.scene) {
       Scene.set(s.scene);
     } else Scene.place();
-    Scene.shade(s.shade);
     Scene.still(s.still);
     if (!s.focus) Scene.progress(0);
   }
@@ -534,7 +534,7 @@
 
   /* Sheets */
   let openedBy = '';
-  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); else sheet.querySelector('[autofocus]')?.focus(); }
+  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); const last = sheet.open && sheet.querySelector('h1')?.textContent; sheet.innerHTML = html; if (last && last !== sheet.querySelector('h1')?.textContent) { sheet.scrollTop = 0; Motion.turn(sheet); } sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); else sheet.querySelector('[autofocus]')?.focus(); }
   // Never leaves the keyboard nowhere.
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   // What a to-do was before its sheet opened, for Undo.
@@ -806,11 +806,11 @@
   const SHADES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
   const shaded = () => s.shade ? `Always ${s.shade}.` : 'Light by day, dark in the evening.';
   function scenes() {
-    open(`<div class="stackup"><h1>Choose a look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+    open(`<div class="stackup"><h1>Choose a look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><span class="views" aria-hidden="true">${['light', 'dark'].map(m => `<img src="img/${k}-${m}.webp" width="480" height="280" alt="">`).join('')}</span><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
-    sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
+    Scene.ready();
   }
 
   /* Starting and ticking */
@@ -966,10 +966,9 @@
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
     shade: d => {
       if (d.k) s.shade = d.k; else delete s.shade;
-      save(); look(); Scene.shade(s.shade);
+      save(); look();
       sheet.querySelectorAll('[data-a=shade]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
       $('shaded').textContent = shaded();
-      sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
     },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),

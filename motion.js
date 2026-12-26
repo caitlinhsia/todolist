@@ -41,6 +41,8 @@
   document.addEventListener('submit', e => { if (e.target.method === 'dialog' && !e.defaultPrevented) leave(); });
 
   root.Motion = {
+    // One sheet giving way to another: the new words fade in.
+    turn(e) { if (!calm()) for (const c of e.children) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }); },
     before(view) {
       was = null;
       if (calm()) return;
