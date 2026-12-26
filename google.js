@@ -1,0 +1,121 @@
+// What Classroom, Calendar and Gmail have for today, fetched by this device straight from Google.
+// Nothing goes on the to-do list by itself: the person picks.
+(root => {
+  const KEY = 'just-this-feed', DAY = 864e5, KINDS = ['classroom', 'calendar', 'gmail'];
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const list = x => Array.isArray(x) ? x : [];
+  const web = u => /^https:\/\//.test(u) ? u : '';
+
+  // Each entry: { key, from, title, about, at, allDay, due, link }. `at` is a time in ms, or 0.
+  function assignments(course, work, mine, now) {
+    const open = new Set(list(mine).filter(m => ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT'].includes(m.state)).map(m => m.courseWorkId));
+    return list(work).filter(w => open.has(w.id)).map(w => {
+      let at = 0;
+      if (w.dueDate) {
+        const { year, month, day } = w.dueDate, t = w.dueTime;
+        at = t ? Date.UTC(year, month - 1, day, t.hours || 0, t.minutes || 0) : new Date(year, month - 1, day, 23, 59).getTime();
+      }
+      return { key: `classroom-${w.courseId || course.id}-${w.id}`, from: 'classroom', title: w.title || 'Assignment', about: course.name || '', at, allDay: false, due: at ? ymd(new Date(at)) : '', link: web(w.alternateLink), made: Date.parse(w.creationTime) || 0 };
+    }).filter(e => (e.at || e.made) > now - 14 * DAY).map(({ made, ...e }) => e);
+  }
+  function events(items, calendar, now) {
+    return list(items).filter(e => e.status !== 'cancelled' && e.start && !list(e.attendees).some(a => a.self && a.responseStatus === 'declined')).map(e => {
+      const allDay = !!e.start.date, at = allDay ? new Date(`${e.start.date}T00:00`).getTime() : Date.parse(e.start.dateTime);
+      return { key: `calendar-${e.id}`, from: 'calendar', title: e.summary || 'Busy', about: e.location || calendar || '', at, allDay, due: ymd(new Date(at)), link: web(e.htmlLink) };
+    }).filter(e => Number.isFinite(e.at));
+  }
+  function emails(messages, address) {
+    const noise = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS', 'SPAM', 'TRASH'];
+    return list(messages).filter(m => !list(m.labelIds).some(l => noise.includes(l))).map(m => {
+      const head = n => list(m.payload?.headers).find(h => h.name.toLowerCase() === n)?.value || '';
+      return { key: `gmail-${m.id}`, from: 'gmail', title: head('subject') || '(no subject)', about: head('from').replace(/\s*<[^>]*>\s*$/, '').replace(/^"(.*)"$/, '$1') || head('from').replace(/[<>]/g, ''), at: +m.internalDate || 0, allDay: false, due: '', link: `https://mail.google.com/mail/?authuser=${encodeURIComponent(address)}#all/${m.threadId || m.id}` };
+    }).slice(0, 10);
+  }
+  // Soonest first, things without a date last. Emails are newest first.
+  const order = (kind, es) => es.sort((a, b) => kind === 'gmail' ? b.at - a.at : (a.at || Infinity) - (b.at || Infinity) || 0);
+  // Ready for L.add: one line, with the date kept separately.
+  const toThought = e => ({ text: (e.from === 'gmail' ? `Reply to ${e.about}: ${e.title}` : e.from === 'classroom' && e.about ? `${e.title} (${e.about})` : e.title).replace(/\s+/g, ' ').trim(), due: e.due });
+
+  const pure = { assignments, events, emails, order, toThought };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
+
+  const { Auth } = root;
+  const fail = why => Object.assign(new Error(why), { why });
+  const blank = () => ({ who: Auth.user()?.id || '', feed: {}, hidden: [] });
+  // Kept on this device so it shows straight away. Another account never sees it.
+  const read = () => { try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.who === (Auth.user()?.id || '')) return { ...blank(), ...p }; } catch {} return blank(); };
+  const write = p => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {} };
+
+  async function request(url, params = {}, opts = {}) {
+    const u = new URL(url);
+    for (const [k, v] of Object.entries(params)) for (const x of [v].flat()) u.searchParams.append(k, x);
+    for (let renew = false; ; renew = true) {
+      const headers = { ...opts.headers, authorization: `Bearer ${await Auth.token(renew)}` };
+      let r;
+      try { r = await fetch(u, { ...opts, headers }); } catch { throw fail('offline'); }
+      if (r.ok) return r;
+      if (r.status === 401 && !renew) continue;
+      throw Object.assign(fail(r.status === 403 ? 'blocked' : r.status === 429 ? 'busy' : 'server'), { status: r.status });
+    }
+  }
+  const get = async (url, params) => (await request(url, params)).json();
+  async function pages(url, params, field) {
+    const all = [];
+    let pageToken;
+    for (let n = 0; n < 5; n++) {
+      const b = await get(url, { ...params, ...(pageToken && { pageToken }) });
+      all.push(...list(b[field]));
+      if (!(pageToken = b.nextPageToken)) break;
+    }
+    return all;
+  }
+
+  const load = {
+    async classroom(now) {
+      const api = 'https://classroom.googleapis.com/v1/courses';
+      const courses = await pages(api, { studentId: 'me', courseStates: 'ACTIVE' }, 'courses');
+      return (await Promise.all(courses.map(async c => {
+        const at = `${api}/${encodeURIComponent(c.id)}/courseWork`;
+        const [work, mine] = await Promise.all([pages(at, { pageSize: 100 }, 'courseWork'), pages(`${at}/-/studentSubmissions`, { userId: 'me', pageSize: 100, states: ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT'] }, 'studentSubmissions')]);
+        return assignments(c, work, mine, now);
+      }))).flat();
+    },
+    async calendar(now) {
+      const api = 'https://www.googleapis.com/calendar/v3', end = new Date(now);
+      end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 7);
+      // Classroom makes its own calendars, which would show every assignment twice.
+      const cals = (await pages(`${api}/users/me/calendarList`, {}, 'items')).filter(c => c.primary || (c.selected && !(Auth.has('classroom') && /classroom\d+@group\.calendar\.google\.com$/.test(c.id))));
+      const all = await Promise.all(cals.map(async c => events(await pages(`${api}/calendars/${encodeURIComponent(c.id)}/events`, { timeMin: new Date(now).toISOString(), timeMax: end.toISOString(), singleEvents: true, orderBy: 'startTime', maxResults: 50 }, 'items'), c.primary ? '' : c.summaryOverride || c.summary, now)));
+      return [...new Map(all.flat().map(e => [e.key, e])).values()];
+    },
+    async gmail() {
+      const api = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+      const { messages } = await get(api, { labelIds: ['INBOX', 'UNREAD'], maxResults: 25 });
+      return emails(await Promise.all(list(messages).map(m => get(`${api}/${m.id}`, { format: 'metadata', metadataHeaders: ['From', 'Subject'] }))), Auth.user()?.email || '');
+    }
+  };
+
+  // What is known now: { classroom: [...], calendar: [...], gmail: [...] }, only for what is connected.
+  function feed() {
+    const p = read(), hidden = new Set(p.hidden), now = Date.now(), today = new Date(now).setHours(0, 0, 0, 0);
+    return Object.fromEntries(KINDS.filter(Auth.has).map(k => [k, list(p.feed[k]).filter(e => !hidden.has(e.key) && (k !== 'calendar' || e.at >= (e.allDay ? today : now - 36e5)))]));
+  }
+  // Fetches again. One service failing leaves the others alone and keeps its last results. Returns { classroom: 'blocked' } and so on.
+  let busy = null;
+  const refresh = () => busy ||= (async () => {
+    const problems = {}, fresh = {}, now = Date.now(), who = Auth.user()?.id;
+    await Promise.all(KINDS.filter(Auth.has).map(async k => { try { fresh[k] = order(k, await load[k](now)); } catch (e) { problems[k] = e.why || 'server'; } }));
+    if (who && who === Auth.user()?.id) { const p = read(); write({ ...p, feed: { ...p.feed, ...fresh } }); }
+    return problems;
+  })().finally(() => { busy = null; });
+  // Stops showing an entry, once it has been added or waved away.
+  const hide = key => { const p = read(); write({ ...p, hidden: [...p.hidden.filter(k => k !== key), key].slice(-1000) }); };
+  // Forgets anything from a service that is no longer connected.
+  Auth.onChange(() => {
+    if (!Auth.user()) { try { localStorage.removeItem(KEY); } catch {} return; }
+    const p = read();
+    write({ ...p, feed: Object.fromEntries(Object.entries(p.feed).filter(([k]) => Auth.has(k))) });
+  });
+  root.Google = { feed, refresh, hide, toThought, request };
+})(globalThis);
