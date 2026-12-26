@@ -174,7 +174,13 @@
     const { topics, hubs } = tree(items), count = ks => ks.reduce((t, k) => t + 1 + count(k.kids), 0);
     return [...(topics.length || name ? [{ id: '', name: name || 'My map', n: count(topics) }] : []), ...hubs.map(m => ({ id: m.item.id, name: m.item.text, n: count(m.kids) }))];
   }
-  const pure = { tree, under, layout, sheet, sketch, maps, tie };
+  // The colour each thing has on its map: Map of id to 0-5.
+  function colours(items, slots = {}) {
+    const { topics, hubs } = tree(items, { slots }), out = new Map(), walk = (n, c) => { out.set(n.item.id, c); n.kids.forEach(k => walk(k, c)); };
+    [topics, ...hubs.map(m => m.kids)].flat().forEach(n => walk(n, n.colour));
+    return out;
+  }
+  const pure = { tree, under, layout, sheet, sketch, maps, tie, colours };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. Everything is built with textContent, so nothing typed can become markup. */
@@ -631,5 +637,7 @@
   }
   // Which map to open on: its id, or 'new' for one waiting to be named. Before render().
   const go = id => { leave(); view.mine = false; view.cur = id === 'new' ? '' : id; if (id === 'new') { view.edit = { parent: '', id: '', hub: true, fresh: true, text: '' }; view.want = 'map-type'; } };
-  root.MindMap = { render, go, close: leave, ...pure };
+  // The same colours for the list, kept so a topic never changes colour when another one goes.
+  const paint = items => { const was = JSON.stringify(view.slots), out = colours(items, view.slots); if (JSON.stringify(view.slots) !== was) keep(); return out; };
+  root.MindMap = { render, go, close: leave, ...pure, colours: paint };
 })(globalThis);

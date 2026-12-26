@@ -7,7 +7,7 @@
   const list = x => Array.isArray(x) ? x : [];
   const web = u => /^https:\/\//.test(u) ? u : '';
 
-  // Each entry: { key, from, title, about, at, allDay, due, link }. `at` is a time in ms, or 0.
+  // Each entry: { key, from, title, about, at, allDay, due, link }. `at` is a time in ms, or 0. An event also has `end`: 0 if it doesn't take up the time.
   function assignments(course, work, mine, now) {
     const open = new Set(list(mine).filter(m => ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT'].includes(m.state)).map(m => m.courseWorkId));
     return list(work).filter(w => open.has(w.id)).map(w => {
@@ -22,7 +22,7 @@
   function events(items, calendar, now) {
     return list(items).filter(e => e.status !== 'cancelled' && e.start && !list(e.attendees).some(a => a.self && a.responseStatus === 'declined')).map(e => {
       const allDay = !!e.start.date, at = allDay ? new Date(`${e.start.date}T00:00`).getTime() : Date.parse(e.start.dateTime);
-      return { key: `calendar-${e.id}`, from: 'calendar', title: e.summary || 'Busy', about: e.location || calendar || '', at, allDay, due: ymd(new Date(at)), link: web(e.htmlLink) };
+      return { key: `calendar-${e.id}`, from: 'calendar', title: e.summary || 'Busy', about: e.location || calendar || '', at, end: (!allDay && e.transparency !== 'transparent' && Date.parse(e.end?.dateTime)) || 0, allDay, due: ymd(new Date(at)), link: web(e.htmlLink) };
     }).filter(e => Number.isFinite(e.at));
   }
   function emails(messages, address) {
@@ -112,7 +112,7 @@
   // What is known now: { classroom: [...], calendar: [...], gmail: [...] }, only for what is connected.
   function feed() {
     const p = read(), hidden = new Set(p.hidden), now = Date.now(), today = new Date(now).setHours(0, 0, 0, 0);
-    return Object.fromEntries(KINDS.filter(Auth.has).map(k => [k, list(p.feed[k]).filter(e => !hidden.has(e.key) && (k !== 'calendar' || e.at >= (e.allDay ? today : now - 36e5)))]));
+    return Object.fromEntries(KINDS.filter(Auth.has).map(k => [k, list(p.feed[k]).filter(e => !hidden.has(e.key) && (k !== 'calendar' || e.at >= (e.allDay ? today : now - 36e5) || e.end > now))]));
   }
   // Fetches again. One service failing leaves the others alone and keeps its last results. Returns { classroom: 'blocked' } and so on.
   let busy = null;

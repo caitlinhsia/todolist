@@ -17,3 +17,4 @@
 #w-install div:focus{outline:0}
 @media(max-height:480px){.w-art{display:none}}
 #w-install .line{flex:none}
+#welcome p{min-height:0}
