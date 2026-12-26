@@ -373,6 +373,16 @@
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
     return true;
   }
+  // Leaves out one of a repeat, without counting it as done.
+  function skip(s, id, now) {
+    const i = get(s, id);
+    if (!i?.repeat || !i.due) return false;
+    onward(i, now);
+    if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+    delete i.pos; delete i.mins;
+    Object.assign(i, { state: 'later', carried: false, touched: now, left: '' });
+    return true;
+  }
   // Puts one of today's things at the front.
   function first(s, id) {
     const i = get(s, id);
@@ -518,7 +528,7 @@
     return { jobs, words };
   }
 
-  const api = { rest, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

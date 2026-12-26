@@ -172,5 +172,5 @@
     },
     'routine-leave': () => { if (leave()) A.save(); A.render(true); scrollTo(0, 0); }
   };
-  root.Routines = { ...pure, actions, line, screen, tick, leave, use: tools => { A = tools; } };
+  root.Routines = { ...pure, actions, on: active, line, screen, tick, leave, use: tools => { A = tools; } };
 })(globalThis);
