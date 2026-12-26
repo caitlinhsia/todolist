@@ -197,7 +197,7 @@
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`)}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish')}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
@@ -433,9 +433,8 @@
     if (document.documentElement.dataset.scene !== s.scene) {
       Scene.set(s.scene);
     } else Scene.place();
-    Scene.tone(s.tone);
+    Scene.shade(s.shade);
     Scene.still(s.still);
-    herd();
     if (!s.focus) Scene.progress(0);
   }
   // How to find a control again after the page is redrawn, so the keyboard keeps its place.
@@ -514,7 +513,7 @@
     const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
     if (!c) {
       const f = !i.step && !i.steps && Tally.find(i.text);
-      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene, f))}</small></span></button>` : '';
+      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(f))}</small></span></button>` : '';
     }
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
     return `${Tally.marks(c, line ? i.enough.from + i.enough.n : 0)}${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : `<p class="sr">${Tally.words(c)}</p>`}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
@@ -546,11 +545,6 @@
       <label>Tap once for each one you finish<input id="tallybox" type="number" inputmode="numeric" min="2" max="${Tally.MOST}" required value="${Tally.find(i.text)?.of || ''}"></label>
       <div class="row"><button class="main">Count it down</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
     $('tallybox').focus();
-  }
-  // What's being counted on this tab, if anything, for the scene.
-  function herd() {
-    const i = tab === 'timer' ? (s.focus ? L.get(s, s.focus.id) : s.rest ? L.get(s, s.rest.id) : current()) : tab === 'home' ? current() : s.focus && L.get(s, s.focus.id);
-    if (i?.tally) Scene.grow(i.id, i.tally.n, i.tally.of); else Scene.grow(null);
   }
   const stepList = i => L.stepsOf(i).map((x, k) => { const b = (a, label, mark, cls = '') => `<button type="button" class="${cls}" data-a="${a}" data-id="${esc(i.id)}" data-n="${k}" aria-label="${label}: ${esc(x.text)}"${a === 'steptick' ? ` aria-pressed="${x.done}"` : ''}>${mark}</button>`;
     return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<input data-n="${k}" value="${esc(x.text)}" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');
@@ -728,10 +722,10 @@
     ambient();
   }
   // Light, dark, or whichever suits the hour.
-  const TONES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
-  const toned = () => s.tone ? `Always ${s.tone}.` : 'Light by day, dark in the evening.';
+  const SHADES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
+  const shaded = () => s.shade ? `Always ${s.shade}.` : 'Light by day, dark in the evening.';
   function scenes() {
-    open(`<div class="stackup"><h1>Choose a look</h1><div class="tones" role="group" aria-label="Light or dark">${TONES.map(([k, t]) => `<button data-a="tone" data-k="${k}" aria-pressed="${k === (s.tone || '')}">${t}</button>`).join('')}</div><p id="toned">${toned()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+    open(`<div class="stackup"><h1>Choose a look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -855,11 +849,11 @@
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
-    tone: d => {
-      if (d.k) s.tone = d.k; else delete s.tone;
-      save(); look(); Scene.tone(s.tone);
-      sheet.querySelectorAll('[data-a=tone]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
-      $('toned').textContent = toned();
+    shade: d => {
+      if (d.k) s.shade = d.k; else delete s.shade;
+      save(); look(); Scene.shade(s.shade);
+      sheet.querySelectorAll('[data-a=shade]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
+      $('shaded').textContent = shaded();
       sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
     },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },

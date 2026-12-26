@@ -1,7 +1,7 @@
 // The moving scenes behind the app, drawn by the graphics chip so there are no videos to download. Only the mountain's land is a picture.
 // Each one shows time passing: the sun or moon sets, the clouds clear. The dial does the counting.
 (root => {
-  const SHARED = `precision highp float;uniform vec2 R;uniform float T,P,K,G,N,D,Q,Z,W;uniform vec4 C[60];
+  const SHARED = `precision highp float;uniform vec2 R;uniform float T,P,K,G,N,D,W;
 float H(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float V(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),f.x),f.y);}
 float F(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*V(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
@@ -26,15 +26,7 @@ float beam(){return sin(3.1416*pow(G,.7));}
 vec3 film(vec3 c){return pow((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3(.4545));}
 `;
   const DRAW = {
-    sea: `// A paper lantern. l: where it stands, half its height, how much of it is here. On the water it has a broken reflection.
-vec3 lantern(vec3 c,vec2 p,vec4 l,float hz){vec2 d=(p-l.xy)/l.z;if(abs(d.x)>5.||d.y>7.||d.y<-7.)return c;
- float e=.9/(l.z*R.y),on=smoothstep(hz+.012,hz,l.y),flame=.92+.08*sin(T*3.1+l.x*90.);vec2 b=vec2(d.x*(1.+.10*d.y),d.y-1.);
- c+=vec3(.95,.46,.17)*.26*l.w*flame*exp(-dot(b,b)*.42);
- float m=exp(-d.x*d.x*1.7)*smoothstep(-5.5,-.2,d.y)*step(d.y,0.)*on;c+=vec3(.95,.46,.17)*l.w*m*.55*(.35+.65*smoothstep(-.3,.7,sin(d.y*5.2+T*1.3+sin(d.x*3.+l.x*40.))));
- vec2 h=abs(b)-vec2(.58,.86);float o=length(max(h,0.))+min(max(h.x,h.y),0.)-.12,a=smoothstep(e,-e,o)*l.w;
- vec3 paper=mix(vec3(1.,.86,.58),vec3(.90,.46,.20),smoothstep(-.5,.95,b.y+.35*abs(b.x)))*flame;paper*=1.-.22*smoothstep(.10+e,.02,abs(abs(b.x)-.30));
- paper=mix(paper,vec3(.10,.05,.04),smoothstep(-.80+e,-.80-e,b.y)+smoothstep(.86-e,.86+e,b.y));return mix(c,paper,a);}
-void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as),hz=mix(mix(.72,.52,wide),.62,K);
+    sea: `void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as),hz=mix(mix(.72,.52,wide),.62,K);
  float sx=mix(mix(.135,.23*as,wide),mix(mix(.34,.415,wide),.35,L)*as,K),r=mix(mix(.018,.026,wide),.034,K),sy=mix(hz+mix(mix(.070,.23,wide),.06,K),hz-r*1.3,P);
  float low=smoothstep(.0,1.,P),dusk=smoothstep(.82,1.,P);
  vec3 zen=mix(vec3(.045,.135,.33),vec3(.030,.045,.15),low),mid=mix(vec3(.21,.40,.62),vec3(.24,.15,.30),low),hor=mix(vec3(.36,.52,.62),vec3(.74,.30,.17),low);hor=mix(hor,vec3(.42,.13,.15),dusk);
@@ -65,7 +57,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   float seen=smoothstep(hz-r*1.6,hz+r*1.2,sy);c+=sun*col*(gl*(1.35+.35*beam())+.08)*mix(1.,.62,N)*mix(1.,.0,smoothstep(.06,.62,f))*mix(.16,1.,seen);
   c=mix(c,haze*.92,mix(.60,.22,N)*exp(-y*75.));}
  c=film(c*.86);c=mix(c,page,(1.-smoothstep(.20,.80,q.x))*L*mix(.80,.25,N));c=settle(c,page,q.y,length(vec2(x-sx,q.y-sy)));
- for(int i=0;i<60;i++){if(float(i)>=Q)break;c=lantern(c,vec2(x,q.y),C[i],hz);}
  c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`,
     pond: `float ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float a=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 k=vec2(float(i),float(j)),id=g+k;float h=H(id+o),t=fract(T*.16+h*7.);vec2 c=k+(vec2(H(id+o+3.),H(id+o+7.))-.5)*.7;float d=length(f-c),r=t*1.05;a+=sin((d-r)*42.)*smoothstep(.13,0.,abs(d-r))*(1.-t)*(1.-t);}return a;}
 float pad(vec2 p,vec2 c,float r,float a){vec2 d=p-c;float l=length(d),an=atan(d.y,d.x)-a;an=mod(an+3.1416,6.2832)-3.1416;return smoothstep(.004,-.004,l-r)*smoothstep(.0,.03,abs(an)-.22*smoothstep(0.,r*.5,l));}
@@ -96,30 +87,18 @@ void main(){vec2 p=gl_FragCoord.xy/R.y;float e=.004;vec2 q=p*1.5;
  float sky=smoothstep(.3,.75,F(p*vec2(1.6,2.4)+n*.6+sway*.4+vec2(0,T*.02)));
  vec3 c=mix(vec3(.07,.21,.21),vec3(.36,.56,.53),sky*.8);c=mix(c,vec3(.72,.84,.79),smoothstep(.62,.9,F(p*vec2(3.,1.2)+n+7.))*.4);
  vec2 r=p+n*.10;
- // The usual six, or one for each thing done.
- if(Q<0.)for(int i=0;i<6;i++){float k=float(i),z=.23+.07*H(vec2(k,4.));vec2 o=at(k,T,A),h=normalize(at(k,T+.4,A)-o);c*=1.-.42*koi(r+vec2(-.014,.026),k,o,h,z,5.).a;vec4 f=koi(r,k,o,h,z,1.);c=mix(c,mix(f.rgb,vec3(.12,.34,.33),.13),f.a);}
- else for(int i=0;i<60;i++){if(float(i)>=Q)break;vec4 l=C[i];float k=float(i),z=Z*(.88+.24*H(vec2(k,4.)));vec2 o=vec2(A*.5+l.x,l.y),g=r-o;if(dot(g,g)>z*z)continue;c*=1.-.42*koi(r+vec2(-.05,.09)*z,k,o,l.zw,z,4.).a;vec4 f=koi(r,k,o,l.zw,z,1.);c=mix(c,mix(f.rgb,vec3(.12,.34,.33),.08),f.a);}
+ for(int i=0;i<6;i++){float k=float(i),z=.23+.07*H(vec2(k,4.));vec2 o=at(k,T,A),h=normalize(at(k,T+.4,A)-o);c*=1.-.42*koi(r+vec2(-.014,.026),k,o,h,z,5.).a;vec4 f=koi(r,k,o,h,z,1.);c=mix(c,mix(f.rgb,vec3(.12,.34,.33),.13),f.a);}
  // Night: dark, blue water that still shows the fish, and the moon lying in it, broken by the ripples. Morning: a little warm light.
  c=mix(c,c*vec3(1.10,1.0,.86)+vec3(.05,.025,0.),D);c=mix(c,c*vec3(.44,.54,.72)+vec3(.0,.008,.020),N);
  vec2 mo=(p-vec2(A*.66,.67)+n*.07)/.072;float ml=length(mo);c=mix(c,vec3(.90,.92,.86)*(.80+.20*smoothstep(.3,.6,F(mo*1.15+5.3))),N*.86*smoothstep(1.07,.95,ml));c+=vec3(.20,.27,.34)*N*exp(-max(ml-1.,0.)*1.5)*.5;
  c+=vec3(.75,.9,.86)*(n.x+n.y)*mix(1.5,.8,N);
- for(int i=0;i<7;i++){if(Q>=0.&&i>3)break;float k=float(i);vec2 o=vec2(A*(.10+.84*H(vec2(k,1.7))),.10+.80*H(vec2(k,5.1)));o+=.006*vec2(sin(T*.3+k),cos(T*.24+k*2.));float r=.05+.055*H(vec2(k,9.));
+ for(int i=0;i<7;i++){float k=float(i);vec2 o=vec2(A*(.10+.84*H(vec2(k,1.7))),.10+.80*H(vec2(k,5.1)));o+=.006*vec2(sin(T*.3+k),cos(T*.24+k*2.));float r=.05+.055*H(vec2(k,9.));
   c*=1.-.35*pad(p,o+vec2(.008,-.012),r,k*2.);vec2 d=p-o;float vein=smoothstep(.12,0.,abs(fract((atan(d.y,d.x))*1.75)-.5))*smoothstep(0.,r,length(d));
   c=mix(c,mix(vec3(.24,.42,.25),vec3(.46,.62,.33),(length(d)/r*.6+.4*H(vec2(k,2.))))*mix(vec3(1.),vec3(.40,.52,.66),N)+vein*mix(.06,.025,N),pad(p,o,r,k*2.));}
  c+=vec3(.55,.70,.62)*max(wave,0.)*.55;
  c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.82);c=mix(c,vec3(.075,.20,.20),.20+.30*smoothstep(.28,.52,od));gl_FragColor=vec4(c,1.);}`,
     // The land is a picture (img/mountain.webp): colour on top, then how far away and how high each point is, so cloud can lie between the ridges.
     peak: `uniform sampler2D M;
-float bone(vec2 p,vec2 a,vec2 b,float w0,float w1){vec2 u=p-a,v=b-a;float t=clamp(dot(u,v)/dot(v,v),0.,1.);return length(u-v*t)-mix(w0,w1,t);}
-// A crane flying left. l: where, half its wingspan, when it beats its wings.
-vec4 crane(vec2 p,vec4 l){vec2 d=(p-l.xy)/l.z;if(abs(d.x)>1.4||abs(d.y)>1.4)return vec4(0.);
- float e=1./(l.z*R.y),f=.42+.40*sin(T*2.1+l.w)*smoothstep(-.6,.5,sin(T*.23+l.w*2.));
- vec2 el=vec2(.06,.40*f+.12),tp=vec2(.40,.98*f-.04),fe=el*vec2(1.,.92)+vec2(-.16,.05),ft=tp*vec2(.9,.95)+vec2(-.22,.12);
- float near=min(bone(d,vec2(0.,.02),el,.15,.12),bone(d,el,tp,.12,.02)),back=min(bone(d,vec2(-.08,.04),fe,.12,.10),bone(d,fe,ft,.10,.02));
- float body=min(bone(d,vec2(-.26,.0),vec2(.26,.0),.075,.05),bone(d,vec2(-.26,.01),vec2(-.80,.07),.045,.022)),legs=bone(d,vec2(.24,.0),vec2(.78,-.04),.020,.012);
- vec3 white=vec3(.97,.95,.95),ink=vec3(.20,.22,.30);vec4 c=vec4(vec3(.70,.72,.80),smoothstep(e,-e,back));
- c=mix(c,vec4(ink,1.),smoothstep(e,-e,legs)*.8);float a=smoothstep(e,-e,near);c=mix(c,vec4(mix(white,ink,smoothstep(.30,.42,d.x)*.75),1.),a);
- a=smoothstep(e,-e,body);return mix(c,vec4(mix(white,vec3(.80,.24,.18),smoothstep(-.70,-.76,d.x)*step(.075,d.y)),1.),a);}
 void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as); // L: a long, low strip, as on a laptop
  float size=max(mix(mix(.56,max(.74,.415*as),wide),as*.30,K),as/2.95),top=mix(mix(.80,.74,wide),mix(.74,.84,L),K);vec2 m=vec2(abs((x-.13*as*wide*(1.-K)-.23*as*L)/(size*2.998)+mix(.512,.507,wide)),(top-q.y)/size+.018);
  float land=0.,far=1.,high=0.,soft=1.;vec3 rock=vec3(0.);if(m.y>0.){float my=min(m.y,.78);vec4 a=texture2D(M,vec2(m.x,my*.6664));rock=pow(a.rgb,vec3(2.2));vec2 lo=vec2(clamp(m.x,.002,.998)*.5,.6675+min(my,.99)*.3325);far=texture2D(M,lo).r;high=texture2D(M,lo+vec2(.5,0.)).r*3.6;land=a.a*step(far,.992);vec2 e=vec2(.0035,.0045);soft=(texture2D(M,lo+e).r+texture2D(M,lo-e).r+texture2D(M,lo+e*vec2(1,-1)).r+texture2D(M,lo-e*vec2(1,-1)).r+far)*.2;high=mix(high,(texture2D(M,lo+e+vec2(.5,0.)).r+texture2D(M,lo-e+vec2(.5,0.)).r)*1.8,.6);}
@@ -148,7 +127,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   float a=smoothstep(.36+.06*P,.66+.06*P,g+.16*shape)*shape*smoothstep(dk-.02,dk+.05,mix(1.,far,land));
   c=mix(c,mix(shade,warm*1.03,clamp(.55+(g-gg)*2.6,0.,1.)),a*.90);}
  float dl=mix(mix(.52,.25,wide),mix(.36,-.1,L),K),dh=mix(mix(.70,.56,wide),mix(.66,.45,L),K);c=film(c*(mix(.66,.50,W)+.10*beam()));c=mix(c,page,(1.-smoothstep(.20,.80,q.x))*L*mix(.84,.35,N));c=mix(c,page,smoothstep(dh,dl,q.y)*.965);c=settle(c,page,q.y,d);
- for(int i=0;i<60;i++){if(float(i)>=Q)break;vec4 f=crane(vec2(x,q.y),C[i]);c=mix(c,mix(f.rgb*mix(vec3(1.),vec3(.62,.69,.84),N),vec3(.16,.22,.34),W*.82),f.a*.94);}
  c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`
   };
   // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
@@ -165,7 +143,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       }
       gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('scene', k, gl.getProgramInfoLog(p));
-      return programs[k] = { p, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'Q', 'Z', 'W', 'C'].map(u => [u, gl.getUniformLocation(p, u)])) };
+      return programs[k] = { p, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'W'].map(u => [u, gl.getUniformLocation(p, u)])) };
     }
     function setup() {
       for (const k in programs) delete programs[k];
@@ -185,16 +163,14 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, land);
       me.onready?.();
     }
-    function draw(k, w, h, t, p, K, G = 0, grow = false, big = 1, bright = light) {
+    function draw(k, w, h, t, p, K, G = 0, bright = light) {
       if (k === 'peak') fetchLand();
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       const g = program(k);
       gl.useProgram(g.p);
       gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K); gl.uniform1f(g.G, G);
-      const living = grow && Herd.at(k, t, w / h, K, frozen(), big);
-      gl.uniform1f(g.Q, living ? living.n : -1);
-      if (living?.n) { gl.uniform1f(g.Z, living.size); gl.uniform4fv(g.C, living.spots); } gl.uniform1f(g.N, night); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright ? 1 : 0);
+      gl.uniform1f(g.N, night); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (gl) {
@@ -220,7 +196,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   let lit = -1e9;
   const beam = () => { const g = (performance.now() - lit) / 1500; return g < 1 ? g : 0; };
   // The page is light by day and dark in the evening, or always the one that was chosen. Then the scene keeps to that too: daylight, or the moon.
-  let looked = -1e9, tone = '';
+  let looked = -1e9, shade = '';
   function lighten() {
     const on = night < .5;
     if (on !== light) { light = on; dirty = true; }
@@ -232,7 +208,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (t - looked < 20000) return;
     looked = t;
     const d = new Date(), at = sky(d.getHours() + d.getMinutes() / 60);
-    if (tone) at.night = tone === 'dark' ? 1 : 0;
+    if (shade) at.night = shade === 'dark' ? 1 : 0;
+    else if (at.night >= .5) at.night = Math.max(.9, at.night); // white words need a sky this dark, so it steps down as the page turns
     if (at.night === night && at.dawn === dawn) return;
     ({ night, dawn } = at); dirty = true;
     html.style.setProperty('--night', night.toFixed(3));
@@ -262,7 +239,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (box.bottom < 0 || box.top > innerHeight) { dirty = false; return; } // scrolled away
     // Fewer pixels on big screens: the scenes are soft, and it saves battery.
     const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(budget / Math.max(1, box.width * box.height)));
-    draw(name, Math.max(1, Math.round(box.width * scale)), Math.max(1, Math.round(box.height * scale)), secs, now, strip, beam(), true);
+    draw(name, Math.max(1, Math.round(box.width * scale)), Math.max(1, Math.round(box.height * scale)), secs, now, strip, beam());
     dirty = false;
   }
   // Keeps a scene running in another window, w. It uses that window's own frames, because the app's stop when its tab is hidden.
@@ -278,10 +255,10 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       at = frozen() || Math.abs(goal - at) < .0004 ? goal : at + (goal - at) * (1 - Math.exp(-Math.min(t - prev, 100) / 700));
       prev = t;
       const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), secs = clock(t);
-      const next = [name, W, H, secs, at, night, dawn, Herd.key()].join();
+      const next = [name, W, H, secs, at, night, dawn].join();
       if (!W || !H || next === drawn) return;
       drawn = next;
-      draw(name, W, H, secs, at, 0, beam(), true, Math.min(2, Math.max(1, 420 / el.clientHeight)), false); // its words are always white
+      draw(name, W, H, secs, at, 0, beam(), false); // its words are always white
     });
   }
   // Puts the picture where the page wants it: the whole band, or the round window.
@@ -308,11 +285,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   root.Scene = {
     names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily pads, with rain on the water'], peak: ['Mountain', 'The clouds clear as you work'] },
     set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); },
-    // Stay dark all day.
-    tone(k = '') { if (k !== tone) { tone = k; looked = -1e9; look(performance.now()); } },
+    // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
+    shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
-    // One koi, lantern or crane for each thing counted off. null puts the usual scene back.
-    grow(id, n, of) { if (Herd.set(id, n, of, frozen())) dirty = true; },
     // A short, quiet moment for something finished. Nothing moves if the scene is held still.
     glow() { if (!frozen()) lit = performance.now(); },
     still(on) { still = on; html.toggleAttribute('data-still', !!on); lit = -1e9; dirty = true; },
