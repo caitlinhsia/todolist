@@ -60,3 +60,17 @@ test('no two things overlap, wide or narrow, and folding hides a branch', () => 
     assert.ok(!('t6k0' in M.layout(topics, size, { wide, closed: new Set(['t6']) }).at));
   }
 });
+test('several maps sit side by side without touching, and can be dragged to overlap', () => {
+  const hub = (id, more) => ({ ...it(id, '', 'note'), hub: true, ...more }), items = [it('a', '', 'note'), hub('m'), it('b', 'm', 'note'), it('c', 'b'), hub('n')], size = () => ({ w: 90, h: 44 });
+  const maps = xs => { const t = M.tree(xs); return [{ id: '', kids: t.topics }, ...t.hubs.map(m => ({ ...m, id: m.item.id }))]; };
+  assert.deepEqual(maps(items).map(m => [m.id, names(m.kids)]), [['', ['a']], ['m', [{ b: ['c'] }]], ['n', []]]);
+  for (const wide of [true, false]) {
+    const b = Object.values(M.sheet(maps(items), size, { wide }).at);
+    b.forEach((p, i) => b.slice(i + 1).forEach(q => assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y)));
+  }
+  const at = M.sheet(maps([it('a', '', 'note'), hub('m', { spot: { w: [10, 20] } })]), size).at;
+  assert.deepEqual([at.m.x + 45, at.m.y + 22], [10, 20]);
+});
+test('the picture on the home page never carries any typed words', () => {
+  assert.ok(!M.sketch([{ ...it('x', '', 'note'), text: '<script>secret' }]).includes('secret'));
+});

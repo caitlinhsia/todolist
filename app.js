@@ -4,7 +4,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'todo', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
+  let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
 
   function load() {
@@ -216,15 +216,32 @@
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   function todo() {
     const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), due = L.groups(s, t).find(g => g.key === 'today')?.items.length || 0;
-    const up = new Set(L.topics(s).map(i => i.id)), notes = L.inState(s, 'note').filter(i => !up.has(i.id)).reverse();
-    const [en] = greeting();
-    return `${strip(en, welcome || (!open ? 'What’s on your mind? Put it here, one thing at a time.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing has to happen today.'))}
+    const up = new Set(L.topics(s).map(i => i.id)), notes = L.inState(s, 'note').filter(i => !up.has(i.id) && !i.hub).reverse();
+    return `${strip('To do', welcome || (!open ? 'What’s on your mind? Put it here, one thing at a time.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing has to happen today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
         <div class="pills" id="plan">${plan(open)}</div></section>
       ${tray()}
       <div id="found">${listed()
         + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')}</div>`;
   }
+  /* Home: what's next, and a way into everything else. */
+  function home() {
+    const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), today = all.find(g => g.key === 'today')?.items || [], soon = all.find(g => g.key === 'tom') || all.find(g => g.key === 'week') || all.find(g => g.key === 'after');
+    const next = today.length ? today : all.flatMap(g => g.items), show = next.slice(0, 3), won = L.inState(s, 'done').filter(i => t - i.doneAt < 7 * L.DAY).length;
+    const maps = s.items.filter(i => i.hub && i.state === 'note').length, drawn = s.items.some(i => i.state === 'note' || i.onmap || i.parent), f = s.focus;
+    const card = (to, title, about, art = '') => `<button class="card" data-a="go" data-to="${to}">${art}<b>${title}</b><small>${about}</small></button>`;
+    return `${strip(greeting()[0], welcome || (!open ? 'What’s on your mind?' : today.length ? `${today.length} ${today.length === 1 ? 'thing' : 'things'} for today. One at a time.` : 'Nothing has to happen today.'))}
+      <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
+        <div class="pills" id="plan">${plan(0)}</div></section>
+      ${show.length ? `<section class="list"><h2>${today.length ? 'Today' : 'You could start with'}</h2><ul role="list">${show.map(i => todoRow(i, 'today')).join('')}</ul>${open > show.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${open}</button>` : ''}</section>` : ''}
+      <section class="list cards" aria-label="Go to">
+        ${card('timer', f ? 'Timer is running' : 'Focus timer', f ? esc(cut(L.get(s, f.id).text)) : `${s.mins} minutes, one thing`, `<span class="art clockface" aria-hidden="true"><i>${f ? '' : s.mins}</i></span>`)}
+        ${card('map', maps ? 'Mind maps' : 'Mind map', drawn ? 'See how it all connects' : 'Get it out of your head', `<span class="art">${MindMap.sketch(drawn ? s.items : SAMPLE)}</span>`)}
+        ${soon && !today.includes(soon.items[0]) ? card('todo', 'Coming up', `${esc(cut(soon.items[0].text))}, ${esc(dayText(soon.items[0].due))}`, `<span class="art big" aria-hidden="true">${+soon.items[0].due.slice(8)}<i>${new Date(soon.items[0].due + 'T12:00').toLocaleDateString([], { month: 'short' })}</i></span>`) : ''}
+        ${card('done', 'Done', won ? `${won === 1 ? '1 thing' : `${won} things`} this week` : 'Finished things collect here', `<span class="art big" aria-hidden="true">${won}</span>`)}
+      </section>`;
+  }
+  const SAMPLE = ['a', 'b', 'c', 'd'].flatMap((id, k) => [{ id, text: 'topic', state: 'note', parent: '', made: k }, ...[1, 2].map(n => ({ id: id + n, text: 'a thing', state: 'later', parent: id, made: 9 + n }))]);
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
   const where = { note: 'Note', done: 'Done' };
   function found() {
@@ -238,7 +255,7 @@
     // What hung from something deleted moves up, and stays on the map.
     remove: (ids, msg) => change(() => { for (const id of ids) { const kids = s.items.filter(i => i.parent === id); L.remove(s, id); kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; }); } }, msg),
     open: id => edit(L.get(s, id)), 
-    add: (text, parent = '', state = 'later') => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
+    add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 
   /* Google: always optional. Nothing joins the list until it's picked. */
   const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
@@ -309,7 +326,7 @@
     const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
-    view.innerHTML = { todo, timer, map, done }[tab]();
+    view.innerHTML = { home, todo, timer, map, done }[tab]();
     const back = inView && ((id && $(id)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
@@ -646,7 +663,7 @@
       s.draft = el.value;
       if (!s.draft) chosen = {};
       if (query) { query = ''; $('found').innerHTML = listed(); }
-      $('plan').innerHTML = plan(L.groups(s, Date.now()).reduce((n, g) => n + g.items.length, 0));
+      $('plan').innerHTML = plan(tab === 'home' ? 0 : L.groups(s, Date.now()).reduce((n, g) => n + g.items.length, 0));
       return save();
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }

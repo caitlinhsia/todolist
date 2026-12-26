@@ -44,7 +44,7 @@
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
-        ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
+        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
       });
     }
     untangle(s);

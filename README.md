@@ -8,7 +8,8 @@ There are four tabs.
 
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus that appear. The list is grouped by date, priority or topic. Tap something to change it, the circle to finish it, or the arrow to work on it.
 - **Timer.** Pick something or write a new one, press Start and watch the scene change. The bars disappear until you pause or finish.
-- **Map.** A mind map: a middle with coloured branches. Tap a bubble to add, rename or delete, and drag it to move it.
+- **Home.** What's next today, an add box, and a way into everything else.
+- **Map.** Mind maps, as many as you like, side by side or overlapping. Tap a bubble to add, rename or delete, and drag it to move it.
 - **Done.** What you've finished.
 
 ## Choices worth keeping
