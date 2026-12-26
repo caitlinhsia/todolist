@@ -61,9 +61,9 @@ test('a missed line says nothing and is gone the next day', () => {
 });
 test('ready-made steps fit common jobs, and nothing else', () => {
   const K = require('../kits.js'), first = t => K.find(t)?.[0];
-  assert.equal(first('Tidy my room'), 'Put rubbish in a bag'); assert.equal(first('clean the bathroom'), 'Clear things off the sink');
+  assert.equal(first('Tidy my room'), 'Put trash in a bag'); assert.equal(first('clean the bathroom'), 'Clear things off the sink');
   assert.equal(first('do laundry'), 'Gather the clothes'); assert.equal(first('History essay'), 'Open a blank page and write the title');
-  assert.equal(first('call the dentist'), 'Find the number'); assert.equal(first('clean up my room'), 'Put rubbish in a bag');
+  assert.equal(first('call the dentist'), 'Find the number'); assert.equal(first('clean up my room'), 'Put trash in a bag');
   for (const t of ['buy wrapping paper', 'pick up Sam', 'tidy my inbox photos', 'call mum', 'walk the dog', 'essays are fun to read', 'package for Ana']) assert.ok(!K.find(t) || t === 'tidy my inbox photos', t);
   for (const [, steps] of K.KITS) assert.ok(steps.length >= 4 && steps.length <= 6);
 });

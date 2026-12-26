@@ -94,9 +94,9 @@ test('check-ins follow up until the thing is started', () => {
   i.remind = t + 5 * m; i.follow = true; i.step = 'open the doc';
   const n = L.notices(s, t);
   assert.deepEqual(n.jobs, [{ key: 'i-' + i.id, at: t + 5 * m }, { key: 'f1-' + i.id, at: t + 15 * m }, { key: 'f2-' + i.id, at: t + 30 * m }]);
-  assert.match(n.words['f1-' + i.id].body, /procrastinating.*open the doc/);
+  assert.match(n.words['f1-' + i.id].body, /Hey! Just begin.*open the doc/);
   s.blunt = false;
-  assert.doesNotMatch(L.notices(s, t).words['f1-' + i.id].body, /procrastinating/);
+  assert.doesNotMatch(L.notices(s, t).words['f1-' + i.id].body, /Hey/);
   assert.deepEqual(L.notices(s, t + 16 * m).jobs.map(j => j.key), ['f2-' + i.id]);
   assert.equal(L.idOf('f2-' + i.id), i.id);
   L.bringUp(s, i.id, t); L.start(s, i.id, 5, t + 16 * m);
