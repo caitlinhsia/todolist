@@ -116,6 +116,7 @@
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
+    if (Array.isArray(raw.gone) && raw.gone.length) s.gone = raw.gone.filter(x => typeof x === 'string').slice(-1000);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
     // Routines, and the one under way today. Only there when used.
     const routines = R.tidy(raw.routines), run = routines && R.under(raw.run, routines, dayOf(now));
@@ -214,7 +215,23 @@
     if (s.focus?.id === id) s.focus = null;
     for (const c of s.items) if (c.parent === id) c.parent = i.parent;
     s.items = s.items.filter(x => x !== i);
+    // Remembered, so that sync.js can tell deleting everything from losing the save.
+    s.gone = [...(s.gone || []), id].slice(-1000);
   }
+  // What's on a map, without its middle. The first map's middle is ''; the others are notes marked `hub`.
+  function onMap(s, id) {
+    const kids = new Map(), out = new Set();
+    for (const i of s.items) kids.set(i.parent, [...(kids.get(i.parent) || []), i]);
+    const walk = i => { if (out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(walk); };
+    for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && (i.state === 'note' || i.onmap || kids.has(i.id)))) walk(i);
+    return [...out];
+  }
+  // Off the map, but not deleted.
+  const offMap = i => { i.parent = ''; delete i.spot; delete i.onmap; };
+  // Deletes these. Finished ones only leave the map, so Done keeps them, and to-dos do the same unless they're to go too.
+  function clear(s, list, todos = true) { for (const i of list) if (i.state === 'done' || (i.state !== 'note' && !todos)) offMap(i); else remove(s, i.id); }
+  // A whole map, its middle and its name included.
+  function wipe(s, id, todos = true) { clear(s, onMap(s, id), todos); if (id) remove(s, id); else s.hub = ''; }
 
   // The list, in the order to read it. Anything from before today is simply still for today.
   const rankPri = i => i.pri || 4;
@@ -479,7 +496,7 @@
     return { jobs, words };
   }
 
-  const api = { rest, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

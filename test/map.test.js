@@ -74,3 +74,30 @@ test('several maps sit side by side without touching, and can be dragged to over
 test('the picture on the home page never carries any typed words', () => {
   assert.ok(!M.sketch([{ ...it('x', '', 'note'), text: '<script>secret' }]).includes('secret'));
 });
+
+const Lg = require('../logic.js'), S = require('../sync.js');
+const thing = (id, parent = '', state = 'note', x = {}) => ({ id, text: id, parent, state, made: 1, ...x });
+const saved = items => Lg.clean({ ...Lg.empty(1e12), items }, 1e12);
+test('deleting a map takes everything on it, and nothing else', () => {
+  const s = saved([thing('a'), thing('b', 'a', 'later'), thing('h', '', 'note', { hub: true }), thing('p', 'h'), thing('q', 'p', 'later'), thing('l', '', 'later')]);
+  s.hub = 'Mine';
+  Lg.wipe(s, 'h'); assert.deepEqual(s.items.map(i => i.id), ['a', 'b', 'l']);
+  Lg.wipe(s, ''); assert.deepEqual(s.items.map(i => i.id), ['l']);
+  assert.deepEqual(M.maps(s.items, s.hub), []);
+  assert.deepEqual(M.maps(Lg.clean(JSON.parse(JSON.stringify(s)), 1e12).items, s.hub), []);
+});
+test('to-dos can be kept when their map is deleted, and finished things always are', () => {
+  const s = saved([thing('a'), thing('b', 'a', 'later', { spot: { w: [1, 2] } }), thing('d', 'b', 'done', { doneAt: 1e12 }), thing('o', '', 'later', { onmap: true })]);
+  Lg.wipe(s, '', false);
+  assert.deepEqual(s.items.map(i => [i.id, i.parent, i.spot, i.onmap]), [['b', '', undefined, undefined], ['d', '', undefined, undefined], ['o', '', undefined, undefined]]);
+  assert.deepEqual(M.maps(s.items, s.hub), []);
+  const t = saved([thing('a'), thing('b', 'a', 'later'), thing('d', 'b', 'done', { doneAt: 1e12 })]);
+  Lg.wipe(t, ''); assert.deepEqual(t.items.map(i => i.id), ['d']);
+});
+test('deleting everything by hand is not undone by sync, but a lost save still is', () => {
+  const s = saved([thing('h', '', 'note', { hub: true }), thing('p', 'h')]), r = S.combine(s, {}, [], 1e12);
+  Lg.wipe(r.state, 'h');
+  const after = Lg.clean(JSON.parse(JSON.stringify(r.state)), 1e12);
+  assert.equal(S.combine(after, r.book, [], 1e12 + 9).state.items.length, 0);
+  assert.equal(S.combine(Lg.empty(1e12), r.book, [], 1e12 + 9).state.items.length, 2);
+});

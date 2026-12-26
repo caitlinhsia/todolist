@@ -306,7 +306,7 @@
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
     const rest = (today.length ? today : every).filter(x => x !== i), show = rest.slice(0, 4), won = L.inState(s, 'done').filter(x => t - x.doneAt < 7 * L.DAY).length;
-    const drawn = s.items.some(x => x.state === 'note' || x.onmap || x.parent), [en, ja] = greeting(), about = i && hint(i);
+    const drawn = MindMap.maps(s.items, s.hub).length, [en, ja] = greeting(), about = i && hint(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
@@ -318,7 +318,7 @@
         ${every.length > 1 && !f ? '<button class="quiet rest" data-a="planday">Plan my day</button>' : ''}
         ${every.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</div>
       <div><section class="part"><h2>Your week</h2>${week(t)}</section>
-        <section class="part"><h2>${drawn ? 'Your map' : 'Mind map'}</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(drawn ? s.items : SAMPLE)}</button></section>
+        ${drawn ? `<section class="part"><h2>Your map</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(s.items)}</button></section>` : '<button class="quiet rest" data-a="go" data-to="map">Start a mind map</button>'}
         ${won ? `<button class="quiet rest" data-a="go" data-to="done">${won} finished in the last 7 days</button>` : ''}</div></div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
@@ -344,7 +344,6 @@
       <label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>
       <button type="button" class="quiet back" data-a="close">Back</button></form>`);
   }
-  const SAMPLE = ['a', 'b', 'c', 'd'].flatMap((id, k) => [{ id, text: 'topic', state: 'note', parent: '', made: k }, ...[1, 2].map(n => ({ id: id + n, text: 'a thing', state: 'later', parent: id, made: 9 + n }))]);
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
   const where = { note: 'Note', done: 'Done' };
   function found() {
@@ -354,9 +353,7 @@
 
   /* Map */
   const map = () => '<h1 class="sr" tabindex="-1">Map</h1><div id="map"></div>';
-  const mapTools = { get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
-    // What hung from something deleted moves up, and stays on the map.
-    remove: (ids, msg) => change(() => { for (const id of ids) { const kids = s.items.filter(i => i.parent === id); L.remove(s, id); kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; }); } }, msg),
+  const mapTools = { logic: L, get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
     open: id => edit(L.get(s, id)), 
     add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 

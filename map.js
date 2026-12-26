@@ -149,7 +149,12 @@
     const r = Math.round;
     return `<svg class="sketch" viewBox="${r(d.x - 10)} ${r(d.y - 10)} ${r(d.w + 20)} ${r(d.h + 20)}" aria-hidden="true">${d.lines.map(l => `<path class="map-c${col.get(l.id)}${l.fill ? ' thick' : ''}" transform="translate(${r(l.dx)} ${r(l.dy)})" d="${l.d}"/>`).join('')}${Object.entries(d.at).map(([id, b]) => core.has(id) ? `<ellipse cx="${r(b.x + b.w / 2)}" cy="${r(b.y + b.h / 2)}" rx="56" ry="46"/>` : `<rect class="map-c${col.get(id)}" x="${r(b.x)}" y="${r(b.y + (core.has(by.get(id).parent) ? 4 : 38))}" width="${r(b.w)}" height="${core.has(by.get(id).parent) ? 36 : 6}" rx="${core.has(by.get(id).parent) ? 18 : 3}"/>`).join('')}</svg>`;
   }
-  const pure = { tree, under, layout, sheet, sketch };
+  // The maps there are, for a list of them: [{ id, name, n }]. n is how many things are on each.
+  function maps(items, name = '') {
+    const { topics, hubs } = tree(items), count = ks => ks.reduce((t, k) => t + 1 + count(k.kids), 0);
+    return [...(topics.length || name ? [{ id: '', name: name || 'My map', n: count(topics) }] : []), ...hubs.map(m => ({ id: m.item.id, name: m.item.text, n: count(m.kids) }))];
+  }
+  const pure = { tree, under, layout, sheet, sketch, maps };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. Everything is built with textContent, so nothing typed can become markup. */
@@ -183,10 +188,10 @@
     if (view.on && !listed.has(view.on)) { view.on = null; view.menu = ''; }
     if (view.moving && !listed.has(view.moving)) view.moving = '';
     if (view.edit && (view.edit.id ? !listed.has(view.edit.id) : view.edit.parent && !listed.has(view.edit.parent))) view.edit = null;
-    // The first map is only there while there's something in it, or nothing else.
-    const first = topics.length > 0 || !hubs.length || (view.edit && (view.edit.id === null || (view.edit.fresh && !view.edit.hub && !view.edit.parent)));
+    // The first map is there while there's something in it, or it has a name.
+    const first = topics.length > 0 || !!o.hub || (view.edit && (view.edit.id === null || (view.edit.fresh && !view.edit.hub && !view.edit.parent)));
     if (!first && view.on === '') view.on = null;
-    if (!homes.has(view.cur) || (!view.cur && !first)) view.cur = first ? '' : hubs[0].item.id;
+    if (!homes.has(view.cur) || (!view.cur && !first)) view.cur = first || !hubs.length ? '' : hubs[0].item.id;
     const edit = view.edit, name = o.hub || 'My map', textOf = id => id ? find(id).text : name;
     // What's being typed takes its place on the map straight away.
     if (edit?.fresh) {
@@ -200,6 +205,8 @@
     }
 
     /* What can be done */
+    // Taking the last thing off the first map leaves its middle there, like any other map's, until that's deleted too.
+    const change = (fn, msg) => o.change(s => { fn(s); if (first && !s.hub) s.hub = name; }, msg);
     const select = (id, menu = '') => { if (id !== null && homes.get(id) !== view.cur) { view.cur = homes.get(id); view.mine = true; } view.on = id; view.menu = menu; view.want = id === null ? '' : `map-n-${id}`; again(); };
     const write = (parent, id = '', hub = false) => { view.wipe = false; view.edit = { parent, id, hub, fresh: !id && id !== null, text: id === null ? name : id ? find(id).text : '' }; view.on = null; view.menu = view.moving = ''; view.tray = false; if (parent) { view.closed.delete(parent); keep(); } view.want = 'map-type'; again(); };
     // Saves what was typed. next: 'more' for another beside it, 'under' for one below it.
@@ -218,20 +225,38 @@
       if (e.hub && made) { view.cur = made.id; view.mine = false; }
       if (next && made) { view.edit = { parent: next === 'under' || e.hub ? made.id : e.parent, id: '', fresh: true, text: '' }; view.want = 'map-type'; again(); }
     };
-    const erase = (id, ids) => {
-      const up = id && find(id).parent, one = ids.length === 1;
+    // What would go with a thing: everything under it that isn't finished.
+    const below = id => items.filter(i => i.state !== 'done' && under(items, id).includes(i.id));
+    // One thing, with or without what's under it. What stays moves up, and stays on the map.
+    const erase = (id, all) => {
+      const up = find(id).parent, list = all ? below(id) : [];
       view.on = null; view.menu = ''; view.want = `map-n-${listed.has(up) ? up : ''}`;
-      o.remove(ids, one ? `Deleted: ${cut(textOf(id || ids[0]))}` : `Deleted ${ids.length} things`);
+      change(s => {
+        const kids = s.items.filter(i => i.parent === id);
+        if (all) o.logic.clear(s, s.items.filter(i => under(s.items, id).includes(i.id)));
+        o.logic.remove(s, id);
+        if (!all) kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; });
+      }, list.length ? `Deleted ${list.length + 1} things` : `Deleted: ${cut(textOf(id))}`);
     };
-    const below = id => { if (id) return under(items, id); const out = []; for (const n of topics) if (n.item.id !== NEW) out.push(n.item.id, ...under(items, n.item.id)); return out; };
-    const del = id => { if (below(id).length) { select(id, 'delete'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); } else if (id) erase(id, [id]); else { view.wipe = false; select(''); } };
+    const isOn = id => o.logic.onMap({ items }, id).filter(i => i.state !== 'done');
+    const wipe = (id, todos) => {
+      const left = maps.find(m => m.id !== id);
+      view.on = null; view.menu = ''; view.mine = view.wipe = false; view.cur = left ? left.id : ''; view.want = left ? `map-n-${left.id}` : 'map-start';
+      o.change(s => o.logic.wipe(s, id, todos), `Deleted the map: ${cut(textOf(id))}`);
+    };
+    // sure: the button pressed already said it was the whole map. It still asks if there are to-dos on it.
+    const del = (id, sure) => {
+      const ask = isHub(id) ? isOn(id).some(isTask) || (!sure && isOn(id).length) : below(id).length;
+      if (ask) { select(id, 'delete'); document.querySelector('.map-menu button')?.focus({ preventScroll: true }); }
+      else if (isHub(id)) wipe(id, true); else erase(id);
+    };
     const can = (id, to) => !isHub(id) && to !== id && (find(id).parent || '') !== to && !under(items, id).includes(to);
     const go = (id, to) => {
       view.moving = '';
       if (!can(id, to)) { again(); return false; }
       view.want = `map-n-${id}`; view.on = id; view.menu = '';
       if (to) { view.closed.delete(to); keep(); }
-      o.change(s => { const x = s.items.find(x => x.id === id); x.parent = to; delete x.spot; if (to) delete x.onmap; else if (x.state !== 'note') x.onmap = true; }, isHub(to) ? `Moved to ${cut(textOf(to))}` : `Moved under ${cut(textOf(to))}`);
+      change(s => { const x = s.items.find(x => x.id === id); x.parent = to; delete x.spot; if (to) delete x.onmap; else if (x.state !== 'note') x.onmap = true; }, isHub(to) ? `Moved to ${cut(textOf(to))}` : `Moved under ${cut(textOf(to))}`);
       return true;
     };
     const fold = (id, to) => { (to ?? !view.closed.has(id)) ? view.closed.add(id) : view.closed.delete(id); keep(); again(); };
@@ -259,34 +284,38 @@
       if (view.on === null || edit || view.moving || (view.wipe && view.menu !== 'delete')) return null;
       const id = view.on, i = id && find(id), n = listed.get(id);
       const cancel = act('Cancel', () => select(view.wipe ? null : id));
-      if (view.menu === 'delete' && !id) return [act(`Delete all ${below('').length}`, () => erase('', below('').reverse()), 'bad'), cancel];
-      if (view.menu === 'delete') { const all = below(id); return [act(isHub(id) ? 'Delete the whole map' : `Delete all ${all.length + 1}`, () => erase(id, [...all.reverse(), id]), 'bad'), act(isHub(id) ? 'Keep what’s in it' : 'Just this one', () => erase(id, [id]), isHub(id) ? '' : 'bad'), cancel]; }
-      if (isHub(id)) return [act('Add', () => write(id)), act('Rename', () => write('', id || null)), id || topics.length ? act('Delete', () => del(id), 'bad') : null, act('Close', () => select(null))];
+      if (view.menu === 'delete') {
+        const todos = (isHub(id) ? isOn(id) : below(id)).filter(isTask).length, many = todos === 1 ? 'the to-do' : `the ${todos} to-dos`;
+        if (isHub(id) && todos) return [h('p', {}, `Also delete ${many} on it?`), act(`Delete ${todos === 1 ? 'it' : 'them'} too`, () => wipe(id, true), 'bad'), act(`Keep ${todos === 1 ? 'it' : 'them'} in To do`, () => wipe(id, false)), cancel];
+        if (isHub(id)) return [h('p', {}, `Everything on “${cut(textOf(id))}” goes too.`), act('Delete this map', () => wipe(id, true), 'bad'), cancel];
+        return [todos ? h('p', {}, `${todos === 1 ? 'One thing' : `${todos} things`} under it ${todos === 1 ? 'is' : 'are'} on your to-do list.`) : null, act(`Delete all ${below(id).length + 1}`, () => erase(id, true), 'bad'), act('Delete only this', () => erase(id), 'bad'), cancel];
+      }
+      if (isHub(id)) return [act('Add', () => write(id)), act('Rename', () => write('', id || null)), act('Delete this map', () => del(id, true), 'bad')];
       if (view.menu === 'more') return [isTask(i) ? act('Done', () => { view.on = null; view.menu = ''; o.finish(id); }) : null, n.kids.length ? act(view.closed.has(id) ? 'Show what’s under it' : 'Hide what’s under it', () => { view.menu = ''; fold(id); }) : null,
         act('Move', () => { view.moving = id; view.on = null; view.menu = ''; view.want = 'map-n-'; again(); }), act('Edit', () => o.open(id)),
-        i.state !== 'note' && !n.kids.length ? act('Take off the map', () => { view.on = null; view.menu = ''; o.change(s => { const x = s.items.find(x => x.id === id); x.parent = ''; delete x.spot; delete x.onmap; }, 'Off the map. It’s still in To do'); }) : null, act('Back', () => select(id))];
+        i.state !== 'note' && !n.kids.length ? act('Take off the map', () => { view.on = null; view.menu = ''; change(s => { const x = s.items.find(x => x.id === id); x.parent = ''; delete x.spot; delete x.onmap; }, 'Off the map. It’s still in To do'); }) : null, act('Back', () => select(id))];
       return [i.state === 'done' ? null : act('Add', () => write(id)), act('Rename', () => write('', id)), act('Delete', () => del(id), 'bad'), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
     };
     const does = menu(), bar = does && h('div', { className: 'map-menu', role: 'group', 'aria-label': `For ${textOf(view.on)}` }, does);
     // A phone has no room beside a bubble, so there the buttons take the place of the hint, below the map.
     const docked = bar && innerWidth < 700;
 
-    const tool = (d, title, fn) => { const b = h('button', { type: 'button', 'aria-label': title, title, onclick: fn }); b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return b; }, strayed = items.some(i => i.spot), any = topics.length + hubs.length;
+    const tool = (d, title, fn) => { const b = h('button', { type: 'button', 'aria-label': title, title, onclick: fn }); b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return b; }, strayed = items.some(i => i.spot), any = maps.length;
     const tools = h('div', { className: 'map-tools' }, items.some(i => i.state === 'done' && i.parent) ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
       strayed ? h('button', { type: 'button', id: 'map-tidy', className: 'quiet', onclick: () => { view.mine = false; o.change(s => s.items.forEach(i => { delete i.spot; }), 'Tidied up'); } }, 'Tidy up') : null,
       any ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, tool('M6 12h12', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('M6 12h12M12 6v12', 'Zoom in', () => { view.mine = true; zoom(1.25); }), tool('M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4', 'See the whole map', () => { view.mine = false; fit(true); })) : null);
     // With more than one map, their names along the top jump to each.
     const tabs = maps.length > 1 && !edit ? h('div', { className: 'map-tabs', role: 'group', 'aria-label': 'Your maps' }, maps.map(m => h('button', { type: 'button', id: `map-m-${m.id}`, 'aria-pressed': String(m.id === view.cur), onclick: () => { view.cur = m.id; view.mine = false; view.on = null; view.menu = ''; view.want = `map-m-${m.id}`; again(); } }, m.id ? m.item.text : name))) : null;
     const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, docked ? null : bar, tools,
-      any ? null : h('div', { className: 'map-empty' }, h('p', {}, 'Pick a topic to start your map.'), h('div', {}, ['School', 'Home', 'Work'].map(t => act(t, () => { const m = o.add(t, '', 'note'); if (m) write(m.id); }, 'line')))));
+      any ? null : h('div', { className: 'map-empty' }, h('p', {}, 'A map starts with one big thing in the middle.'), h('button', { type: 'button', id: 'map-start', className: 'main', onclick: () => write('', '', true) }, 'New map')));
 
     /* Along the bottom */
-    const toMap = ids => { view.tray = false; if (ids.length === 1) { view.on = ids[0]; view.menu = ''; view.want = `map-n-${ids[0]}`; } o.change(s => ids.forEach(id => { s.items.find(i => i.id === id).onmap = true; }), ids.length > 1 ? 'All on the map' : 'On the map. Drag it onto a topic'); };
-    const tray = loose.length ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, `To-dos (${loose.length})`),
+    const toMap = ids => { view.tray = false; if (ids.length === 1) { view.on = ids[0]; view.menu = ''; view.want = `map-n-${ids[0]}`; } change(s => ids.forEach(id => { const i = s.items.find(i => i.id === id); if (view.cur) i.parent = view.cur; else i.onmap = true; }), ids.length > 1 ? 'All on the map' : 'On the map. Drag it onto a topic'); };
+    const tray = any && loose.length ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, `To-dos (${loose.length})`),
       h('div', {}, loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null, loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)))) : null;
     const hint = view.wipe ? 'Tap what you want to delete.' : view.moving ? `Where should “${cut(textOf(view.moving))}” go? Tap a bubble.` : edit ? edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any ? 'Tap to edit. Drag to move.' : '';
     const foot = h('div', { className: 'map-foot' }, docked ? h('div', { className: 'map-dock' }, bar) : hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Stop deleting', () => { view.wipe = false; select(null); }, 'main')
-      : [act('New topic', () => write(view.cur), 'main'), edit ? null : [any ? act('New map', () => { view.want = ''; write('', '', true); }, 'line') : null,
+      : !any ? [] : [act('New topic', () => write(view.cur), 'main'), edit ? null : [any ? act('New map', () => { view.want = ''; write('', '', true); }, 'line') : null,
         any && !docked ? act('Delete', () => { if (view.on !== null) return del(view.on); view.wipe = true; again(); }, 'line bad') : null, tray]].flat()));
     el.replaceChildren(h('div', { className: `map${view.moving ? ' moving' : ''}${view.wipe ? ' wiping' : ''}` }, tabs || '', port, foot));
 
@@ -320,7 +349,7 @@
     const hold = () => { const m = 60, z = view.z; view.x = Math.min(port.clientWidth - m - drawn.x * z, Math.max(m - (drawn.x + drawn.w) * z, view.x)); view.y = Math.min(port.clientHeight - m - drawn.y * z, Math.max(m - (drawn.y + drawn.h) * z, view.y)); place(); };
     const zoom = (by, cx = port.clientWidth / 2, cy = port.clientHeight / 2) => { const z = Math.min(2, Math.max(.3, view.z * by)), k = z / view.z; view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.z = z; hold(); };
     function fit(whole) {
-      const area = whole ? { ...drawn, cx: drawn.x + drawn.w / 2, cy: drawn.y + drawn.h / 2 } : drawn.each[view.cur];
+      const area = whole ? { ...drawn, cx: drawn.x + drawn.w / 2, cy: drawn.y + drawn.h / 2 } : drawn.each[view.cur] || Object.values(drawn.each)[0];
       const w = port.clientWidth, t = port.clientHeight - 60, z = Math.min(1.15, (w - 24) / area.w, t / area.h), least = whole ? .3 : z >= .7 ? z : isWide() ? .8 : .92; // a little smaller if that shows all of it
       view.z = Math.max(least, z);
       // When it can't all fit, the middle of the map goes in the middle.
@@ -342,7 +371,7 @@
     }
     function arrange() {
       const w = port.clientWidth, wide = isWide();
-      if (!w) return;
+      if (!w || !any) return;
       stage.style.setProperty('--w', `${wide ? 210 : Math.max(110, w / 2 - 50)}px`);
       nodes.forEach((b, id) => sizes.set(id, { w: b.offsetWidth, h: b.offsetHeight }));
       draw();
@@ -517,5 +546,7 @@
     if (f && el.contains(f)) { f.focus({ preventScroll: true }); if (f === box && !edit.fresh && want === 'map-type') f.select(); }
     if (view.on !== null && !view.edit) show(view.on);
   }
-  root.MindMap = { render, close: leave, ...pure };
+  // Which map to open on: its id, or 'new' for one waiting to be named. Before render().
+  const go = id => { leave(); view.mine = false; view.cur = id === 'new' ? '' : id; if (id === 'new') { view.edit = { parent: '', id: '', hub: true, fresh: true, text: '' }; view.want = 'map-type'; } };
+  root.MindMap = { render, go, close: leave, ...pure };
 })(globalThis);

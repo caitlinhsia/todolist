@@ -37,7 +37,7 @@
 .map-tray summary{padding-block:10px}
 .map-tray>div{position:absolute;bottom:calc(100% + 6px);left:50%;translate:-50%;z-index:3;width:min(440px,calc(100vw - 32px));max-height:42dvh;overflow:auto;display:flex;flex-wrap:wrap;gap:8px;padding:14px;background:var(--field);border:1px solid var(--line);border-radius:min(var(--r),18px);box-shadow:0 6px 24px #0005}
 .map-chip{max-width:100%;text-align:start;font-weight:400;border:1px solid var(--line);background:var(--bg);overflow-wrap:anywhere}
-.map-empty{position:absolute;inset:auto 20px 8%;display:grid;gap:14px;justify-items:center;text-align:center;color:var(--soft)}.map-empty div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;color:var(--ink)}
+.map-empty{position:absolute;inset:0 20px;display:grid;align-content:center;gap:14px;justify-items:center;text-align:center;color:var(--soft)}
 @media(max-width:420px){.map-menu button{padding-inline:10px}}
 @media(max-height:560px){.map-foot>p{display:none}}
 .map-tabs{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px var(--side) 8px;scrollbar-width:none}
@@ -59,3 +59,4 @@
   .map-foot button{border:1px solid ButtonBorder}.map-stage path{stroke:CanvasText}.map-stage path.thick,.sketch path.thick,.sketch rect,.sketch ellipse{fill:CanvasText}
   .wiping .map-node::after{border:1px solid CanvasText}
 }
+.map-menu p{flex:1 0 100%;padding:8px 13px 4px;color:var(--ink);font-size:1rem}
