@@ -220,7 +220,9 @@
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];
     const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
     const zone = i => Math.sign(i.pos || 0);
-    const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
+    // What slipped from an earlier day waits under what's for today, the latest first, unless it matters most.
+    const slip = i => by === 'date' && i.due && i.due < today && i.pri !== 1 && s.focus?.id !== i.id && !(i.state === 'today' && i.mins) ? 1 : 0;
+    const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || slip(a) - slip(b) || (slip(a) && slip(b) ? b.due.localeCompare(a.due) || rankPri(a) - rankPri(b) : 0) || (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
     return order.map(([k, title]) => ({ key: k, title, items: all.filter(i => key(i) === k).sort(sort) })).filter(g => g.items.length || (empty && !['week', 'after', ''].includes(g.key)));
   }
 
@@ -371,9 +373,11 @@
 
   // What to offer when choosing: dates and reminders first, then what was left over, then the newest.
   function suggest(s, now) {
-    const rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
+    const today = addDays(now, 0), rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
+    // What's due now comes before what slipped, and the latest slip before older ones.
+    const near = (a, b) => (a.due < today) - (b.due < today) || (a.due < today ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due));
     return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !resting(i, now))
-      .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.due || '9').localeCompare(b.due || '9') : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
+      .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? !a.due || !b.due ? !a.due - !b.due : near(a, b) : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
   }
   function pickForMe(s, now, rnd = Math.random) {
     const all = suggest(s, now);

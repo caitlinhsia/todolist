@@ -54,7 +54,9 @@
     if (i.due === L.addDays(now, 0)) return 'Due today';
     if (i.due === L.addDays(now, 1)) return 'Due tomorrow';
     const o = i.due > L.addDays(now, 0) && i.due < L.addDays(now, 7) ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' };
-    return (i.due < L.addDays(now, 0) ? 'Was due ' : 'Due ') + date.toLocaleDateString([], o);
+    // Said plainly, not as something missed.
+    if (i.due < L.addDays(now, 0)) return `From ${i.due === L.addDays(now, -1) ? 'yesterday' : date.toLocaleDateString([], i.due > L.addDays(now, -7) ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
+    return 'Due ' + date.toLocaleDateString([], o);
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   function whenText(t) {
@@ -136,7 +138,11 @@
   const PRESETS = [5, 10, 15, 25, 45];
   const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
   // The Timer tab, on one screen: how long, what you're doing (picked from the list, or new), and Start.
+  // What's half typed on the Timer survives a reload.
   let fresh = '';
+  try { fresh = sessionStorage.getItem('just-this-fresh') || ''; } catch {}
+  const keepFresh = () => { try { sessionStorage.setItem('just-this-fresh', fresh); } catch {} };
+  addEventListener('pagehide', keepFresh); document.addEventListener('visibilitychange', keepFresh);
   const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list()[0];
   // How long to give something: what today's plan says, or the usual.
   const setLen = m => { s.mins = m; const i = current(); if (i?.mins) i.mins = m; };
@@ -202,7 +208,7 @@
 
   /* To do */
   const PRI = ['No priority', 'High', 'Medium', 'Low'];
-  const dayText = due => { const x = dueText({ due }).replace(/^(Was due|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
+  const dayText = due => { const x = dueText({ due }).replace(/^(From|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
   const atText = i => { const m = L.moment(i); return m ? clock(m) : ''; };
   // The words show what's chosen (or the menu's name), and the real menu lies over them, so a pill is only as wide as it needs to be.
   const menu = (label, words, attrs, now, opts, set = words !== label) => `<label class="pill${set ? ' set' : ''}"><span class="sr">${label}</span><span aria-hidden="true">${esc(words)}</span><select ${attrs}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -439,7 +445,11 @@
   function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
   // Never leaves the keyboard nowhere.
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
+  // What a to-do was before its sheet opened, for Undo.
+  let before = null;
+  const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent]);
   function edit(i) {
+    if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // What's folded away still says what's in it.
     const kept = [topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, topic, reminder';
@@ -979,7 +989,9 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
-    sheet.innerHTML = ''; render(); settle(openedBy); } }); // it may have been reopened already
+    sheet.innerHTML = ''; render(); settle(openedBy);
+    const b = before, now = b && L.get(s, b.id); before = null;
+    if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`Changed: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY) { s = load() || s; toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
