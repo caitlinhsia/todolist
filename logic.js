@@ -553,6 +553,13 @@
   }
   const idOf = key => /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key)?.[1] || '';
 
+  // What most things have nothing in. Left out of what's stored, which halves it, and put back by clean() and fill().
+  const PLAIN = { step: '', left: '', due: '', remind: 0, follow: false, doneAt: 0, spent: 0, carried: false, at: '', pri: 0, repeat: null, parent: '' };
+  const slim = i => { const out = {}; for (const k in i) if (!(k in PLAIN) || i[k] !== PLAIN[k] || (k === 'doneAt' && i.state === 'done')) out[k] = i[k]; return out; };
+  // In the order clean() puts them, so that sync.js can compare them quickly.
+  const fill = i => ({ id: i.id, text: i.text, step: '', left: '', state: i.state, due: '', remind: 0, follow: false, made: i.made, touched: i.touched, doneAt: 0, spent: 0, carried: false, at: '', pri: 0, repeat: null, parent: '', ...i });
+  const packed = s => ({ ...s, items: s.items.map(slim) });
+
   // Two tabs were open and the other one saved first. base is what both began from.
   // Whatever only one of them changed is kept from that one. Where both did, mine is the later.
   function join(base, theirs, mine) {
@@ -629,5 +636,5 @@
   const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
-  Object.assign(api, { join, hush, tonight }); // for saving and reminders
+  Object.assign(api, { slim, fill, packed, join, hush, tonight }); // for saving and reminders
 })(globalThis);

@@ -11,13 +11,14 @@
   const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, text) => { try { localStorage.setItem(key, text); return true; } catch { return false; } };
   const parse = raw => { try { return L.clean(JSON.parse(raw), Date.now()); } catch { return null; } };
+  const makeRoom = (key, text) => !!stored(DAYOLD) && (localStorage.removeItem(DAYOLD), store(key, text));
   let last = null, base = null; // what storage held when this tab last looked, and the list as it was then
   function load() {
     last = stored(KEY);
     let next = parse(last);
     // A save that can't be read is put aside, never written over, and the day-old copy steps in.
     if (!next && last) { store(KEY + '-broken', last); next = parse(stored(DAYOLD)); }
-    base = next && JSON.stringify(next);
+    base = next && JSON.stringify(L.packed(next));
     return next;
   }
   // Another tab may have saved since, perhaps while this one was asleep. Takes in what it did. True if there was anything.
@@ -27,18 +28,25 @@
     const theirs = raw && parse(raw), from = JSON.parse(base);
     last = raw;
     if (!theirs || !from) return false;
-    s = L.clean(L.join(from, theirs, s), Date.now());
-    base = JSON.stringify(theirs);
+    s = L.clean(L.join(from, L.packed(theirs), L.packed(s)), Date.now());
+    base = JSON.stringify(L.packed(theirs));
     return true;
   }
+  // While typing, once there's a pause: with a long list, saving at every key makes the keys lag.
+  let saveTimer = 0;
+  const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); };
+  // False if there was no room.
   function save() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
     catchUp();
-    const text = JSON.stringify(s);
-    if (store(KEY, text) || (stored(DAYOLD) && (localStorage.removeItem(DAYOLD), store(KEY, text)))) last = base = text;
+    const text = JSON.stringify(L.packed(s)), kept = store(KEY, text) || makeRoom(KEY, text);
+    if (kept) last = base = text;
     else toast('This browser isn’t letting me save. Copy a backup from Settings.');
     clearTimeout(syncTimer);
     syncTimer = setTimeout(sync, 400);
     share(4000);
+    return kept;
   }
   // Tells the server about new, changed and cancelled reminders. Anything that fails is tried again, less and less often.
   let warned = false, wait = 0;
@@ -63,8 +71,9 @@
     const before = clone(s);
     welcome = '';
     fn(s);
-    save();
+    const kept = save();
     render();
+    if (!kept) return; // that warning matters more than what was done
     const [say, extra] = [typeof msg === 'function' ? msg() : msg].flat();
     if (say) toast(say, before, extra); else toast('');
   }
@@ -432,7 +441,7 @@
   }
   // Typing is never interrupted: the list changes underneath and is redrawn afterwards.
   const typing = () => drag.busy() || (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && view.contains(document.activeElement));
-  let shareTimer;
+  let shareTimer, cramped = false;
   function share(wait = 0) {
     clearTimeout(shareTimer);
     shareTimer = 0;
@@ -440,7 +449,7 @@
     shareTimer = setTimeout(() => {
       shareTimer = 0;
       if (sheet.open) return share(5000);
-      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { if (r === 'soon') share(16e3); }, () => {});
+      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { if (r === 'soon') share(16e3); }, e => { if (e?.name === 'QuotaExceededError' && !cramped) { cramped = true; toast('This browser is out of room, so syncing has paused. Copy a backup from Settings.'); } });
     }, wait);
   }
 
@@ -821,7 +830,7 @@
   }
   function arrive() {
     const news = catchUp(), t = Date.now(), away = t - s.seen;
-    if (s.items.length && s.day !== L.dayOf(t)) store(DAYOLD, JSON.stringify(s));
+    if (s.items.length && s.day !== L.dayOf(t)) { const text = JSON.stringify(L.packed(s)); if (text.length < 6e5) store(DAYOLD, text); else localStorage.removeItem(DAYOLD); } // no second copy of a very long list: it could fill the store
     const turned = L.rollover(s, t);
     if (turned && s.items.length) welcome = away > 3 * L.DAY ? 'Good to see you. Pick one thing to start.' : 'New day. Pick one thing.';
     s.seen = t;
@@ -1054,7 +1063,7 @@
       if (!s.draft) chosen = {};
       if (query) { query = ''; $('found').innerHTML = listed(); }
       $('plan').innerHTML = plan(tab === 'home' ? 0 : L.groups(s, Date.now()).reduce((n, g) => n + g.items.length, 0));
-      return save();
+      return saveSoon();
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
@@ -1080,7 +1089,7 @@
     else if (el.id === 'find') { query = el.value.trim(); return render(); }
     else return;
     toast('');
-    save();
+    if (el.id === 'name' || el.id === 'loud' || d.f) saveSoon(); else save();
   });
   const span = (i, m) => { if (m) i.est = m; else delete i.est; };
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
@@ -1238,15 +1247,16 @@
   addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (syncTimer) sync(); if (shareTimer) share(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (saveTimer) save(); if (syncTimer) sync(); if (shareTimer) share(); } });
   // With the phone keyboard up, Start stays in sight under the box.
   globalThis.visualViewport?.addEventListener('resize', () => { if (document.activeElement?.id === 'freshbox') view.querySelector('#fresh .main')?.scrollIntoView({ block: 'nearest' }); });
+  addEventListener('pagehide', () => { if (saveTimer) save(); });
   addEventListener('online', sync);
   setInterval(tick, 1000);
   sheet.addEventListener('close', () => ambient());
 
   s = load() || L.empty(Date.now());
-  base ||= JSON.stringify(s);
+  base ||= JSON.stringify(L.packed(s));
   // Asks the browser not to clear the list when space runs low. Firefox would put up a question, so not there.
   if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
   // Drafts from the old many-line box become separate things.

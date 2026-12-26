@@ -299,3 +299,12 @@ test('something to swap to is ready now, and chores come first', () => {
   const [b] = L.capture(s, 'read', now); assert.equal(L.swap(s, a.id, now), b);
   const [c] = L.capture(s, 'dishes every day', now); c.due = L.addDays(now, 0); assert.equal(L.swap(s, a.id, now), c);
 });
+test('what is stored leaves out the empty parts, and nothing is lost by it', () => {
+  const t = at(1), s = setup('a', 'b', 'c'), [a, b, c] = s.items;
+  L.plan(a, { due: '2026-06-02', at: '09:00', pri: 1, repeat: { n: 1, unit: 'week' } }, t); a.remind = L.moment(a); a.follow = true; b.parent = c.id;
+  L.move(s, a.id, 'done', t); L.move(s, b.id, 'done', t); b.doneAt = 0; c.step = 'x';
+  const full = L.clean(JSON.parse(JSON.stringify(s)), t), text = JSON.stringify(L.packed(full));
+  assert.deepEqual(L.clean(JSON.parse(text), t + 5), { ...full, seen: full.seen });
+  assert.ok(text.length < JSON.stringify(full).length * .8);
+  for (const i of full.items) assert.equal(JSON.stringify(L.fill(L.slim(i))), JSON.stringify(i), 'in the same order too');
+});

@@ -39,3 +39,10 @@ test('a repeat done on one device keeps its next reminders on the other', async 
   await phone.sync(); await laptop.sync(); L.move(laptop.s, i.id, 'done', clock.now); await laptop.sync(); clock.now += 16e3; await laptop.sync();
   assert.deepEqual(laptop.cut, [first]);
 });
+test('once both are up to date, nothing more is sent', async () => {
+  const clock = { now: Date.now() }, cloud = drive(), a = device(cloud, clock), b = device(cloud, clock); let sent = 0;
+  const [x] = L.add(a.s, 'one\ntwo', clock.now); L.plan(x, { due: '2026-06-01', pri: 2 }, clock.now); await a.sync(); await b.sync(); await a.sync();
+  const ask = cloud.request; cloud.request = (u, q, o) => { if (o?.method) sent++; return ask(u, q, o); };
+  for (const d of [a, b, a, b]) { clock.now += 1e5; await d.sync(); }
+  assert.equal(sent, 0); assert.equal(b.s.items.length, 2);
+});
