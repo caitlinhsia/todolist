@@ -92,18 +92,20 @@
     if (!Float.isOpen()) return;
     const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
     const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
-    const show = (title, line, btns, min) => Float.paint(`${dial(0)}<div><h1>${esc(title)}</h1>${line ? `<p>${esc(line)}</p>` : ''}<div class="row">${btns}</div></div>`, min);
+    // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
+    const show = (title, ms, btns, { note = '', wait = true } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), note, btns, wait });
     if (f) {
       idle = { id: '', since: 0, told: false };
       const over = L.left(f, t) <= 0;
-      return show(i.text, timeText(t), btn('finish', 'Done', 'main') + (over ? btn('extend', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause')), L.left(f, t) / 6e4);
+      return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('extend', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause', 'main') + btn('finish', 'Done'),
+        { note: over ? 'Time’s up' : f.since === null ? 'Paused' : '', wait: over || f.since === null });
     }
-    if (!i) return L.suggest(s, t).length ? show('What’s next?', '', btn('pick', 'Pick for me', 'main'), 0) : show('Nothing to do', 'Add a thought in the app.', '', 0);
+    if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { note: 'Add a thought in the app.' });
     if (idle.id !== i.id) idle = { id: i.id, since: t, told: false };
     const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
     if (late && !idle.told) { idle.told = true; if (s.sound) Sounds.play('pick'); }
     const mins = late ? 5 : s.mins;
-    show(i.text, late ? L.checkIn(i, 1, s.blunt) : i.step ? `First: ${i.step}` : '', btn('start', `Start ${mins} minutes`, 'main', mins) + btn('finish', 'Done'), mins);
+    show(i.text, mins * 6e4, btn('start', late ? 'Start 5 minutes' : 'Start', 'main', mins) + btn('finish', 'Done'), { note: late ? L.checkIn({}, 1, s.blunt) : '' });
   }
 
   /* Now */
@@ -138,7 +140,7 @@
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
       ${f ? w('stop', 'Stop for now', 'It’ll ask where you got to') + w('stuck', 'I’m stuck') : w('finish', 'It’s already done') + w('edit', 'Change it', 'Wording, first step or date') + w('remind', i.remind ? 'Change the reminder' : 'Remind me later', remindText(i))}
-      ${Float.supported() ? w('float', Float.isOpen() ? 'Close the small window' : 'Keep it in view', Float.isOpen() ? '' : 'A small window that stays on top') : ''}
+      ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}
       ${f ? w('ambient', `${s.ambient ? 'Mute' : 'Play'} the ${NOISE[s.scene]}`) : ''}</div>
       ${rest.length || room ? `<h2>Do something else instead</h2><div class="ways">${rest.map(x => w('first', x.text, hint(x), x.id)).join('')}${room ? w('choose', 'Pick another for today') : ''}</div>` : ''}
       <button class="line" data-a="close">Back</button></div>`);

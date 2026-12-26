@@ -79,38 +79,49 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
  c=mix(c,vec3(.067,.11,.188),smoothstep(hiE,lo,q.y)*.97);
  c+=(H(gl_FragCoord.xy)-.5)/120.;gl_FragColor=vec4(c,1.);}`
   };
-  const canvas = document.getElementById('scene'), html = document.documentElement;
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false });
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), programs = {};
-  let name = 'sea', still = false, goal = 0, now = 0, strip = 0, last = 0, dirty = true, thumbs = [], seen = null;
-
-  function program(k) {
-    if (programs[k]) return programs[k];
-    const p = gl.createProgram();
-    for (const [type, code] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [gl.FRAGMENT_SHADER, SHARED + DRAW[k]]]) {
-      const o = gl.createShader(type);
-      gl.shaderSource(o, code); gl.compileShader(o); gl.attachShader(p, o);
+  // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
+  function painter(canvas) {
+    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, onready: null };
+    function program(k) {
+      if (programs[k]) return programs[k];
+      const p = gl.createProgram();
+      for (const [type, code] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [gl.FRAGMENT_SHADER, SHARED + DRAW[k]]]) {
+        const o = gl.createShader(type);
+        gl.shaderSource(o, code); gl.compileShader(o); gl.attachShader(p, o);
+      }
+      gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('scene', k, gl.getProgramInfoLog(p));
+      return programs[k] = { p, ...Object.fromEntries(['R', 'T', 'P', 'K'].map(u => [u, gl.getUniformLocation(p, u)])) };
     }
-    gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('scene', k, gl.getProgramInfoLog(p));
-    return programs[k] = { p, ...Object.fromEntries(['R', 'T', 'P', 'K'].map(u => [u, gl.getUniformLocation(p, u)])) };
+    function setup() {
+      for (const k in programs) delete programs[k];
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      me.onready?.();
+    }
+    function draw(k, w, h, t, p, K) {
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      const g = program(k);
+      gl.useProgram(g.p);
+      gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (gl) {
+      setup();
+      canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+      canvas.addEventListener('webglcontextrestored', setup);
+    }
+    return me;
   }
-  function setup() {
-    for (const k in programs) delete programs[k];
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    dirty = true;
-  }
-  function draw(k, w, h, t, p, K) {
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, w, h);
-    const g = program(k);
-    gl.useProgram(g.p);
-    gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-  const frozen = () => still || calm.matches;
+  const canvas = document.getElementById('scene'), html = document.documentElement;
+  const main = painter(canvas), { gl, draw } = main;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let name = 'sea', still = false, goal = 0, now = 0, strip = 0, last = 0, dirty = true, thumbs = [], seen = null;
+  main.onready = () => dirty = true;
+
+  const frozen = () => still || calm.matches, clock = t => frozen() ? 40 : 40 + t / 1000 % 1800;
   function frame(t) {
     requestAnimationFrame(frame);
     if (document.hidden || gl?.isContextLost()) return;
@@ -124,7 +135,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
     if (!dirty && frozen()) return;
     last = t;
     if (!gl) return;
-    const secs = frozen() ? 40 : 40 + t / 1000 % 1800;
+    const secs = clock(t);
     for (const [el, k] of thumbs.splice(0)) { draw(k, el.width, el.height, 40, .25, 0); el.getContext('2d').drawImage(canvas, 0, 0); }
     const box = canvas.getBoundingClientRect();
     if (box.bottom < 0 || box.top > innerHeight) { dirty = false; return; } // scrolled away
@@ -132,6 +143,24 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
     const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1.3e6 / Math.max(1, box.width * box.height)));
     draw(name, Math.max(1, Math.round(box.width * scale)), Math.max(1, Math.round(box.height * scale)), secs, now, strip);
     dirty = false;
+  }
+  // Keeps a scene running in another window, w. It uses that window's own frames, because the app's stop when its tab is hidden.
+  function view(el, w) {
+    const { gl, draw } = painter(el);
+    if (!gl) { el.remove(); return; }
+    let at = goal, prev = -99, drawn = '';
+    w.requestAnimationFrame(function step(t) {
+      if (w.closed) return;
+      w.requestAnimationFrame(step);
+      if (t - prev < 32 || gl.isContextLost()) return;
+      at = frozen() || Math.abs(goal - at) < .0004 ? goal : at + (goal - at) * (1 - Math.exp(-Math.min(t - prev, 100) / 700));
+      prev = t;
+      const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), secs = clock(t);
+      const next = [name, W, H, secs, at].join();
+      if (!W || !H || next === drawn) return;
+      drawn = next;
+      draw(name, W, H, secs, at, 0);
+    });
   }
   // Puts the picture where the page wants it: the whole band, or the round window.
   function place() {
@@ -144,11 +173,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
     strip = band.classList.contains('now') ? 0 : 1;
     dirty = true;
   }
-  if (gl) {
-    setup();
-    canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', setup);
-  } else canvas.hidden = true;
+  if (!gl) canvas.hidden = true;
   const watch = new ResizeObserver(place);
   watch.observe(document.getElementById('view'));
   addEventListener('resize', place);
@@ -161,6 +186,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
     still(on) { still = on; dirty = true; },
     thumb(el, k) { thumbs.push([el, k]); dirty = true; },
-    place
+    place, view
   };
 })(globalThis);

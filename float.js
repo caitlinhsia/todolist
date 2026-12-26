@@ -1,39 +1,71 @@
-// A small window that stays on top of other apps (Document Picture-in-Picture: Chrome and Edge on a computer).
-// app.js decides what it says; this file only looks after the window.
+// The mini player: a small window that stays on top of other apps, with the scene, the time left and the task.
+// (Document Picture-in-Picture: Chrome and Edge on a computer.) app.js decides what it says; this file looks after the window.
 (root => {
-  let win = null, shown = '';
+  let win = null, shown = {};
   const supported = () => 'documentPictureInPicture' in window;
   const isOpen = () => !!win;
 
+  // Colours and lettering come from style.css; the arrangement is only used here.
+  const LOOK = `
+body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;background:var(--sky) var(--bg)}
+.mini canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mini::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0a162600 25%,#0a1626b8 78%,#0a1626d9)}
+/* Something to read higher up, so the shade reaches higher too. */
+.wait::after{background:linear-gradient(#0a162666,#0a162699 40%,#0a1626d9)}
+.say,.do{position:absolute;z-index:1;left:clamp(12px,5vw,28px);right:clamp(12px,5vw,28px)}
+.say{bottom:clamp(10px,5vh,24px);text-shadow:0 1px 8px #0a1626cc}
+.say p{line-height:1}
+.say .left{font-size:clamp(34px,min(17vw,27vh),110px);margin-left:-.04em}
+.left i{font-style:normal;display:inline-block;width:.6em;text-align:center}.left b{font-weight:400}
+.say h1{font-size:clamp(16px,min(5.6vw,9vh),32px);line-height:1.25;margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.say .note{font-size:clamp(14px,4.2vw,20px);font-weight:600;line-height:1.3;margin-bottom:4px}
+.say p:empty{display:none}
+.do{top:clamp(10px,5vh,24px);display:flex;flex-wrap:wrap;gap:8px;opacity:0;transition:opacity .15s}
+.wait .do,.mini:hover .do,.do:focus-within{opacity:1}
+@media(hover:none){.do{opacity:1}}
+.do button{min-height:38px;min-width:0;padding:6px 16px;font-size:15px}
+.do .main{background:#fff;color:#12233a}
+.do .line{background:#0a1626a6;color:#fff}
+.do .line:hover:enabled{background:#0a1626d9}
+/* Shrunk right down: the time and one line of the task are enough. */
+@media(max-height:195px){.say .note{display:none}.say h1{-webkit-line-clamp:1}.do{flex-wrap:nowrap;gap:6px}.do button{min-height:32px;padding:4px 11px;font-size:14px;white-space:nowrap}}`;
+
   // Call from a tap: browsers only open the window then.
   async function open({ tap, tick, closed }) {
-    const w = await documentPictureInPicture.requestWindow({ width: 340, height: 230 });
-    win = w; shown = '';
-    const doc = w.document, css = doc.createElement('link');
+    const w = await documentPictureInPicture.requestWindow({ width: 340, height: 220 });
+    win = w; shown = {};
+    const doc = w.document, css = doc.createElement('link'), look = doc.createElement('style');
     css.rel = 'stylesheet';
     css.href = new URL('style.css', location.href).href;
-    doc.head.append(css);
+    look.textContent = LOOK;
+    doc.head.append(css, look);
     doc.title = 'Just This';
     doc.documentElement.lang = 'en';
     const theme = document.documentElement.dataset.theme;
     if (theme) doc.documentElement.dataset.theme = theme;
-    doc.body.className = 'float';
+    doc.body.className = 'mini';
+    doc.body.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say"><p class="note"></p><p class="left" role="timer"></p><h1></h1></div><div class="do"></div>';
+    Scene.view(doc.querySelector('canvas'), w);
     doc.addEventListener('click', tap);
     // This window is always visible, so its clock keeps time when the app's own tab is slowed down.
     w.setInterval(tick, 1000);
     w.addEventListener('pagehide', () => { if (win === w) win = null; closed(); });
   }
-  // Only redraws when something changed, so a button is never swapped out mid-click.
-  function paint(html, minutes) {
+  // Only touches what changed, so a button is never swapped out mid-click.
+  function paint(next) {
     if (!win) return;
-    const body = win.document.body;
-    win.document.documentElement.dataset.scene = document.documentElement.dataset.scene;
-    if (html !== shown) {
+    const { body, documentElement } = win.document, q = c => body.querySelector(c);
+    documentElement.dataset.scene = document.documentElement.dataset.scene;
+    body.classList.toggle('wait', next.wait);
+    if (next.title !== shown.title) q('h1').textContent = next.title;
+    if (next.note !== shown.note) q('.note').textContent = next.note;
+    if (next.time !== shown.time) q('.left').innerHTML = next.time;
+    if (next.btns !== shown.btns) {
       const had = win.document.activeElement?.dataset?.a;
-      body.innerHTML = shown = html;
-      if (had) body.querySelector(`[data-a="${had}"]`)?.focus();
+      q('.do').innerHTML = next.btns;
+      if (had) (q(`.do [data-a="${had}"]`) || q('.do button'))?.focus();
     }
-    body.querySelector('.wedge')?.setAttribute('stroke-dasharray', `${Math.max(0, minutes)} 60`);
+    shown = next;
   }
   root.Float = { supported, isOpen, open, paint, close: () => win?.close() };
 })(globalThis);
