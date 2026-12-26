@@ -10,6 +10,8 @@
 body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;background:var(--sky) var(--bg)}
 .mini canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mini::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0a162600 25%,#0a1626b8 78%,#0a1626d9)}
+/* Something to read higher up, so the shade reaches higher too. */
+.wait::after{background:linear-gradient(#0a162666,#0a162699 40%,#0a1626d9)}
 .say,.do{position:absolute;z-index:1;left:clamp(12px,5vw,28px);right:clamp(12px,5vw,28px)}
 .say{bottom:clamp(10px,5vh,24px);text-shadow:0 1px 8px #0a1626cc}
 .say p{line-height:1}
@@ -24,7 +26,9 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .do button{min-height:38px;min-width:0;padding:6px 16px;font-size:15px}
 .do .main{background:#fff;color:#12233a}
 .do .line{background:#0a1626a6;color:#fff}
-.do .line:hover:enabled{background:#0a1626d9}`;
+.do .line:hover:enabled{background:#0a1626d9}
+/* Shrunk right down: the time and one line of the task are enough. */
+@media(max-height:195px){.say .note{display:none}.say h1{-webkit-line-clamp:1}.do{flex-wrap:nowrap;gap:6px}.do button{min-height:32px;padding:4px 11px;font-size:14px;white-space:nowrap}}`;
 
   // Call from a tap: browsers only open the window then.
   async function open({ tap, tick, closed }) {
