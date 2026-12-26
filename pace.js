@@ -13,7 +13,7 @@
   const another = r => ({ ...r, k: r.of + 1, of: r.of + 1 });
   const say = r => `${r.of} rounds of ${r.mins} min, ${r.rest} min breaks`;
   // A dot for each: done, now, still to come. done: how many are finished.
-  const dots = (r, done, now) => `<p class="rounds"><span class="sr">${now ? `Round ${now} of ${r.of}` : `${done} of ${r.of} rounds done`}</span>${Array.from({ length: r.of }, (_, k) => `<i${k < done ? ' class="on"' : k + 1 === now ? ' class="here"' : ''}></i>`).join('')}</p>`;
+  const dots = (r, done, now) => `<p class="rounds" data-fades><span class="sr">${now ? `Round ${now} of ${r.of}` : `${done} of ${r.of} rounds done`}</span>${Array.from({ length: r.of }, (_, k) => `<i${k < done ? ' class="on"' : k + 1 === now ? ' class="here"' : ''}></i>`).join('')}</p>`;
 
   /* Enough for today */
   // What a to-do is measured in: things counted, steps, or minutes.
@@ -37,7 +37,20 @@
     return { left, picks: ({ tally: [5, 10, 15, 20], steps: [1, 2, 3], mins: [10, 20, 30, 60] })[k].filter(n => n < left), unit: { tally: 'more', steps: 'more steps', mins: 'minutes' }[k] };
   }
 
-  const api = { USUAL, sets, round, begin, next, another, say, dots, kind, enough, tidy, along, words, amounts };
+  /* What this go at it came to */
+  // Where a pile or a set of steps stood when the timer began: [kind, how many were done].
+  const here = i => kind(i) === 'mins' ? null : [kind(i), at(i, 0)];
+  const mark = w => Array.isArray(w) && ['tally', 'steps'].includes(w[0]) && whole(w[1], 0, 500) ? [w[0], w[1]] : null;
+  // For when time's up: "7 done this time. 21 to go." Nothing if none were, because that isn't worth saying.
+  function gained(i, was) {
+    const k = kind(i), from = mark(was);
+    if (k === 'mins') return '';
+    const done = at(i, 0), n = done - (from?.[0] === k ? from[1] : 0), left = (k === 'tally' ? i.tally.of : i.steps.length) - done;
+    if (n < 1) return '';
+    return `${n}${k === 'steps' ? n === 1 ? ' step' : ' steps' : ''} done this time. ${left ? `${left} to go.` : 'That’s all of them.'}`;
+  }
+
+  const api = { here, mark, gained, USUAL, sets, round, begin, next, another, say, dots, kind, enough, tidy, along, words, amounts };
   root.Pace = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

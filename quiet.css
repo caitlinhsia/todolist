@@ -1,0 +1,23 @@
+/* The quiet screen (quiet.js): what fades while a timer runs. It keeps its place, so nothing moves. */
+[data-fades],header,nav{transition:opacity .25s ease-out}
+[data-quiet] :is([data-fades],header,nav):not(:focus-visible,:has(:focus-visible)){opacity:0;transition:opacity 1.4s ease-in-out}
+[data-still] :is([data-fades],header,nav){transition:none!important}
+/* The main button has a line of its own, so it's still in the middle once the others have gone. */
+.aside{margin-top:-6px}
+.now.going:has(.aside):not(.counting){--rest:296px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:368px}
+.now.going:has(.aside):has(.rounds):not(.counting){--rest:320px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:392px}
+@media(min-width:760px){.now.going:has(.aside):not(.counting){--rest:400px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:442px}
+  .now.going:has(.aside):has(.rounds):not(.counting){--rest:424px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:466px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.going:has(.aside):not(.counting){--rest:266px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:302px}
+  .now.going:has(.aside):has(.rounds):not(.counting){--rest:290px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:326px}}
+@media(max-height:500px) and (min-width:560px){.now.going:has(.aside):not(#x){--rest:150px}}
+/* The box for a passing thought looks like a small link until it's used. */
+[data-bars=focus] #capture{justify-content:center}
+[data-bars=focus] #thought:placeholder-shown:not(:focus){width:11em;border-color:transparent;text-align:center;cursor:pointer}
+[data-bars=focus] #thought:placeholder-shown:not(:focus)::placeholder{color:inherit;opacity:.86}
+/* How long: one button, and its choices */
+.length{display:flex;align-items:center;gap:6px;font-weight:400;border-radius:22px}.length .icon{width:18px;height:18px}
+.amounts [aria-pressed=true]{background:var(--pebble);border-radius:22px}
+.lengths{gap:4px}.lengths button{flex:1;min-width:52px;padding-inline:4px;margin:0!important}
+/* The shortest phones: a smaller dial, so the link clears the tabs */
+@media(max-height:600px) and (max-width:559px){.now.going:has(.aside){--dial:clamp(130px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px)}}
