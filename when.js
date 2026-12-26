@@ -48,11 +48,17 @@
     if (!not.includes('topic')) take('#([A-Za-z0-9\\u00c0-\\uffff][A-Za-z0-9\\u00c0-\\uffff_-]{0,39})', m => { out.topic = m[1].replace(/_/g, ' '); });
     if (!not.includes('repeat')) {
       const set = (n, unit, days = []) => { out.repeat = { n, unit, days }; };
-      const list = `${DAY}(?:(?:\\s*(?:,|&|\\+|and)\\s*|\\s+)${DAY})*`;
+      const list = `${DAY}(?:(?:\\s*(?:,|&|\\+|/|and)\\s*|\\s+)${DAY})*`;
+      const onDays = m => set(1, 'week', [...new Set(m[1].match(new RegExp(DAY, 'gi')).map(dayNo))].sort());
+      // "each", "evry" and "repeat every" all mean "every".
+      const unit = `(?:(?:other|2nd|\\d{1,2})\\s+)?(?:${DAY}|days?|weeks?|months?|years?|weekdays?|weekends?)|\\d{1,2}(?:st|nd|rd|th)`;
+      t = t.replace(new RegExp(`(?<=\\s)(?:(?:repeat(?:s|ing)?|recurring)\\s+)?(?:every|each|evry|evrey|eveyr|evey)(?:\\s+(?=(?:${unit})(?:[\\s,.;!?&+/]|$))|(?=${DAY}(?:[\\s,.;!?&+/]|$)))`, 'gi'), 'every ');
       take(`every\\s+day|everyday${OFTEN}`, () => set(1, 'day'))
         || take('(?:every\\s+weekdays?|weekdays)', () => set(1, 'week', [1, 2, 3, 4, 5]))
         || take('every\\s+weekend', () => set(1, 'week', [0, 6]))
         || take(`every\\s+(other\\s+|2nd\\s+)?(${list})`, m => set(m[1] ? 2 : 1, 'week', [...new Set(m[2].match(new RegExp(DAY, 'gi')).map(dayNo))].sort()))
+        || take(`(?:repeat(?:s|ing)?|recurring|weekly)\\s+(?:on\\s+)?(${list})`, onDays, true)
+        || take(`(?:on\\s+)?((?:sun|mon|tues|wednes|thurs|fri|satur)days(?:\\s*(?:,|&|\\+|/|and)\\s*(?:sun|mon|tues|wednes|thurs|fri|satur)days)*)${OFTEN}`, onDays)
         || take('every\\s+(other|\\d{1,2})\\s+(day|week|month|year)s?', m => { const n = m[1].toLowerCase() === 'other' ? 2 : +m[1]; if (!n) return false; set(n, m[2].toLowerCase()); })
         || take('every\\s+(week|month|year)', m => set(1, m[1].toLowerCase()))
         || take('every\\s+(\\d{1,2})(?:st|nd|rd|th)', m => { d = dayOfMonth(today, +m[1]); if (!d) return false; set(1, 'month'); })
@@ -161,7 +167,9 @@
     return ymd(plus(date(today), 1));
   }
   const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  function repeatText(r) {
+  // With its date, a plain weekly repeat can say which day it means.
+  function repeatText(r, due) {
+    if (r && r.unit === 'week' && r.n < 3 && !r.days.length && due) r = { ...r, days: [date(due).getDay()] };
     if (!r) return '';
     const k = r.days.join('');
     if (r.unit === 'week' && r.n === 1 && k === '12345') return 'Every weekday';
