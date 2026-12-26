@@ -238,7 +238,7 @@
   const FEW = 5, whole = new Set(['today', 'tom']);
   const group = g => {
     const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
-    return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span></h2><ul role="list">${items.map(i => todoRow(i, g.key)).join('')}</ul>${few ? `<button class="quiet rest" data-a="rest" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}</section>`;
+    return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span></h2><ul role="list">${items.map(i => todoRow(i, g.key)).join('')}</ul>${few ? `<button class="quiet rest" data-a="unfold" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}</section>`;
   };
   /* Moving things around: by dragging (arrange.js), with Alt and the arrow keys, or from the edit sheet */
   const groupOf = id => { const g = L.groups(s, Date.now(), s.by).find(g => g.items.some(i => i.id === id)); return g && { ...g, at: g.items.findIndex(i => i.id === id) }; };
@@ -405,14 +405,20 @@
     Scene.still(s.still);
     if (!s.focus) Scene.progress(0);
   }
+  // How to find a control again after the page is redrawn, so the keyboard keeps its place.
+  const spot = e => e?.id ? `#${CSS.escape(e.id)}` : e?.dataset?.a ? ['a', 'id', 'm', 'day', 'k', 'to'].map(k => e.dataset[k] === undefined ? '' : `[data-${k}="${CSS.escape(e.dataset[k])}"]`).join('') : '';
+  // What the page was drawn for. It goes out of date when it's left open.
+  const era = () => `${L.addDays(Date.now(), 0)} ${L.dayOf(Date.now())} ${greeting()[0]}`;
+  let drawnFor = '';
   function render(focusTop) {
     if (drag.busy()) return drag.cancel(); // it draws again once let go
-    const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
+    drawnFor = era();
+    const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
     if (tab !== 'todo' && Routines.leave()) save();
     view.innerHTML = { home, todo, timer, map, done }[tab]();
-    const back = inView && ((id && $(id)) || (near && $(near)));
+    const back = inView && ((same && view.querySelector(same)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -429,7 +435,10 @@
   }
 
   /* Sheets */
-  function open(html) { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+  let openedBy = '';
+  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+  // Never leaves the keyboard nowhere.
+  function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   function edit(i) {
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // What's folded away still says what's in it.
@@ -629,6 +638,8 @@
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
   }
   function tick() {
+    // Left open overnight: the new day starts by itself, unless something is going on.
+    if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
     Routines.tick();
     ambient();
     paintFloat();
@@ -679,7 +690,7 @@
     settings, scenes, choose,
     day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
-    rest: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
+    unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
@@ -703,7 +714,7 @@
     },
     wave: d => { Google.hide(d.key); render(); },
     close: () => sheet.close(),
-    undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); } },
+    undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     custom: () => {
@@ -968,7 +979,7 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
-    sheet.innerHTML = ''; render(); } }); // it may have been reopened already
+    sheet.innerHTML = ''; render(); settle(openedBy); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY) { s = load() || s; toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
