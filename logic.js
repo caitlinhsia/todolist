@@ -521,6 +521,7 @@
     if (s.focus && left(s.focus, now) > 0 && s.focus.since !== null) return false;
     if (s.day === dayOf(now)) return false;
     if (s.focus) stop(s, now);
+    if (s.rest && s.rest.at + s.rest.total < now - 60 * MIN) delete s.rest;
     for (const i of s.items) { delete i.enough; delete i.off; }
     // A plan is only for its own day.
     for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
@@ -599,10 +600,11 @@
     if (f.since === null) f.since = now;
     else { f.used = used(f, now); f.since = null; }
   }
+  // The time counts for the day it was spent on, even if the app wasn't opened again until the next.
   function stop(s, now) {
     if (!s.focus) return;
-    const i = get(s, s.focus.id);
-    if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); hush(i, now); }
+    const f = s.focus, i = get(s, f.id), day = f.since !== null ? dayOf(Math.min(now, f.since + f.total - f.used)) : s.day < dayOf(now) ? s.day : dayOf(now);
+    if (i) { const ms = used(f, now); i.spent += ms; if (ms) i.days = daily(i.days, { [day]: ms }); hush(i, now); }
     s.focus = null;
   }
 
