@@ -7,8 +7,13 @@ test('no two buttons share a name: the second would quietly replace the first', 
   assert.ok(names.length > 30);
   assert.deepEqual(names.filter((n, k) => names.indexOf(n) !== k), []);
 });
+const routines = [...read('routines.js').matchAll(/^    '?(routine[\w-]*)'?: /gm)].map(m => m[1]);
+test('routines bring their own names', () => {
+  assert.ok(routines.length > 5);
+  assert.deepEqual(routines.filter(n => names.includes(n)), []);
+});
 test('every button does something', () => {
-  const all = ['app.js', 'index.html', 'dayplan.js', 'lookback.js', 'welcome.js', 'float.js'].map(read).join('\n');
+  const all = ['app.js', 'index.html', 'dayplan.js', 'lookback.js', 'welcome.js', 'float.js', 'routines.js'].map(read).join('\n');
   const used = new Set([...all.matchAll(/data-a="([\w-]+)"/g), ...all.matchAll(/\b(?:act|btn)\('([\w-]+)', ?(?:i|')/g)].map(m => m[1]));
-  assert.deepEqual([...used].filter(n => !names.includes(n)), []);
+  assert.deepEqual([...used].filter(n => ![...names, ...routines].includes(n)), []);
 });
