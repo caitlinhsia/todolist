@@ -43,6 +43,9 @@ button:active:enabled{opacity:.62}
 .main{background:var(--pebble);color:var(--ink);min-height:48px;min-width:112px;padding-inline:28px;border-radius:26px}
 .line{padding-inline:12px}
 .quiet{padding-inline:8px;font-weight:400}
+/* A hairline under the words says they can be pressed. Those at the very top, and in the map's own bar, are known by their place. */
+:is(.line,.quiet,#toast button):not(header *,.map-menu *,.map-tools *,.back){text-decoration:underline 1px color-mix(in srgb,currentColor 55%,transparent);text-underline-offset:.38em;text-decoration-skip-ink:none}
+@media(hover:hover){:is(.line,.quiet,#toast button):hover:enabled{text-decoration-color:currentColor}}
 /* Words line up with the edge, though there's room to press around them. */
 .row.between>:is(.line,.quiet):last-child{margin-right:-12px}.row.between>.quiet:last-child{margin-right:-8px}
 :is(dialog,.list) .row>.line:first-child{margin-left:-12px}:is(dialog,.list) .row>.quiet:first-child{margin-left:-8px}dialog .row:not(.between,:has(.main,.line))>.quiet{margin-left:-8px}
@@ -217,7 +220,7 @@ dialog h1{font-size:1.5rem;font-weight:400;letter-spacing:0}dialog h2{font-size:
 dialog p,dialog small{color:var(--soft)}
 /* Choices are plain rows, a fine line between them */
 .ways,.sets{display:grid}
-.ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}
+.ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}.ways button:focus-visible{z-index:1;outline-offset:5px;border-radius:6px}
 .ways button::after{content:"";position:absolute;right:7px;top:calc(50% - 4px);width:7px;height:7px;border:solid var(--soft);border-width:1px 1px 0 0;rotate:45deg}
 .ways button+button,.sets details+details{border-top:1px solid var(--rule)}
 .sets summary{outline-offset:-3px}.sets .stackup{padding:4px 0 18px}
@@ -345,11 +348,12 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
-  .main,.line,.google,.doing,.stepnow,.ways,.sets,.week button,.scenes button,#capture button,.mins button,#toast{border:1px solid ButtonBorder}
+  .main,.line,.google,.doing,.stepnow,.week button,.scenes button,#capture button,.mins button,#toast{border:1px solid ButtonBorder}
   .main{border-width:2px}
   .hush{background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
-  nav button[aria-current]:not(:focus-visible){outline:0}
+  nav button[aria-current]:not(:focus-visible){outline:0}nav [aria-current]::after{background:CanvasText;forced-color-adjust:none}
+  :is(.ways button+button,.sets details+details){border-top-color:CanvasText}
   :focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}
   .tick::before{border-color:ButtonText!important}.did .tick::before{background:Highlight!important;forced-color-adjust:none}
   select{appearance:auto;background-image:none;padding-right:12px}dialog{border:2px solid CanvasText}.land,.dots i{background:Highlight;forced-color-adjust:none}
