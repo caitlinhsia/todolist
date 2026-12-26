@@ -16,7 +16,7 @@
   --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#18253f,#3a4a6b 40%,#263553 60%,#111c30)}
 :root[data-theme=light][data-scene=pond]{color-scheme:light}:root[data-theme=dark][data-scene=pond]{color-scheme:dark}
 
-*{box-sizing:border-box;--soften:.25s cubic-bezier(.2,.7,.3,1);min-width:0;--rule:color-mix(in srgb,var(--line) 70%,transparent);--edge:color-mix(in srgb,var(--soft) 72%,var(--bg));--accent:light-dark(#b5432a,#f0937a);--pebble:color-mix(in srgb,var(--ink) 15%,var(--bg))}
+*{box-sizing:border-box;--soften:.2s cubic-bezier(.2,.7,.3,1);min-width:0;--rule:color-mix(in srgb,var(--line) 70%,transparent);--edge:color-mix(in srgb,var(--soft) 72%,var(--bg));--accent:light-dark(#b5432a,#f0937a);--pebble:color-mix(in srgb,var(--ink) 15%,var(--bg))}
 html{background:var(--bg)}
 html,body{min-height:100%}
 body{--side:max(20px,min(4.6vw,68px),env(safe-area-inset-left),env(safe-area-inset-right));--foot:66px;--nav:58px;
@@ -329,8 +329,9 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 .ways .split{display:block}
 /* Movement (motion.js does the rest). None of it with reduced motion, or with the scene held still. */
 @media(prefers-reduced-motion:no-preference){
-  :root:not([data-still]) #sheet[open]{animation:arrive .2s cubic-bezier(.2,.7,.3,1)}
-  :root:not([data-still]) #sheet[open]::backdrop,:root:not([data-still]) #toast{animation:appear .2s ease-out}
+  :root:not([data-still]) #sheet[open]{animation:arrive var(--soften)}
+  :root:not([data-still]) #sheet[open]::backdrop,:root:not([data-still]) #toast{animation:appear var(--soften)}
+  summary::after,.fold summary h2::before{transition:rotate var(--soften)}
 }
 @keyframes arrive{from{opacity:0;transform:translateY(8px)}}
 @keyframes appear{from{opacity:0}}
@@ -340,8 +341,8 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 .melt{transition:--bg .35s,--ink .35s,--soft .35s,--field .35s,--line .35s,--btn .35s,--onbtn .35s,--red .35s,--face .35s,--tick .35s,--over .35s,--top .35s,--ring .35s,--track .35s,--night .35s}
 /* The scrollbar is always there on a computer, so pages don't slide sideways. Scrolling to the end of a sheet doesn't go on to move the page. */
 html{overflow-y:scroll}dialog{overscroll-behavior:contain}
-[data-still] .check input,[data-still] .check input::before{transition:none}
-.leaving{box-sizing:border-box;overflow:hidden}.shade{position:fixed;inset:0;z-index:5;pointer-events:none;background:#0a16268c}
+[data-still] :is(.check input,summary,.fold summary h2),[data-still] :is(.check input,.fold summary h2)::before,[data-still] summary::after{transition:none}
+.leaving{box-sizing:border-box;overflow:hidden}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
@@ -439,3 +440,5 @@ h1[tabindex="-1"]:focus-visible{outline:0}
 }
 /* A tall window has more of the scene, and less blank page under a short list. */
 @media(min-width:760px) and (min-height:900px){.strip{min-height:min(30dvh,380px)}}
+/* How many are for today hangs off its tab, so the tabs keep their places as it changes. */
+@media(min-width:760px){nav button{position:relative}#count{position:absolute}}

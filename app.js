@@ -98,8 +98,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function toast(msg, before, extra = '') {
     clearTimeout(toastTimer);
     undoTo = before || null;
-    toastBox.innerHTML = msg ? `<span>${esc(msg)}</span>${extra}${before ? '<button data-a="undo">Undo</button>' : ''}` : '';
-    if (msg) toastTimer = setTimeout(() => toast(''), 8000);
+    if (!msg) return Motion.out(toastBox, () => { toastBox.innerHTML = ''; });
+    Motion.stay(toastBox);
+    toastBox.innerHTML = `<span>${esc(msg)}</span>${extra}${before ? '<button data-a="undo">Undo</button>' : ''}`;
+    toastTimer = setTimeout(() => toast(''), 8000);
   }
 
   /* Words */
@@ -594,7 +596,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     tick();
     Stickies.draw();
     calmDown();
-    Motion.after(view, tab, tab !== 'timer' ? '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
+    Motion.after(view, tab, tab === 'notes' ? Notes.inside() ? 'page' : 'list' : tab !== 'timer' ? view.querySelector('.run') ? `run${s.run?.n}` : '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
   }
 
   // Once the timer is going, all but the essentials fade (quiet.js). Anything that needs a choice brings them back: a pause, time's up, or enough for today.
@@ -1075,7 +1077,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     day: d => daySheet(d.day, d.from),
     month: d => monthSheet(d.day, d.at),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
-    widen: () => { wider = true; $('plan').innerHTML = plan(0); $(draft().pri ? 'n-repeat' : 'n-pri').focus(); },
+    widen: () => { wider = true; Motion.shift(view, () => { $('plan').innerHTML = plan(0); }); $(draft().pri ? 'n-repeat' : 'n-pri').focus(); },
     seek: () => { seeking = true; render(); $('find')?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
@@ -1301,7 +1303,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       s.draft = el.value;
       if (!s.draft) { chosen = {}; wider = false; }
       if (query) { query = ''; $('found').innerHTML = listed(); }
-      $('plan').innerHTML = plan(tab === 'home' ? 0 : L.groups(s, Date.now()).reduce((n, g) => n + g.items.length, 0));
+      Motion.shift(view, () => { $('plan').innerHTML = plan(tab === 'home' ? 0 : L.groups(s, Date.now()).reduce((n, g) => n + g.items.length, 0)); });
       return saveSoon();
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }

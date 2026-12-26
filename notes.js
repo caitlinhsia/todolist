@@ -92,7 +92,14 @@
     const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || e.about }));
     return hits.length ? `<section class="list n-hits"><h2>Notes <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(e => `<li><button type="button" class="item" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><span class="clip">${A.esc(e.name)}</span><small>${A.esc([KINDS[e.kind][0], e.line].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul></section>` : '';
   }
-  const listed = list => find.trim() ? A.found(find.trim(), true) : `<section class="list n-list">${list.length ? `<ul class="n-cards" role="list">${list.map(card).join('')}</ul>` : ''}</section>${A.loose()}`;
+  // With a lot of notes, each takes less room, and the older ones wait behind one line until the app is closed.
+  const FULL = 6, FIRST_FEW = 10;
+  let every = false;
+  const listed = list => {
+    if (find.trim()) return A.found(find.trim(), true);
+    const some = every || list.length <= FIRST_FEW + 2 ? list : list.slice(0, FIRST_FEW), rest = list.length - some.length;
+    return `<section class="list n-list">${list.length ? `<ul class="n-cards${list.length > FULL ? ' n-many' : ''}" role="list">${some.map(card).join('')}</ul>` : ''}${rest ? `<button type="button" class="quiet rest" data-a="note-rest">Show ${rest} more</button>` : ''}</section>${A.loose()}`;
+  };
   function list() {
     const every = entries(), many = every.length > 3 || (every.length && A.s().items.length > 5);
     if (!many) find = '';
@@ -274,6 +281,7 @@
   const hear = side => { const r = page()?.rows?.[deal?.left[0]]; if (r && A.s().voice) root.Voice.say([r[side]]); };
   function swap(k, by) { sheet.close(); timed.clear(); write(p => { row(p, Math.max(k, k + by)); [p.rows[k], p.rows[k + by]] = [p.rows[k + by], p.rows[k]]; }); to(`n-dots-${k + by}`); }
   const actions = {
+    'note-rest': () => { every = true; $('n-all').innerHTML = listed(entries()); document.querySelectorAll('.n-open')[FIRST_FEW]?.focus({ preventScroll: true }); },
     'note-new': choose, 'note-make': d => make(d.kind), 'note-drop': drop, 'note-lines': pickLines,
     'note-open': d => { A.here(); if (d.kind === 'map') return openMap(d.nid); shut(); cur = d.nid; start(); },
     'note-list': () => { shut(); start(); },

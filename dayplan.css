@@ -9,7 +9,7 @@
 #dp-said{min-height:3em;line-height:1.5}#dp-said b{color:var(--ink);font-size:1.1875rem}
 /* The day, as shapes as long as each thing takes */
 #dp-day{display:flex;gap:4px;width:100%;height:56px}
-#dp-day div{flex:0 1 0;min-width:0;overflow:hidden;container-type:inline-size;display:flex;align-items:center;gap:7px;border-top:2px solid var(--soft);color:var(--ink);transition:flex-grow .35s cubic-bezier(.2,.8,.2,1)}
+#dp-day div{flex:0 1 0;min-width:0;overflow:hidden;container-type:inline-size;display:flex;align-items:center;gap:7px;border-top:2px solid var(--soft);color:var(--ink);transition:flex-grow var(--soften)}
 #dp-day b{font-size:1rem;font-weight:500}#dp-day span{white-space:nowrap;font-size:1rem}#dp-day .pic{flex:none;width:20px;height:20px}
 @container (max-width:5.6rem){#dp-day span{display:none}}
 [data-still] #dp-day div{transition:none}@media(prefers-reduced-motion:reduce){#dp-day div{transition:none}}
