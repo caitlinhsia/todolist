@@ -16,13 +16,13 @@
   --btn:light-dark(#1d2d2a,#e7ede4);--onbtn:light-dark(#fff,#1d2d2a);--red:light-dark(#3f7043,#8fbf7d);--face:light-dark(#fff,#24312d);--tick:var(--ink);--over:var(--ink);--top:var(--ink);--r:24px;--sky:none}
 [data-scene=peak]{color-scheme:dark;--font:Peak,PeakJa,"Hiragino Mincho ProN","Yu Mincho",Georgia,serif;
   --bg:#111c30;--ink:#f3f1f3;--soft:#b9c1d3;--field:#1c2a44;--line:#364665;--btn:#fff;--onbtn:#1c2a44;--red:#f2b3a3;--face:#1c2a44;--tick:#f3f1f3;
-  --over:#fff;--top:#1c2a44;--r:4px;--sky:linear-gradient(#c4dae8,#f3d3cb 40%,#6d7c9b 60%,#111c30)}
+  --over:#fff;--top:#fff;--r:4px;--sky:linear-gradient(#c4dae8,#f3d3cb 40%,#6d7c9b 60%,#111c30)}
 :root[data-theme=light][data-scene=pond]{color-scheme:light}:root[data-theme=dark][data-scene=pond]{color-scheme:dark}
 
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
 html,body{min-height:100%}
-body{--side:max(20px,min(4.6vw,68px),env(safe-area-inset-left),env(safe-area-inset-right));--foot:124px;--nav:58px;
+body{--side:max(20px,min(4.6vw,68px),env(safe-area-inset-left),env(safe-area-inset-right));--foot:66px;--nav:58px;
   margin:0;position:relative;background:var(--bg);color:var(--ink);font:17px/1.5 var(--font);overflow-x:clip;display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom))}
 [data-tab=map] header{color:var(--ink)}[data-tab=map] #scene{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -34,7 +34,8 @@ h2{font-size:20px;font-weight:600;line-height:1.3}
 [hidden]{display:none!important}
 header,main{position:relative;z-index:1}
 header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:max(8px,env(safe-area-inset-top)) var(--side) 0;color:var(--top)}
-header b{font-weight:600}header button{margin-right:-8px}
+:is([data-scene=sea],[data-scene=peak]) header{text-shadow:0 0 10px #0c2540,0 0 3px #0c2540cc}
+header b{font-weight:600;white-space:nowrap}header b i{font-style:normal;font-weight:400;font-size:.86em;letter-spacing:.14em;margin-left:.8em}header button{margin-right:-8px}
 main{flex:1}
 .list{padding-inline:max(var(--side),calc((100vw - 760px)/2))}
 
@@ -58,40 +59,42 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 /* The one thing, over the scene */
 .band{color:var(--over)}
 #scene[hidden]~main .band{background:var(--sky)}
-.now{min-height:calc(100dvh - var(--foot));padding:calc(64px + env(safe-area-inset-top)) var(--side) 26px;display:grid;gap:18px clamp(28px,4vw,60px)}
-.hi{grid-area:hi;font-size:clamp(23px,2.7vw,36px);line-height:1.25;color:var(--top)}
-.ja{grid-area:ja;justify-self:end;writing-mode:vertical-rl;letter-spacing:.3em;line-height:1;font-size:clamp(16px,1.6vw,21px);color:var(--top)}
-.clock{grid-area:clock}.task{grid-area:task;display:grid;gap:14px;justify-items:start;align-content:end}.next{grid-area:next;align-self:end}
+.now{min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(64px + env(safe-area-inset-top)) var(--side) 26px;display:grid;gap:14px 20px;grid-template:"hi ja" auto ". ja" 1fr "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto}
+body:has(footer[hidden]){--foot:0px}
+.hi{grid-area:hi;font-size:clamp(23px,2.4vw,32px);line-height:1.25}
+.ja{grid-area:ja;justify-self:end;writing-mode:vertical-rl;letter-spacing:.3em;line-height:1;font-size:clamp(16px,1.6vw,21px)}
+.clock{grid-area:clock}.task{grid-area:task;display:grid;gap:12px;justify-items:start}.next{grid-area:next}.next:empty{display:none}
 .pane{display:none}
-.time{font-size:clamp(80px,9.6vw,136px);line-height:.95;white-space:nowrap}
+.time{font-size:clamp(76px,9vw,124px);line-height:.95;white-space:nowrap;margin-left:-.03em}
 .time i{display:inline-block;width:.56em;text-align:center;font-style:normal}.time b{display:inline-block;width:.3em;text-align:center;font-weight:400}
 #state{margin-top:6px}
 .clock .quiet,.next .quiet{margin-left:-8px}
-.mins{display:flex;align-items:center;gap:2px;margin:8px 0 0 -10px}
-.mins button{padding:6px 10px;min-width:42px;font-weight:400}
-.mins [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}
+.mins{display:flex;align-items:center;gap:2px;margin:6px 0 0 -10px}
+.mins button{padding:6px 10px;min-width:44px;font-weight:400}
+.mins [aria-pressed=true],.picks [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}
 .mins span{padding-left:6px}
-.task h1{font-size:clamp(25px,2.5vw,34px);font-weight:600}
-.ahead{margin-bottom:12px;font-weight:600}.ahead small{display:block}
-.next h2{font-size:17px}.next small{color:inherit}
-.next li{border-color:color-mix(in srgb,currentColor 35%,transparent)}
-.now{grid-template:"hi ja" auto ". ja" 1fr "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto}
-[data-scene=peak] .now{grid-template:"hi ja" auto "clock ja" auto ". ja" minmax(130px,1fr) "task task" auto "next next" auto/minmax(0,1fr) auto}
-[data-scene=peak] .clock{color:var(--top)}[data-scene=peak] .clock [aria-pressed=true]{background:var(--top);color:#fff}
-[data-scene=pond] .now{grid-template:"pane ja" auto "hi hi" auto "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto;gap:12px 20px;align-content:start}
-[data-scene=pond] .pane{display:block;position:relative;grid-area:pane;width:min(68vw,27dvh);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:inset 0 12px 30px #0b1f1d80,0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
+.task h1{font-size:clamp(24px,2.2vw,30px);font-weight:600}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.picks button{text-align:start;font-weight:400;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 65%,transparent)}
+.task input{background:none;border:0;border-bottom:1px solid currentColor;border-radius:0;padding-inline:0}
+.task ::placeholder{color:inherit;opacity:.92}
+.about{font-size:16px}
+.ahead{font-weight:600}.ahead small{display:block;color:inherit}
+[data-scene=pond] .now{grid-template:"pane ja" auto "hi ja" auto "clock clock" auto "task task" auto "next next" auto/minmax(0,1fr) auto;align-content:start}
+[data-scene=pond] .pane{display:block;position:relative;grid-area:pane;width:min(56vw,19dvh);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:inset 0 12px 30px #0b1f1d80,0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
 [data-scene=pond] .pane i{position:absolute;inset:0;transform:translateX(calc(-100.5% + var(--p,0)*100.5%));background:linear-gradient(#58463a,#58463a) right/4px 100% no-repeat,repeating-linear-gradient(90deg,#0000 0 calc(25% - 1.5px),#7a6656 calc(25% - 1.5px) 25%),repeating-linear-gradient(#0000 0 calc(12.5% - 1.5px),#7a6656 calc(12.5% - 1.5px) 12.5%),light-dark(#f6f7f0,#cfd3c6)}
 @media(max-width:759px){[data-scene=pond] .time{font-size:clamp(64px,19vw,84px)}}
+/* On a laptop everything sits together on the left, and the scene has the rest. */
 @media(min-width:760px){
-  .now{grid-template:"hi hi ja" auto ". . ja" 1fr "clock task next" auto/auto minmax(0,1.5fr) minmax(0,1fr)}
-  .now .clock{align-self:end}
-  [data-scene=sea] .task,[data-scene=sea] .next:not(:empty){border-left:1px solid #ffffff59;padding-left:clamp(20px,2.4vw,34px)}
-  [data-scene=sea] .next{align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}
-  [data-scene=peak] .now{grid-template:"hi ja" auto "clock ja" auto ". ja" 1fr "task next" auto/minmax(0,1.4fr) minmax(0,1fr)}
-  [data-scene=pond] .now{grid-template:"hi pane ja" auto "clock pane ja" auto "task pane ja" 1fr "next pane ja" auto/minmax(0,5fr) minmax(0,6fr) auto;gap:12px clamp(14px,2vw,30px)}
-  [data-scene=pond] .time{font-size:clamp(72px,7.6vw,120px)}
-  [data-scene=pond] .pane{width:min(100%,calc(100dvh - var(--foot) - 100px));place-self:center end}
-  [data-scene=pond] .task{align-content:start}
+  .now,[data-scene=pond] .now{padding-top:92px;padding-bottom:40px;gap:16px clamp(24px,5vw,80px);align-content:center;grid-template:"hi pane ja" auto "clock pane ja" auto "task pane ja" auto "next pane ja" auto/minmax(0,430px) minmax(0,1fr) auto}
+  .ja{align-self:start}
+  /* The box for stray thoughts lines up under the task, on the scene itself. */
+  [data-tab=timer]{--foot:0px}
+  [data-tab=timer] footer{position:absolute;inset:auto 0 0;background:none;padding:0 var(--side) 24px;pointer-events:none}
+  [data-tab=timer] #capture{width:min(430px,100%);pointer-events:auto}
+  .now.going,[data-scene=pond] .now.going{padding-bottom:104px}
+  .clock{margin-top:6px}.task{margin-top:6px}
+  [data-scene=pond] .pane{width:min(100%,calc(100dvh - 150px));place-self:center}
 }
 /* A strip of the scene above the lists */
 .strip{position:relative;min-height:clamp(168px,25dvh,230px);padding:62px max(var(--side),calc((100vw - 760px)/2)) 20px;display:flex;align-items:flex-end}
@@ -152,7 +155,6 @@ nav{position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-auto-flow:column;g
 nav button{color:var(--soft);font-weight:400;padding-inline:4px}
 nav [aria-current]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
 #toast{position:fixed;z-index:3;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--btn);color:var(--onbtn);border-radius:min(var(--r),14px);padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:16px}
-[data-scene=peak]:has(.now) #toast{top:46dvh}
 #toast:empty{display:none}
 body:has(.strip) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
 #toast span{padding-block:10px;padding-right:10px;overflow-wrap:anywhere}
@@ -189,4 +191,4 @@ label.between{display:flex;align-items:center;gap:12px;font-size:17px;font-weigh
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .offer{margin-top:22px;display:grid;gap:8px;justify-items:start}.offer p{color:var(--soft);font-size:16px}
-[data-scene=sea] .ja,[data-scene=sea] .hi{text-shadow:0 0 12px #10304dcc,0 0 3px #10304d99}
+:is([data-scene=sea],[data-scene=peak]) :is(.ja,.hi,.time,.mins,.strip h1){text-shadow:0 0 14px #0c2540,0 0 5px #0c2540cc,0 0 2px #0c2540}

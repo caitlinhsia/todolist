@@ -4,7 +4,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'todo', choosing = false, chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, timing = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
+  let s, tab = 'todo', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
 
   function load() {
@@ -126,27 +126,25 @@
   const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return [...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join(''); };
   const time = ms => `<p class="time" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>`;
   const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
-  // The Timer tab. One task, one main button. Everything else waits behind More, so there's nothing to weigh up.
+  // The Timer tab, on one screen: how long, what you're doing (from the list or new), and Start.
+  let offered = [], fresh = '';
+  const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list()[0];
   function timer() {
-    const t = Date.now(), i = L.inState(s, 'today')[0];
-    if (s.focus) return running(t);
-    if (!i || choosing) return picker(i);
-    const about = hint(i);
+    if (s.focus) return running(Date.now());
+    const all = list(), i = current();
+    // The choices keep their places when one is tapped, so nothing jumps.
+    offered = offered.filter(id => all.some(x => x.id === id));
+    if (i && (!offered.includes(i.id) || offered.length < Math.min(3, all.length))) offered = [i, ...all.filter(x => x !== i)].slice(0, 3).map(x => x.id);
+    const about = i && !fresh.trim() && hint(i);
     return `<section class="band now">${hello()}${pane}
       <div class="clock">${time(s.mins * 6e4)}
-        ${timing ? `<div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<span aria-hidden="true">min</span></div>` : '<button class="quiet" data-a="timing">Change time</button>'}</div>
-      <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
-        ${about ? `<p>${esc(about)}</p>` : ''}
-        <div class="row">${act('start', i, 'Start', 'main')}<button class="quiet" data-a="choose">Change task</button>${act('more', i, 'More', 'quiet')}</div></div>
+        <div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<span aria-hidden="true">min</span></div></div>
+      <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
+        ${offered.length ? `<div class="picks" role="group" aria-label="From your list">${offered.map(id => L.get(s, id)).map(x => `<button type="button" data-a="take-up" data-id="${esc(x.id)}" aria-pressed="${!fresh.trim() && x === i}">${esc(cut(x.text))}</button>`).join('')}</div>` : ''}
+        ${about ? `<p class="about">${esc(about)}</p>` : ''}
+        <label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go">
+        <div class="row"><button class="main">Start</button>${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${ahead()}</div></section>`;
-  }
-  // What to work on: something from the list, or something new.
-  function picker(now) {
-    const all = L.groups(s, Date.now()).flatMap(g => g.items);
-    return `${strip('What are you doing?', all.length ? 'Pick one, or write something new.' : 'Write it down, then start the timer.')}
-      <section class="list"><form id="fresh" class="adder"><label class="sr" for="freshbox">Something new to do</label><input id="freshbox" placeholder="Something new…" autocomplete="off" enterkeyhint="go"><button class="main">Do this</button></form>
-      <ul>${all.slice(0, 6).map(i => `<li><button class="item pick" data-a="take-up" data-id="${esc(i.id)}"><span>${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</span><b>Do this</b></button></li>`).join('')}</ul>
-      <div class="row">${all.length > 1 ? '<button class="line" data-a="pick">Pick for me</button>' : ''}${now ? '<button class="quiet" data-a="unchoose">Never mind</button>' : ''}${all.length > 6 ? `<button class="quiet" data-a="go" data-to="todo">See all ${all.length}</button>` : ''}</div></section>`;
   }
   // Everything else you can do with the task on screen.
   function more(i) {
@@ -440,7 +438,7 @@
   /* Starting and ticking */
   function begin(id, mins) {
     if (s.sound) Sounds.wake();
-    rang = false; tab = 'timer'; choosing = false;
+    rang = false; tab = 'timer'; fresh = '';
     Remind.clear('i-' + id);
     if (sheet.open) sheet.close();
     change(() => {
@@ -479,7 +477,7 @@
     if (turned && s.items.length) welcome = away > 3 * L.DAY ? 'Good to see you. Nothing piled up while you were gone. Pick one.' : 'New day, clean slate. Pick one, up to three.';
     s.seen = t;
     save();
-    if (turned) { choosing = false; toast(''); }
+    if (turned) toast('');
     return turned;
   }
 
@@ -500,7 +498,7 @@
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   const actions = {
-    go: d => { tab = d.to; choosing = timing = false; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
+    go: d => { tab = d.to; offered = []; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes,
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
@@ -526,7 +524,7 @@
     wave: d => { Google.hide(d.key); render(); },
     close: () => sheet.close(),
     undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); } },
-    mins: d => { timing = false; change(() => s.mins = +d.m); },
+    mins: d => change(() => s.mins = +d.m),
     start: d => begin(d.id, +d.m || s.mins),
     float: async () => {
       if (Float.isOpen()) return Float.close();
@@ -537,14 +535,13 @@
     more: d => more(L.get(s, d.id)),
     // From the More sheet: close it, then do the thing.
     via: d => { sheet.close(); actions[d.do](d); },
-    timing: () => { timing = true; render(); view.querySelector('.mins [aria-pressed=true]')?.focus({ preventScroll: true }); },
     // Puts it on the Timer, ready to start. A timer already running is left alone.
     'take-up': d => {
       if (sheet.open) sheet.close();
       const busy = s.focus && s.focus.id !== d.id ? L.get(s, s.focus.id) : null;
-      tab = 'timer'; choosing = timing = false; query = '';
+      tab = 'timer'; fresh = ''; query = '';
       if (busy) { render(true); toast(`Still timing: ${cut(busy.text)}`); }
-      else { change(() => { if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); view.querySelector('h1')?.focus({ preventScroll: true }); }
+      else { change(() => { if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); view.querySelector('.picks [aria-pressed=true]')?.focus({ preventScroll: true }); }
       scrollTo(0, 0);
     },
     pause: () => change(() => L.pause(s, Date.now())),
@@ -561,9 +558,7 @@
       play('done');
       if (tab === 'timer') scrollTo(0, 0);
     },
-    choose: () => { choosing = true; render(true); scrollTo(0, 0); },
-    unchoose: () => { choosing = false; render(true); },
-    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; choosing = false; change(() => L.move(s, i.id, 'today', Date.now())); play('pick'); scrollTo(0, 0); },
+    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; fresh = ''; change(() => L.bringUp(s, i.id, Date.now(), true)); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Kept as a note'),
     task: d => send(d.id, 'later', 'Now a to-do'),
     again: d => send(d.id, 'later', 'Back in the list'),
@@ -614,6 +609,7 @@
   document.addEventListener('pointerup', () => { if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); } });
   document.addEventListener('click', tap);
   document.addEventListener('input', e => {
+    if (e.target.id === 'freshbox') { fresh = e.target.value; const on = !fresh.trim() && current()?.id; view.querySelectorAll('.picks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === on)); return; }
     const el = e.target, d = el.dataset, i = d.id && L.get(s, d.id);
     if (el.id === 'name') s.name = el.value;
     else if (el.id === 'ambient') { s.ambient = el.checked; ambient(); }
@@ -691,11 +687,10 @@
       put($('new').value);
     } else if (f.id === 'fresh') {
       const text = $('freshbox').value;
-      if (!text.trim()) return $('freshbox').focus();
-      choosing = false;
-      change(() => { const [i] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([i]); L.bringUp(s, i.id, Date.now(), true); });
-      play('pick');
-      scrollTo(0, 0);
+      // Straight to begin(), with nothing waited for: the mini player may only open right after a press.
+      let id = current()?.id;
+      if (text.trim()) change(() => { const [i] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([i]); id = i.id; });
+      if (id) begin(id, s.mins); else $('freshbox').focus();
     } else if (f.id === 'remindform') {
       setRemind(f.dataset.id, new Date($('remindat').value).getTime());
     } else if (f.id === 'smaller') {
