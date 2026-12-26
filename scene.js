@@ -224,7 +224,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (html.dataset.theme && at.night < .5 !== light && !frozen() && !document.hidden) {
       html.classList.add('melt');
       clearTimeout(melted);
-      melted = setTimeout(() => { html.classList.remove('melt'); lighten(); }, MELT + 60);
+      melted = setTimeout(() => { html.classList.remove('melt'); lighten(); }, MELT + 250);
     }
     ({ night, dawn } = at); dirty = true;
     html.style.setProperty('--night', night.toFixed(3));

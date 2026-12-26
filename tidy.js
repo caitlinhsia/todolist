@@ -11,7 +11,7 @@
 
   // To another day, or to no day (''). Its reminder goes with it, or goes away.
   function reday(i, day, now) {
-    const { repeat, due: from, base = i.due } = i, had = i.remind || i.again || 0, timed = had === L.moment(i);
+    const { repeat, due: from, base = i.due } = i, had = L.rung(i), timed = had === L.moment(i);
     // A time already gone today would only be late again. A repeat keeps its time for the days to come.
     const at = !repeat && day && i.at && L.moment({ due: day, at: i.at }) <= now ? '' : i.at;
     L.plan(i, { due: day, at }, now); // moves a reminder set for its own time

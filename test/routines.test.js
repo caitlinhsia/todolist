@@ -58,3 +58,7 @@ test('a deleted routine under way is forgotten too', () => {
   const s = with1(); R.start(s, 'r1', L.dayOf(NOW), NOW); R.remove(s, 'r1');
   assert.ok(!('run' in s)); assert.deepEqual(s.routines, []);
 });
+test('every step of the ready-made routines has a picture', () => {
+  const { pictureOf } = require('../pictures.js');
+  for (const [name, steps] of R.EXAMPLES) { assert.ok(R.read(steps).length > 2, name); for (const x of R.read(steps)) assert.ok(pictureOf(x.text), x.text); }
+});

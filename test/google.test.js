@@ -21,6 +21,11 @@ test('events: all-day ones land on the right day, declined ones are left out', (
   const out = G.events([{ id: 'a', summary: 'Trip', start: { date: '2026-06-03' } }, { id: 'b', start: { dateTime: new Date(at(3)).toISOString() } }, { id: 'c', start: { date: '2026-06-03' }, attendees: [{ self: true, responseStatus: 'declined' }] }], '', at(1));
   assert.deepEqual(out.map(e => [e.title, e.due, e.allDay]), [['Trip', '2026-06-03', true], ['Busy', '2026-06-03', false]]);
 });
+test('events: when they end, unless they don’t take up the time', () => {
+  const when = h => ({ dateTime: new Date(at(3, h)).toISOString() }), e = (id, o) => ({ id, start: when(10), end: when(11), ...o });
+  const out = G.events([e('a'), e('b', { transparency: 'transparent' }), e('c', { end: undefined }), e('d', { start: { date: '2026-06-03' }, end: { date: '2026-06-04' } })], '', at(1));
+  assert.deepEqual(out.map(x => x.end), [at(3, 11), 0, 0, 0]);
+});
 test('emails: newsletters are left out and senders are readable', () => {
   const m = (id, from, labels = []) => ({ id, internalDate: '5', labelIds: ['INBOX', ...labels], payload: { headers: [{ name: 'From', value: from }, { name: 'Subject', value: 'Hi' }] } });
   const out = G.emails([m('1', '"Ms Lee" <lee@s.edu>'), m('2', 'Shop <x@y.z>', ['CATEGORY_PROMOTIONS']), m('3', '<a@b.c>')], 'me@x.y');
@@ -79,4 +84,12 @@ test('sync: letting go of the only thing still counts', () => {
   const a = device(), b = device(); L.add(a.s, 'one', at(1)); go(a, at(1)); go(b, at(1), a);
   a.s.items = []; go(a, at(1, 11)); go(b, at(1, 12), a);
   assert.deepEqual(texts(b), []);
+});
+test('sync: a new day tidying up on one device doesn’t undo what was done on another', () => {
+  const a = device(), b = device(); L.add(a.s, 'x\ny', at(1)); L.move(a.s, a.s.items[0].id, 'today', at(1)); go(a, at(1)); go(b, at(1), a);
+  const id = L.inState(a.s, 'today')[0].id;
+  L.move(a.s, id, 'done', at(1, 21)); a.book = S.note(a.book, a.s.items, at(1, 21)); // finished in the evening, with no signal
+  L.rollover(b.s, at(2)); go(b, at(2)); assert.equal(L.get(b.s, id).carried, true); // the other one opens first next morning
+  go(a, at(2, 11), b); go(b, at(2, 12), a);
+  assert.deepEqual([L.get(a.s, id).state, L.get(b.s, id).state], ['done', 'done']);
 });

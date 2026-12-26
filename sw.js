@@ -1,6 +1,6 @@
 // Opens the newest version when the signal is good, and the saved one when it's slow or gone.
 // Every page load uses one complete saved set of files, so old and new are never mixed.
-const FILES = ['./', 'index.html', 'style.css', 'map.css', 'map.js', 'arrange.js', 'quickadd.js', 'tidy.js', 'stickies.js', 'stickies.css', 'welcome.js', 'welcome.css', 'pictures.js', 'dayplan.js', 'dayplan.css', 'lookback.js', 'lookback.css', 'routines.js', 'routines.css', 'month.js', 'month.css', 'pace.js', 'kits.js', 'pace.css', 'light.css', 'keep.js', 'tide.js', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'voice.js', 'float.js', 'motion.js', 'app.js', 'manifest.webmanifest', 'fonts/kaku-300.woff2', 'fonts/kaku-400.woff2', 'fonts/kaku-500.woff2', 'fonts/kaku-ja.woff2', 'img/mountain.webp', 'img/sea-light.webp', 'img/sea-dark.webp', 'img/pond-light.webp', 'img/pond-dark.webp', 'img/peak-light.webp', 'img/peak-dark.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'favicon.ico', 'tally.js', 'tally.css', 'notes.css', 'notes.js'];
+const FILES = ['./', 'index.html', 'style.css', 'map.css', 'map.js', 'arrange.js', 'quickadd.js', 'tidy.js', 'stickies.js', 'stickies.css', 'welcome.js', 'welcome.css', 'pictures.js', 'pictures.css', 'dayplan.js', 'dayplan.css', 'lookback.js', 'lookback.css', 'routines.js', 'routines.css', 'month.js', 'month.css', 'pace.js', 'kits.js', 'pace.css', 'light.css', 'keep.js', 'tide.js', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'voice.js', 'float.js', 'motion.js', 'app.js', 'manifest.webmanifest', 'fonts/kaku-300.woff2', 'fonts/kaku-400.woff2', 'fonts/kaku-500.woff2', 'fonts/kaku-ja.woff2', 'img/mountain.webp', 'img/sea-light.webp', 'img/sea-dark.webp', 'img/pond-light.webp', 'img/pond-dark.webp', 'img/peak-light.webp', 'img/peak-dark.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'favicon.ico', 'tally.js', 'tally.css', 'notes.css', 'notes.js'];
 const SET = 'just-this-set-', NOTES = 'just-this-notes', WAIT = 2500;
 const notes = () => caches.open(NOTES);
 const noted = async key => (await (await notes()).match(key))?.text();
@@ -98,35 +98,99 @@ self.addEventListener('fetch', e => {
   e.respondWith(part(e));
 });
 
-// The push only carries a key. The words are kept on the device by remind.js.
-self.addEventListener('push', e => e.waitUntil((async () => {
-  let key = '', chain = '', words;
-  try { ({ key, chain } = e.data.json()); } catch {}
-  try { words = (await (await (await caches.open('reminders')).match('words')).json())[key]; } catch {}
+const ABOUT = /^(?:i|f[12]|n\d{1,2})-(.+)$/, MIN = 6e4;
+// The push only carries a key and its time. The words are kept on the device by remind.js.
+async function nudge({ key = '', chain = '', at = 0 }, pushed) {
+  const box = await caches.open('reminders'), file = async n => { try { return await (await box.match(n)).json(); } catch { return null; } };
+  const all = await file('words'), ids = await file('ids'), seen = await file('seen') || {}, test = /^test/.test(key), about = ABOUT.exec(key);
+  let words = all?.[key];
+  // A repeating one that was switched off, or replaced, but is still coming.
+  const stray = !!chain && !!all && (ids ? ids[key] !== `c:${chain}` : !words);
+  // Finished, or moved to another time, since this was sent off.
+  const old = !test && !!all && (words ? !!(at && words.at && words.at !== at) : !!about || /^(mid|timer|rest)$/.test(key) || stray);
+  // The same one twice: the scheduler promises at least once, not only once.
+  const twice = !!at && !test && !!seen[`${key}@${at}`];
+  if (!pushed && (old || twice || !words)) return;
+  if (at && !test) await box.put('seen', new Response(JSON.stringify({ ...Object.fromEntries(Object.entries(seen).filter(([, t]) => t > Date.now() - 2 * 864e5)), [`${key}@${at}`]: Date.now() })));
+  if (stray) await fetch('api/remind', { method: 'DELETE', body: JSON.stringify({ id: `c:${chain}` }), headers: { 'content-type': 'application/json' } }).catch(() => {});
   if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Sent over the internet.' };
   if (key === 'test') words = { title: 'Test 3 of 3', body: 'Reminders work.' };
-  if (/^test/.test(key)) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
-  const about = /^(?:i|f[12])-(.+)$/.exec(key);
-  if (!words && /^(f[12]-|mid$)/.test(key)) words = { title: 'Just This', body: 'Already on it? Carry on.' };
-  // One that was switched off but is still coming: stop it for good.
-  if (!words && chain) await fetch('api/remind', { method: 'DELETE', body: JSON.stringify({ id: `c:${chain}` }), headers: { 'content-type': 'application/json' } }).catch(() => {});
+  if (test) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
+  // Browsers insist that every push shows something, so this one does it without a sound.
+  if (old) return self.registration.showNotification('Just This', { body: /^(f[12]-|mid$)/.test(key) ? 'Already on it? Carry on.' : 'Already dealt with. Nothing to do.', tag: 'old', silent: true, icon: 'icons/icon-192.png', data: { key } });
   words ||= { title: 'Just This', body: key === 'work' ? 'Got 5 minutes for one thing?' : key === 'rest' ? 'Break’s over.' : 'You asked for a reminder.' };
   // Already being asked to start something? Then this one arrives without a sound.
-  const quiet = key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-'));
+  const quiet = twice || stray || (key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-')));
+  // Android and most computers show only the first two, and iPhones none. So when it checks in again by itself anyway, Done goes before Later.
+  const again = about && ['f1', 'f2'].some(f => all?.[`${f}-${about[1]}`]?.at > (at || Date.now()));
+  const start = { action: 'start', title: 'Start 5 min' }, done = { action: 'done', title: 'Done' }, later = { action: 'later', title: 'Later (10 min)' };
   await self.registration.showNotification(words.title, {
     // Check-ins about the same thing replace each other instead of piling up.
-    body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key },
+    body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key, at },
     requireInteraction: !!words.stay,
-    actions: about ? [{ action: 'start', title: 'Start 5 minutes' }, { action: 'stuck', title: 'I’m stuck' }] : key === 'work' && words.start ? [{ action: 'start', title: 'Start 5 minutes' }] : []
+    actions: about ? again ? [start, done, later] : [start, later, done] : key === 'work' && words.start ? [start] : []
   });
-})()));
+}
+self.addEventListener('push', e => { let sent = {}; try { sent = e.data.json(); } catch {} e.waitUntil(nudge(sent, true)); });
+// Back online with the app closed: sends off what remind.js had to leave behind, under the names it already gave them.
+async function catchUp() {
+  const box = await caches.open('reminders'), left = await box.match('unsent').then(r => r?.json());
+  if (!left) return;
+  left.book = left.book.filter(j => !(j.at <= Date.now()));
+  const did = [], ask = (method, body, id) => fetch('api/remind', { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }).then(r => { if (!r.ok) throw Error(r.status); did.push(id); });
+  const all = await Promise.allSettled([...left.book.map(j => ask('POST', j, `c:jt-${j.id}`)), ...left.cancel.map(id => ask('DELETE', { id }, id))]);
+  await box.put('did', new Response(JSON.stringify(did)));
+  if (all.some(x => x.status === 'rejected')) {
+    await box.put('unsent', new Response(JSON.stringify({ book: left.book.filter(j => !did.includes(`c:jt-${j.id}`)), cancel: left.cancel.filter(id => !did.includes(id)) })));
+    throw Error('some left'); // the browser tries again later
+  }
+  await box.delete('unsent');
+}
+self.addEventListener('sync', e => { if (e.tag === 'remind') e.waitUntil(navigator.locks ? navigator.locks.request('just-this-push', catchUp) : catchUp()); });
+// From remind.js, for one that couldn't be sent off in time while the app was open.
+self.addEventListener('message', e => { if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); });
+// Done or Later, pressed on the notification. The list can't be reached from here, so what was pressed is left for the app, and the reminders are put right straight away.
+async function press(key, act, at) {
+  const box = await caches.open('reminders'), file = async n => { try { return await (await box.match(n)).json(); } catch { return null; } };
+  const id = ABOUT.exec(key)[1], on = Date.now(), all = await file('words') || {}, ids = await file('ids') || {}, say = all[key] || all[`i-${id}`];
+  const old = ['i', 'f1', 'f2'].map(k => `${k}-${id}`), was = old.map(k => all[k]), book = [], cancel = [];
+  if (act === 'later') for (const [k, mins] of [[0, 10], ...(say?.stay ? [[1, 20], [2, 35]] : [])]) book.push({ key: old[k], at: on + mins * MIN, id: `sw-${crypto.randomUUID()}` });
+  // Written down first, in case the browser stops this halfway.
+  await box.put(`press-${on}-${id}`, new Response(JSON.stringify({ key, act, at: at || on, on, to: book[0]?.at || 0, book })));
+  for (const k of old) {
+    if (all[k]?.at > (at || on) + 26 * MIN) continue; // a check-in for its next date
+    if (ids[k]) cancel.push(ids[k]);
+    delete all[k]; delete ids[k];
+  }
+  book.forEach((j, k) => { all[j.key] = { title: 'Just This', body: 'You asked for a reminder.', ...say, ...was[k], at: j.at }; ids[j.key] = `c:jt-${j.id}`; });
+  await Promise.all([box.put('words', new Response(JSON.stringify(all))), box.put('ids', new Response(JSON.stringify(ids)))]);
+  for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ pressed: true });
+  const ask = async (method, body) => { const r = await fetch('api/remind', { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout?.(15000) }); if (!r.ok) throw Error(r.status); };
+  // One that can't be cancelled arrives without a sound, and the app tries again.
+  const gone = Promise.allSettled(cancel.map(id => ask('DELETE', { id })));
+  if (book.length) {
+    const sub = await self.registration.pushManager.getSubscription(), sent = await Promise.allSettled(book.map(j => sub ? ask('POST', { ...j, sub }) : Promise.reject(Error('no sign-up'))));
+    const left = book.filter((j, k) => sent[k].status === 'rejected').map(j => ({ ...j, sub }));
+    if (left.length) try {
+      if (!sub) throw Error('no sign-up');
+      const keep = async () => { const u = await file('unsent') || { book: [], cancel: [] }; await box.put('unsent', new Response(JSON.stringify({ ...u, book: [...u.book, ...left] }))); };
+      await (navigator.locks ? navigator.locks.request('just-this-push', keep) : keep());
+      await self.registration.sync.register('remind');
+    } catch {
+      // Saying so beats a reminder that quietly never comes.
+      await self.registration.showNotification(say?.title || 'Just This', { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${id}`, icon: 'icons/icon-192.png', data: { key, at } });
+    }
+  }
+  await gone;
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const key = e.notification.data?.key || '', act = e.action || '';
+  if (/^(done|later)$/.test(act) && ABOUT.test(key)) return e.waitUntil(press(key, act, e.notification.data.at));
   e.waitUntil((async () => {
     const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
     if (!open) return self.clients.openWindow(`./?r=${encodeURIComponent(key)}&act=${encodeURIComponent(act)}`);
-    await open.focus();
+    await open.focus().catch(() => {});
     open.postMessage({ nudged: key, act });
   })());
 });

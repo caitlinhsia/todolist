@@ -30,6 +30,7 @@ test('repeating reminders keep to the hours chosen, in the right time zone', () 
   assert.equal(at(daily, '2026-06-01T12:05:00Z'), '2026-06-02T12:05:00.000Z', 'on the dot means tomorrow');
   assert.equal(at(daily, '2026-03-07T13:05:00Z'), '2026-03-08T12:05:00.000Z', 'clocks go forward');
   assert.equal(at(daily, '2026-10-31T12:05:00Z'), '2026-11-01T13:05:00.000Z', 'clocks go back');
+  assert.equal(at({ ...p, tz: 'America/New_York' }, '2026-03-08T01:30:00Z'), '2026-03-08T02:30:00.000Z'.replace('02:30', '13:00'), 'the first of the day too, on the day they go forward');
 });
 test('says so when it has not been set up', async () => {
   assert.equal(GET().status, 503);
@@ -44,9 +45,13 @@ test('with QStash connected', async t => {
     assert.ok(d.headers.Authorization.includes(key));
   });
   await t.test('soon: one delayed message', async () => {
-    const at = Date.now() + 36e5, r = await POST(req('POST', { key: 'i-abc', at, sub }));
-    assert.deepEqual(await r.json(), { id: 'm:msg_12345678' });
+    const at = Date.now() + 36e5, id = 'a1b2c3d4-0000-4000-8000-000000000000', r = await POST(req('POST', { key: 'i-abc', at, id, sub }));
+    assert.deepEqual(await r.json(), { id: `c:jt-${id}` }, 'under the name the device picked, so it can cancel it even if this answer is lost');
     const c = calls.at(-1);
+    assert.equal(c.headers['upstash-label'], `jt-${id}`);
+    assert.equal(c.headers['upstash-deduplication-id'], `jt-${id}-${at}`);
+    assert.equal(JSON.parse(c.body).at, at);
+    assert.match((await (await POST(req('POST', { key: 'i-abc', at, id: '../x', sub }))).json()).id, /^c:jt-[\w-]{36}$/);
     assert.ok(c.url.endsWith('/https://app.test/api/send'), c.url);
     assert.equal(+c.headers['upstash-not-before'], Math.ceil(at / 1000));
   });
@@ -64,8 +69,8 @@ test('with QStash connected', async t => {
     assert.ok('sent' in b || 'failed' in b);
     assert.equal(calls.length, before);
   });
-  await t.test('accepts follow-ups and the halfway check', async () => {
-    for (const key of ['f1-abc', 'f2-abc', 'mid']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
+  await t.test('accepts every kind the app asks for: breaks, follow-ups, repeats and the halfway check', async () => {
+    for (const key of ['f1-abc', 'f2-abc', 'mid', 'rest', 'n0-abc', 'n15-abc']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
     assert.equal((await POST(req('POST', { key: 'f3-abc', at: Date.now() + 1e5, sub }))).status, 400);
   });
   await t.test('far away: passed along every few days until its time, then sent', async () => {
@@ -107,6 +112,23 @@ test('with QStash connected', async t => {
     await POST(req('POST', { ...plan, after }));
     assert.equal(JSON.parse(calls.at(-1).body).at, after + 36e5);
     for (const odd of [{ every: 1 }, { from: '9' }, { tz: 'X * *' }]) assert.equal((await POST(req('POST', { ...plan, ...odd }))).status, 400);
+  });
+  await t.test('other sites are refused, and so is far too much from one place', async () => {
+    const body = { key: 'i-a', at: Date.now() + 1e5, sub }, from = (origin, ip) => ({ ...(origin && { origin }), ...(ip && { 'x-real-ip': ip }) }), n = calls.length;
+    assert.equal((await POST(req('POST', body, from('https://evil.test')))).status, 403);
+    assert.equal((await DELETE(req('DELETE', { id: 'c:jt-12345678' }, from('null')))).status, 403);
+    assert.equal(calls.length, n);
+    assert.equal((await POST(req('POST', body, from('https://app.test')))).status, 200);
+    let last; for (let k = 0; k < 601; k++) last = (await POST(req('POST', {}, from('', '1.2.3.4')))).status;
+    assert.equal(last, 429); assert.equal((await POST(req('POST', body, from('', '5.6.7.8')))).status, 200);
+  });
+  await t.test('a repeating one ends by itself months after the app was last opened', async () => {
+    const at = Math.floor(Date.now() / 6e4) * 6e4, m = { sub, key: 'work', chain: 'jt-87654321', plan: { every: 30, from: '00:00', to: '23:59', tz: 'UTC' }, at };
+    const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = Math.floor(Date.now() / 1000);
+    const go = async m => { const body = JSON.stringify(m), n = calls.length, head = `${b({ alg: 'HS256', typ: 'JWT' })}.${b({ iss: 'Upstash', sub: 'https://app.test/api/send', exp: now + 300, nbf: now - 5, iat: now, body: createHash('sha256').update(body).digest('base64url') })}`;
+      await send(req('POST', body, { 'upstash-signature': `${head}.${createHmac('sha256', 'sig_a').update(head).digest('base64url')}` })); return calls.slice(n).filter(c => c.method === 'POST').map(c => JSON.parse(c.body)); };
+    const [next] = await go({ ...m, born: at - 5 * 864e5 }); assert.equal(next.born, at - 5 * 864e5);
+    assert.deepEqual(await go({ ...m, born: at - 91 * 864e5 }), []);
   });
   await t.test('cancel', async () => {
     assert.equal((await DELETE(req('DELETE', { id: 'm:msg_12345678' }))).status, 200);

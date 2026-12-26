@@ -31,7 +31,7 @@
     if (n) return { title: `${n} finished in the last 7 days`, say: { before: 'Including ', text: last.text, after: '. It all counts.' } };
     if (minutes(ms)) return { title: `${minutes(ms)} focused in the last 7 days`, say: 'Starting counts, even when it isn’t finished yet.' };
     if (s.items.some(i => i.state === 'done')) return { title: 'A quiet week', say: 'Nothing to catch up on. What you finished before is still here.' };
-    return { title: 'Finished things collect here', say: 'Finish one thing and it shows up here.' };
+    return { title: 'Done', say: 'What you finish shows up here.' };
   }
   const pure = { week, minutes, held, words };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
@@ -59,13 +59,38 @@
     if (!days.some(d => d.key === picked)) picked = '';
     const older = all.filter(i => L.dayOf(i.doneAt) < first), full = days.some(d => d.items.length || minutes(d.ms));
     const list = (title, items, sub = '') => `<section class="list"><h2>${esc(title)} <span class="n">${esc(sub)}</span></h2><ul role="list">${items.map(i => row(i)).join('')}</ul></section>`;
-    const months = new Map();
-    for (const i of older) { const m = new Date(i.doneAt).toLocaleDateString([], { month: 'long', year: 'numeric' }); months.set(m, [...(months.get(m) || []), i]); }
+    past = { older, row, esc };
     return strip(w.title, typeof w.say === 'string' ? w.say : `${w.say.before}“${cut(w.say.text)}”${w.say.after}`)
       + (full ? picture(days, now, esc) : '')
       + days.filter(d => d.items.length && (!picked || d.key === picked)).reverse().map(d => list(name(d.key, now), d.items, minutes(d.ms) && `${minutes(d.ms)} focused`)).join('')
-      + (older.length && !picked ? `<section class="list"><details><summary>Earlier (${older.length})</summary>${[...months].map(([m, items]) => `<h3>${esc(m)}</h3><ul role="list">${items.map(i => row(i)).join('')}</ul>`).join('')}</details></section>` : '')
+      + (older.length && !picked ? `<section class="list"><details id="look-past" ${shown ? 'open' : ''}><summary>Earlier (${older.length})</summary><div>${shown ? earlier() : ''}</div></details></section>` : '')
       + (picked ? '<div class="list"><button class="quiet look-all" data-a="lookday" data-k="">Show all 7 days</button></div>' : '');
+  }
+  // Everything from before this week, by month. It's drawn only once it's opened, and a part at a time: after a year there can be thousands.
+  const PART = 200;
+  let past = null, shown = 0;
+  function earlier() {
+    const { older, row, esc } = past, months = [];
+    for (const i of older.slice(0, shown)) {
+      const d = new Date(i.doneAt), key = `${d.getFullYear()} ${d.getMonth()}`;
+      if (months.at(-1)?.key !== key) months.push({ key, d, items: [] });
+      months.at(-1).items.push(i);
+    }
+    return months.map(m => `<h3>${esc(m.d.toLocaleDateString([], { month: 'long', year: 'numeric' }))}</h3><ul role="list">${m.items.map(i => row(i)).join('')}</ul>`).join('')
+      + (older.length > shown ? `<button type="button" class="quiet" data-a="lookmore">Show ${Math.min(PART, older.length - shown)} more</button>` : '');
+  }
+  document.addEventListener('toggle', e => {
+    if (e.target.id !== 'look-past' || e.target.open === !!shown) return;
+    shown = e.target.open ? PART : 0;
+    e.target.lastElementChild.innerHTML = shown ? earlier() : '';
+  }, true);
+  // The keyboard goes on to the first of the new ones.
+  function more() {
+    const box = document.querySelector('#look-past > div'), was = shown;
+    if (!box) return;
+    shown += PART;
+    box.innerHTML = earlier();
+    box.querySelectorAll('li')[was]?.querySelector('button')?.focus({ preventScroll: true });
   }
   // Tapping the same day again lets go of it.
   const pick = key => { picked = key === picked ? '' : key; };
@@ -75,5 +100,5 @@
     if (p && e.pointerType === 'mouse') { const say = b ? b.dataset.say : document.querySelector('.look-days [aria-pressed=true]')?.dataset.say || rest; if (p.textContent !== say) p.textContent = say; }
   };
   document.addEventListener('pointerover', over);
-  root.LookBack = { ...pure, render, pick };
+  root.LookBack = { ...pure, render, pick, more };
 })(globalThis);

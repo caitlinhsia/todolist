@@ -14,7 +14,7 @@
       up.set(i.id, p);
     }
     const kids = new Map();
-    for (const i of [...items].sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : 1))) { const p = up.get(i.id); kids.set(p, [...(kids.get(p) || []), i]); }
+    for (const i of [...items].sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : 1))) { const p = up.get(i.id), have = kids.get(p); have ? have.push(i) : kids.set(p, [i]); }
     const node = i => ({ item: i, kids: (kids.get(i.id) || []).map(node).filter(Boolean) });
     // A finished thing stays only while something unfinished hangs from it.
     const prune = n => { n.kids = n.kids.map(prune).filter(Boolean); return n.item.state === 'done' && !done && !n.kids.length ? null : n; };
@@ -174,7 +174,13 @@
     const { topics, hubs } = tree(items), count = ks => ks.reduce((t, k) => t + 1 + count(k.kids), 0);
     return [...(topics.length || name ? [{ id: '', name: name || 'My map', n: count(topics) }] : []), ...hubs.map(m => ({ id: m.item.id, name: m.item.text, n: count(m.kids) }))];
   }
-  const pure = { tree, under, layout, sheet, sketch, maps, tie };
+  // The colour each thing has on its map: Map of id to 0-5.
+  function colours(items, slots = {}) {
+    const { topics, hubs } = tree(items, { slots }), out = new Map(), walk = (n, c) => { out.set(n.item.id, c); n.kids.forEach(k => walk(k, c)); };
+    [topics, ...hubs.map(m => m.kids)].flat().forEach(n => walk(n, n.colour));
+    return out;
+  }
+  const pure = { tree, under, layout, sheet, sketch, maps, tie, colours };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. Everything is built with textContent, so nothing typed can become markup. */
@@ -425,8 +431,11 @@
       }
       if (grip) { const p = drawn.at[view.on]; grip.style.left = `${p.x + p.w / 2 - 11}px`; grip.style.top = `${p.y - 26}px`; }
     }
+    let room = ''; // the space it was last arranged for
+    const space = () => `${port.clientWidth} ${port.clientHeight}`;
     function arrange() {
       const w = port.clientWidth, wide = isWide();
+      room = space();
       if (!w || !any) return;
       stage.style.setProperty('--w', `${wide ? 210 : Math.max(110, w / 2 - 50)}px`);
       nodes.forEach((b, id) => sizes.set(id, { w: b.offsetWidth, h: b.offsetHeight }));
@@ -447,10 +456,10 @@
       place();
     }
     arrange();
-    const watch = new ResizeObserver(arrange);
+    const watch = new ResizeObserver(() => { if (space() !== room) arrange(); }); // it also calls once at the start, with nothing new
     watch.observe(port);
     signal.addEventListener('abort', () => { watch.disconnect(); drop(); });
-    document.fonts?.ready.then(() => { if (!signal.aborted) arrange(); });
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (!signal.aborted) arrange(); });
     globalThis.visualViewport?.addEventListener('resize', () => { if (edit) show(edit.tie || (edit.fresh ? NEW : edit.id || '')); }, { signal });
     port.addEventListener('focusin', e => { port.scrollTop = port.scrollLeft = 0; const id = e.target.dataset.map ?? e.target.dataset.tie; if (e.target.matches(':focus-visible') && id !== undefined) show(id); }, { signal });
     port.addEventListener('wheel', e => {
@@ -631,5 +640,7 @@
   }
   // Which map to open on: its id, or 'new' for one waiting to be named. Before render().
   const go = id => { leave(); view.mine = false; view.cur = id === 'new' ? '' : id; if (id === 'new') { view.edit = { parent: '', id: '', hub: true, fresh: true, text: '' }; view.want = 'map-type'; } };
-  root.MindMap = { render, go, close: leave, ...pure };
+  // The same colours for the list, kept so a topic never changes colour when another one goes.
+  const paint = items => { const was = JSON.stringify(view.slots), out = colours(items, view.slots); if (JSON.stringify(view.slots) !== was) keep(); return out; };
+  root.MindMap = { render, go, close: leave, ...pure, colours: paint };
 })(globalThis);

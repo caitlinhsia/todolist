@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const L = require('../logic.js'), { finish, near, toggle, shapes } = require('../dayplan.js');
+const L = require('../logic.js'), { lay, finish, near, toggle, shapes } = require('../dayplan.js');
 const at = (d, h = 10, m = 0) => new Date(2026, 5, d, h, m).getTime(), now = at(3); // Wednesday 3 June 2026
 const make = (...t) => { const s = L.empty(now); t.forEach((x, k) => L.capture(s, x, now + k)); return s; };
 const by = (s, t) => s.items.find(i => i.text === t), list = (s, t = now) => L.groups(s, t).find(g => g.key === 'today')?.items.map(i => i.text) || [];
@@ -71,4 +71,21 @@ test('shapes fill the bar, in proportion, and none is too thin', () => {
     assert.ok(Math.abs(w.reduce((a, b) => a + b) - 100) < 1e-9 && Math.min(...w) >= 9 - 1e-9, m.join());
   }
   assert.deepEqual(shapes([]), []);
+});
+test('events in the calendar take their time, and what they interrupt carries on after', () => {
+  const e = (key, from, to, o = {}) => ({ key, title: key, at: from, end: to, allDay: false, ...o });
+  const said = (picks, events, t = now) => { const d = lay(picks, t, events); return [d.at, d.parts.map(p => `${p.key} ${Math.round(p.mins)}`).join(', ')]; };
+  const a = { id: 'a', mins: 60 }, b = { id: 'b', mins: 15 };
+  assert.deepEqual(said([a, b], []), [at(3, 11, 15), 'a 60, b 15']);
+  assert.deepEqual(said([a, b], [e('class', at(3, 10, 20), at(3, 11))]), [at(3, 11, 55), 'a 20, class 40, a+1 40, b 15']);
+  assert.deepEqual(said([a, b], [e('class', at(3, 11), at(3, 12))]), [at(3, 12, 15), 'a 60, class 60, b 15'], 'between two');
+  assert.deepEqual(said([a], [e('class', at(3, 11), at(3, 12))]), [at(3, 11), 'a 60'], 'done just in time');
+  assert.deepEqual(said([b], [e('class', at(3, 9), at(3, 10, 30))]), [at(3, 10, 45), 'class 30, b 15'], 'already on');
+  assert.deepEqual(said([b], [e('two', at(3, 10, 10), at(3, 10, 40)), e('one', at(3, 10), at(3, 10, 30)), e('inside', at(3, 10, 5), at(3, 10, 20))]), [at(3, 10, 55), 'one 30, two 10, b 15'], 'overlapping');
+  assert.deepEqual(said([b], [e('trip', at(3, 0), at(4, 0), { allDay: true }), e('free', at(3, 10), 0), e('old', at(3, 10), undefined), e('on call', at(3, 0), at(4, 0)), e('gone', at(3, 8), at(3, 9))]), [at(3, 10, 15), 'b 15']);
+  assert.equal(finish([a], at(3, 20), [e('film', at(3, 20, 30), at(3, 22))]).late, true);
+});
+test('a day full of events still fits the bar', () => {
+  const w = shapes(Array.from({ length: 14 }, (_, k) => ({ mins: k ? 1 : 200 })));
+  assert.ok(Math.abs(w.reduce((a, b) => a + b) - 100) < 1e-9 && Math.min(...w) > 0);
 });
