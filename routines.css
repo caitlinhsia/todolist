@@ -12,5 +12,5 @@
 .run{user-select:none;-webkit-user-select:none}
 .run .task>p{font-size:17px}
 .run .row+.row{margin-top:-4px}
-/* The pond isn't behind this dial, so its face is dark by itself. */
-[data-scene=pond] .run:not(.timed){--dial:0px}
+[data-scene=pond] .run>.pane{justify-self:center;width:clamp(120px,min(44vw,30dvh),260px);aspect-ratio:1;border-radius:50%;margin-bottom:12px}
+@media(min-height:501px){body:has(footer[hidden]) .now.run{--rest:392px}}

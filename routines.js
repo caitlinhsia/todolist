@@ -74,14 +74,16 @@
   }
 
   // One step, over the scene, in the place of the list.
+  // Without a dial to look through, the pond gets a round window of its own above the words. The other scenes fill the page.
+  const POND = '<span class="pane" aria-hidden="true"></span>';
   const face = ms => { const over = ms <= 0; return `<p class="ends">${over ? 'No rush' : ''}</p>`; };
   function screen() {
-    if (ended) return `<section class="band now going run"><div class="task"><p>${A.esc(ended)}</p><h1 tabindex="-1">All done</h1><div class="row"><button class="main" data-a="routine-leave">Back to my list</button></div></div></section>`;
+    if (ended) return `<section class="band now going run">${POND}<div class="task"><p>${A.esc(ended)}</p><h1 tabindex="-1">All done</h1><div class="row"><button class="main" data-a="routine-leave">Back to my list</button></div></div></section>`;
     const s = A.s(), run = showing && active();
     if (!run) { showing = false; return ''; }
     const r = find(s, run.id), x = r.steps[run.n], ms = left({ ...s, run }, Date.now());
     return `<section class="band now going run${ms === null ? '' : ' timed'}">
-      ${ms === null ? '' : `<div class="clock">${A.dial(ms, 1 - ms / (x.mins * MIN), face(ms))}</div>`}
+      ${ms === null ? POND : `<div class="clock">${A.dial(ms, 1 - ms / (x.mins * MIN), face(ms))}</div>`}
       <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p><h1 tabindex="-1">${A.esc(x.text)}</h1>
         <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button><button class="line" data-a="routine-next">Skip</button></div>
         <div class="row">${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
