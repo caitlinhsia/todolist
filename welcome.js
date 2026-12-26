@@ -14,9 +14,9 @@
     mac: ['In the menu bar, open File.', 'Choose Add to Dock.']
   };
   const STEPS = [
-    ['Get it out of your head', 'Type it how you’d say it.', '<span class="w-type">gym every tue</span>'],
-    ['Pick one thing', 'Start a timer and do only that.', '<span class="w-ring"><i>15:00</i></span>'],
-    ['Leave whenever', 'Nothing piles up. Come back and pick one.', '<img src="icons/icon.svg" alt="" width="76" height="76">']
+    ['Get it out of your head', 'Type it on Home, how you’d say it.', '<span class="w-type">gym every tue</span>'],
+    ['Pick one thing', 'Open Timer, press Start, do only that.', '<span class="w-ring"><i>15:00</i></span>'],
+    ['Leave whenever', 'Come back any time and pick one.', '<img src="icons/icon.svg" alt="" width="76" height="76">']
   ];
   if (typeof module !== 'undefined' && module.exports) { module.exports = { way, HOW, STEPS }; return; }
 
@@ -56,11 +56,11 @@
     steps.focus();
   });
 
-  /* The first look: only when nothing has ever been saved here. app.js saves as it starts, so it can't come twice. */
+  /* The first look: only when nothing has ever been saved here, or when asked for in Settings. app.js saves as it starts, so it can't come twice. */
   let fresh = false;
   try { fresh = localStorage.getItem('just-this') === null && !location.search; } catch {}
-  function greet() {
-    if (!fresh) return;
+  function greet(again) {
+    if (!fresh && again !== true) return;
     fresh = false;
     const d = document.createElement('dialog');
     d.id = 'welcome';

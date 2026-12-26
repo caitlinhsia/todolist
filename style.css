@@ -396,3 +396,8 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 @media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}
 /* Very large text and the smallest phones: the message gets its own line, above its buttons. Settings stays in one piece. */
 @media(max-width:22em){#toast{flex-wrap:wrap;width:calc(100vw - 32px)}#toast span{flex:1 1 100%}header #settings{white-space:nowrap;overflow-wrap:normal}}
+/* A way back to the assignment or event a to-do came from */
+.source{display:inline-flex;align-items:center;min-height:44px;justify-self:start;color:inherit}.next .source+.ahead{margin-top:4px}
+#sheet .between>.line{flex:none}
+/* One long to-do doesn't take over the list. All of it is there once it's opened. */
+.todo .clip{-webkit-line-clamp:3}

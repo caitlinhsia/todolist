@@ -34,6 +34,14 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .do .main{background:var(--glow);color:#12304c}
 .do .line{background:#0a1626b3;color:#fff}
 .do .line:hover:enabled{background:#0a1626d9}
+/* Counting: the scene is the thing to see, so the words make room and the button stays put. */
+.counting .do{opacity:1}
+.counting .say{bottom:clamp(20px,11.5vh,44px)}
+.counting .left{display:inline-block;font-size:clamp(20px,min(8vw,13vh),44px)}
+.count{display:inline-block;margin-left:10px;font-size:clamp(14px,min(4.4vw,7vh),22px);font-weight:600}
+.counting .say h1{font-size:clamp(14px,min(4.4vw,7vh),22px);-webkit-line-clamp:1;margin-top:4px}
+.counting::after{background:linear-gradient(#0a162600 50%,#0a1626a6 72%,#0a1626d9)}
+.counting.dim::after{background:linear-gradient(#0a162633,#0a162666 45%,#0a1626d9 80%)}
 /* Shrunk right down: the time and one line of the task are enough. */
 @media(max-height:195px){.say .note{display:none}.say h1{-webkit-line-clamp:1}.do{flex-wrap:nowrap;gap:6px}.do button{min-height:32px;padding:4px 11px;font-size:14px;white-space:nowrap}}`;
 
@@ -54,7 +62,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
     const theme = document.documentElement.dataset.theme;
     if (theme) doc.documentElement.dataset.theme = theme;
     doc.body.className = 'mini';
-    doc.body.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say"><p class="note"></p><p class="left" role="timer"></p><h1></h1></div><div class="do"></div><div class="bar" aria-hidden="true"><i></i></div>';
+    doc.body.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say"><p class="note"></p><p class="left" role="timer"></p><p class="count" role="status"></p><h1></h1></div><div class="do"></div><div class="bar" aria-hidden="true"><i></i></div>';
     Scene.view(doc.querySelector('canvas'), w);
     doc.addEventListener('click', tap);
     // This window is always visible, so its clock keeps time when the app's own tab is slowed down.
@@ -68,6 +76,8 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
     documentElement.dataset.scene = document.documentElement.dataset.scene;
     body.classList.toggle('wait', next.wait);
     body.classList.toggle('dim', !!(next.wait || next.note));
+    body.classList.toggle('counting', !!next.count);
+    if (next.count !== shown.count) q('.count').textContent = next.count;
     if (next.title !== shown.title) q('h1').textContent = next.title;
     if (next.gone !== shown.gone) body.style.setProperty('--gone', next.gone);
     if (next.note !== shown.note) q('.note').textContent = next.note;

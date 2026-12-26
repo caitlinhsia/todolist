@@ -80,6 +80,8 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // The page it came from, in Classroom or Calendar. Checked again before it's shown (google.js).
+        ...(/^https:\/\/[\w.-]+\.google\.com\/\S*$/.test(r.url) && r.url.length <= 600 && { url: r.url }),
         // How long it usually takes, if that was said.
         ...(Number.isInteger(r.est) && r.est > 0 && r.est <= LONGEST && { est: r.est }),
         // How long it was given in today's plan.

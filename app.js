@@ -105,13 +105,20 @@
     if (!Float.isOpen()) return;
     const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
     const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
+    // Not beside a pile that's half counted: it would finish all of it.
+    const whole = i?.tally && i.tally.n < i.tally.of ? '' : btn('finish', 'Done');
     // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
-    const show = (title, ms, btns, { note = '', wait = true } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: f && ms !== null ? Math.min(1, 1 - ms / f.total).toFixed(4) : '0', note, btns, wait });
+    const show = (title, ms, btns, { note = '', wait = true, count = '' } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: f && ms !== null ? Math.min(1, 1 - ms / f.total).toFixed(4) : '0', note, btns, wait, count });
     if (f) {
       idle = { id: '', since: 0, told: false };
-      const over = L.left(f, t) <= 0;
-      return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('extend', f.r ? 'One more round' : '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause', 'main') + btn('finish', 'Done'),
-        { note: over ? 'Time’s up' : f.since === null ? 'Paused' : t - buzzed.at < 8000 ? 'Still on it?' : '', wait: over || f.since === null });
+      const over = L.left(f, t) <= 0, held = f.since === null, nudged = t - buzzed.at < 8000 ? 'Still on it?' : '';
+      if (i.tally && !held) {
+        const c = i.tally, full = c.n >= c.of, line = along(i), met = line?.met && !full, more = f.r ? 'One more round' : '5 more minutes';
+        return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', 'One done') : btn('tallyone', 'One done', 'main') + btn('pause', 'Pause'),
+          { note: over ? 'Time’s up' : nudged, wait: over, count: met ? 'Enough for today' : line ? Pace.words(i, line) : Tally.words(c) });
+      }
+      return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('extend', f.r ? 'One more round' : '5 more minutes') : btn('pause', held ? 'Carry on' : 'Pause', 'main') + whole,
+        { note: over ? 'Time’s up' : held ? 'Paused' : nudged, wait: over || held });
     }
     if (s.rest && restLeft(t) > 0) { idle = { id: '', since: 0, told: false }; return show('Taking a break', restLeft(t), i ? btn('start', s.rest.r ? `Start round ${s.rest.r.k}` : 'Back to it', 'main') : '', { wait: false }); }
     if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { note: 'Add something in the app.' });
@@ -119,7 +126,7 @@
     const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
     if (late && !idle.told) { idle.told = true; if (s.sound) Sounds.play('pick'); }
     const mins = late ? 5 : len(i);
-    show(i.text, mins * 6e4, btn('start', late ? 'Start 5 min' : 'Start', 'main', mins) + btn('finish', 'Done'), { note: late ? L.checkIn({}, 1, s.blunt) : '' });
+    show(i.text, mins * 6e4, btn('start', late ? 'Start 5 min' : 'Start', 'main', mins) + whole, { note: late ? L.checkIn({}, 1, s.blunt) : '' });
   }
 
   /* Timer */
@@ -168,7 +175,7 @@
         ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
           : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
         ${i ? tallyNow(i) : ''}<div class="row"><button class="main">Start</button>${i?.tally ? '' : split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
-      <div class="next">${ahead()}</div></section>`;
+      <div class="next">${source(i)}${ahead()}</div></section>`;
   }
   // Choosing what to do: the whole list by day, or something new.
   function choose() {
@@ -183,6 +190,8 @@
     return (find && !exact ? `<button class="option new"><span>Add “${esc(q.trim())}”<small>And work on it now</small></span></button>` : '')
       + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}><span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
   }
+  // Back to the assignment or event it came from.
+  const source = (i, cls = 'quiet') => { const from = i?.url && Google.place(i.url); return from ? `<a class="source ${cls}" id="source" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open in ${from}<span class="sr">, in a new tab</span></a>` : ''; };
   // Everything else you can do with the task on screen.
   function more(i) {
     const f = s.focus;
@@ -222,7 +231,7 @@
       : over ? `<p>${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>
         <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>${more ? act('finish', i, 'Done', 'quiet') : ''}</div>`
       : `<div class="row">${i.tally && !all ? '' : act('finish', i, 'Done', 'main')}${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
-      </div><div class="next">${ahead()}</div></section>`;
+      </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
 
   /* To do */
@@ -262,7 +271,7 @@
     return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
-  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${Pictures.draw(i.text)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${Pictures.draw(i.text)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   const group = g => {
@@ -481,7 +490,7 @@
     const kept = [i.est && lasting(i.est), topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, length, topic, reminder';
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
-      ${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
+      ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
       <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
       <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
         <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
@@ -671,7 +680,7 @@
     const group = (id, title, about, inside) => inside && `<details id="set-${id}" ${was.has(`set-${id}`) ? 'open' : ''}><summary><span>${title}<small>${about}</small></span></summary><div class="stackup">${inside}</div></details>`;
     open(`<div class="stackup"><h1>Settings</h1>
       <div class="row between"><span>Notifications<small id="noted">${notices()}</small></span><button class="line" data-a="notify" aria-label="Change notifications">Change</button></div>
-      <div class="row between"><span>Scene<small>${Scene.names[s.scene][0]}</small></span><button class="line" data-a="scenes" aria-label="Change scene">Change</button></div>
+      <div class="row between"><span>Look<small>${Scene.names[s.scene][0]}. Picture and colors</small></span><button class="line" data-a="scenes" aria-label="Change the look">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
       ${Welcome.row()}
       <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and the mini player' : 'Sounds and the mini player', `
@@ -681,12 +690,12 @@
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
-      <p>${Auth.has('sync') ? 'Your list stays on your devices and in your own Google Drive.' : 'Your list stays in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
+      <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace my list with this</button></div>`)}</div>
+      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}</div>
       <p id="said" role="status"></p>
-      ${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}
+      <div class="row"><button class="quiet" data-a="tour">Show me around again</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>
       <button class="main" data-a="close">Close</button></div>`);
   }
 
@@ -698,7 +707,7 @@
     open(`<div class="stackup notify"><h1 tabindex="-1" autofocus>Notifications</h1>
       ${Remind.isOn() ? '' : '<div class="row between off"><span>Off on this device<small>Nothing below arrives until you turn them on</small></span><button class="main" data-a="noticeson">Turn on</button></div>'}
       <section><div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}><span>Once a day<small>A nudge to pick one thing</small></span></label>
-      <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div></section>
+      <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}" ${s.nudge ? '' : 'hidden'}></div></section>
       <section><label class="between"><span>Through the day<small>A nudge to start something</small></span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div></section>
       <section><p><b>For one to-do</b><br>Open it, then More, then Remind me. Or type a time when you add it, like <i>essay fri 3pm</i>.</p></section>
@@ -721,7 +730,7 @@
     ambient();
   }
   function scenes() {
-    open(`<div class="stackup"><h1>Choose a scene</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+    open(`<div class="stackup"><h1>Choose a look</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -861,12 +870,13 @@
       if (!e) return;
       const thought = Google.toThought(e);
       Google.hide(e.key);
-      change(() => { for (const i of L.add(s, thought.text, Date.now())) i.due = thought.due; });
+      change(() => { for (const i of L.add(s, thought.text, Date.now())) { i.due = thought.due; if (thought.url) i.url = thought.url; } });
       toast('Added to your list');
       play('add');
     },
     wave: d => { Google.hide(d.key); render(); },
     close: () => sheet.close(),
+    tour: () => { sheet.close(); Welcome.greet(true); },
     undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
@@ -997,7 +1007,7 @@
       try { next = L.clean(JSON.parse($('restore').value), Date.now()); } catch {}
       if (!next) { $('copied').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
       // Replacing everything takes a second press.
-      const b = sheet.querySelector('[data-a=restore]'), n = s.items.length;
+      const b = sheet.querySelector('[data-a=restore]'), n = ['items', 'pages', 'stickies', 'routines'].reduce((sum, k) => sum + (s[k]?.length || 0), 0);
       if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('copied').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ones in the backup.`; return; }
       sheet.close();
       change(() => s = next, 'Backup restored');
@@ -1071,9 +1081,10 @@
     }
     else if (el.id === 'nudge' || el.id === 'nudgeat') {
       const time = $('nudgeat').value;
+      $('nudgeat').hidden = !$('nudge').checked;
       if (!$('nudge').checked || !time) s.nudge = '';
       else if (Remind.isOn()) s.nudge = time;
-      else return void withNotices(said => { s.nudge = time; save(); said.textContent = 'Daily reminder is on.'; }).then(ok => { if (!ok && $('nudge')) $('nudge').checked = false; });
+      else return void withNotices(said => { s.nudge = time; save(); said.textContent = 'Daily reminder is on.'; }).then(ok => { if (!ok && $('nudge')) { $('nudge').checked = false; $('nudgeat').hidden = true; } });
     }
     else if (el.id === 'find') { query = el.value.trim(); return render(); }
     else return;
