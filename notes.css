@@ -24,14 +24,14 @@
 .n-note .n-title textarea{padding:0;border:0;border-radius:4px;background:none;font-size:clamp(1.75rem,3.4vw,2.25rem);line-height:1.25;font-weight:300}
 .n-title textarea:focus-visible{outline:0;box-shadow:0 1px 0 var(--soft)}
 .n-field{font-weight:400;gap:6px}.n-say{font-size:1rem;color:var(--soft);overflow-wrap:anywhere}
-.n-note .n-paper textarea{padding:18px;border:0;border-radius:var(--r);background:var(--field);box-shadow:none;line-height:1.65;min-height:min(46dvh,380px)}.n-note .n-paper .n-say+textarea{min-height:200px}
+.n-note .n-paper textarea{padding:14px 0;border:0;border-top:1px solid var(--rule);background:none;box-shadow:none;line-height:1.65;min-height:min(46dvh,380px)}.n-note .n-paper .n-say+textarea{min-height:200px}
 .n-strong textarea{font-weight:500}
 .n-rows{display:grid;gap:18px;margin:0;padding:0;list-style:none}
 .n-row{position:relative;display:grid;align-items:stretch;gap:0;padding-block:0 14px;border-bottom:1px solid var(--rule)}
 .n-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
 .n-steps{counter-reset:n}.n-steps>.n-row{counter-increment:n;padding-left:42px}
 .n-steps>.n-row::before{content:counter(n);position:absolute;left:0;top:8px;width:30px;height:30px;display:grid;place-items:center;font-size:1rem;color:var(--soft)}
-.n-cover{min-height:92px;background:var(--field);font-weight:400}
+.n-cover{min-height:92px;border:1px solid var(--rule);font-weight:400}
 /* Lines only where one thing ends and the next begins. A box shows itself when it's being written in. */
 .n-row textarea,.n-heads textarea,.n-say+textarea{border-bottom-color:transparent;border-radius:0}.n-row .n-field:first-child{padding-right:44px}
 .n-row textarea:focus-visible,.n-heads textarea:focus-visible,.n-note .n-field:not(.n-paper) .n-say+textarea:focus-visible{border-color:var(--ink);box-shadow:none}
@@ -47,7 +47,7 @@
 @media(min-width:620px){.n-two{grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:16px}.n-two .n-field:first-child{padding-right:0}.n-two>.n-field:nth-child(2){padding-right:44px}}
 @media(max-width:480px){.n-cols[style*="3"]{grid-template-columns:minmax(0,1fr)}.n-heads[style*="3"]{position:static}.n-row .n-cols[style*="3"] .n-say{position:static;width:auto;height:auto;clip-path:none}}
 /* A flashcard */
-.n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;background:var(--field);color:var(--ink);border-radius:var(--r)}
+.n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;border:1px solid var(--soft);color:var(--ink);border-radius:var(--r)}
 .n-face :is(h1,p){white-space:pre-line;overflow-wrap:anywhere;max-width:100%}.n-face p{font-size:1.25rem;outline:0;padding-top:18px;border-top:1px solid var(--rule)}
 .n-lines li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;border-top:1px solid var(--rule)}.n-lines span{overflow-wrap:anywhere}.n-lines button{flex:none}.n-lines [aria-disabled]{opacity:.6}
 @media(forced-colors:active){.n-dots{opacity:1}.n-card,.n-face,.n-cover{border:1px solid ButtonBorder}}
