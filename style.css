@@ -142,6 +142,22 @@ summary::before{content:"+";width:1.2em}details[open] summary::before{content:"\
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #map{--map-h:calc(100dvh - var(--nav) - 66px);padding-top:62px}
 .rest{margin-left:-8px}
+/* Moving things around */
+.todo,.todo button{scroll-margin-block:20px calc(var(--nav) + 30px)}
+.todo{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.todo[data-id]::before{content:"";position:absolute;left:-26px;top:50%;translate:0 -50%;width:10px;height:18px;opacity:0;background:radial-gradient(circle,var(--soft) 1.5px,transparent 2px) 0 0/5px 6px}
+@media(hover:hover){.todo[data-id]:hover{cursor:grab}.todo[data-id]:hover::before{opacity:1}}
+.hint{padding:14px max(var(--side),calc((100vw - 760px)/2)) 0;color:var(--soft);font-size:16px}
+.moving,.moving *{cursor:grabbing!important}
+.lifted{opacity:.35}
+.moving [data-group].no{opacity:.4}
+.moving [data-group] ul:empty{min-height:44px;border:1px dashed var(--soft);border-radius:min(var(--r),14px)}
+.land{height:4px;padding:0;margin-block:-2px;border:0;border-radius:2px;background:var(--red);position:relative;z-index:1}
+.moving [data-group] ul:has(>.land:only-child){min-height:44px;border:2px solid var(--red);border-radius:min(var(--r),14px)}.land:only-child{opacity:0}
+.land::before{content:"";position:absolute;left:-14px;top:-4px;width:12px;height:12px;border-radius:50%;background:inherit}
+.ghost{opacity:.8;position:fixed;left:0;top:0;z-index:4;pointer-events:none;list-style:none;border:0;border-radius:min(var(--r),14px);background:var(--field);box-shadow:0 8px 28px #0006;padding-inline:12px}
+.ghost::before{display:none}
+.why:empty{display:none}.why{flex:none;font-size:15px;color:var(--ink);padding-right:6px}.ghost:has(.why:not(:empty)) .play{display:none}
 .edit h1{outline:0}.edit .main{min-width:96px;padding-inline:20px}dialog summary{color:var(--ink);padding-block:4px}dialog summary small{display:block}dialog details .stackup{padding-top:10px}
 .dots{display:flex;flex-wrap:wrap;gap:10px}
 .dots i{width:30px;height:30px;border-radius:50%;background:var(--red)}
