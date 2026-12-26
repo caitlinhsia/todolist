@@ -1,6 +1,6 @@
 /* Notes (notes.js) */
 .n-list{padding-top:18px}
-.n-top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.n-find{flex:1 1 180px}
+.n-top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.n-find{flex:1 1 180px}.n-find input{font-size:1.125rem;font-weight:400}
 .n-cards{display:grid;gap:6px;margin:0}
 /* Listed like the contents of a book: the name, how it starts, and when */
 .n-card{display:block;padding:0;border:0}
@@ -13,8 +13,7 @@
 .n-rest .ways{border-top:1px solid var(--rule)}
 .n-hits small{display:block}
 .n-kinds button{display:flex;gap:14px;align-items:center;padding-block:10px}
-.n-pic{flex:none;width:44px;height:50px;fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.n-pic .n-sheet{fill:none;stroke-width:1}
+.n-pic{flex:none;width:26px;height:26px;fill:none;stroke:var(--soft);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 /* Writing */
 
 .n-note{padding-top:calc(max(66px,3.6rem) + env(safe-area-inset-top));padding-bottom:48px;display:grid;gap:16px;align-content:start}

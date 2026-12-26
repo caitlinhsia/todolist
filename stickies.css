@@ -1,7 +1,5 @@
-/* Sticky notes (stickies.js). Paper in each scene's own muted colours, always with dark ink. */
-:root,[data-scene=sea]{--p0:#e6dcc6;--p1:#b9cfdc;--p2:#c3d2bd;--p3:#e5c4b8}
-[data-scene=pond]{--p0:light-dark(#f3ecd2,#d6cfb4);--p1:light-dark(#cfdfe0,#b0c5c6);--p2:light-dark(#cddcb9,#b0c49b);--p3:light-dark(#eed6cb,#d3b7aa)}
-[data-scene=peak]{--p0:#ece2d3;--p1:#c0cbe0;--p2:#c5d2c8;--p3:#ecc9c6}
+/* Sticky notes (stickies.js). Soft paper, the same four in every scene and dimmer after dark, always with dark ink. */
+:root{--p0:light-dark(#ebe5d8,#d8d1c2);--p1:light-dark(#d3dce0,#bcc7cc);--p2:light-dark(#d5dccf,#bfc8b9);--p3:light-dark(#e8d9d1,#d2c0b7)}
 .c0{--paper:var(--p0)}.c1{--paper:var(--p1)}.c2{--paper:var(--p2)}.c3{--paper:var(--p3)}
 #stickies:empty{display:none}
 #stickies{position:absolute;z-index:2;top:0;left:50%;width:0;height:0}
