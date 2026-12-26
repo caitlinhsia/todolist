@@ -13,7 +13,7 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, scene: 'sea', still: false, ambient: true, name: '' });
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '' });
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
@@ -44,6 +44,10 @@
     s.follow = raw.follow !== false;
     s.blunt = raw.blunt !== false;
     s.midway = !!raw.midway;
+    s.auto = raw.auto !== false;
+    if ([5, 10, 15].includes(raw.buzz)) s.buzz = raw.buzz;
+    if ([30, 60, 120].includes(raw.every)) s.every = raw.every;
+    for (const k of ['from', 'to']) if (/^([01]\d|2[0-3]):[0-5]\d$/.test(raw[k])) s[k] = raw[k];
     s.scene = SCENES.includes(raw.scene) ? raw.scene : 'sea';
     s.still = !!raw.still;
     s.ambient = raw.ambient !== false;
@@ -187,7 +191,13 @@
         if (at > now) jobs.push({ key: 'mid', at });
       }
     }
-    if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
+    if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
+    if (s.every) {
+      // Starts counting again from when the timer ends, so it stays quiet during one and just after.
+      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : 0, top = inState(s, 'today')[0];
+      jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
+      words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Back to work. Just start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
+    }
     return { jobs, words };
   }
 

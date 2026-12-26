@@ -1,7 +1,7 @@
 // The mini player: a small window that stays on top of other apps, with the scene, the time left and the task.
 // (Document Picture-in-Picture: Chrome and Edge on a computer.) app.js decides what it says; this file looks after the window.
 (root => {
-  let win = null, shown = {};
+  let win = null, shown = {}, opening = false;
   const supported = () => 'documentPictureInPicture' in window;
   const isOpen = () => !!win;
 
@@ -11,7 +11,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .mini canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mini::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0a162600 25%,#0a1626b8 78%,#0a1626d9)}
 /* Something to read higher up, so the shade reaches higher too. */
-.wait::after{background:linear-gradient(#0a162666,#0a162699 40%,#0a1626d9)}
+.dim::after{background:linear-gradient(#0a162666,#0a162699 40%,#0a1626d9)}
 .say,.do{position:absolute;z-index:1;left:clamp(12px,5vw,28px);right:clamp(12px,5vw,28px)}
 .say{bottom:clamp(10px,5vh,24px);text-shadow:0 1px 8px #0a1626cc}
 .say p{line-height:1}
@@ -21,6 +21,9 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .say .note{font-size:clamp(14px,4.2vw,20px);font-weight:600;line-height:1.3;margin-bottom:4px}
 .say p:empty{display:none}
 .do{top:clamp(10px,5vh,24px);display:flex;flex-wrap:wrap;gap:8px;opacity:0;transition:opacity .15s}
+.mini.pulse::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 5px #fff,inset 0 0 40px #fffc;opacity:0;animation:pulse .8s ease-in-out 3}
+@keyframes pulse{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.mini.pulse::before{animation:none;opacity:1}}
 .wait .do,.mini:hover .do,.do:focus-within{opacity:1}
 @media(hover:none){.do{opacity:1}}
 .do button{min-height:38px;min-width:0;padding:6px 16px;font-size:15px}
@@ -32,7 +35,10 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 
   // Call from a tap: browsers only open the window then.
   async function open({ tap, tick, closed }) {
-    const w = await documentPictureInPicture.requestWindow({ width: 340, height: 220 });
+    if (win || opening) return;
+    opening = true;
+    let w;
+    try { w = await documentPictureInPicture.requestWindow({ width: 340, height: 220 }); } finally { opening = false; }
     win = w; shown = {};
     const doc = w.document, css = doc.createElement('link'), look = doc.createElement('style');
     css.rel = 'stylesheet';
@@ -57,6 +63,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
     const { body, documentElement } = win.document, q = c => body.querySelector(c);
     documentElement.dataset.scene = document.documentElement.dataset.scene;
     body.classList.toggle('wait', next.wait);
+    body.classList.toggle('dim', !!(next.wait || next.note));
     if (next.title !== shown.title) q('h1').textContent = next.title;
     if (next.note !== shown.note) q('.note').textContent = next.note;
     if (next.time !== shown.time) q('.left').innerHTML = next.time;
@@ -67,5 +74,12 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
     }
     shown = next;
   }
-  root.Float = { supported, isOpen, open, paint, close: () => win?.close() };
+  // A glow around the edge, to catch a wandering eye.
+  function pulse() {
+    const w = win;
+    if (!w) return;
+    w.document.body.classList.add('pulse');
+    w.setTimeout(() => w.document.body.classList.remove('pulse'), 2600);
+  }
+  root.Float = { supported, isOpen, open, paint, pulse, close: () => win?.close() };
 })(globalThis);

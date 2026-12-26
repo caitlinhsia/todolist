@@ -12,12 +12,25 @@ const fake = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d)
 }); });
 await new Promise(r => fake.listen(0, r));
 test.after(() => fake.close());
-const { GET } = await import('../api/key.mjs'), { POST, DELETE } = await import('../api/remind.mjs'), { POST: send } = await import('../api/send.mjs'), { vapid } = await import('../api/_push.mjs');
+const { GET } = await import('../api/key.mjs'), { POST, DELETE } = await import('../api/remind.mjs'), { POST: send } = await import('../api/send.mjs'), { nextTime, vapid } = await import('../api/_push.mjs');
 
 const ec = createECDH('prime256v1'); ec.generateKeys();
 const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: ec.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') } };
 const req = (method, body, headers) => new Request('https://app.test/api/remind', { method, body: typeof body === 'string' ? body : JSON.stringify(body), headers });
 
+test('repeating reminders keep to the hours chosen, in the right time zone', () => {
+  const p = { every: 60, from: '09:00', to: '21:00', tz: 'America/New_York' }, at = (p, t) => new Date(nextTime(p, Date.parse(t))).toISOString();
+  assert.equal(at(p, '2026-06-01T14:20:00Z'), '2026-06-01T15:20:00.000Z');
+  assert.equal(at(p, '2026-06-02T00:30:00Z'), '2026-06-02T13:00:00.000Z', 'after 9pm waits for 9am');
+  assert.equal(at(p, '2026-06-01T07:10:00Z'), '2026-06-01T13:00:00.000Z', 'before 9am waits too');
+  const night = { ...p, from: '20:00', to: '02:00' };
+  assert.equal(at(night, '2026-06-02T04:30:00Z'), '2026-06-02T05:30:00.000Z');
+  assert.equal(at(night, '2026-06-02T05:30:00Z'), '2026-06-03T00:00:00.000Z');
+  const daily = { time: '08:05', tz: 'America/New_York' };
+  assert.equal(at(daily, '2026-06-01T12:05:00Z'), '2026-06-02T12:05:00.000Z', 'on the dot means tomorrow');
+  assert.equal(at(daily, '2026-03-07T13:05:00Z'), '2026-03-08T12:05:00.000Z', 'clocks go forward');
+  assert.equal(at(daily, '2026-10-31T12:05:00Z'), '2026-11-01T13:05:00.000Z', 'clocks go back');
+});
 test('says so when it has not been set up', async () => {
   assert.equal(GET().status, 503);
   assert.equal((await POST(req('POST', {}))).status, 503);
@@ -60,9 +73,23 @@ test('with QStash connected', async t => {
     assert.match((await r.json()).id, /^s:jt-/);
     assert.equal(JSON.parse(calls.at(-1).body).once, at);
   });
-  await t.test('daily: in the person’s own time zone', async () => {
-    await POST(req('POST', { key: 'daily', time: '08:05', tz: 'America/Los_Angeles', sub }));
-    assert.equal(calls.at(-1).headers['upstash-cron'], 'CRON_TZ=America/Los_Angeles 5 8 * * *');
+  await t.test('repeating: books the first of a chain, not a schedule', async () => {
+    const r = await POST(req('POST', { key: 'daily', time: '08:05', tz: 'America/Los_Angeles', sub })), c = calls.at(-1);
+    const { id } = await r.json(), m = JSON.parse(c.body);
+    assert.match(id, /^c:jt-/);
+    assert.equal(id, 'c:' + m.chain);
+    assert.equal(c.headers['upstash-label'], m.chain);
+    assert.equal(+c.headers['upstash-not-before'], Math.ceil(m.at / 1000));
+    assert.equal(new Date(m.at).toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles' }), '08:05:00');
+    assert.ok(m.at > Date.now() && m.at < Date.now() + 26 * 36e5);
+    assert.equal((await DELETE(req('DELETE', { id }))).status, 200);
+    assert.ok(calls.at(-1).url.includes('label=' + m.chain), calls.at(-1).url);
+  });
+  await t.test('work reminders wait for a running timer, and refuse odd plans', async () => {
+    const plan = { key: 'work', every: 60, from: '00:00', to: '23:59', tz: 'UTC', sub }, after = Date.now() + 25 * 6e4;
+    await POST(req('POST', { ...plan, after }));
+    assert.equal(JSON.parse(calls.at(-1).body).at, after + 36e5);
+    for (const odd of [{ every: 1 }, { from: '9' }, { tz: 'X * *' }]) assert.equal((await POST(req('POST', { ...plan, ...odd }))).status, 400);
   });
   await t.test('cancel', async () => {
     assert.equal((await DELETE(req('DELETE', { id: 'm:msg_12345678' }))).status, 200);
@@ -84,5 +111,16 @@ test('with QStash connected', async t => {
     const sig = k => `${head}.${createHmac('sha256', k).update(head).digest('base64url')}`;
     assert.equal((await send(req('POST', body, { 'upstash-signature': sig('wrong') }))).status, 401);
     assert.deepEqual(await (await send(req('POST', body, { 'upstash-signature': sig('sig_a') }))).json(), { skipped: true });
+  });
+  await t.test('each one books the next, once, even if the push fails', async () => {
+    const at = Math.floor(Date.now() / 6e4) * 6e4, m = { sub, key: 'work', chain: 'jt-12345678', plan: { every: 30, from: '00:00', to: '23:59', tz: 'UTC' }, at }, body = JSON.stringify(m);
+    const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = Math.floor(Date.now() / 1000);
+    const head = `${b({ alg: 'HS256', typ: 'JWT' })}.${b({ iss: 'Upstash', sub: 'https://app.test/api/send', exp: now + 300, nbf: now - 5, iat: now, body: createHash('sha256').update(body).digest('base64url') })}`;
+    const from = calls.length, r = await send(req('POST', body, { 'upstash-signature': `${head}.${createHmac('sha256', 'sig_a').update(head).digest('base64url')}` }));
+    assert.equal(r.status, 200);
+    const booked = calls.slice(from).filter(c => c.method === 'POST');
+    assert.equal(booked.length, 1);
+    assert.equal(JSON.parse(booked[0].body).at, at + 30 * 6e4);
+    assert.equal(booked[0].headers['upstash-deduplication-id'], `jt-12345678-${at + 30 * 6e4}`);
   });
 });

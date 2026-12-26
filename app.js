@@ -4,7 +4,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, dumping = false, dumped = [], idle = { id: '', since: 0, told: false };
+  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, dumping = false, dumped = [], idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
 
   function load() {
@@ -88,6 +88,21 @@
 
   // The small window that stays on top of other apps.
   const floatBtn = () => Float.supported() ? `<button class="quiet" data-a="float">${Float.isOpen() ? 'Close mini player' : 'Mini player'}</button>` : '';
+  async function openFloat() {
+    idle = { id: '', since: 0, told: false };
+    try { await Float.open({ tap, tick, closed: () => render() }); render(); return true; } catch { return false; }
+  }
+  // Every so often during a timer, something small to bring a wandering mind back.
+  function buzz(f, t, ms) {
+    const n = Math.floor(L.used(f, t) / (s.buzz * 6e4));
+    if (buzzed.id !== f.id || n < buzzed.n) buzzed = { id: f.id, n, at: 0 };
+    if (n === buzzed.n) return;
+    buzzed = { id: f.id, n, at: t };
+    if (ms < 6e4) return; // nearly done anyway
+    if (s.sound) Sounds.play('pick');
+    navigator.vibrate?.([120, 80, 120]);
+    if (Float.isOpen()) { paintFloat(); Float.pulse(); } else toast('Still on it?');
+  }
   const LATE = 10 * 6e4;
   function paintFloat() {
     if (!Float.isOpen()) return;
@@ -99,7 +114,7 @@
       idle = { id: '', since: 0, told: false };
       const over = L.left(f, t) <= 0;
       return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('more', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause', 'main') + btn('finish', 'Done'),
-        { note: over ? 'Time’s up' : f.since === null ? 'Paused' : '', wait: over || f.since === null });
+        { note: over ? 'Time’s up' : f.since === null ? 'Paused' : t - buzzed.at < 8000 ? 'Still on it?' : '', wait: over || f.since === null });
     }
     if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { note: 'Add a thought in the app.' });
     if (idle.id !== i.id) idle = { id: i.id, since: t, told: false };
@@ -333,7 +348,7 @@
   };
   // Runs fn once notifications work; otherwise says why not, and changes nothing.
   async function withNotices(fn) {
-    const said = $('said'), busy = on => sheet.querySelectorAll('button,input').forEach(b => b.disabled = on);
+    const said = $('said'), busy = on => sheet.querySelectorAll('button,input,select').forEach(b => b.disabled = on);
     try {
       if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); }
       if (said.isConnected) { busy(false); said.textContent = ''; }
@@ -356,10 +371,11 @@
   };
   // Opened from a notification.
   function nudged(key, how) {
-    const i = L.get(s, L.idOf(key));
+    const i = key === 'work' ? L.inState(s, 'today')[0] : L.get(s, L.idOf(key));
     if (sheet.open) sheet.close();
     if (!i || i.state === 'done') { tab = 'now'; render(); return; }
     if (s.focus?.id === i.id) { tab = 'now'; render(); return; } // already going
+    if (key === 'work' && s.focus) { tab = 'now'; render(); return; }
     if (how === 'start') return begin(i.id, 5);
     if (how === 'stuck') return stuck(i);
     const t = Date.now();
@@ -376,6 +392,10 @@
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Little sounds</label>
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me to look, every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
+      <label class="between">Remind me to work<select id="every">${[[0, 'Off'], [30, 'Every 30 min'], [60, 'Every hour'], [120, 'Every 2 hours']].map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div>
+      <label class="between"><span>Buzz while a timer runs<small>A soft sound and a glow, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}
       <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
       <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Check on me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
       <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>
@@ -410,6 +430,8 @@
       i.left = '';
     });
     play('start');
+    // Browsers only allow this straight after a press, so not when a notification started the timer.
+    if (s.auto && Float.supported() && !Float.isOpen() && navigator.userActivation?.isActive) openFloat();
     scrollTo(0, 0);
   }
   // Each scene's sound runs with the timer, and while choosing a scene.
@@ -426,6 +448,7 @@
     const ms = L.left(f, t);
     document.title = ms > 0 ? `${Math.ceil(ms / 6e4)} min · Just This` : 'Time’s up · Just This';
     if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (tab === 'now') render(); else toast('Time’s up'); return; }
+    if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     if (tab === 'now' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); }
@@ -492,9 +515,7 @@
     float: async () => {
       if (Float.isOpen()) return Float.close();
       if (s.sound) Sounds.wake();
-      idle = { id: '', since: 0, told: false };
-      try { await Float.open({ tap, tick, closed: () => render() }); render(); }
-      catch { toast('The small window couldn’t open. Try again.'); }
+      if (!await openFloat()) toast('The mini player couldn’t open. Try again.');
     },
     more: () => begin(s.focus.id, 5),
     pause: () => change(() => L.pause(s, Date.now())),
@@ -581,6 +602,14 @@
     else if (el.id === 'dumpbox') s.draft = el.value;
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
     else if (el.id === 'blunt') s.blunt = el.checked;
+    else if (el.id === 'auto') s.auto = el.checked;
+    else if (el.id === 'buzz') { s.buzz = +el.value; buzzed = { id: '', n: 0, at: 0 }; if (s.buzz) { play('pick'); navigator.vibrate?.([120, 80, 120]); } }
+    else if (el.id === 'workfrom' || el.id === 'workto') { if (el.value) s[el.id.slice(4)] = el.value; }
+    else if (el.id === 'every') {
+      const every = +el.value, set = () => { s.every = every; $('hours').hidden = !every; };
+      if (every && !Remind.isOn()) return void withNotices(said => { set(); save(); said.textContent = 'Work reminders on.'; }).then(ok => { if (!ok && $('every')) $('every').value = s.every; });
+      set();
+    }
     else if (el.id === 'midway') {
       s.midway = el.checked;
       if (s.midway && !Remind.isOn()) return void withNotices(said => { save(); said.textContent = 'I’ll check on you halfway.'; }).then(ok => { if (!ok) { s.midway = false; if ($('midway')) $('midway').checked = false; } });

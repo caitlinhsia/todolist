@@ -143,6 +143,8 @@ dialog p,dialog small{color:var(--soft)}
 .split{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}
 .join{display:flex;gap:8px}.join button{flex:none}
 #nudgeat{width:auto}
+select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:min(var(--r),14px);padding:8px 12px;background:var(--field);flex:none;max-width:60%}
+label.between{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:400}
 #said:empty{display:none}#said{color:var(--ink);font-weight:600}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:17px;font-weight:400}
 .check input{width:22px;height:22px;flex:none;accent-color:var(--red)}
