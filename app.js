@@ -43,6 +43,7 @@
     clearTimeout(saveTimer);
     saveTimer = 0;
     catchUp();
+    L.shareOut(s, Date.now());
     const text = JSON.stringify(L.packed(s)), kept = store(KEY, text) || makeRoom(KEY, text);
     if (kept) last = base = text;
     else toast('This browser isn’t letting me save. Copy a backup from Settings.');
@@ -110,7 +111,9 @@
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
   // How far along the small steps are, or just the first one.
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
-  const stepText = i => i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
+  // Something spread out shows only today's share of it.
+  const today = i => L.spreading(i) && along(i), portion = i => { const a = today(i); return Pace.portion(i, a) + (i.steps && i.step && !a.met ? ` · ${L.doNext(i)}` : ''); };
+  const stepText = i => today(i) ? portion(i) : L.spreading(i) && i.off === L.dayOf(Date.now()) ? 'Enough for today' : i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
   const hint = i => [remindText(i), dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   // How long it's had, or how long it took last time. For Home and the Timer.
@@ -198,7 +201,7 @@
   try { fresh = sessionStorage.getItem('just-this-fresh') || ''; } catch {}
   const keepFresh = () => { try { sessionStorage.setItem('just-this-fresh', fresh); } catch {} };
   addEventListener('pagehide', keepFresh); document.addEventListener('visibilitychange', keepFresh);
-  const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list().find(i => i.off !== L.dayOf(Date.now()) && !L.early(i, Date.now()));
+  const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today').find(i => !L.rested(i, Date.now())) || list().find(i => !L.rested(i, Date.now()) && !L.early(i, Date.now()));
   // Rounds, when they're chosen on the Timer.
   const rounds = () => s.sets?.on ? s.sets : null;
   // How long to give something: what today's plan says, or the usual.
@@ -268,12 +271,12 @@
       </div></section>`;
   }
   function running(t) {
-    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : '', got = over ? Pace.gained(i, f.was) : '';
+    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : '', got = over ? Pace.gained(i, f.was, L.spreading(i) && line) : '';
     return `<section class="band now going${i.tally ? ' counting' : ''}">
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-fades data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
       <div class="task"><h1 tabindex="-1">${face(i)}${esc(i.text)}</h1>
       ${(over && !i.tally ? '' : tallyNow(i, over || wondering(f))) || stepNow(i, over)}
-      ${line && !i.tally && !met && !got ? `<p id="enoughline" data-fades>${Pace.words(i, line)}</p>` : ''}
+      ${line && !i.tally && !met && !got && !today(i) ? `<p id="enoughline" data-fades>${Pace.words(i, line)}</p>` : ''}
       ${met ? `<p class="met">That’s enough for today.</p>${got ? `<p>${got}</p>` : ''}
         <div class="row"><button class="main" data-a="enoughstop">Stop here</button><button class="quiet" data-a="enoughmore">Keep going</button></div>`
       : over && r ? `<p>${got || `${r.of} rounds done.`}</p>
@@ -424,6 +427,7 @@
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2><p>${cleared() ? 'Rest, or add something.' : 'One thing is enough.'}</p></div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
+        ${spreadOffer()}
         ${show.length ? `<section class="part fold"><details id="also"${also ? ' open' : ''}><summary id="also-line"><span><h2>${now.length ? 'Also today' : 'Also on your list'}</h2><span class="n">${rest.length}</span><small>${esc(rest.slice(0, 3).map(x => cut(x.text)).join(', '))}</small></span></summary>
           <ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</details></section>` : ''}
         ${!every.length ? '' : `<section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>`}</div>`;
@@ -436,7 +440,7 @@
     for (let k = 0; k < 800 && d < day; k++) d = When.next(i.repeat, d, When.date(d).getTime() + L.DAY / 2);
     return d === day;
   };
-  const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && i.due < day)).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
+  const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && (i.due < day || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
   // The next seven days. Tapping one shows it, and adds to it.
   function week(t) {
     return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(n => {
@@ -584,14 +588,14 @@
   const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent, i.est]);
   // What's folded away still says what's in it.
   const kept = i => [i.pri && `${PRI[i.pri]} priority`, When.repeatText(i.repeat, i.base || i.due), i.est && lasting(i.est), L.topicOf(s, i)?.text, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Priority, repeat, time, reminder';
-  const replan = i => { $('e-plan').innerHTML = fields(i, 'e', 'due'); $('e-rest').innerHTML = fields(i, 'e', 'rest'); $('e-kept').textContent = kept(i); };
+  const replan = i => { $('e-plan').innerHTML = fields(i, 'e', 'due'); $('e-rest').innerHTML = fields(i, 'e', 'rest'); $('e-kept').textContent = kept(i); $('e-spread').innerHTML = spreadRow(i); };
   function edit(i) {
     if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
       ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e', 'due')}</div>
-      <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
+      <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(!i.tally && stepText(i) || 'Small steps, one at a time')}</small></button><span id="e-spread">${spreadRow(i)}</span></div>
       <details><summary><span>More<small id="e-kept">${esc(kept(i))}</small></span></summary><div class="stackup">
         <div class="pills" id="e-rest" data-id="${id}">${fields(i, 'e', 'rest')}</div>
         <div class="pair"><label><span>Time <small id="e-no-at" ${i.at ? 'hidden' : ''}>not set</small></span><input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
@@ -602,6 +606,26 @@
         <div class="row">${act('note', i, 'Make it a note', 'quiet')}${act('drop', i, 'Delete', 'quiet')}</div></div></details>`}
       <div class="row"><button class="main">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : act('take-up', i, 'Work on it')}${plain ? act('drop', i, 'Delete', 'quiet') : ''}</div></form>`.replace(/<button (?=class="(?:line|quiet)" data-a)/g, '<button type="button" '));
   }
+  /* Something big, spread over the days it has left */
+  const until = i => `${Pace.each(L.pile(i), L.perDay(i, Date.now()).n)} until ${dayText(i.due)}`;
+  const spreadRow = i => L.spreading(i) && L.perDay(i, Date.now()) || L.spreadable(i, Date.now()) ? `<button type="button" data-a="spread" data-id="${esc(i.id)}">${L.spreading(i) ? 'Spread out' : 'Spread it out'}<small>${esc(until(i))}</small></button>` : '';
+  // Offered once, on Home, on a day after it was written down. Left alone, it's gone tomorrow.
+  function spreadOffer() {
+    const day = L.dayOf(Date.now()), i = !s.focus && !s.rest && L.offer(s, Date.now());
+    if (!i || (offered.day === day && offered.id !== i.id)) return '';
+    offered = { day, id: i.id };
+    if (!i.spread) { i.spread = { on: false, day }; saveSoon(); }
+    const b = (a, label, cls) => `<button class="${cls}" data-a="${a}" data-id="${esc(i.id)}" aria-label="${esc(`${label}: ${i.text}`)}">${label}</button>`;
+    return `<section class="part spread"><p>${esc(cut(i.text))}<small>${esc(until(i))}?</small></p>${b('spreadset', 'Spread it out', 'line')}${b('spreadno', 'No', 'quiet')}</section>`;
+  }
+  let offered = { day: '', id: '' };
+  function spreadSheet(i) {
+    const p = L.pile(i), now = L.spreading(i) && L.perDay(i, Date.now())?.n, id = esc(i.id);
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>A little each day</h1><p>${esc(cut(i.text))}, due ${esc(dayText(i.due))}</p>
+      <div class="ways">${Pace.speeds(p, ...L.since(i, Date.now())).map(({ n, by }) => `<button type="button" data-a="spreadset" data-id="${id}" data-n="${n}" aria-pressed="${n === now}">${Pace.each(p, n)}<small>${n === now ? 'Now. ' : ''}Done by ${esc(dayText(by).replace(/^To/, 'to'))}</small></button>`).join('')}</div>
+      <div class="row">${L.spreading(i) ? `<button type="button" class="line" data-a="spreadoff" data-id="${id}">Stop spreading it</button>` : ''}<button type="button" class="quiet" data-a="close">Back</button></div></div>`);
+  }
+
   /* Small steps */
   // On the Timer: a button before starting, and only the current step while it runs.
   const split = i => `<button type="button" class="quiet" data-a="split" data-id="${esc(i?.id || '')}">${!i?.steps && !s.focus ? 'Break it down' : 'Steps'}</button>`;
@@ -609,7 +633,7 @@
     if (!i.step && !i.steps) return '';
     if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>`;
     const n = i.steps ? i.steps.findIndex(x => !x.done) + 1 : 1;
-    return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
+    return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${today(i) ? `Step ${Math.min(today(i).did + 1, today(i).n)} of ${today(i).n} today` : i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
   }
   /* Counting: one tap for each worksheet, and the scene grows */
   // The offer, when the words say how many. Once taken up, how many are left and one big button. tide.js draws the water behind.
@@ -665,7 +689,7 @@
   }
   // Saves as it goes, and redraws only the list, so the box keeps the keyboard.
   function resteps(i, list, said) {
-    L.setSteps(i, list); i.touched = Date.now(); toast(''); save();
+    L.setSteps(i, list); L.reshare(i); i.touched = Date.now(); toast(''); save();
     if (!$('steps')) return;
     $('kit')?.remove();
     sheet.querySelector('.steps').innerHTML = stepList(i);
@@ -1137,6 +1161,10 @@
     },
     tally: d => { change(() => { const i = L.get(s, d.id); i.tally = { of: +d.n, n: 0 }; i.touched = Date.now(); }); play('pick'); },
     roundsedit: () => roundsForm(),
+    spread: d => spreadSheet(L.get(s, d.id)),
+    spreadset: d => { if (sheet.open) sheet.close(); change(() => L.spreadOut(L.get(s, d.id), +d.n || 0, Date.now()), () => { const i = L.get(s, d.id), a = along(i); return a ? `Spread out. ${Pace.portion(i, a)}.` : 'Spread out'; }); play('pick'); },
+    spreadno: d => { change(() => L.unspread(L.get(s, d.id), Date.now())); settle('#new'); },
+    spreadoff: d => { sheet.close(); change(() => L.unspread(L.get(s, d.id), Date.now()), 'No longer spread out'); },
     enough: d => askEnough(L.get(s, d.id)),
     enoughset: d => setEnough(d.id, +d.n),
     enoughmore: d => { if (sheet.open) sheet.close(); change(() => { const i = L.get(s, d.id || s.focus.id); delete i.enough; i.touched = Date.now(); }); },
