@@ -136,7 +136,7 @@
     if (wide.matches || !all().length) return edit();
     A.open(`<div class="stackup"><h1 tabindex="-1">Sticky notes</h1>${mine.length ? `<div class="stack">${mine.map(n => paper(n)).join('')}</div>` : ''}
       ${Object.entries(TABS).map(([k, name]) => { const list = others.filter(n => n.tab === k); return list.length ? `<h2>On ${name}</h2><div class="stack">${list.map(n => paper(n)).join('')}</div>` : ''; }).join('')}
-      <div class="row between"><button type="button" class="main" data-a="sticky-add">New note</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
+      <div class="row between"><button type="button" class="main" data-a="sticky-add">Add one</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('h1').focus();
   }
   const leave = fn => { const n = writing, text = $('sticky-text')?.value.trim(); writing = null; sheet.close(); if (n?.id) fn(n, text || n.text); };

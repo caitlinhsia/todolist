@@ -75,3 +75,6 @@
 .map-menu p{flex:1 0 100%;padding:8px 13px 4px;color:var(--ink);font-size:1rem}
 /* Out of the way of what is being typed */
 .map:has(.typing) .map-tools{visibility:hidden}
+/* What's under More */
+.map-tray>div{align-items:center}.map-tray p{flex:1 0 100%;margin:6px 0 0;text-align:start;color:var(--soft);font-size:1rem}.map-tray .map-zoom{background:var(--bg)}
+.map-tray .map-zoom button{min-width:44px;min-height:44px}
