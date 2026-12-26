@@ -113,6 +113,7 @@
     if (['rain', 'hum', 'fire'].includes(raw.hum)) s.hum = raw.hum;
     if (Number.isInteger(raw.loud) && raw.loud >= 1 && raw.loud <= 10 && raw.loud !== 5) s.loud = raw.loud;
     s.name = str(raw.name).slice(0, 40);
+    if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;

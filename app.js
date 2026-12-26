@@ -615,6 +615,7 @@
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace my list with this</button></div>`)}</div>
       <p id="said" role="status"></p>
+      ${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}
       <button class="main" data-a="close">Close</button></div>`);
   }
 
@@ -716,7 +717,7 @@
   const actions = {
     ...Routines.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
-    settings, scenes, choose, hear,
+    settings, scenes, choose, hear, keys,
     day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
@@ -873,6 +874,7 @@
       $('loud').disabled = !s.ambient;
       Sounds.wake(); setTimeout(ambient, 100);
     }
+    else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
     else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
     else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
@@ -1021,6 +1023,28 @@
     play('add');
     const made = L.add(clone(s), text, Date.now()).length;
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
+  });
+  // Single keys, for a computer. Never while typing, with a sheet open, or with Ctrl, Alt or Cmd held.
+  const KEYS = [['N', 'Add something'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Map, Done'], ['?', 'This list']];
+  function keys() {
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1><dl class="keys">${KEYS.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl>
+      <label class="check"><input type="checkbox" id="keys" ${s.keys === false ? '' : 'checked'}><span>Use these keys</span></label>
+      <button class="main" data-a="close">Close</button></div>`);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+    const k = e.key.toLowerCase(), to = ['home', 'todo', 'timer', 'map', 'done'][k - 1];
+    const go = tab => actions.go({ to: tab });
+    if (to) go(to);
+    else if (k === '?') keys();
+    else if (k === 'n') { if (!$('new')) go('todo'); $('new').focus(); }
+    else if (k === 'f') { if (!$('find')) go('todo'); ($('find') || $('new')).focus(); }
+    else if (k === 's' && !(s.rest && restLeft(Date.now()) > 0)) {
+      if (s.focus && L.left(s.focus, Date.now()) > 0) actions.pause();
+      else if (!s.focus && current()) begin(current().id, len(current()));
+      else return go('timer');
+    } else return;
+    e.preventDefault();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
