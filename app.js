@@ -4,7 +4,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, rang = false, audio;
+  let s, tab = 'now', choosing = false, skipped = 0, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, audio;
 
   function load() {
     try { return L.clean(JSON.parse(localStorage.getItem(KEY)), Date.now()); } catch { return null; }
@@ -12,6 +12,20 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(s)); }
     catch { toast('This browser isn’t letting me save. Copy a backup from Settings.'); }
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(sync, 400);
+  }
+  // Tells the server about new, changed and cancelled reminders. Anything that fails is tried again next time.
+  let warned = false;
+  function sync() {
+    clearTimeout(syncTimer);
+    syncTimer = 0;
+    if (!Remind.isOn()) return;
+    const { jobs, words } = L.notices(s, Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    Remind.sync(jobs, words).then(() => warned = false, e => {
+      if (!warned) toast(e.why === 'offline' ? 'You’re offline. Reminders will be set when you’re back.' : 'A reminder didn’t get set. I’ll try again next time you open this.');
+      warned = true;
+    });
   }
   // Every change goes through here, so every change can be undone.
   function change(fn, msg) {
@@ -38,9 +52,17 @@
     const o = i.due > L.addDays(now, 0) && i.due < L.addDays(now, 7) ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' };
     return (i.due < L.addDays(now, 0) ? 'Was due ' : 'Due ') + date.toLocaleDateString([], o);
   }
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function whenText(t) {
+    const now = Date.now(), day = L.ymd(new Date(t));
+    if (day === L.addDays(now, 0)) return `today, ${clock(t)}`;
+    if (day === L.addDays(now, 1)) return `tomorrow, ${clock(t)}`;
+    return `${new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(t)}`;
+  }
+  const remindText = i => !i.remind ? '' : i.remind > Date.now() ? `Reminder ${whenText(i.remind)}` : 'You asked for a reminder';
   const spentText = ms => ms < 6e4 ? '' : `${Math.round(ms / 6e4)} min`;
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
-  const hint = i => [dueText(i), i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
+  const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
 
   /* Pieces */
   const li = (i, btn = '') => `<li><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</button>${btn}</li>`;
@@ -68,17 +90,18 @@
     if (s.focus) return running(today, t);
     if (!today.length || choosing) return choose(today, open);
     const i = today[0], rest = today.slice(1);
-    const soon = open.filter(x => L.dueSoon(x, t));
+    const soon = open.filter(x => L.pressing(x, t));
     const doneToday = L.inState(s, 'done').filter(x => L.dayOf(x.doneAt) === s.day).length;
     return `<section class="band one">${dial(s.mins)}<div>
       <h1 tabindex="-1">${esc(i.text)}</h1>
       ${hint({ ...i, step: '' }) ? `<p>${esc(hint({ ...i, step: '' }))}</p>` : ''}
       <label>What’s the smallest first step?<input id="step" data-id="${esc(i.id)}" value="${esc(i.step)}" placeholder="Open the laptop. Find the form." autocomplete="off"></label>
       <div class="mins" role="group" aria-label="Minutes">${[5, 10, 15, 25, 45].map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}</div>
-      <div class="row">${act('start', i, `Start ${s.mins} minutes`, 'main')}${act('finish', i, 'Done', 'line')}${act('stuck', i, 'I’m stuck', 'quiet')}</div>
+      <div class="row">${act('start', i, `Start ${s.mins} minutes`, 'main')}${act('finish', i, 'Done', 'line')}</div>
+      <div class="row tight">${act('stuck', i, 'I’m stuck', 'quiet')}${act('remind', i, i.remind ? 'Change reminder' : 'Remind me', 'quiet')}</div>
       </div></section>
       ${section('After this', '', rest, x => act('first', x, 'Do first'))}
-      ${section('Coming up', 'These have a date and aren’t in today yet.', soon, x => act('today', x, 'Today'))}
+      ${section('Coming up', 'These have a date or a reminder and aren’t in today yet.', soon, x => act('today', x, 'Today'))}
       <section class="list row">${today.length < L.MAX_TODAY && open.length ? '<button class="line" data-a="choose">Pick another for today</button>' : ''}
       ${doneToday ? `<p>${doneToday} done today</p>` : ''}</section>`;
   }
@@ -147,7 +170,7 @@
     const name = i => L.dayOf(i.doneAt) === L.dayOf(t) ? 'Today' : new Date(i.doneAt - 4 * 36e5).toLocaleDateString([], { weekday: 'long' });
     return `<section class="band"><h1 tabindex="-1">${week.length ? `You finished ${week.length} ${week.length === 1 ? 'thing' : 'things'} in the last seven days` : 'Finished things collect here'}</h1>
       ${week.length ? `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(Math.min(week.length, 60))}</div>` : '<p>For the days it feels like you got nothing done.</p>'}</section>
-      ${[...days.values()].map(d => section(name(d[0]), '', d.map(i => ({ ...i, due: '', left: '', step: '' })), i => `<small>${spentText(i.spent)}</small>${act('again', i, 'Not done')}`)).join('')}
+      ${[...days.values()].map(d => section(name(d[0]), '', d.map(i => ({ ...i, due: '', remind: 0, left: '', step: '' })), i => `<small>${spentText(i.spent)}</small>${act('again', i, 'Not done')}`)).join('')}
       ${older ? `<section class="list"><p>And ${older} before that.</p></section>` : ''}`;
   }
 
@@ -172,6 +195,7 @@
     open(`<form method="dialog"><label>Thought<textarea id="e-text" data-f="text" data-id="${esc(i.id)}" rows="2">${esc(i.text)}</textarea></label>
       <label>Smallest first step<input id="e-step" data-f="step" data-id="${esc(i.id)}" value="${esc(i.step)}" autocomplete="off"></label>
       <label>Date, only if it has a real one<input id="e-due" type="date" data-f="due" data-id="${esc(i.id)}" value="${esc(i.due)}"></label>
+      <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${esc(i.id)}">${i.remind ? 'Change' : 'Remind me'}</button></div>
       <div class="row">${btn('today', 'Today')}${btn('later', 'Later')}${btn('note', 'Just a note')}<button type="button" class="line" data-a="drop" data-id="${esc(i.id)}">Let it go</button></div>
       <button class="main">Close</button></form>`);
   }
@@ -193,11 +217,65 @@
       <button class="main">Do that for 5 minutes</button></form>`);
     $('small').focus();
   }
+  /* Reminders */
+  const local = t => { const d = new Date(t); return `${L.ymd(d)}T${d.toTimeString().slice(0, 5)}`; };
+  function remind(i) {
+    const t = Date.now();
+    open(`<form id="remindform" data-id="${esc(i.id)}"><h1>When should I remind you?</h1><p>${esc(i.text)}</p>
+      <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
+      <label>Or pick a time<span class="join"><input id="remindat" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
+      <p id="said" role="status"></p>
+      <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}<button type="button" class="quiet" data-a="close">Never mind</button></div></form>`);
+  }
+  const why = {
+    install: 'On iPhone and iPad, reminders only work from the Home Screen. In Safari, tap Share, then Add to Home Screen, and open Just This from there.',
+    blocked: 'Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.',
+    unsupported: 'This browser can’t show notifications. Try Chrome, Edge, Firefox or Safari.',
+    setup: 'Reminders haven’t been connected on the server yet.',
+    offline: 'You’re offline. Try again when you’re connected.',
+    server: 'The reminder service didn’t answer. Try again in a minute.'
+  };
+  // Runs fn once notifications work; otherwise says why not, and changes nothing.
+  async function withNotices(fn) {
+    const said = $('said'), busy = on => sheet.querySelectorAll('button,input').forEach(b => b.disabled = on);
+    try {
+      if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); }
+      if (said.isConnected) { busy(false); said.textContent = ''; }
+      await fn(said);
+      return true;
+    } catch (e) {
+      if (said.isConnected) { busy(false); said.textContent = why[e.why] || why.server; said.scrollIntoView({ block: 'nearest' }); }
+      return false;
+    }
+  }
+  const setRemind = (id, at) => {
+    if (!(at > Date.now())) { $('said').textContent = 'That time has passed. Pick a later one.'; return; }
+    withNotices(() => {
+      sheet.close();
+      change(() => { const i = L.get(s, id); if (i) { i.remind = at; i.touched = Date.now(); } }, `Reminder set for ${whenText(at)}`);
+    });
+  };
+  // Opened from a notification.
+  function nudged(key) {
+    const i = key.startsWith('i-') && L.get(s, key.slice(2));
+    if (sheet.open) sheet.close();
+    if (!i || i.state === 'done') { tab = 'now'; render(); return; }
+    const t = Date.now();
+    open(`<div class="stackup"><h1>${esc(i.text)}</h1>${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
+      <button class="main" data-a="up" data-id="${esc(i.id)}">Do it now</button>
+      <div class="ways">${L.times({}, t).map(([label, at]) => `<button class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
+      <p id="said" role="status"></p>
+      <div class="row"><button class="line" data-a="didit" data-id="${esc(i.id)}">Already done</button></div></div>`);
+  }
   function settings() {
     open(`<div class="stackup"><h1>Settings</h1>
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Soft chime when time’s up</label>
-      <p>Everything stays in this browser, on this device. A backup moves it somewhere else.</p>
-      <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="said" role="status"></span></div>
+      <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me to look, every day</label>
+      <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
+      <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>
+      <p id="said" role="status"></p>
+      <p>Your thoughts stay in this browser, on this device. Reminders send only a time to the server, never your words.</p>
+      <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace what’s here</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -284,15 +362,25 @@
     edit: d => edit(L.get(s, d.id)),
     stuck: d => stuck(L.get(s, d.id)),
     way: d => way(d.k, L.get(s, d.id)),
+    remind: d => remind(L.get(s, d.id)),
+    setremind: d => setRemind(d.id, +d.at),
+    noremind: d => { sheet.close(); change(() => L.get(s, d.id).remind = 0, 'Reminder removed'); },
+    up: d => { sheet.close(); tab = 'now'; choosing = false; change(() => { if (s.focus) L.stop(s, Date.now()); L.bringUp(s, d.id, Date.now()); }); scrollTo(0, 0); },
+    didit: d => { sheet.close(); actions.finish(d); },
+    testpush: () => withNotices(async said => {
+      said.textContent = 'Sending…';
+      await Remind.test();
+      said.textContent = 'It’ll arrive in about 10 seconds. Close the app to see it.';
+    }),
     copy: async () => {
       const text = JSON.stringify(s);
-      try { await navigator.clipboard.writeText(text); $('said').textContent = 'Copied. Paste it somewhere safe.'; }
-      catch { $('restore').value = text; $('restore').select(); $('said').textContent = 'Couldn’t copy. It’s in the box below, copy it from there.'; }
+      try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied. Paste it somewhere safe.'; }
+      catch { $('restore').value = text; $('restore').select(); $('copied').textContent = 'Couldn’t copy. It’s in the box below, copy it from there.'; }
     },
     restore: () => {
       let next = null;
       try { next = L.clean(JSON.parse($('restore').value), Date.now()); } catch {}
-      if (!next) { $('said').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
+      if (!next) { $('copied').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
       sheet.close();
       change(() => s = next, 'Backup restored');
     }
@@ -308,6 +396,12 @@
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'dumpbox') s.draft = el.value;
     else if (el.id === 'sound') s.sound = el.checked;
+    else if (el.id === 'nudge' || el.id === 'nudgeat') {
+      const time = $('nudgeat').value;
+      if (!$('nudge').checked || !time) s.nudge = '';
+      else if (Remind.isOn()) s.nudge = time;
+      else return void withNotices(said => { s.nudge = time; save(); said.textContent = 'Daily reminder on.'; }).then(ok => { if (!ok && $('nudge')) $('nudge').checked = false; });
+    }
     else if (el.id === 'find') { query = el.value.trim(); return render(); }
     else return;
     toast('');
@@ -327,6 +421,8 @@
       if (!text.trim()) return $('dumpbox').focus();
       change(() => { L.add(s, text, Date.now()); s.draft = ''; });
       scrollTo(0, 0);
+    } else if (f.id === 'remindform') {
+      setRemind(f.dataset.id, new Date($('remindat').value).getTime());
     } else if (f.id === 'smaller') {
       const step = $('small').value.trim(), id = f.dataset.id;
       sheet.close();
@@ -349,6 +445,9 @@
   sheet.addEventListener('close', () => { sheet.innerHTML = ''; render(); });
   addEventListener('storage', e => { if (e.key === KEY && !sheet.open) { s = load() || s; toast(''); render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); } });
+  // Don't lose a change made just before the phone is locked.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });
+  addEventListener('online', sync);
   setInterval(tick, 1000);
 
   s = load() || L.empty(Date.now());
@@ -356,4 +455,7 @@
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   render();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged); });
+  const from = new URLSearchParams(location.search).get('r');
+  if (from) { history.replaceState(null, '', location.pathname); nudged(from); }
 }

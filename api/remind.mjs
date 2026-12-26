@@ -1,0 +1,53 @@
+// Schedules and cancels pushes. Holds no task text: only a time, a random key and a push address.
+import { randomUUID } from 'node:crypto';
+import { cleanSub, json, qstash, ready } from './_push.mjs';
+
+const DAY = 864e5;
+const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return /^[\w+\-/]{1,50}$/.test(tz); } catch { return false; } };
+
+async function read(request) {
+  try { const t = await request.text(); return t.length < 4000 ? JSON.parse(t) : null; } catch { return null; }
+}
+
+export async function POST(request) {
+  if (!ready()) return json({ error: 'setup' }, 503);
+  const b = await read(request), sub = cleanSub(b?.sub), now = Date.now();
+  if (!sub || !/^(daily|timer|test|i-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
+  const to = new URL('/api/send', request.url).href;
+  const schedule = async (cron, extra) => {
+    const scheduleId = `jt-${randomUUID()}`;
+    await qstash().schedules.create({ destination: to, scheduleId, cron, retries: 3, body: JSON.stringify({ sub, key: b.key, schedule: scheduleId, ...extra }), headers: { 'content-type': 'application/json' } });
+    return json({ id: `s:${scheduleId}` });
+  };
+  try {
+    if (b.key === 'daily') {
+      const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(b.time);
+      if (!m || !validZone(b.tz)) return json({ error: 'bad request' }, 400);
+      return await schedule(`CRON_TZ=${b.tz} ${+m[2]} ${+m[1]} * * *`);
+    }
+    if (!Number.isFinite(b.at) || b.at < now - 6e4 || b.at > now + 360 * DAY) return json({ error: 'bad request' }, 400);
+    // Single messages can only wait about a week, so later ones use a schedule that removes itself.
+    if (b.at > now + 6 * DAY) {
+      const d = new Date(b.at);
+      return await schedule(`${d.getUTCMinutes()} ${d.getUTCHours()} ${d.getUTCDate()} ${d.getUTCMonth() + 1} *`, { once: b.at });
+    }
+    const { messageId } = await qstash().publishJSON({ url: to, body: { sub, key: b.key }, notBefore: Math.ceil(b.at / 1000), retries: 3 });
+    return json({ id: `m:${messageId}` });
+  } catch (e) {
+    console.error('schedule failed', e?.status, e?.message);
+    return json({ error: 'scheduler' }, 502);
+  }
+}
+
+export async function DELETE(request) {
+  if (!ready()) return json({ error: 'setup' }, 503);
+  const m = /^([ms]):([\w-]{8,200})$/.exec((await read(request))?.id);
+  if (!m) return json({ error: 'bad request' }, 400);
+  try {
+    if (m[1] === 's') await qstash().schedules.delete(m[2]);
+    else await qstash().messages.cancel(m[2]);
+  } catch (e) {
+    if (e?.status !== 404) { console.error('cancel failed', e?.status, e?.message); return json({ error: 'scheduler' }, 502); }
+  }
+  return json({ ok: true });
+}

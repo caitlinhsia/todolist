@@ -1,0 +1,14 @@
+{
+  "name": "just-this",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@upstash/qstash": "^2.13.0",
+    "web-push": "^4.0.0"
+  }
+}

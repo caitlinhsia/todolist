@@ -19,12 +19,20 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
 | Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month fold away. |
 
+## Reminders
+
+A reminder reaches you when the app is closed. There are three kinds: on a single thought, when a timer ends, and an optional daily one in *Settings*. On iPhone and iPad the app has to be on the Home Screen first.
+
+**Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
+
+`remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.
+
 ## Run it
 
-Open `index.html` in a browser. There is nothing to install or build. To install it on a phone or use it offline, host the folder on any static host over https.
+Open `index.html` in a browser. There is nothing to build. Reminders need the hosted version. To install it on a phone or use it offline, host the folder on any static host over https.
 
 Data is saved in the browser on that device. *Settings* can copy a backup and restore it.
 
 Tests: `node --test`
 
-The rules are in `logic.js`, the screens in `app.js`. The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).
+The rules are in `logic.js`, the screens in `app.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).

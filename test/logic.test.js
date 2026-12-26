@@ -62,3 +62,30 @@ test('damaged backups are refused or repaired', () => {
   assert.equal(s.items[0].due, '');
   assert.equal(s.focus, null);
 });
+test('reminders become notices, and stop when the thing is done', () => {
+  const s = setup('a', 'b'), [a, b] = s.items, t = at(1);
+  a.remind = t + 5000; b.remind = t - 5000; s.nudge = '09:00';
+  const n = L.notices(s, t, 'UTC');
+  assert.deepEqual(n.jobs, [{ key: 'i-' + a.id, at: t + 5000 }, { key: 'daily', time: '09:00', tz: 'UTC' }]);
+  assert.ok(n.words['i-' + b.id], 'words stay for one that is just arriving');
+  assert.equal(L.suggest(s, t)[0], b, 'a missed reminder is offered first');
+  L.move(s, a.id, 'done', t);
+  assert.equal(L.notices(s, t, 'UTC').jobs.length, 1);
+});
+test('the timer notice follows pauses', () => {
+  const s = setup('a'), i = s.items[0], t = at(1), m = 6e4;
+  L.move(s, i.id, 'today', t); L.start(s, i.id, 10, t);
+  assert.equal(L.notices(s, t).jobs[0].at, t + 10 * m);
+  L.pause(s, t + 4 * m);
+  assert.equal(L.notices(s, t + 5 * m).jobs.length, 0);
+  L.pause(s, t + 20 * m);
+  assert.equal(L.notices(s, t + 20 * m).jobs[0].at, t + 26 * m);
+});
+test('answering a reminder makes room when today is full', () => {
+  const s = setup('a', 'b', 'c', 'd'), t = at(1);
+  s.items.slice(0, 3).forEach(i => L.move(s, i.id, 'today', t));
+  const d = s.items.find(i => i.text === 'd');
+  L.bringUp(s, d.id, t);
+  assert.equal(L.inState(s, 'today')[0], d);
+  assert.equal(L.inState(s, 'today').length, 3);
+});

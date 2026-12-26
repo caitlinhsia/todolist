@@ -10,7 +10,7 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, draft: '' });
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '' });
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
@@ -19,13 +19,14 @@
     const s = empty(now), ids = new Set();
     for (const r of raw.items) {
       if (!r || !str(r.text).trim()) continue;
-      let id = str(r.id) || newId(now);
+      let id = /^[\w-]{1,60}$/.test(r.id) ? r.id : newId(now);
       if (ids.has(id)) id = newId(now);
       ids.add(id);
       s.items.push({
         id, text: r.text, step: str(r.step), left: str(r.left),
         state: STATES.includes(r.state) ? r.state : 'inbox',
         due: /^\d{4}-\d\d-\d\d$/.test(r.due) ? r.due : '',
+        remind: Math.max(0, num(r.remind, 0)),
         made: num(r.made, now), touched: num(r.touched, now),
         doneAt: r.state === 'done' ? num(r.doneAt, now) : 0,
         spent: Math.max(0, num(r.spent, 0)), carried: !!r.carried
@@ -35,6 +36,7 @@
     s.seen = num(raw.seen, now);
     s.mins = Math.min(60, Math.max(1, num(raw.mins, 15)));
     s.sound = raw.sound !== false;
+    s.nudge = /^\d\d:\d\d$/.test(raw.nudge) ? raw.nudge : '';
     s.draft = str(raw.draft);
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
@@ -50,7 +52,7 @@
     const made = text.split('\n')
       .map(l => l.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\[[ xX]?\]\s*)?/, '').trim())
       .filter(Boolean)
-      .map(t => ({ id: newId(now), text: t, step: '', left: '', state: 'inbox', due: '', made: now, touched: now, doneAt: 0, spent: 0, carried: false }));
+      .map(t => ({ id: newId(now), text: t, step: '', left: '', state: 'inbox', due: '', remind: 0, made: now, touched: now, doneAt: 0, spent: 0, carried: false }));
     s.items.push(...made);
     return made;
   }
@@ -65,6 +67,7 @@
     i.touched = now;
     i.doneAt = state === 'done' ? now : 0;
     i.carried = false;
+    if (state === 'done') i.remind = 0;
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
     return true;
   }
@@ -73,6 +76,15 @@
     const i = get(s, id);
     s.items.splice(s.items.indexOf(i), 1);
     s.items.unshift(i);
+  }
+
+  // Makes something the one thing now, even when today is full.
+  function bringUp(s, id, now) {
+    const today = inState(s, 'today');
+    if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { today.at(-1).state = 'later'; today.at(-1).carried = true; }
+    move(s, id, 'today', now);
+    first(s, id);
+    get(s, id).remind = 0;
   }
 
   // A new day starts clean. Unfinished things go back to Later and are offered first.
@@ -86,18 +98,19 @@
   }
 
   const dueSoon = (i, now, days = 2) => !!i.due && i.due <= addDays(now, days);
-  const resting = (i, now) => i.state === 'later' && !i.due && !i.carried && now - i.touched > REST_DAYS * DAY;
+  const pressing = (i, now) => dueSoon(i, now) || (i.remind > 0 && i.remind <= now);
+  const resting = (i, now) => i.state === 'later' && !i.due && !i.remind && !i.carried && now - i.touched > REST_DAYS * DAY;
 
-  // What to offer when choosing: dates first, then what was left over, then the newest.
+  // What to offer when choosing: dates and reminders first, then what was left over, then the newest.
   function suggest(s, now) {
-    const rank = i => dueSoon(i, now) ? 0 : i.carried ? 1 : 2;
+    const rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
     return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !resting(i, now))
       .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.due.localeCompare(b.due) : 0) || b.touched - a.touched);
   }
   function pickForMe(s, now, rnd = Math.random) {
     const all = suggest(s, now);
     if (!all.length) return null;
-    return dueSoon(all[0], now) || all[0].carried ? all[0] : all[Math.floor(rnd() * all.length)];
+    return pressing(all[0], now) || all[0].carried ? all[0] : all[Math.floor(rnd() * all.length)];
   }
 
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
@@ -106,6 +119,7 @@
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
+    get(s, id).remind = 0;
     s.focus = { id, total: mins * 6e4, used: 0, since: now };
   }
   function pause(s, now) {
@@ -120,7 +134,32 @@
     s.focus = null;
   }
 
-  const api = { DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, resting, suggest, pickForMe, used, left, start, pause, stop };
+  // Ready-made times, so nobody has to work one out.
+  function times(i, now) {
+    const at = (days, h) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d.getTime(); };
+    const out = [['In 10 minutes', now + 6e5], ['In an hour', now + 36e5]];
+    if (new Date(now).getHours() < 17) out.push(['This evening', at(0, 18)]);
+    out.push(['Tomorrow morning', at(1, 9)]);
+    if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) out.push(['The morning of its date', t]); }
+    return out;
+  }
+  // The notifications that should exist right now, and the words for each.
+  function notices(s, now, tz) {
+    const jobs = [], words = {};
+    for (const i of s.items) if (i.remind && i.state !== 'done') {
+      const key = 'i-' + i.id;
+      words[key] = { title: i.text, body: i.step ? `First: ${i.step}` : 'You asked for a reminder.' };
+      if (i.remind > now) jobs.push({ key, at: i.remind });
+    }
+    if (s.focus && s.focus.since !== null) {
+      words.timer = { title: 'Time’s up', body: get(s, s.focus.id).text };
+      if (left(s.focus, now) > 0) jobs.push({ key: 'timer', at: s.focus.since + s.focus.total - s.focus.used });
+    }
+    if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
+    return { jobs, words };
+  }
+
+  const api = { DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
