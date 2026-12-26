@@ -314,7 +314,7 @@
         ${show.length ? `<section class="part"><h2>${today.length ? 'Also today' : 'Also on your list'}</h2><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
         ${every.length > 1 && !f ? '<button class="quiet rest" data-a="planday">Plan my day</button>' : ''}
         ${every.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</div>
-      <div><section class="part"><h2>Your week</h2>${week(t)}</section>
+      <div><section class="part"><div class="row between"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>
         <section class="part"><h2>${drawn ? 'Your map' : 'Mind map'}</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(drawn ? s.items : SAMPLE)}</button></section>
         ${won ? `<button class="quiet rest" data-a="go" data-to="done">${won} finished in the last 7 days</button>` : ''}</div></div>`;
   }
@@ -323,7 +323,7 @@
     if (!i.due || i.due > day) return false;
     if (i.due === day || !i.repeat) return i.due === day;
     let d = i.base || i.due;
-    for (let k = 0; k < 400 && d < day; k++) d = When.next(i.repeat, d, When.date(d).getTime() + L.DAY / 2);
+    for (let k = 0; k < 800 && d < day; k++) d = When.next(i.repeat, d, When.date(d).getTime() + L.DAY / 2);
     return d === day;
   };
   const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && i.due < day)).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
@@ -335,11 +335,14 @@
     }).join('')}</div>`;
   }
   function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing planned. That’s fine.</li>'; }
-  function daySheet(day) {
-    open(`<form id="dayform" class="stackup" data-day="${day}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
+  function monthSheet(day, at = 'day') { const today = L.addDays(Date.now(), 0); Month.open(day || today, at, { today, on: k => onDay(k, Date.now()), esc, show: open }); }
+  // From the month, Back goes back to it. A day gone by shows what was on it, but there's no use adding to it.
+  function daySheet(day, from = '') {
+    const gone = day < L.addDays(Date.now(), 0);
+    open(`<form id="dayform" class="stackup" data-day="${day}" data-from="${from}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
       <ul role="list" id="daylist">${dayList(day)}</ul>
-      <label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>
-      <button type="button" class="quiet back" data-a="close">Back</button></form>`);
+      ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>`}
+      <button type="button" class="quiet back" ${from ? `data-a="month" data-day="${day}"` : 'data-a="close"'}>Back</button></form>`);
   }
   const SAMPLE = ['a', 'b', 'c', 'd'].flatMap((id, k) => [{ id, text: 'topic', state: 'note', parent: '', made: k }, ...[1, 2].map(n => ({ id: id + n, text: 'a thing', state: 'later', parent: id, made: 9 + n }))]);
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
@@ -446,7 +449,7 @@
 
   /* Sheets */
   let openedBy = '';
-  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); }
+  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); else sheet.querySelector('[autofocus]')?.focus(); }
   // Never leaves the keyboard nowhere.
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   // What a to-do was before its sheet opened, for Undo.
@@ -702,7 +705,8 @@
     ...Routines.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes, choose,
-    day: d => daySheet(d.day),
+    day: d => daySheet(d.day, d.from),
+    month: d => monthSheet(d.day, d.at),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
@@ -995,6 +999,8 @@
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
+  // Escape on a day opened from the month goes back to the month. Before motion.js hears of it, so nothing fades away.
+  sheet.addEventListener('cancel', e => { const f = e.target === sheet && e.cancelable && $('dayform'); if (f && f.dataset.from) { e.preventDefault(); monthSheet(f.dataset.day); } }, true);
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
     sheet.innerHTML = ''; render(); settle(openedBy);
     const b = before, now = b && L.get(s, b.id); before = null;
