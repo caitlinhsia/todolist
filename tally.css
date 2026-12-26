@@ -1,11 +1,12 @@
 /* Counting down a pile. The dial opens up: its middle is the scene, and the time sits just under it. */
 .now.counting{--rest:404px}.now.counting.going{--rest:372px}
-.counting .dial{margin-bottom:38px}
+/* That line grows with the text size, and so does the room for it. */
+.counting .dial{margin-bottom:calc(10px + 1.75rem)}
 .counting .dial::before{content:none}
 [data-scene=pond] .counting .dial .pane{inset:7%;background:none}
 .counting .time,.counting .time.long{position:absolute;top:calc(100% + 8px);right:calc(50% + 21px);translate:none;font-size:1.75rem}
-.counting .ends{top:calc(100% + 8px);left:calc(50% - 7px);line-height:1.75rem;white-space:nowrap}
-.counting .hush{top:100%;left:calc(50% + 108px)}
+.counting .ends{top:calc(100% + 8px);left:calc(50% - 7px);line-height:1.75rem;white-space:nowrap;font-size:min(1em,5vw)}
+.counting .hush{top:calc(100% + .875rem - 14px);left:calc(50% + min(6.75rem,33vw))}
 [data-scene=pond] .counting .dial{color:var(--ink)}
 :is([data-scene=sea],[data-scene=peak]) .counting .dial{text-shadow:0 1px 10px #0c2540b3}
 .tally{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 16px;max-width:340px}
@@ -21,3 +22,6 @@
 @media(min-width:760px){.now.counting.going{--rest:438px}}
 @media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:398px}.now.counting.going{--rest:344px}.task .onedone{min-height:56px}}
 @media(max-height:500px) and (min-width:560px){.now.counting,.now.counting.going{--rest:178px}}
+/* Time's up, and still counting: the dial gives way, so every button shows */
+@media(min-height:501px){body:has(footer[hidden]) .now.counting.going{--rest:384px}}
+@media(max-height:740px) and (min-height:501px){.counting .sofar{display:none}}
