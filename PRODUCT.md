@@ -22,6 +22,7 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 
 - Five tabs, always visible except while a timer runs: Home, To do, Timer, Notes, Done. Home is one column: the next thing, a box to add, one line that opens to the rest of today, and the week in small pictures. Days gone by show nothing.
 - To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus.
+- While a timer runs, only the dial, the task, its main button and *Park a thought* stay in sight; the rest fades until it's wanted.
 - Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner). It can speak, for people who take things in by ear: off by default, and only with voices that work on the device.
 - Notes: pages in seven layouts, each described by what it's good for, never as a "learning style". One is a mind map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
 - Sticky notes on any tab, routines done one step at a time, and Tidy up for what's gone stale.
