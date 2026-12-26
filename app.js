@@ -210,12 +210,21 @@
     const i = current(), about = i && facts(i), r = rounds(), mins = r ? r.mins : len(i), ms = mins * 6e4;
     return `<section class="band now${i?.tally ? ' counting' : ''}">
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
-        <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" ${m === 45 ? 'class="most" ' : ''}aria-pressed="${!r && m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!r && !PRESETS.includes(mins)}"${r || PRESETS.includes(mins) ? '' : ` aria-label="Custom, ${mins} minutes"`}>Custom</button><button data-a="rounds" aria-pressed="${!!r}">Rounds</button></div>${r ? `${Pace.dots(r, 0, 0)}<button class="quiet" data-a="roundsedit" aria-label="${Pace.say(r)}. Change">${Pace.say(r)}</button>` : ''}</div>
+        <button class="length" data-a="lengths" aria-haspopup="dialog"><span class="sr">How long: </span>${r ? Pace.say(r) : `${mins} min`}${icon(DOWN)}</button></div>
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
         ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog">${face(i)}<span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
           : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
         ${i ? tallyNow(i) : ''}<div class="row"><button class="main">Start</button>${i?.tally ? '' : split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${source(i)}${ahead()}</div></section>`;
+  }
+  // How long: the usual lengths, any other, or rounds.
+  function lengthForm() {
+    const r = rounds(), mins = len(current()), odd = !r && !PRESETS.includes(mins);
+    open(`<form id="customform"><h1 tabindex="-1" autofocus>How long?</h1>
+      <div class="row amounts lengths" role="group" aria-label="Minutes">${PRESETS.map(m => `<button type="button" class="line" data-a="mins" data-m="${m}" aria-pressed="${!r && m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}</div>
+      <label>Or type the minutes<span class="join"><input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${odd ? mins : ''}" placeholder="${s.custom || 30}"><button class="line">Set</button></span></label>
+      <div class="ways"><button type="button" data-a="roundsedit">Rounds<small>${r ? `On. ${Pace.say(r)}` : 'Short sprints, with breaks between'}</small></button></div>
+      <button type="button" class="quiet" data-a="close">Back</button></form>`);
   }
   // Choosing what to do: the whole list by day, or something new.
   function choose() {
@@ -231,17 +240,18 @@
       + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}>${face(i)}<span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
   }
   // Back to the assignment or event it came from.
-  const source = (i, cls = 'quiet') => { const from = i?.url && Google.place(i.url); return from ? `<a class="source ${cls}" id="source" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open in ${from}<span class="sr">, in a new tab</span></a>` : ''; };
+  const source = (i, cls = 'quiet') => { const from = i?.url && Google.place(i.url); return from ? `<a class="source ${cls}" id="source" data-fades href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open in ${from}<span class="sr">, in a new tab</span></a>` : ''; };
   // Everything else you can do with the task on screen.
   function more(i) {
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     // The few that get used are in sight. How the timer looks, sounds and counts is folded away.
     const counted = i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish');
-    const extras = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point') + counted + w('hear', 'Background sound', hearing())
+    const enough = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point'), upfront = f && i.tally && i.tally.n < i.tally.of;
+    const extras = (upfront ? '' : enough) + counted + w('hear', 'Background sound', hearing())
       + (s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (upfront ? enough + w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
       <div class="sets"><details><summary><span>Timer options<small>Sound, counting and when to stop</small></span></summary><div class="ways">${extras}</div></details></div>
       <button class="line" data-a="close">Back</button></div>`);
@@ -258,19 +268,19 @@
       </div></section>`;
   }
   function running(t) {
-    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : '';
+    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : '', got = over ? Pace.gained(i, f.was) : '';
     return `<section class="band now going${i.tally ? ' counting' : ''}">
-      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
+      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-fades data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
       <div class="task"><h1 tabindex="-1">${face(i)}${esc(i.text)}</h1>
       ${(over && !i.tally ? '' : tallyNow(i, over)) || stepNow(i, over)}
-      ${line && !i.tally && !met ? `<p id="enoughline">${Pace.words(i, line)}</p>` : ''}
-      ${met ? `<p class="met">That’s enough for today.</p>
+      ${line && !i.tally && !met && !got ? `<p id="enoughline" data-fades>${Pace.words(i, line)}</p>` : ''}
+      ${met ? `<p class="met">That’s enough for today.</p>${got ? `<p>${got}</p>` : ''}
         <div class="row"><button class="main" data-a="enoughstop">Stop here</button><button class="quiet" data-a="enoughmore">Keep going</button></div>`
-      : over && r ? `<p>${r.of} rounds done.</p>
+      : over && r ? `<p>${got || `${r.of} rounds done.`}</p>
         <div class="row"><button class="main" data-a="extend">One more round</button>${one}<button class="line" data-a="stop">Stop for now</button>${act('finish', i, 'Done', 'quiet')}</div>`
-      : over ? `<p class="sofar">${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>
+      : over ? `${got ? `<p>${got}</p>` : `<p class="sofar">${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>`}
         <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' + one : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>${more ? act('finish', i, 'Done', 'quiet') : ''}</div>`
-      : `<div class="row">${i.tally && !all ? '' : act('finish', i, 'Done', 'main')}${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
+      : `${i.tally && !all ? '' : `<div class="row">${act('finish', i, 'Done', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
 
@@ -442,13 +452,13 @@
   const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. I’ll try again later.' };
   let problems = {};
   const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([SERVICES[e.from]?.[0], e.about, e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e)].filter(Boolean).join(' · '))}</small></span><button class="line" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
-  // The next event today, with how long there is until it. Kept up to date by tick().
+  // The next event today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
   const nextUp = () => Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null;
   function soonText(e) {
     const m = Math.ceil((e.at - Date.now()) / 6e4);
     return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}`;
   }
-  const ahead = () => { const e = nextUp(); return e ? `<p class="ahead" id="ahead">${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
+  const ahead = () => { const e = nextUp(); return e ? `<p class="ahead" id="ahead"${e.at - Date.now() > 10 * 6e4 ? ' data-fades' : ''}>${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
   function tray() {
     if (!Auth.user()) return '';
     const feed = Google.feed(), all = Google.blend(feed), bad = Object.keys(problems).filter(k => Auth.has(k) && TROUBLE[problems[k]]);
@@ -520,13 +530,20 @@
     document.body.dataset.bars = tab === 'timer' && s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'focus' : '';
     // The other tabs have their own box, so there's only ever one.
     document.querySelector('footer').hidden = tab !== 'timer' || !s.focus || L.left(s.focus, Date.now()) <= 0;
-    box.placeholder = s.focus ? 'Distracted? Park it here' : 'Add something…';
+    box.placeholder = s.focus ? 'Park a thought' : 'Add something…';
     document.title = 'Just This';
     look();
     Tide.draw(view.querySelector('.now'), tab === 'timer' && !s.rest && (s.focus ? L.get(s, s.focus.id) : current()));
     tick();
     Stickies.draw();
+    calmDown();
     Motion.after(view, tab, tab !== 'timer' ? '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
+  }
+
+  // Once the timer is going, all but the essentials fade (quiet.js). Anything that needs a choice brings them back: a pause, time's up, or enough for today.
+  function calmDown() {
+    const f = s.focus, i = f && L.get(s, f.id), on = tab === 'timer' && !s.shown && document.body.dataset.bars === 'focus' && !view.querySelector('.met');
+    Quiet.set(on, on ? `${f.id} ${f.since} ${f.total} ${!!i.tally && i.tally.n >= i.tally.of} ${!!i.steps && !i.step}` : '');
   }
 
   /* Sheets */
@@ -572,10 +589,10 @@
     const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
     if (!c) {
       const f = !i.step && !i.steps && Tally.find(i.text);
-      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene))}</small></span></button>` : '';
+      return f ? `<button type="button" class="stepnow offer" ${here ? 'data-fades ' : ''}id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene))}</small></span></button>` : '';
     }
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
-    return `${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : ''}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
+    return `${!here || met || (over && Pace.gained(i, s.focus.was)) ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}</p>`}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
   }
   /* Enough for today */
   // How far along today's line is, if one was drawn.
@@ -594,7 +611,7 @@
     play('pick');
   }
   function roundsForm() {
-    const r = s.sets, pick = (id, label, now, all, unit) => `<label class="between"><span>${label}</span><select id="${id}">${[...new Set([...all, now])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === now ? ' selected' : ''}>${n}${unit}</option>`).join('')}</select></label>`;
+    const r = s.sets || Pace.USUAL, pick = (id, label, now, all, unit) => `<label class="between"><span>${label}</span><select id="${id}">${[...new Set([...all, now])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === now ? ' selected' : ''}>${n}${unit}</option>`).join('')}</select></label>`;
     open(`<form id="roundsform"><h1>Rounds</h1><p>Breaks start by themselves. The next round waits for you.</p>
       ${pick('r-of', 'How many', r.of, [2, 3, 4, 5, 6], '')}${pick('r-mins', 'Each round', r.mins, [5, 10, 15, 20, 25], ' min')}${pick('r-rest', 'Breaks', r.rest, [1, 2, 3, 5, 10], ' min')}
       <div class="row"><button class="main">Set</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
@@ -753,10 +770,11 @@
       <div class="row between"><span>Look<small>${Scene.names[s.scene][0]}. Picture and colors</small></span><button class="line" data-a="scenes" aria-label="Change the look">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
       ${Welcome.row()}
-      <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and the mini player' : 'Sounds and the mini player', `
+      <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and what stays on screen' : 'Sounds and what stays on screen', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
+      <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs, until you tap or move</small></span></label>
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
@@ -857,7 +875,7 @@
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     if (!s.focus && s.rest) return tickRest(Date.now());
-    const f = s.focus, t = Date.now(), end = $('ends'), says = end && (!f ? endsAt(len(current()) * 6e4) : f.since !== null && L.left(f, t) > 0 ? endsAt(L.left(f, t)) : '');
+    const f = s.focus, t = Date.now(), end = $('ends'), says = end && (!f ? endsAt((rounds()?.mins || len(current())) * 6e4) : f.since !== null && L.left(f, t) > 0 ? endsAt(L.left(f, t)) : '');
     if (says && end.textContent !== says) end.textContent = says;
     if (!f) return;
     const ms = L.left(f, t);
@@ -992,12 +1010,9 @@
     close: () => sheet.close(),
     tour: () => { sheet.close(); Welcome.greet(true); },
     undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
-    mins: d => change(() => setLen(+d.m)),
+    lengths: lengthForm,
+    mins: d => { sheet.close(); change(() => setLen(+d.m)); },
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
-    custom: () => {
-      open(`<form id="customform"><h1>How long?</h1><label>Minutes<input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${s.custom || ''}" placeholder="30"></label><p>Anything from 1 to ${L.LONGEST}.</p><div class="row"><button class="main">Set</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
-      $('custommins').select();
-    },
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();
@@ -1073,7 +1088,6 @@
       if (i) breakDown(i); else $('freshbox')?.focus();
     },
     tally: d => { change(() => { const i = L.get(s, d.id); i.tally = { of: +d.n, n: 0 }; i.touched = Date.now(); }); play('pick'); },
-    rounds: () => { change(() => { s.sets = { ...(s.sets || Pace.USUAL), on: true }; }); play('pick'); },
     roundsedit: () => roundsForm(),
     enough: d => askEnough(L.get(s, d.id)),
     enoughset: d => setEnough(d.id, +d.n),
@@ -1193,6 +1207,7 @@
     }
     else if (el.id === 'blunt') s.blunt = el.checked;
     else if (el.id === 'auto') s.auto = el.checked;
+    else if (el.id === 'shown') { if (el.checked) s.shown = true; else delete s.shown; }
     else if (el.id === 'buzz') { s.buzz = +el.value; buzzed = { id: '', n: 0, at: 0 }; if (s.buzz) { play('pick'); navigator.vibrate?.([120, 80, 120]); } }
     else if (el.id === 'workfrom' || el.id === 'workto') { if (el.value) s[el.id.slice(4)] = el.value; }
     else if (el.id === 'every') {

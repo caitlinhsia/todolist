@@ -90,9 +90,6 @@ body:has(footer[hidden]){--foot:0px}
 /* The pond itself is the dial's face. */
 [data-scene=pond] .dial{color:#fff}[data-scene=pond] .dial::before{content:none}
 [data-scene=pond] .dial .pane{position:absolute;z-index:-1;inset:9%;border-radius:50%;background:radial-gradient(closest-side,#0b1f1dcc 60%,#0b1f1d80 85%,#0b1f1d40)}
-.mins{display:flex;align-items:center;justify-content:center;gap:2px}
-.mins button{padding:6px 8px;min-width:44px;font-weight:400;border-radius:22px}
-.mins [aria-pressed=true]{font-weight:500;background:color-mix(in srgb,currentColor 16%,transparent)}
 .task{width:min(440px,100%);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
 .task h1{font-size:1.125rem;font-weight:400;letter-spacing:0;line-height:1.35}.going .task h1{font-size:clamp(1.3125rem,2vw,1.625rem)}
 .task .row{justify-content:center;gap:8px 10px}.task .main{min-width:132px}.task p{text-wrap:balance}
@@ -112,7 +109,6 @@ body:has(footer[hidden]){--foot:0px}
 .ahead{font-weight:500}.ahead small{display:block;color:inherit}
 @media(min-width:760px){
   .now{--rest:352px}
-  .mins button{min-width:48px}.mins{gap:4px}
   /* The box for stray thoughts sits under the task, on the scene itself. */
   [data-tab=timer]{--foot:0px}
   [data-tab=timer] footer{position:absolute;inset:auto 0 0;background:none;padding:0 var(--side) 20px;pointer-events:none}
@@ -254,7 +250,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
   nav button,nav [aria-current]{color:var(--top);padding-inline:14px}nav [aria-current]::after{bottom:1px}[data-tab=map] nav button{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-:is([data-scene=sea],[data-scene=peak]) :is(.ja,.hello,.mins,.strip h1){text-shadow:0 1px 14px #0c2540b3,0 0 4px #0c254080}
+:is([data-scene=sea],[data-scene=peak]) :is(.ja,.hello,.length,.strip h1){text-shadow:0 1px 14px #0c2540b3,0 0 4px #0c254080}
 /* Short screens: Start has to fit without scrolling, so the extras go */
 #fresh .main{scroll-margin-bottom:16px}
 /* Small phones: no room for the Japanese greeting. */
@@ -334,7 +330,7 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
-  .main,.line,.google,.doing,.stepnow,.ways,.sets,.week button,.scenes button,#capture button,.mins button,#toast{border:1px solid ButtonBorder}
+  .main,.line,.google,.doing,.stepnow,.ways,.sets,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
   .main{border-width:2px}
   .hush{background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
@@ -359,7 +355,7 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
   footer{position:static}
   .row,.upnext .row,.between,.r-line,.adder,.join,li{flex-wrap:wrap}.item{flex-basis:60%}
   .main,.line,.quiet,.upnext .row button,.r-line small{white-space:normal;overflow-wrap:anywhere}
-  .mins{flex-wrap:wrap}.pair,.scenes button{grid-template-columns:minmax(0,1fr)}
+  .pair,.scenes button{grid-template-columns:minmax(0,1fr)}
   main :is(.week small,.week b,.look-name,.look-days b){font-size:min(1rem,3.4vw)}
   .todo{flex-wrap:nowrap}.strip,.hero{padding-top:84px}
   dialog,dialog:has(.steps){padding:18px 14px}
