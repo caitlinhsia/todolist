@@ -79,7 +79,7 @@
   function list() {
     const every = entries(), many = every.length > 8;
     if (!many) find = '';
-    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep. Tap New note to start.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find" autocomplete="off"></label>` : ''}</div><div id="n-all">${cards(every)}</div></section>${A.loose()}`;
+    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find" autocomplete="off"></label>` : ''}</div><div id="n-all">${cards(every)}</div></section>${A.loose()}`;
   }
   function choose() {
     A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1><div class="ways n-kinds">${Object.entries(KINDS).map(([k, [name, about]]) => `<button type="button" data-a="note-make" data-kind="${k}">${pic(k)}<span>${name}<small>${about}</small></span></button>`).join('')}</div><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);

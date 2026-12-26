@@ -19,3 +19,6 @@
 /* Time's up, and still counting: the dial gives way, so every button shows */
 @media(min-height:501px){body:has(footer[hidden]) .now.counting.going{--rest:308px}}
 @media(max-height:800px) and (min-height:501px){.counting .sofar{display:none}}
+/* What's coming up next needs its own room above the box for stray thoughts. */
+@media(min-height:501px) and (max-width:759px){.now.counting.going:has(.ahead){--rest:354px}}
+@media(max-height:700px) and (min-height:501px) and (max-width:759px),(max-width:379px) and (min-height:501px){.now.counting.going:has(.ahead){--rest:328px}}
