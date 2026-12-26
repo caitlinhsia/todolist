@@ -1377,7 +1377,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       if (el.id === 'e-at') L.plan(i, { at: el.value, ...(el.value && !i.due && { due: L.addDays(t, 0) }) }, t), alarm(el.value ? [i] : []);
       else { const x = el.value.trim() && L.topic(s, el.value.trim(), t); i.parent = x && x !== i ? x.id : ''; L.untangle(s); }
       i.touched = t; save();
-      if (el.id === 'e-at') { $('e-no-at').hidden = !!i.at; }
+      if (el.id === 'e-at') { $('e-no-at').textContent = 'not set'; $('e-no-at').hidden = !!i.at; }
       replan(i);
       return;
     }
@@ -1511,6 +1511,11 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   addEventListener('online', sync);
   setInterval(tick, 1000);
   sheet.addEventListener('close', () => ambient());
+  // Safari shows made-up minutes beside a typed hour, so a half-typed time looks finished, and Save would do nothing. This says why, even if the time is folded away.
+  sheet.addEventListener('invalid', e => {
+    const fold = e.target.closest('details'); if (fold) fold.open = true;
+    if (e.target.id === 'e-at') { $('e-no-at').textContent = 'needs hours and minutes'; $('e-no-at').hidden = false; }
+  }, true);
 
   s = load() || L.empty(Date.now());
   base ||= JSON.stringify(L.packed(s));
