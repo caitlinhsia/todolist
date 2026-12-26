@@ -28,7 +28,7 @@
     };
     o.open(`<form id="dayplan" class="stackup"><h1 tabindex="-1" autofocus>Plan my day</h1><p>Tap up to three, in the order you’ll do them.</p>
       <ul id="dp-list"></ul><p id="dp-said" role="status"></p>
-      <div class="row"><button class="main" id="dp-go">Use this plan</button><button type="button" class="quiet" data-a="close">Not now</button></div></form>`);
+      <div class="row"><button class="main" id="dp-go">Use this plan</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
     const form = document.getElementById('dayplan'), ul = form.querySelector('ul'), line = form.querySelector('#dp-said');
     function draw() {
       const at = document.activeElement?.id, full = picks.length === MOST;

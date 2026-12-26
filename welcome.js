@@ -15,7 +15,7 @@
   };
   const STEPS = [
     ['Get it out of your head', 'Type it how you’d say it.', '<span class="w-type">gym every tue</span>'],
-    ['Pick one thing', 'Start a timer. Watch the scene, not the clock.', '<span class="w-ring"><i>15:00</i></span>'],
+    ['Pick one thing', 'Start a timer and do only that.', '<span class="w-ring"><i>15:00</i></span>'],
     ['Leave whenever', 'Nothing piles up. Come back and pick one.', '<img src="icons/icon.svg" alt="" width="76" height="76">']
   ];
   if (typeof module !== 'undefined' && module.exports) { module.exports = { way, HOW, STEPS }; return; }
