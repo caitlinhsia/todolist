@@ -66,12 +66,14 @@
   const active = () => under(A.s().run, A.s().routines, today());
   const count = r => `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`;
 
-  // The one line on the To do tab.
+  // The one under way, on the To do tab.
   function line() {
     const s = A.s(), run = active(), r = run && find(s, run.id), names = (s.routines || []).map(x => x.text).join(', ');
     return r ? `<div class="r-line"><span class="item">${A.esc(r.text)}<small>Step ${run.n + 1} of ${r.steps.length}</small></span><button class="quiet" data-a="routine-end">Not today</button><button class="line" id="r-open" data-a="routine-on" aria-label="Carry on: ${A.esc(r.text)}">Carry on</button></div>`
-      : `<div class="r-line"><button class="item" id="r-open" data-a="routines" aria-haspopup="dialog"><span>Routines</span><small>${A.esc(names || 'The same few steps, one at a time')}</small></button><b aria-hidden="true">Open</b></div>`;
+      : '';
   }
+  // When none is under way, one small button beside Find.
+  const pill = () => active() ? '' : '<button type="button" class="pill plain" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>';
 
   // One step, over the scene, in the place of the list.
   // Without a dial to look through, the pond gets a round window of its own above the words. The other scenes fill the page.
@@ -172,5 +174,5 @@
     },
     'routine-leave': () => { if (leave()) A.save(); A.render(true); scrollTo(0, 0); }
   };
-  root.Routines = { ...pure, actions, line, screen, tick, leave, use: tools => { A = tools; } };
+  root.Routines = { ...pure, actions, line, pill, screen, tick, leave, use: tools => { A = tools; } };
 })(globalThis);

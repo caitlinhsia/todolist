@@ -284,7 +284,7 @@
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // One row under the add box: the menus while typing, otherwise find and group, or a tip on a short list. It keeps its height, so nothing below it jumps.
-  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : tip;
+  const plan = open => s.draft ? fields(draft(), 'n') : (open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : tip) + (tab === 'todo' ? Routines.pill() : '');
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   function todo() {
     const routine = Routines.screen();
@@ -302,7 +302,7 @@
   /* Home: the next thing, the rest of today, the week, and the map. */
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
-    const rest = (today.length ? today : every).filter(x => x !== i), show = rest.slice(0, 4), won = L.inState(s, 'done').filter(x => t - x.doneAt < 7 * L.DAY).length;
+    const now = today.filter(x => x !== i), rest = now.length ? now : every.filter(x => x !== i), show = rest.slice(0, 4);
     const drawn = s.items.some(x => x.state === 'note' || x.onmap || x.parent), [en, ja] = greeting(), about = i && hint(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
@@ -311,12 +311,9 @@
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
       <div class="home"><div>
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${plan(0)}</div></section>
-        ${show.length ? `<section class="part"><h2>${today.length ? 'Also today' : 'Also on your list'}</h2><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
-        ${every.length > 1 && !f ? '<button class="quiet rest" data-a="planday">Plan my day</button>' : ''}
-        ${every.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</div>
-      <div><section class="part"><h2>Your week</h2>${week(t)}</section>
-        <section class="part"><h2>${drawn ? 'Your map' : 'Mind map'}</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(drawn ? s.items : SAMPLE)}</button></section>
-        ${won ? `<button class="quiet rest" data-a="go" data-to="done">${won} finished in the last 7 days</button>` : ''}</div></div>`;
+        ${show.length ? `<section class="part"><div class="head"><h2>${now.length ? 'Also today' : 'Also on your list'}</h2><button class="quiet" data-a="go" data-to="todo" aria-label="See all ${every.length} to-dos">See all ${every.length}</button></div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}</div>
+      <div><section class="part"><div class="head"><h2>Your week</h2>${every.length > 1 && !f ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}</div>${week(t)}</section>
+        <section class="part"><h2>${drawn ? 'Your map' : 'Mind map'}</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(drawn ? s.items : SAMPLE)}</button></section></div></div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
   const falls = (i, day) => {
