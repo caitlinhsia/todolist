@@ -11,7 +11,7 @@
 .map-node.top{padding:9px 18px;border:0;border-radius:min(var(--r),16px);background:var(--c);color:light-dark(#fff,#0d1a29);font-weight:600}
 /* Smaller things have no box: they sit on their own branch */
 .map-node.leaf{padding:12px 8px 5px;border:0;border-bottom:1.8px solid var(--c);border-radius:0;background:none;color:var(--ink)}.map-node.leaf.left{text-align:end}
-.map-node.middle{display:grid;place-items:center;translate:0;min-width:112px;min-height:92px;padding:18px 24px;border:0;border-radius:50%;background:var(--btn);color:var(--onbtn);font-size:20px;font-weight:600;text-align:center}
+.map-node.middle{display:grid;place-items:center;translate:0;min-width:112px;min-height:92px;padding:18px 24px;border:0;border-radius:50%;background:var(--btn);color:var(--onbtn);font-size:1.25rem;font-weight:600;text-align:center}
 .map-node.done span:first-child{text-decoration:line-through}.map-node.done.leaf{color:var(--soft)}
 .map-node small{margin-left:.5em;font-weight:600}
 .map-node.leaf[aria-pressed=true]{background:color-mix(in srgb,var(--c) 28%,transparent);border-radius:8px 8px 0 0}
@@ -22,7 +22,7 @@
 .map-node input,.map-node input:focus{width:14ch;max-width:min(260px,70vw);min-height:0;padding:0;border:0;border-radius:0;outline:0;background:none;color:inherit;font:inherit;box-shadow:none}
 .map-node input::placeholder{color:inherit;opacity:.75}.map-node.typing.leaf{background:var(--field);border-radius:8px 8px 0 0}.map-node.typing.top{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
 .map-menu{position:absolute;left:0;top:0;z-index:2;display:flex;flex-wrap:wrap;max-width:calc(100% - 16px);padding:3px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:min(var(--r),16px);box-shadow:0 8px 28px #0004}
-.map-menu[hidden]{display:none}.map-menu button{flex:1 0 auto;min-height:44px;padding:6px 13px;font-size:16px;font-weight:400;color:inherit;border-radius:10px}.map-menu .bad{color:var(--bad);font-weight:600}
+.map-menu[hidden]{display:none}.map-menu button{flex:1 0 auto;min-height:44px;padding:6px 13px;font-size:1rem;font-weight:400;color:inherit;border-radius:10px}.map-menu .bad{color:var(--bad);font-weight:600}
 .map{--bad:light-dark(#a3261c,#ffb0a3)}.map-foot .bad{color:var(--bad)}
 @media(hover:hover){.map-menu button:hover,.map-tools button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}}
 .map-menu :focus-visible{outline-color:currentColor;outline-offset:-3px}
@@ -32,7 +32,7 @@
 .map-zoom{display:flex;padding:2px;background:var(--field);border:1px solid var(--line);border-radius:min(var(--r),16px)}
 .map-zoom button{display:grid;place-items:center;padding:0;border-radius:10px;outline-offset:-3px}.map-zoom .icon{width:20px;height:20px}
 .map-foot{flex:none;display:grid;gap:8px;justify-items:center;padding:8px var(--side) 12px;text-align:center}
-.map-foot>p{color:var(--soft);font-size:16px}
+.map-foot>p{color:var(--soft);font-size:1rem}
 .map-foot>div:not(.map-dock){position:relative;display:flex;gap:8px 18px;align-items:center;justify-content:center;max-width:100%}
 .map-tray summary{padding-block:10px}
 .map-tray>div{position:absolute;bottom:calc(100% + 6px);left:50%;translate:-50%;z-index:3;width:min(440px,calc(100vw - 32px));max-height:42dvh;overflow:auto;display:flex;flex-wrap:wrap;gap:8px;padding:14px;background:var(--field);border:1px solid var(--line);border-radius:min(var(--r),18px);box-shadow:0 6px 24px #0005}
@@ -45,12 +45,17 @@
 .map-tabs button[aria-pressed=true]{background:var(--btn);color:var(--onbtn);border-color:var(--btn);font-weight:600}
 .map-foot>div:not(.map-dock){flex-wrap:wrap}.map-foot>div>button{padding-inline:14px}
 /* Deleting: every bubble shows that pressing it takes it away */
-.wiping .map-node{cursor:pointer}.wiping .map-node::after{content:"\00d7";position:absolute;right:-9px;top:-7px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#b3261e;color:#fff;font:600 18px/1 system-ui,sans-serif;box-shadow:0 0 0 2px var(--bg)}
+.wiping .map-node{cursor:pointer}.wiping .map-node::after{content:"\00d7";position:absolute;right:-9px;top:-7px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#b3261e;color:#fff;font:600 1.125rem/1 system-ui,sans-serif;box-shadow:0 0 0 2px var(--bg)}
 .wiping .map-node.middle::after{right:10px;top:4px}
 /* The small picture on the home page */
 .sketch{width:100%;height:100%;overflow:visible;--m0:light-dark(#a8452b,#f4a58a);--m1:light-dark(#2f6a94,#8fc7e8);--m2:light-dark(#4c7030,#b9d58a);--m3:light-dark(#7d5e0c,#e6c46a);--m4:light-dark(#6f4fa3,#c9b0ee);--m5:light-dark(#20716a,#8fd6c4)}
 .sketch path{fill:none;stroke:var(--c);stroke-width:5}.sketch path.thick,.sketch rect{fill:var(--c);stroke:none}.sketch ellipse{fill:var(--btn)}
-@media(max-width:379px){.map-foot>div{gap:4px 6px}.map-foot>div>button{min-width:0;padding-inline:11px}.map-tray summary{font-size:16px;gap:7px}.map-foot{padding-inline:10px}}
+@media(max-width:379px){.map-foot>div{gap:4px 6px}.map-foot>div>button{min-width:0;padding-inline:11px}.map-tray summary{font-size:1rem;gap:7px}.map-foot{padding-inline:10px}}
 /* On phones the buttons for what's selected sit just above the bottom ones. They hang over the edge, so the map keeps its size. */
 .map-dock{position:relative;z-index:2;width:100%;height:24px}.map-dock .map-menu{inset:auto auto 5px 50%;translate:-50%;width:max-content;max-width:100%;justify-content:center}
 .map:has(.map-dock) .map-tools{display:none} /* it would cover what was chosen; two fingers still zoom */
+@media(forced-colors:active){
+  .map-node.top,.map-node.middle{border:2px solid CanvasText}.map-node[aria-pressed=true]{outline:3px solid Highlight;outline-offset:2px}
+  .map-foot button{border:1px solid ButtonBorder}.map-stage path{stroke:CanvasText}.map-stage path.thick,.sketch path.thick,.sketch rect,.sketch ellipse{fill:CanvasText}
+  .wiping .map-node::after{border:1px solid CanvasText}
+}
