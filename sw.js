@@ -78,10 +78,20 @@ async function part(e) {
   const name = (e.clientId && await noted(`?page=${e.clientId}`)) || await noted('now');
   return (name && await (await caches.open(name)).match(e.request, { ignoreSearch: true })) || fetch(e.request);
 }
+// Something shared from another app arrives as a form. It's answered here, and passed to the page after the #, so no address that reaches the server has the words in it.
+async function shared(e) {
+  let words = 'add=';
+  try {
+    const form = await e.request.formData();
+    words = ['share-title', 'share-text', 'share-url'].map(k => `${k}=${encodeURIComponent([...String(form.get(k) || '')].slice(0, 2000).join(''))}`).join('&');
+  } catch {}
+  return Response.redirect(new URL(`${path('./')}#${words}`, e.request.url).href, 303);
+}
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(refresh()); });
 self.addEventListener('activate', e => e.waitUntil(tidy().then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), home = [path('./'), path('index.html')].includes(u.pathname);
+  if (e.request.method === 'POST' && u.origin === location.origin && u.pathname === path('share')) return e.respondWith(shared(e));
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith(path('api/'))) return;
   if (e.request.mode === 'navigate') { if (home) e.respondWith(open(e)); return; }
   e.respondWith(part(e));
