@@ -12,7 +12,7 @@ All optional, each connected on its own. The app works without any of it.
 
 ## What someone sees
 
-- Before connecting: nothing, except a *Google* group in *Settings*, *More*. Each service is connected on its own.
+- Before connecting: nothing, except a *Google* group folded away at the end of *Settings*. Each service is connected on its own.
 - After: one folded line at the end of *To do*, *From Classroom*, with a count only when something is new since it was last opened. Inside, five at a time: soonest first, late work last (`Google.choices`). Calendar events wait behind their own button. *Add* and *Hide* can both be undone, and work that's already on the list isn't offered.
 - A long assignment with a number in its name can be spread over its days as soon as it's added (`offer` in `logic.js`).
 - When the sign-in runs out: one plain line on *To do*. What was fetched last stays.
