@@ -167,11 +167,6 @@
       : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${ahead()}</div></section>`;
   }
-  function timeText(t) {
-    const f = s.focus, ms = L.left(f, t);
-    if (ms <= 0) return 'Time’s up';
-    return (ms < 6e4 ? 'Less than a minute left' : `${Math.ceil(ms / 6e4)} min left`) + (f.since === null ? ', paused' : '');
-  }
 
   /* To do */
   const PRI = ['No priority', 'High', 'Medium', 'Low'];
@@ -264,9 +259,8 @@
   function account() {
     const u = Auth.user();
     if (!u && !Auth.available()) return '';
-    if (!u) return `<h2>Google</h2><p>Optional. It can bring in Classroom assignments and calendar events, and keep your list the same on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
-    return `<h2>Google</h2><p>Signed in as ${esc(u.email)}</p>
-      ${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
+    if (!u) return `<p>It can bring in Classroom assignments and calendar events, and keep your list the same on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
+    return `${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
       <div class="row"><button class="quiet" data-a="signout">Sign out</button><span id="google" role="status"></span></div>`;
   }
   async function refreshGoogle() {
@@ -298,11 +292,10 @@
       ${older ? `<section class="list"><p>And ${older} before that.</p></section>` : ''}`;
   }
 
-  const GROUND = { sea: '#0a2137', pond: '#dfe5dc', peak: '#111c30' };
   function look() {
     if (document.documentElement.dataset.scene !== s.scene) {
       Scene.set(s.scene);
-      document.querySelector('meta[name=theme-color]').content = GROUND[s.scene];
+      document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
     } else Scene.place();
     Scene.still(s.still);
     if (!s.focus) Scene.progress(0);
@@ -423,25 +416,31 @@
       <div class="row"><button class="line" data-a="didit" data-id="${esc(i.id)}">Already done</button><button class="quiet" data-a="noremind" data-id="${esc(i.id)}">Stop reminding me</button></div></div>`);
   }
   function settings() {
+    // Folded into groups, and a group that was open stays open when this is redrawn.
+    const was = new Set([...sheet.querySelectorAll('details[open]')].map(d => d.id));
+    const group = (id, title, about, inside) => inside && `<details id="set-${id}" ${was.has(`set-${id}`) ? 'open' : ''}><summary><span>${title}<small>${about}</small></span></summary><div class="stackup">${inside}</div></details>`;
     open(`<div class="stackup"><h1>Settings</h1>
       <div class="row between"><span>Scene<small>${Scene.names[s.scene][0]}</small></span><button class="line" data-a="scenes" aria-label="Change scene">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
-      <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Little sounds</label>
+      ${group('remind', 'Reminders', 'Daily, for work, and how blunt they are', `
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me to look, every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
       <label class="between">Remind me to work<select id="every">${[[0, 'Off'], [30, 'Every 30 min'], [60, 'Every hour'], [120, 'Every 2 hours']].map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div>
+      <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
+      <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>`)}
+      ${group('timer', 'Timer', 'Sounds, buzzes and the mini player', `
+      <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Little sounds</label>
       <label class="between"><span>Buzz while a timer runs<small>A soft sound and a glow, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}
-      <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
-      <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Check on me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
-      <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>
-      <p id="said" role="status"></p>
-      ${account()}
-      <h2>Your list</h2><p>${Auth.has('sync') ? 'Your thoughts stay on your devices and in your own Google Drive.' : 'Your thoughts stay in this browser, on this device.'} Reminders send only a time to the server, never your words.</p>
+      <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Check on me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>`)}
+      ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
+      ${group('backup', 'Your data', 'Where it’s kept, and backups', `
+      <p>${Auth.has('sync') ? 'Your thoughts stay on your devices and in your own Google Drive.' : 'Your thoughts stay in this browser, on this device.'} Reminders send only a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace what’s here</button></div>
+      <div class="row"><button class="line" data-a="restore">Replace what’s here</button></div>`)}
+      <p id="said" role="status"></p>
       <button class="main" data-a="close">Close</button></div>`);
   }
 
@@ -740,6 +739,8 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
   document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });
+  // With the phone keyboard up, Start stays in sight under the box.
+  globalThis.visualViewport?.addEventListener('resize', () => { if (document.activeElement?.id === 'freshbox') view.querySelector('#fresh .main')?.scrollIntoView({ block: 'nearest' }); });
   addEventListener('online', sync);
   setInterval(tick, 1000);
   sheet.addEventListener('close', () => ambient());

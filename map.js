@@ -37,9 +37,10 @@
     const at = {}, lines = [], c = size(''), shown = n => closed.has(n.item.id) ? [] : n.kids;
     if (wide) {
       const tall = n => n.tall = Math.max(size(n.item.id).h, shown(n).reduce((sum, k) => sum + tall(k) + gy, -gy));
-      const all = topics.reduce((sum, n) => sum + tall(n) + gy * 2, 0), right = [], left = [];
-      let used = 0;
-      for (const n of topics) { (used < all / 2 ? right : left).push(n); used += n.tall + gy * 2; }
+      // Each topic goes to whichever side is shorter so far.
+      const right = [], left = [];
+      let r = 0, l = 0;
+      for (const n of topics) { const t = tall(n) + gy * 2; if (r <= l) { right.push(n); r += t; } else { left.push(n); l += t; } }
       const put = (n, x, y, dir, from) => {
         const s = size(n.item.id), box = at[n.item.id] = { x: dir > 0 ? x : x - s.w, y: y + (n.tall - s.h) / 2, ...s };
         const x1 = dir > 0 ? from.x + from.w : from.x, y1 = from.y + from.h / 2, x2 = dir > 0 ? box.x : box.x + s.w, y2 = box.y + s.h / 2, m = (x1 + x2) / 2;
@@ -186,7 +187,7 @@
       lines.replaceChildren(...drawn.lines.map(l => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', l.d); p.setAttribute('class', nodes.get(l.id).closest('li').className); return p; }));
       const shape = wide ? 'wide' : 'down';
       // It keeps fitting itself on a wide screen until the person moves it.
-      if (view.fitted !== shape || (wide && !view.mine)) { view.fitted = shape; fit(wide); } else hold();
+      if (view.fitted !== shape || (wide && !view.mine)) { view.fitted = shape; fit(); } else hold();
     }
     // Brings a node into sight without moving anything if it already is.
     function show(id) {

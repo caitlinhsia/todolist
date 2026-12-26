@@ -74,7 +74,7 @@ body:has(footer[hidden]){--foot:0px}
 .mins [aria-pressed=true],.picks [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}
 .mins span{padding-left:6px}
 .task h1{font-size:clamp(24px,2.2vw,30px);font-weight:600}
-.picks{display:flex;flex-wrap:wrap;gap:8px}
+.picks{max-width:100%;display:flex;flex-wrap:wrap;gap:8px}
 .picks button{text-align:start;font-weight:400;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 65%,transparent)}
 .task input{background:none;border:0;border-bottom:1px solid currentColor;border-radius:0;padding-inline:0}
 .task ::placeholder{color:inherit;opacity:.92}
@@ -142,7 +142,7 @@ summary::before{content:"+";width:1.2em}details[open] summary::before{content:"\
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #map{--map-h:calc(100dvh - var(--nav) - 66px);padding-top:62px}
 .rest{margin-left:-8px}
-.edit h1{outline:0}.edit .main{min-width:96px;padding-inline:20px}.edit summary{color:var(--ink);padding-block:4px}.edit summary small{display:block}.edit .stackup{padding-top:10px}
+.edit h1{outline:0}.edit .main{min-width:96px;padding-inline:20px}dialog summary{color:var(--ink);padding-block:4px}dialog summary small{display:block}dialog details .stackup{padding-top:10px}
 .dots{display:flex;flex-wrap:wrap;gap:10px}
 .dots i{width:30px;height:30px;border-radius:50%;background:var(--red)}
 [data-scene=pond] .dots i{background:conic-gradient(from 25deg,#5d8b48 0 318deg,#0000 0)}[data-scene=pond] .dots i:nth-child(3n){rotate:130deg}[data-scene=pond] .dots i:nth-child(4n){rotate:230deg}
@@ -195,7 +195,21 @@ label.between{display:flex;align-items:center;gap:12px;font-size:17px;font-weigh
   nav button,nav [aria-current]{color:var(--top);padding-inline:14px}[data-tab=map] nav button{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.offer{margin-top:22px;display:grid;gap:8px;justify-items:start}.offer p{color:var(--soft);font-size:16px}
 :is([data-scene=sea],[data-scene=peak]) :is(.ja,.hi,.time,.mins,.strip h1){text-shadow:0 0 14px #0c2540,0 0 5px #0c2540cc,0 0 2px #0c2540}
 /* On phones the sky behind the top line can be bright */
 @media(max-width:759px){body:not([data-tab=map]) header{padding-bottom:22px}:root:not([data-scene=pond]) body:not([data-tab=map]) header{background:linear-gradient(#0a1a2ebf,#0a1a2e80 60%,#0a1a2e00)}}
+/* Short screens: Start has to fit without scrolling, so the extras go */
+#fresh .main{scroll-margin-bottom:16px}
+@media(max-height:720px){
+  .now,[data-scene=pond] .now{gap:10px 20px}.now .task{gap:10px;margin:0;grid-template-columns:minmax(0,1fr)}
+  .now .about{display:none}.picks button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-height:720px) and (max-width:759px){
+  .now,[data-scene=pond] .now{padding-top:calc(56px + env(safe-area-inset-top));padding-bottom:14px}
+  .now .ja{display:none}.now .time,[data-scene=pond] .now .time{font-size:68px}[data-scene=pond] .now .pane{width:11dvh}
+  :is([data-scene=sea],[data-scene=peak]) .now:not(.going){background:linear-gradient(#0000 50px,color-mix(in srgb,var(--bg) 64%,transparent) 130px)}
+  [data-scene=pond] .now{grid-template:"pane hi" auto "clock clock" auto "task task" auto "next next" auto/auto minmax(0,1fr)}[data-scene=pond] .now .hi{align-self:end}
+}
+@media(max-height:720px) and (min-width:760px){.now,[data-scene=pond] .now{padding-top:68px;padding-bottom:20px}.now .time,[data-scene=pond] .now .time{font-size:84px}}
+/* The tabs step aside while typing on a phone */
+@media(pointer:coarse) and (max-width:759px){body:has(#freshbox:focus) nav{display:none}}
