@@ -1,0 +1,34 @@
+const test = require('node:test'), assert = require('node:assert');
+const N = require('../notes.js'), L = require('../logic.js'), Sync = require('../sync.js');
+const NOW = new Date(2026, 5, 17, 15).getTime(), p = { id: 'a', kind: 'cards', text: 'Spanish', made: NOW, touched: NOW, rows: [{ q: 'dog', a: 'perro' }, {}, { q: 'cat' }] };
+
+test('kept by saves and backups, and absent when never used', () => {
+  assert.ok(!('pages' in L.clean(L.empty(NOW), NOW)));
+  const s = L.empty(NOW); N.put(s, p);
+  assert.deepEqual(L.clean(JSON.parse(JSON.stringify(s)), NOW).pages, [p]); // the empty card in the middle keeps the others in place
+  N.remove(s, 'a'); assert.deepEqual(L.clean(s, NOW).pages, []);
+});
+test('anything can be handed in', () => {
+  for (const x of [undefined, null, 'x', 5, {}]) assert.equal(N.tidy(x), null);
+  assert.deepEqual(N.tidy([null, 3, {}, { id: 'b' }, { id: '__proto__', text: 'x' }, { id: '"><b>', text: 'x' }, { id: 'c', text: ' ' }, p, p], NOW), [p]);
+  assert.deepEqual(N.tidy([{ id: 'b', kind: 'constructor', text: 'x', a: 5, rows: [{ q: 'x' }], sum: '', junk: 1 }], NOW), [{ id: 'b', kind: 'page', text: 'x', made: NOW, touched: NOW }]);
+  assert.equal(N.tidy([{ id: 'b', kind: 'map', text: 'x' }], NOW)[0].kind, 'page');
+  assert.deepEqual(N.tidy([{ id: 'b', kind: 'compare', text: 'x', cols: ['a', 3, 'c'], rows: [{ q: 'size', c: 'big' }, {}] }], NOW)[0], { id: 'b', kind: 'compare', text: 'x', made: NOW, touched: NOW, rows: [{ q: 'size', c: 'big' }], cols: ['a', '', 'c'] });
+  const long = N.tidy([{ id: 'b', text: 'x'.repeat(119) + '😀', a: 'y'.repeat(50000) }], NOW)[0]; assert.equal(long.text, 'x'.repeat(119)); assert.equal(long.a.length, 40000);
+  const once = N.tidy([p, { id: 'z', a: 'hello' }], NOW); assert.deepEqual(N.tidy(once, NOW + 5), once);
+});
+test('a note without a title is known by its first line', () => {
+  assert.equal(N.title({ text: ' ', a: '\n- Photosynthesis\nmore' }), 'Photosynthesis'); assert.equal(N.title({ text: '' }), 'Untitled'); assert.equal(N.title({ text: '', cols: ['Cats', ''], a: 'x' }), 'Cats');
+  assert.deepEqual(N.lines({ a: '1. one\n\n• two', rows: [{ q: 'three', a: 'four\nfive' }], sum: 'six' }), ['one', 'two', 'three', 'four', 'five', 'six']);
+});
+test('only cards with both sides are practised', () => assert.deepEqual(N.ready({ rows: [{ q: 'a', a: 'b' }, { q: 'x' }, {}, { q: 'c', a: 'd' }] }), [0, 3]));
+test('notes reach the other device, with edits and deletes, and leave the rest alone', () => {
+  const s = L.empty(NOW); N.put(s, p); L.add(s, 'essay', NOW);
+  const one = Sync.pages(s, {}, [], NOW), b = Sync.pages(L.empty(NOW), {}, [one.book], NOW + 1);
+  assert.deepEqual(b.state.pages, [p]); assert.equal(b.state.items.length, 0);
+  N.put(b.state, { ...p, text: 'Spanish 2' });
+  const two = Sync.pages(b.state, b.book, [one.book], NOW + 2), back = Sync.pages(one.state, one.book, [two.book], NOW + 3);
+  assert.equal(back.state.pages[0].text, 'Spanish 2'); N.remove(back.state, 'a');
+  const gone = Sync.pages(back.state, back.book, [two.book], NOW + 4); assert.deepEqual(Sync.pages(two.state, two.book, [gone.book], NOW + 5).state.pages, []);
+  assert.ok(!('pages' in Sync.pages(L.empty(NOW), {}, [undefined, {}], NOW).state));
+});
