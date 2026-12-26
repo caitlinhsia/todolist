@@ -45,7 +45,7 @@ button:active:enabled{opacity:.62}
 .quiet{padding-inline:8px;font-weight:400}
 /* Words line up with the edge, though there's room to press around them. */
 .row.between>:is(.line,.quiet):last-child{margin-right:-12px}.row.between>.quiet:last-child{margin-right:-8px}
-:is(dialog,.list) .row>.line:first-child{margin-left:-12px}:is(dialog,.list) .row>.quiet:first-child{margin-left:-8px}
+:is(dialog,.list) .row>.line:first-child{margin-left:-12px}:is(dialog,.list) .row>.quiet:first-child{margin-left:-8px}dialog .row:not(.between,:has(.main,.line))>.quiet{margin-left:-8px}
 /* Somewhere to write is a line to write on */
 input:not([type=checkbox]),textarea{width:100%;min-height:48px;border:0;border-bottom:1px solid var(--edge);border-radius:0;padding:10px 0;background:none;transition:border-color var(--soften)}
 ::placeholder{color:var(--soft);opacity:1}
