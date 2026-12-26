@@ -236,10 +236,14 @@
   function more(i) {
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+    // The few that get used are in sight. How the timer looks, sounds and counts is folded away.
+    const counted = i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish');
+    const extras = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point') + counted + w('hear', 'Background sound', hearing())
+      + (s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish')}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
-      ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
-      ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
+      ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
+      <div class="sets"><details><summary><span>Timer options<small>Sound, counting and when to stop</small></span></summary><div class="ways">${extras}</div></details></div>
       <button class="line" data-a="close">Back</button></div>`);
   }
   const REST = ['Stand up and stretch.', 'Get some water.', 'Look at something far away.', 'Take a slow breath.', 'Walk to another room and back.'];
@@ -543,7 +547,7 @@
       ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
       <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
       <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
-        <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
+        <div class="pair"><label><span>Time <small id="e-no-at" ${i.at ? 'hidden' : ''}>not set</small></span><input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
         <label>How long it takes<select id="e-est">${lengths(i.est).map(([v, l]) => `<option value="${v}" ${v === String(i.est || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>
@@ -606,7 +610,7 @@
   const ask = i => L.stepsOf(i).length ? 'What’s next?' : 'What’s one tiny first step?';
   function breakDown(i) {
     const id = esc(i.id), here = s.focus?.id === i.id, kit = !L.stepsOf(i).length && Kits.find(i.text);
-    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>${kit ? `<div class="ways" id="kit"><button type="button" data-a="kit" data-id="${id}">Use these ${kit.length} steps<small>${esc(kit.join(', '))}</small></button></div>` : ''}
+    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>${kit ? `<div class="ways" id="kit"><button type="button" data-a="kit" data-id="${id}">Use these ${kit.length} steps<small>${esc(kit.slice(0, 2).join(' · '))}…</small></button></div>` : ''}
       <form id="stepadd"><label><span id="stepask">${ask(i)}</span><span class="join"><input id="stepbox" aria-labelledby="stepask" autocomplete="off" enterkeyhint="next" placeholder="${L.stepsOf(i).length ? 'Next step' : 'Open the book'}"><button class="line">Add</button></span></label></form>
       <p class="sr" id="stepsaid" role="status"></p>
       <div class="row">${s.focus ? `<button class="main" data-a="close">${here ? 'Back to it' : 'Save'}</button>` : `<button class="main" data-a="start" data-id="${id}" data-m="5">Start 5 min</button><button class="quiet" data-a="close">Save</button>`}</div></div>`);
@@ -752,7 +756,7 @@
       <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and the mini player' : 'Sounds and the mini player', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
-      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>What you’re doing, halfway, time’s up, and each step of a routine. Only while the app is open${touch ? ', and a phone on silent may stay quiet' : ''}.</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
@@ -1211,6 +1215,8 @@
     toast('');
     if (el.id === 'name' || el.id === 'loud' || d.f) saveSoon(); else save();
   });
+  // An empty time box can look like a set time in Safari (a grey 12:30), so the label says when there isn't one.
+  const showTime = i => { $('e-at').value = i.at; $('e-no-at').hidden = !!i.at; };
   const span = (i, m) => { if (m) i.est = m; else delete i.est; };
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
   document.addEventListener('change', e => {
@@ -1230,7 +1236,7 @@
       if (p.due || p.repeat) L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }) }, t);
       i.text = el.value = el.defaultValue = p.text; i.touched = t;
       if (i.at) alarm([i]);
-      save(); $('e-at').value = i.at; $('e-plan').innerHTML = fields(i, 'e');
+      save(); showTime(i); $('e-plan').innerHTML = fields(i, 'e');
       return;
     }
     if (el.id === 'e-est') {
@@ -1243,7 +1249,7 @@
       if (el.id === 'e-at') L.plan(i, { at: el.value, ...(el.value && !i.due && { due: L.addDays(t, 0) }) }, t), alarm(el.value ? [i] : []);
       else { const x = el.value.trim() && L.topic(s, el.value.trim(), t); i.parent = x && x !== i ? x.id : ''; L.untangle(s); }
       i.touched = t; save();
-      if (el.id === 'e-at') $('e-plan').innerHTML = fields(i, 'e');
+      if (el.id === 'e-at') { $('e-no-at').hidden = !!i.at; $('e-plan').innerHTML = fields(i, 'e'); }
       return;
     }
     if (!name) return;
@@ -1256,7 +1262,7 @@
     }
     if (el.type === 'date' && !(el.value >= '2000')) return;
     if (el.value === 'keep') return;
-    if (i) { L.plan(i, chose(name, el.value), t); i.touched = t; save(); $('e-at').value = i.at; }
+    if (i) { L.plan(i, chose(name, el.value), t); i.touched = t; save(); showTime(i); }
     else Object.assign(chosen, chose(name, el.value));
     at.innerHTML = fields(i || draft(), i ? 'e' : 'n');
     (at.querySelector(`select[data-p=${name}]`))?.focus();
