@@ -8,7 +8,7 @@ There are five tabs.
 
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus that appear. The list is grouped by date, priority or topic. Tap something to change it, the circle to finish it, or the arrow to work on it.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with a countdown if the step has one. Stop halfway and it waits until the end of the day.
-- **Timer.** Pick something from your list or write a new one, press Start and watch the countdown. The bars disappear until you pause or finish.
+- **Timer.** Pick something from your list or write a new one, press Start and watch the countdown. The bars disappear until you pause or finish. When time's up you can finish, carry on, or take a short break that calls you back.
 - **Home.** The next thing with a Start button, the rest of today, your week (tap a day to see it or add to it), and your map.
 - **Map.** Mind maps, as many as you like, side by side or overlapping. Tap a bubble to add, rename or delete, and drag it to move it.
 - **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the minutes focused. No streaks, and an empty day is just quiet. Anything can be put back.
@@ -33,6 +33,8 @@ A reminder reaches you when the app is closed. Repeating ones (daily, and *Remin
 There are five kinds: work reminders every so often between chosen hours, on a single thought (with follow-ups if it isn't started), when a timer ends, an optional check halfway through a timer, and an optional daily one. The last two are in *Settings*, along with how blunt the check-ins are. On iPhone and iPad the app has to be on the Home Screen first.
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
+
+*Plan my day* (`dayplan.js`) picks up to three things with a rough length each. `planDay()` in `logic.js` makes them today's, without touching their dates, and the plan is gone the next day.
 
 To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due).
 

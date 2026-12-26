@@ -199,3 +199,15 @@ test('a timer can be any length up to three hours, and the last custom one is ke
   assert.equal(jobs.find(j => j.key === 'timer').at, now + 180 * 6e4);
   assert.ok(jobs.some(j => j.at === now + 90 * 6e4));
 });
+test('a break stops the timer, is remembered for a while, and calls back', () => {
+  const now = Date.now(), s = L.empty(now), [i] = L.add(s, 'Essay', now);
+  L.bringUp(s, i.id, now); L.start(s, i.id, 15, now);
+  L.rest(s, i.id, 5, now + 6e4);
+  assert.equal(s.focus, null); assert.deepEqual(s.rest, { id: i.id, at: now + 6e4, total: 5 * 6e4 });
+  assert.deepEqual(L.clean(s, now + 2 * 6e4).rest, s.rest);
+  const { jobs, words } = L.notices(s, now + 2 * 6e4, 'UTC');
+  assert.equal(jobs.find(j => j.key === 'rest').at, now + 6 * 6e4); assert.match(words.rest.body, /Essay/);
+  assert.ok(!('rest' in L.clean(s, now + 70 * 6e4)), 'forgotten after an hour');
+  assert.ok(!('rest' in L.clean({ ...s, rest: { id: 'x', at: 'a', total: 5 } }, now)));
+  L.start(s, i.id, 15, now); assert.ok(!('rest' in s));
+});

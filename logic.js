@@ -76,6 +76,8 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // How long it was given in today's plan.
+        ...(r.state === 'today' && Number.isInteger(r.mins) && r.mins > 0 && r.mins <= LONGEST && { mins: r.mins }),
         // Moved by hand: below 0 sits above everything sorted automatically, over 0 below it.
         ...(num(r.pos, 0) !== 0 && { pos: r.pos }),
         // The date a repeat was due on, when just this one was moved to another day.
@@ -116,6 +118,9 @@
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
+    // A break that ended over an hour ago is forgotten.
+    const b = raw.rest;
+    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total };
     return s;
   }
 
@@ -166,7 +171,7 @@
     if (!i.due) { i.at = ''; i.repeat = null; }
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
-    if (i.due !== day) delete i.pos; // a place among one day's things means nothing on another
+    if (i.due !== day) { delete i.pos; delete i.mins; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
     if (was && (i.remind || i.again) === was) ring(i, moment(i), now);
   }
@@ -209,7 +214,7 @@
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];
@@ -245,7 +250,7 @@
         plan(i, { due }, now);
         // Only this one moves. The rest of a repeat stays on its own days.
         if (repeat) { i.repeat = repeat; if (base !== due) i.base = base; }
-        if (key !== 'today' && i.state === 'today') i.state = 'later';
+        if (key !== 'today') { if (i.state === 'today') i.state = 'later'; delete i.mins; }
         i.carried = false;
       }
       i.touched = now;
@@ -283,7 +288,8 @@
     if (s.focus?.id === id && state !== 'today') stop(s, now);
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
-      const { again, pos, ...copy } = i;
+      const { again, pos, mins, ...copy } = i;
+      delete i.mins;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
       delete i.days; // they stay with the finished copy
       onward(i, now);
@@ -312,6 +318,7 @@
     i.doneAt = state === 'done' ? now : 0;
     i.carried = false;
     if (state === 'done' || state === 'note') delete i.pos;
+    if (state !== 'today') delete i.mins;
     if (state === 'done') { i.remind = 0; delete i.again; }
     else delete i.of;
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
@@ -327,10 +334,24 @@
   // Makes something the one thing now, even when today is full.
   function bringUp(s, id, now, keep = false) {
     const today = inState(s, 'today');
-    if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { const out = today.filter(i => i.id !== s.focus?.id).at(-1); out.state = 'later'; out.carried = true; }
+    if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { const out = today.filter(i => i.id !== s.focus?.id).at(-1); out.state = 'later'; out.carried = true; delete out.mins; }
     move(s, id, 'today', now);
     first(s, id);
     if (!keep) hush(get(s, id));
+  }
+
+  // Today becomes these things, in this order: [{ id, mins }]. Dates and reminders are left as they are. Not while a timer is going.
+  function planDay(s, picks, now) {
+    const all = [...new Map(picks.map(p => [p.id, p])).values()].filter(p => ['inbox', 'today', 'later'].includes(get(s, p.id)?.state)).slice(0, MAX_TODAY);
+    if (s.focus || !all.length) return false;
+    for (const i of inState(s, 'today')) if (!all.some(p => p.id === i.id)) { i.state = 'later'; if (i.mins) { delete i.mins; delete i.pos; } }
+    for (const p of all) { const i = get(s, p.id); Object.assign(i, { state: 'today', carried: false, mins: p.mins, touched: now }); delete i.pos; }
+    for (const p of [...all].reverse()) {
+      first(s, p.id);
+      const i = get(s, p.id);
+      seat(groups(s, now).find(g => g.key === 'today').items.filter(x => x !== i), 0, i);
+    }
+    return true;
   }
 
   // A new day starts clean. Unfinished things go back to Later and are offered first.
@@ -338,7 +359,8 @@
     if (s.focus && left(s.focus, now) > 0 && s.focus.since !== null) return false;
     if (s.day === dayOf(now)) return false;
     if (s.focus) stop(s, now);
-    for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; }
+    // A plan is only for its own day.
+    for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
     s.day = dayOf(now);
     return true;
   }
@@ -361,7 +383,13 @@
 
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
   const left = (f, now) => f.total - used(f, now);
+  // A break: the timer stops, and something calls you back when it's over.
+  function rest(s, id, mins, now) {
+    if (s.focus) stop(s, now);
+    s.rest = { id, at: now, total: mins * MIN };
+  }
   function start(s, id, mins, now) {
+    delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
@@ -423,17 +451,23 @@
         if (at > now) jobs.push({ key: 'mid', at });
       }
     }
+    const over = s.rest ? s.rest.at + s.rest.total : 0;
+    if (over > now) {
+      const i = get(s, s.rest.id);
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${i.text}?` : 'Pick one thing. One is plenty.' };
+      jobs.push({ key: 'rest', at: over });
+    }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
     if (s.every) {
       // Starts counting again from when the timer ends, so it stays quiet during one and just after.
-      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : 0, top = inState(s, 'today')[0];
+      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today')[0];
       jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
       words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Back to work. Just start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
     }
     return { jobs, words };
   }
 
-  const api = { LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
