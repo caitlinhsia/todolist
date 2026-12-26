@@ -14,5 +14,5 @@
 /* A clock time is longer than a length, so its picture makes way first */
 @container (min-width:5.61rem) and (max-width:7rem){#dp-day .event .pic{display:none}}
 /* The words do the work: pictures stay in the shape of a planned day and in routines. Take this line out to have them everywhere again. */
-:is(.todo,.doing,.task h1,.option,.slot,#dp-list) .pic,.slot{display:none}
+:is(.todo,.doing,section:not(.run) .task h1,.option,.slot,#dp-list) .pic,.slot{display:none}
 @media(forced-colors:active){.pic{stroke:ButtonText}.pic text{fill:ButtonText}#dp-day .pic{stroke:CanvasText}#dp-day .pic text{fill:CanvasText}}
