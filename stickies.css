@@ -28,5 +28,5 @@ textarea.paper::placeholder{color:#1d2a33b8}
 @media(max-width:389px),(min-width:760px) and (max-width:1099px){#sticky-new .long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* Between a phone and a laptop the tabs need the room */
 @media(min-width:760px) and (max-width:1099px){header b i{display:none}#sticky-new .short{display:inline}.acts{gap:2px}}
-@media(min-width:760px) and (max-width:899px){nav{gap:0}nav button,nav [aria-current]{padding-inline:9px}}
+@media(min-width:760px) and (max-width:899px){nav{gap:0;grid-auto-columns:auto}nav button,nav [aria-current]{padding-inline:7px}}
 @media(forced-colors:active){.sticky,.papers input{border:1px solid ButtonBorder}.papers input{appearance:auto}}
