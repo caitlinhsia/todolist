@@ -465,6 +465,7 @@
     box.placeholder = s.focus ? 'Distracted? Park it here' : 'Add something…';
     document.title = 'Just This';
     look();
+    Tide.draw(view.querySelector('.now'), tab === 'timer' && !s.rest && (s.focus ? L.get(s, s.focus.id) : current()));
     tick();
     Stickies.draw();
     Motion.after(view, tab, tab !== 'timer' ? '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
@@ -506,17 +507,17 @@
     return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
   }
   /* Counting: one tap for each worksheet, and the scene grows */
-  // The offer, when the words say how many. Once taken up, the marks and one big button.
+  // The offer, when the words say how many. Once taken up, how many are left and one big button. tide.js draws the water behind.
   // Once time's up, One done goes in the row underneath, so there's one big button.
   const oneDone = (i, cls) => `<button type="button" class="${cls}" id="onedone" data-a="tallyone" data-id="${esc(i.id)}">One done<span class="sr">. ${Tally.words(i.tally)}</span></button>`;
   function tallyNow(i, over = false) {
     const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
     if (!c) {
       const f = !i.step && !i.steps && Tally.find(i.text);
-      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(f))}</small></span></button>` : '';
+      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene))}</small></span></button>` : '';
     }
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
-    return `${Tally.marks(c, line ? i.enough.from + i.enough.n : 0)}${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : `<p class="sr">${Tally.words(c)}</p>`}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
+    return `${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : ''}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
   }
   /* Enough for today */
   // How far along today's line is, if one was drawn.
