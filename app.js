@@ -180,10 +180,9 @@
   // For screen readers, which would read the digits one by one.
   const spoken = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return [m && `${m} minute${m === 1 ? '' : 's'}`, (n % 60 || !m) && `${n % 60} second${n % 60 === 1 ? '' : 's'}`].filter(Boolean).join(' ') + ' left'; };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
-  // The dial: a countdown inside sixty fine marks. They fade one by one, clockwise from the top, as the time goes.
-  const MARKS = [...Array(60)].map((_, n) => { const a = n * Math.PI / 30, at = r => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`; return `M${at(89.5)}L${at(n % 5 ? 96.5 : 98.5)}`; }).join('');
+  // The dial: a countdown inside one fine ring, which fades clockwise from the top as the time goes.
   const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}
-    <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><path class="mark" d="${MARKS}"/><path class="mark lit" d="${MARKS}" mask="url(#kept)"/></svg>
+    <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><circle class="mark" cx="100" cy="100" r="94"/><circle class="mark lit" cx="100" cy="100" r="94" mask="url(#kept)"/></svg>
     <p class="time${long(ms)}" id="time" role="timer" aria-label="${spoken(ms)}" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
   const endsAt = ms => `Ends ${clock(Date.now() + ms)}`;
   const icon = d => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -360,17 +359,23 @@
         <div class="pills" id="plan">${plan(open)}</div>${query || !Routines.on() ? '' : Routines.line()}</section>
       ${tray()}
       <div id="found">${listed() + hint
-        + (query ? '' : `<section class="list tools">${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}${Tidy.line()}</section>`)}</div>`;
+        + (query ? '' : `<section class="list tools"><button class="quiet" id="head-open" data-a="head" aria-haspopup="dialog">Empty your head</button>${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}${Tidy.line()}</section>`)}</div>`;
   }
   /* Home: the next thing, the rest of today, and the week. */
+  // What you were in the middle of, and where you got to.
+  function midway(i) {
+    const at = [i.left ? `You left off: ${i.left}` : stepText(i), sofar(i)].filter(Boolean).join(' · ');
+    return `<div class="upnext"><p>You were doing</p><h2>${esc(i.text)}</h2>${at ? `<p>${esc(at)}</p>` : ''}
+      <div class="row">${act('carry', i, 'Carry on', 'main')}${s.focus ? '<button class="line" data-a="stop">Stop for now</button>' : '<button class="line" data-a="choose">Something else</button>'}</div></div>`;
+  }
   function home() {
-    const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
+    const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, mid = L.get(s, resume), back = mid && mid.state !== 'done' && (!f || f.id === mid.id), i = back ? mid : f ? L.get(s, f.id) : current();
     const now = today.filter(x => x !== i), rest = now.length ? now : every.filter(x => x !== i), show = rest.slice(0, 3);
     const [en, ja] = greeting(), about = i && facts(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
-      ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
+      ${back ? midway(i) : i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
@@ -496,6 +501,7 @@
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     if ($('map')) MindMap.render($('map'), mapTools); else MindMap.close();
+    if (tab !== 'home') resume = '';
     if (tab === 'notes') Notes.after();
     { const n = L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0; $('count').textContent = n ? `\u00a0${n}` : ''; }
     document.body.dataset.tab = tab === 'notes' && Notes.inside() ? 'map' : tab; // a note or a map has the page to itself
@@ -865,15 +871,29 @@
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
+  // Coming back partway through something: a timer still going opens on the Timer. A paused or finished one waits on Home, with one button to carry on.
+  const LEFT = 'just-this-left', AWAY = 5 * 6e4;
+  let resume = '';
+  const leave = () => { try { localStorage.setItem(LEFT, Date.now()); } catch {} };
+  addEventListener('pagehide', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+  function comeBack(f, t) {
+    let left = 0;
+    try { left = +localStorage.getItem(LEFT) || 0; } catch {}
+    if (!f || !left || t - left < AWAY || t - left > L.DAY || Float.isOpen() || !L.get(s, f.id)) return false;
+    if (Routines.leave()) save();
+    if (s.focus && f.since !== null && L.left(f, t) > 0) tab = 'timer';
+    else { resume = f.id; tab = 'home'; welcome = ''; }
+    return true;
+  }
   function arrive() {
-    const news = catchUp(), t = Date.now(), away = t - s.seen;
+    const news = catchUp(), t = Date.now(), away = t - s.seen, f = s.focus;
     if (s.items.length && s.day !== L.dayOf(t)) { const text = JSON.stringify(L.packed(s)); if (text.length < 6e5) store(DAYOLD, text); else localStorage.removeItem(DAYOLD); } // no second copy of a very long list: it could fill the store
     const turned = L.rollover(s, t);
     if (turned && s.items.length) welcome = away > 3 * L.DAY ? 'Good to see you. Pick one thing to start.' : 'New day. Pick one thing.';
     s.seen = t;
     save();
     if (turned) toast('');
-    return turned || news;
+    return (!typing() && comeBack(f, t)) || turned || news;
   }
 
   // Something with a time gets a reminder for it, once reminders are on.
@@ -887,6 +907,25 @@
     });
     play('add');
     $('new')?.focus({ preventScroll: true });
+  }
+  // Several thoughts at once, one on each line. What's typed is kept until it's added, even if this is closed by accident.
+  const HEAD = 'just-this-head';
+  function head() {
+    let was = '';
+    try { was = localStorage.getItem(HEAD) || ''; } catch {}
+    open(`<form id="headform"><h1>Empty your head</h1><label>One thought on each line. Sort them out later.<textarea id="head" rows="6">${esc(was)}</textarea></label>
+      <div class="row"><button class="main">Add</button><button type="button" class="quiet" data-a="close">Close</button></div></form>`);
+    const e = $('head'); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
+    e.addEventListener('input', () => { try { localStorage.setItem(HEAD, e.value); } catch {} });
+    e.addEventListener('keydown', x => { if (x.key === 'Enter' && (x.ctrlKey || x.metaKey)) { x.preventDefault(); e.form.requestSubmit(); } });
+  }
+  function pour(text) {
+    let made = [];
+    if (!L.capture(clone(s), text, Date.now(), {}, { dmy }).length) return $('head').focus();
+    try { localStorage.removeItem(HEAD); } catch {}
+    sheet.close();
+    change(() => { made = L.capture(s, text, Date.now(), {}, { dmy }); alarm(made); }, () => `Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`);
+    play('add');
   }
   const whenDay = i => { const d = dayText(i.due).replace(/^From /, ''); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
 
@@ -952,6 +991,15 @@
       if (s.sound) Sounds.wake();
       if (!await openFloat()) toast('The mini player couldn’t open. Try again.');
     },
+    carry: d => {
+      const f = s.focus;
+      if (f?.id !== d.id) return actions.start({ id: d.id });
+      if (L.left(f, Date.now()) <= 0) return actions.extend();
+      tab = 'timer';
+      if (f.since === null) actions.pause(); else render(true);
+      scrollTo(0, 0);
+    },
+    head,
     extend: () => { const { id, r } = s.focus, more = r && Pace.another(r); begin(id, more ? r.mins : 5, more, !more); },
     rest: () => { Voice.quiet(); if (s.sound) Sounds.wake(); rang = false; tab = 'timer'; const mins = restMins(); change(() => L.rest(s, s.focus?.id || '', mins, Date.now(), Date.now(), s.focus?.r)); play('pick'); scrollTo(0, 0); },
     unrest: () => { change(() => { delete s.rest; }); },
@@ -1261,6 +1309,8 @@
       const id = f.dataset.id, of = Math.round(+$('tallybox').value);
       sheet.close();
       if (of >= 2 && of <= Tally.MOST) actions.tally({ id, n: of });
+    } else if (f.id === 'headform') {
+      pour($('head').value);
     } else if (f.id === 'leftoff') {
       const text = $('left').value.trim(), id = f.dataset.id;
       sheet.close();
@@ -1327,7 +1377,7 @@
   if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
   arrive();
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
-  if (s.focus || s.rest) tab = 'timer';
+  if ((s.focus || s.rest) && !resume) tab = 'timer';
   render();
   const back = { ok: 'Connected to Google', partly: 'Signed in, but one permission was left off. You can connect it in Settings.', cancelled: 'Google sign-in was cancelled.', blocked: 'Your school or workplace blocks this app. An admin can allow it.', setup: 'Google sign-in isn’t set up on this site yet.', error: 'Google sign-in didn’t work. Try again.' }[Auth.result];
   if (back) toast(back);

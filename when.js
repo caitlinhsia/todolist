@@ -11,7 +11,9 @@
   const LEAD = '(?:(?:due|by|on|this|for)\\s+){0,2}', NTH = '(\\d{1,2})(?:st|nd|rd|th)?';
   const RANGE = new RegExp(`^\\s*(?:to|until|till|-|–)\\s*(?:\\d|(?:${DAY}|${MONTH})(?:\\s|$))`, 'i');
   // Where "everyday" and "daily" mean how often, not what kind: at the end, or just before a time.
-  const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))';
+  const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|(?:for\\s+)?(?:half\\s+an|an?|\\d{1,3})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)(?:\\s|$)|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))';
+  // Days it can't settle on, so they stay in the words: "sat or sun", "the first monday of the month".
+  const ANY = `(?:${DAY}|today|tonight|tomorrow|tmrw?)`, UNSURE = new RegExp(`\\s${ANY}\\s+or\\s+${ANY}(?=[\\s,.;!?]|$)|\\s(?:first|second|third|fourth|last)\\s+${DAY}(?=[\\s,.;!?]|$)`, 'i');
   const dayNo = w => DAYS.indexOf(w.slice(0, 3).toLowerCase()), monthNo = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
   // The next such weekday after today.
   const coming = (today, n) => plus(today, ((n - today.getDay() + 6) % 7) + 1);
@@ -33,6 +35,7 @@
 
   // `not` lists kinds to leave in the words: date, repeat, pri, topic.
   function parse(raw, now, { not = [], dmy = false } = {}) {
+    if (UNSURE.test(` ${raw}`)) not = [...not, 'date', 'repeat'];
     const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     let t = ` ${raw} `, d = null, sameDay = null;
     // Tries a pattern as a whole word; fn returns false when it isn't what it looked like.
@@ -45,7 +48,7 @@
       return true;
     };
     if (!not.includes('pri')) take('(?:p|!)([1-4])', m => { out.pri = +m[1] % 4; });
-    if (!not.includes('topic')) take('#([A-Za-z0-9\\u00c0-\\uffff][A-Za-z0-9\\u00c0-\\uffff_-]{0,39})', m => { out.topic = m[1].replace(/_/g, ' '); });
+    if (!not.includes('topic')) take('#(?!\\d+(?:[\\s,.;!?]|$))([A-Za-z0-9\\u00c0-\\uffff][A-Za-z0-9\\u00c0-\\uffff_-]{0,39})', m => { out.topic = m[1].replace(/_/g, ' '); });
     if (!not.includes('repeat')) {
       const set = (n, unit, days = []) => { out.repeat = { n, unit, days }; };
       const list = `${DAY}(?:(?:\\s*(?:,|&|\\+|/|and)\\s*|\\s+)${DAY})*`;
@@ -141,6 +144,7 @@
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
       if (!out.at) bareAt(); // "at 5 tomorrow": the 5 is at the end now the day has gone
+      if (!out.at && (d || out.repeat)) take('(\\d{1,2}):([0-5][05])', m => clock(m[1], m[2]), true); // "dentist 5 jan 14:30"
       if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };
       if (bare && part && out.at) { const [h, m] = out.at.split(':'); out.at = `${pad(h % 12 + (part === 'morning' ? 0 : 12))}:${m}`; } // "at 8 tonight"
     }

@@ -323,3 +323,9 @@ test('Done and Later from a notification', () => {
   assert.equal(L.pressed(s, press(i, 'done')), false); assert.equal(L.pressed(s, press(i, 'later')), false); assert.equal(i.remind, day(1));
   const [o, k] = made(); assert.ok(L.pressed(o, press(k, 'done'))); assert.deepEqual([k.state, k.doneAt], ['done', nine + min]); assert.equal(L.pressed(o, press(k, 'done')), false);
 });
+test('a repeat on certain days starts on one of them, unless a date was picked', () => {
+  const now = new Date(2026, 11, 26, 12).getTime(), s = L.empty(now), week = { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, [a, b, c] = L.capture(s, 'a\nb\nc tue', now);
+  L.plan(a, { repeat: week }, now); assert.equal(a.due, '2026-12-28');
+  L.plan(b, { repeat: week, due: '2026-12-27' }, now); assert.equal(b.due, '2026-12-27');
+  L.plan(c, { repeat: week }, now); assert.equal(c.due, '2026-12-29');
+});

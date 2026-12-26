@@ -202,6 +202,9 @@
     const was = moment(i), day = i.due;
     for (const k of ['due', 'at', 'pri', 'repeat']) if (k in set) i[k] = set[k];
     if ('repeat' in set && i.repeat && !i.due) i.due = addDays(now, 0);
+    // "Every weekday", picked on a Saturday, starts on Monday. A date picked with it is left alone.
+    const on = 'repeat' in set && !set.due && i.repeat?.unit === 'week' && i.repeat.days || [];
+    if (on.length) for (let k = 0; k < 7 && !on.includes(W.date(i.due).getDay()); k++) { const d = W.date(i.due); i.due = W.ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); }
     if (!i.due) { i.at = ''; i.repeat = null; }
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;

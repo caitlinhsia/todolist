@@ -8,8 +8,8 @@
 [data-light] :is(header,.ja,.hello,.mins,.strip h1,.counting .dial){text-shadow:0 1px 12px var(--bg),0 0 4px var(--bg)!important}
 [data-light] .p1{--ring:#b8432a}[data-light] .p2{--ring:#8f6a0c}[data-light] .p3{--ring:#2f659b}
 /* Light, dark or automatic */
-.shades{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:min(var(--r),16px);background:var(--field)}
-.shades button{min-height:44px;padding:6px 4px;font-weight:400;border-radius:min(var(--r),12px)}
-.shades [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}
+.shades{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.shades button{min-height:44px;padding:6px 4px;font-weight:400;border-radius:22px}
+.shades [aria-pressed=true]{background:var(--pebble);color:var(--ink);font-weight:500}
 @media(forced-colors:active){.shades [aria-pressed=true]{outline:3px solid Highlight;outline-offset:-3px}}
 @media(max-width:19.9em){.shades{grid-template-columns:1fr}}
