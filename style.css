@@ -394,3 +394,5 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 /* With more room, the task's name wraps beside the pond instead of running under it. */
 @media(min-width:760px){[data-scene=pond] .hero .upnext{max-width:calc(100% - min(34vw,320px,56dvh - 90px) - 28px)}}
 @media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}
+/* Very large text and the smallest phones: the message gets its own line, above its buttons. Settings stays in one piece. */
+@media(max-width:22em){#toast{flex-wrap:wrap;width:calc(100vw - 32px)}#toast span{flex:1 1 100%}header #settings{white-space:nowrap;overflow-wrap:normal}}

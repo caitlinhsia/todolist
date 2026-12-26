@@ -187,10 +187,14 @@
   function more(i) {
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+    // The few that get used are in sight. How the timer looks, sounds and counts is folded away.
+    const counted = i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`);
+    const extras = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point') + counted + w('hear', 'Background sound', hearing())
+      + (s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`)}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
-      ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
-      ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
+      ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
+      <div class="sets"><details><summary><span>Timer options<small>Sound, counting and when to stop</small></span></summary><div class="ways">${extras}</div></details></div>
       <button class="line" data-a="close">Back</button></div>`);
   }
   const REST = ['Stand up and stretch.', 'Get some water.', 'Look at something far away.', 'Take a slow breath.', 'Walk to another room and back.'];
@@ -546,7 +550,7 @@
   const ask = i => L.stepsOf(i).length ? 'What’s next?' : 'What’s one tiny first step?';
   function breakDown(i) {
     const id = esc(i.id), here = s.focus?.id === i.id, kit = !L.stepsOf(i).length && Kits.find(i.text);
-    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>${kit ? `<div class="ways" id="kit"><button type="button" data-a="kit" data-id="${id}">Use these ${kit.length} steps<small>${esc(kit.join(', '))}</small></button></div>` : ''}
+    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>${kit ? `<div class="ways" id="kit"><button type="button" data-a="kit" data-id="${id}">Use these ${kit.length} steps<small>${esc(kit.slice(0, 2).join(' · '))}…</small></button></div>` : ''}
       <form id="stepadd"><label><span id="stepask">${ask(i)}</span><span class="join"><input id="stepbox" aria-labelledby="stepask" autocomplete="off" enterkeyhint="next" placeholder="${L.stepsOf(i).length ? 'Next step' : 'Open the book'}"><button class="line">Add</button></span></label></form>
       <p class="sr" id="stepsaid" role="status"></p>
       <div class="row">${s.focus ? `<button class="main" data-a="close">${here ? 'Back to it' : 'Save'}</button>` : `<button class="main" data-a="start" data-id="${id}" data-m="5">Start 5 min</button><button class="quiet" data-a="close">Save</button>`}</div></div>`);
@@ -673,7 +677,7 @@
       <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and the mini player' : 'Sounds and the mini player', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
-      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>What you’re doing, halfway, time’s up, and each step of a routine. Only while the app is open${touch ? ', and a phone on silent may stay quiet' : ''}.</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
