@@ -234,7 +234,7 @@
     /* What can be done */
     // Taking the last thing off the first map leaves its middle there, like any other map's, until that's deleted too.
     const change = (fn, msg) => o.change(s => { fn(s); if (first && !s.hub) s.hub = name; }, msg);
-    const select = (id, menu = '') => { if (id !== null && homes.get(id) !== view.cur) { view.cur = homes.get(id); view.mine = true; } view.on = id; view.tie = view.linking = null; view.menu = menu; view.want = id === null ? '' : `map-n-${id}`; again(); };
+    const select = (id, menu = '') => { view.tray = false; if (id !== null && homes.get(id) !== view.cur) { view.cur = homes.get(id); view.mine = true; } view.on = id; view.tie = view.linking = null; view.menu = menu; view.want = id === null ? '' : `map-n-${id}`; again(); };
     const write = (parent, id = '', hub = false) => { view.wipe = false; view.edit = { parent, id, hub, fresh: !id && id !== null, text: id === null ? name : id ? find(id).text : '' }; view.on = view.tie = view.linking = null; view.menu = view.moving = ''; view.tray = false; if (parent) { view.closed.delete(parent); keep(); } view.want = 'map-type'; again(); };
     // Saves what was typed. next: 'more' for another beside it, 'under' for one below it.
     const commit = next => {
@@ -354,9 +354,10 @@
     const docked = bar && innerWidth < 700;
 
     const tool = (d, title, fn) => { const b = h('button', { type: 'button', 'aria-label': title, title, onclick: fn }); b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return b; }, strayed = items.some(i => i.spot), any = maps.length;
+    const small = innerWidth < 700, nearer = () => [tool('M6 12h12', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('M6 12h12M12 6v12', 'Zoom in', () => { view.mine = true; zoom(1.25); })];
     const tools = h('div', { className: 'map-tools' }, items.some(i => i.state === 'done' && i.parent) ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
       strayed ? h('button', { type: 'button', id: 'map-tidy', className: 'quiet', onclick: () => { view.mine = false; o.change(s => s.items.forEach(i => { delete i.spot; }), 'Tidied up'); } }, 'Tidy up') : null,
-      any ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, tool('M6 12h12', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('M6 12h12M12 6v12', 'Zoom in', () => { view.mine = true; zoom(1.25); }), tool('M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4', 'See the whole map', () => { view.mine = true; fit(true); })) : null);
+      any ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, small ? null : nearer(), tool('M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4', 'See the whole map', () => { view.mine = true; fit(true); })) : null);
     // With more than one map, their names along the top jump to each.
     const tabs = maps.length > 1 && !edit ? h('div', { className: 'map-tabs', role: 'group', 'aria-label': 'Your maps' }, maps.map(m => h('button', { type: 'button', id: `map-m-${m.id}`, 'aria-pressed': String(m.id === view.cur), onclick: () => { view.cur = m.id; view.mine = false; view.on = null; view.menu = ''; view.want = `map-m-${m.id}`; again(); } }, m.id ? m.item.text : name))) : null;
     const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, docked ? null : bar, tools,
@@ -364,12 +365,13 @@
 
     /* Along the bottom */
     const toMap = ids => { view.tray = false; if (ids.length === 1) { view.on = ids[0]; view.menu = ''; view.want = `map-n-${ids[0]}`; } change(s => ids.forEach(id => { const i = s.items.find(i => i.id === id); if (view.cur) i.parent = view.cur; else i.onmap = true; }), ids.length > 1 ? 'All on the map' : 'On the map. Drag it onto a topic'); };
-    const tray = any && loose.length ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, `To-dos (${loose.length})`),
-      h('div', {}, loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null, loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)))) : null;
-    const hint = view.wipe ? 'Tap what you want to delete.' : view.linking !== null ? `Tap what “${cut(textOf(view.linking))}” connects to.` : view.moving ? `Where should “${cut(textOf(view.moving))}” go? Tap a bubble.` : edit ? edit.tie ? 'Enter saves it.' : edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any ? 'Tap to edit. Drag to move.' : '';
+    // One button for a new topic. Everything else waits under More. On a phone two fingers zoom, and the buttons for it are in here too.
+    const tray = any ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, 'More'),
+      h('div', {}, act('New map', () => { view.want = ''; write('', '', true); }, 'line'), act('Delete things', () => { view.tray = false; view.on = view.tie = null; view.menu = ''; view.wipe = true; again(); }, 'line bad'), small ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, nearer()) : null,
+        loose.length ? [h('p', {}, 'Tap a to-do to put it on the map'), loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)), loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null].flat() : null)) : null;
+    const hint = view.wipe ? 'Tap what you want to delete.' : view.linking !== null ? `Tap what “${cut(textOf(view.linking))}” connects to.` : view.moving ? `Where should “${cut(textOf(view.moving))}” go? Tap a bubble.` : edit ? edit.tie ? 'Enter saves it.' : edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any && listed.size < 4 ? 'Tap to edit. Drag to move.' : '';
     const foot = h('div', { className: 'map-foot' }, docked ? h('div', { className: 'map-dock' }, bar) : hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.linking !== null ? act('Cancel', () => select(view.linking), 'line') : view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Stop deleting', () => { view.wipe = false; select(null); }, 'main')
-      : !any ? [] : [act('New topic', () => write(view.cur), 'main'), edit ? null : [any ? act('New map', () => { view.want = ''; write('', '', true); }, 'line') : null,
-        any && !docked ? act('Delete', () => { if (view.tie) return part(tieOf(view.tie)); if (view.on !== null) return del(view.on); view.wipe = true; again(); }, 'line bad') : null, tray]].flat()));
+      : !any ? [] : [act('New topic', () => write(view.cur), 'main'), edit ? null : tray].flat()));
     el.replaceChildren(h('div', { className: `map${view.moving ? ' moving' : ''}${view.linking !== null ? ' linking' : ''}${view.wipe ? ' wiping' : ''}` }, tabs || '', port, foot));
 
     /* Placing, panning and zooming */

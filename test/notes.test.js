@@ -38,3 +38,18 @@ test('notes reach the other device, with edits and deletes, and leave the rest a
   const gone = Sync.pages(back.state, back.book, [two.book], NOW + 4); assert.deepEqual(Sync.pages(two.state, two.book, [gone.book], NOW + 5).state.pages, []);
   assert.ok(!('pages' in Sync.pages(L.empty(NOW), {}, [undefined, {}], NOW).state));
 });
+test('a mind map starts from the main points of a note', () => {
+  assert.deepEqual(N.points({ kind: 'steps', text: 'Law', rows: [{ a: 'Write it', q: 'May' }, {}, { a: 'Vote' }, { a: 'Vote' }] }), ['Write it', 'Vote']);
+  assert.deepEqual(N.points(p), ['dog', 'cat']);
+  assert.deepEqual(N.points({ kind: 'page', text: '', a: '- Osmosis\n- Water moves' }), ['Water moves'], 'the first line is already the middle');
+  const many = N.points({ kind: 'page', text: 'T', a: Array.from({ length: 40 }, (_, k) => `${k} ${'word '.repeat(30)}`).join('\n') });
+  assert.equal(many.length, 12); assert.ok(many.every(x => x.length <= 61));
+});
+test('a note is read out whole, in pieces the voice can take', () => {
+  const V = require('../voice.js'), long = Array.from({ length: 60 }, (_, k) => `word${k}`).join(' ');
+  const said = N.aloud({ kind: 'explain', text: 'Gravity', a: `It pulls. ${long}`, sum: 'Why?' });
+  assert.ok(said.every(x => x.length <= 150)); assert.equal(said[0], 'Gravity'); assert.equal(said.at(-1), 'Why?');
+  const whole = V.words(said); for (const w of long.split(' ')) assert.ok(new RegExp(`\\b${w}\\b`).test(whole), w);
+  assert.deepEqual(N.aloud({ kind: 'steps', text: '', rows: [{ a: 'Mix' }, {}, { a: 'Bake', q: 'At noon' }] }), ['Step 1', 'Mix', 'Step 2', 'Bake', 'At noon']);
+  assert.deepEqual(N.aloud({ kind: 'compare', text: '', cols: ['Cat', ''], rows: [{ q: 'Size', a: 'Small', b: 'Big' }] }), ['Size', 'Cat: Small', 'Second thing: Big']);
+});
