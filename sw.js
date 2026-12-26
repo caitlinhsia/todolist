@@ -1,5 +1,5 @@
 // Newest version when online, last saved version when not.
-const CACHE = 'just-this-30';
+const CACHE = 'just-this-31';
 const FILES = ['./', 'index.html', 'style.css', 'map.css', 'map.js', 'arrange.js', 'welcome.js', 'welcome.css', 'dayplan.js', 'dayplan.css', 'lookback.js', 'lookback.css', 'routines.js', 'routines.css', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'float.js', 'motion.js', 'app.js', 'manifest.webmanifest', 'fonts/sea-400.woff2', 'fonts/sea-600.woff2', 'fonts/sea-ja.woff2', 'fonts/pond-400.woff2', 'fonts/pond-600.woff2', 'fonts/pond-ja.woff2', 'fonts/peak-400.woff2', 'fonts/peak-700.woff2', 'fonts/peak-ja.woff2', 'img/mountain.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('just-this-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -16,7 +16,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   let key = '', chain = '', words;
   try { ({ key, chain } = e.data.json()); } catch {}
   try { words = (await (await (await caches.open('reminders')).match('words')).json())[key]; } catch {}
-  if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Straight from the server.' };
+  if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Sent over the internet.' };
   if (key === 'test') words = { title: 'Test 3 of 3', body: 'Reminders work.' };
   if (/^test/.test(key)) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
   const about = /^(?:i|f[12])-(.+)$/.exec(key);
