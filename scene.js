@@ -220,9 +220,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   let lit = -1e9;
   const beam = () => { const g = (performance.now() - lit) / 1500; return g < 1 ? g : 0; };
   // By day the sea and the mountain sit on a light page, unless they've been asked to stay dark. The pond follows the device.
-  let looked = -1e9, dim = false;
+  let looked = -1e9, shade = '';
   function lighten() {
-    const on = !dim && night < .5 && name in LIGHT;
+    const on = name in LIGHT && (shade ? shade === 'light' : night < .5);
     if (on !== light) { light = on; dirty = true; }
     html.toggleAttribute('data-light', on);
     canvas.style.background = on ? LIGHT[name] : BEHIND[name];
@@ -232,6 +232,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (t - looked < 20000) return;
     looked = t;
     const d = new Date(), at = sky(d.getHours() + d.getMinutes() / 60);
+    if (shade === 'light' && name in LIGHT) at.night = 0;
     if (at.night === night && at.dawn === dawn) return;
     ({ night, dawn } = at); dirty = true;
     html.style.setProperty('--night', night.toFixed(3));
@@ -308,7 +309,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily pads, with rain on the water'], peak: ['Mountain', 'The clouds clear as you work'] },
     set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); },
     // Stay dark all day.
-    dim(on) { if (dim !== !!on) { dim = !!on; lighten(); } },
+    // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
+    shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
     // One koi, lantern or crane for each thing counted off. null puts the usual scene back.
     grow(id, n, of) { if (Herd.set(id, n, of, frozen())) dirty = true; },
