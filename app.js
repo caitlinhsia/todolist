@@ -254,18 +254,28 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <div class="ways"><button type="button" data-a="roundsedit">Rounds<small>${r ? `On. ${Pace.say(r)}` : 'Short sprints, with breaks between'}</small></button></div>
       ${out()}</form>`);
   }
-  // Choosing what to do: the whole list by day, or something new.
+  // Something else: an easier way into the same thing, or another one. A few at first, because a whole list is hard to choose from.
+  // With a timer going, whatever is picked starts straight away and the first one keeps its place.
+  let everything = false;
   function choose() {
-    open(`<form id="choose" class="stackup"><h1 tabindex="-1" autofocus>What are you doing?</h1>
+    everything = list().length <= FEW + 2;
+    const i = !s.focus && current(), w = (a, m, label) => `<button type="button" data-a="${a}" data-id="${esc(i.id)}" data-m="${m}">${label}</button>`;
+    open(`<form id="choose" class="stackup"><h1 tabindex="-1" autofocus>${s.focus ? 'Switch to' : i ? 'What feels doable?' : 'What are you doing?'}</h1>
+      ${i ? `<div class="ways">${w('start', 5, `Just 5 minutes of ${esc(cut(i.text))}`)}${i.tally || i.steps ? '' : w('split', '', 'Make it smaller')}</div>` : ''}
       <label><span class="sr">Find it, or type something new</span><input id="chosen" autocomplete="off" enterkeyhint="go" placeholder="Find it, or type something new"></label>
       <div class="options" id="options">${options('')}</div>
       <div class="row between">${list().length > 1 ? '<button type="button" class="line" data-a="pick">Pick for me</button>' : '<span></span>'}<button type="button" class="quiet" data-a="close">Close</button></div></form>`);
   }
+  const option = (i, sub, now) => `<button type="button" class="option p${i.pri}" data-a="${s.focus && i.id !== s.focus.id ? 'start' : 'take-up'}" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}>${face(i)}<span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
   function options(q) {
-    const now = current()?.id, find = q.trim().toLowerCase(), all = L.groups(s, Date.now()).map(g => ({ ...g, items: g.items.filter(i => i.text.toLowerCase().includes(find)) })).filter(g => g.items.length);
+    const now = s.focus?.id || current()?.id, find = q.trim().toLowerCase(), all = L.groups(s, Date.now()).map(g => ({ ...g, items: g.items.filter(i => i.text.toLowerCase().includes(find)) })).filter(g => g.items.length);
+    if (!find && !everything) {
+      const some = list().filter(i => i.id !== now && !L.rested(i, Date.now()) && !L.early(i, Date.now())).slice(0, FEW - 1);
+      return some.map(i => option(i, about(i, 'some'), now)).join('') + '<button type="button" class="quiet rest" data-a="choose-all">Show everything</button>';
+    }
     const exact = all.some(g => g.items.some(i => i.text.toLowerCase() === find));
     return (find && !exact ? `<button class="option new"><span>Add “${esc(q.trim())}”<small>And work on it now</small></span></button>` : '')
-      + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}>${face(i)}<span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
+      + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => option(i, about(i, g.key), now)).join('')}`).join('');
   }
   // Back to the assignment or event it came from.
   const source = (i, cls = 'quiet') => { const from = i?.url && Google.place(i.url); return from ? `<a class="source ${cls}" id="source" data-fades href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open in ${from}<span class="sr">, in a new tab</span></a>` : ''; };
@@ -279,7 +289,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const extras = (upfront ? '' : enough) + counted + w('hear', SOUND, hearing())
       + (s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', i.tally || i.steps?.length > 1 ? '' : 'You can note where you got to') + (upfront ? enough : '') + (upfront || some ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck')}
+      ${f ? w('rest', `Take a ${restMins()} minute break`) + w('stop', 'Stop for now') + (list().length > 1 ? w('choose', 'Switch to something else') : '') + (upfront ? enough : '') + (upfront || some ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck')}
       ${f ? '' : w('edit', 'Edit') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
       <div class="sets"><details><summary><span>Timer options</span></summary><div class="ways">${extras}</div></details></div>
       ${out()}</div>`);
@@ -637,7 +647,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function edit(i) {
     if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
-    // Starting is the hard part, so it comes first. While something else is being timed, Work on it goes back to that instead.
+    // Starting is the hard part, so it comes first. While something else is being timed, this one takes over, and the other keeps its place.
     const ready = !plain && !s.focus;
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
@@ -650,7 +660,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between" id="e-place">${place(i)}</div>
         <div class="row">${act('note', i, 'Make it a note', 'quiet')}</div></div></details>`}
-      <div class="row">${ready ? act('start', i, 'Start', 'main') : ''}<button class="${ready ? 'line' : 'main'}">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : ready ? '' : act('take-up', i, 'Work on it')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:main|line|quiet)" data-a)/g, '<button type="button" '));
+      <div class="row">${ready ? act('start', i, 'Start', 'main') : ''}<button class="${ready ? 'line' : 'main'}">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : ready ? '' : s.focus?.id === i.id ? act('take-up', i, 'Back to it') : act('start', i, 'Switch to this')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:main|line|quiet)" data-a)/g, '<button type="button" '));
   }
   /* Something big, spread over the days it has left */
   const until = i => `${Pace.each(L.pile(i), L.perDay(i, Date.now()).n)} until ${dayText(i.due)}`;
@@ -958,6 +968,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     Remind.clear('i-' + id);
     if (sheet.open) sheet.close();
     let how = '';
+    const other = s.focus && s.focus.id !== id && L.get(s, s.focus.id);
     change(() => {
       const i = L.get(s, id);
       if (s.focus) L.stop(s, Date.now());
@@ -968,6 +979,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     });
     // Undo keeps the timer going, and leaves the job in one piece from now on.
     if (how === 'steps') { const back = clone(s), i = L.get(back, id); L.setSteps(i, []); i.whole = true; toast(`In ${L.get(s, id).steps.length} small steps`, back); }
+    else if (other && other.state !== 'done') toast(`${cut(other.text)} is kept for later`);
     play('start');
     say(longer ? [`${mins} more minutes`] : [L.get(s, id).text, r && `Round ${r.k} of ${r.of}`, Voice.minutes(mins)]);
     // Browsers only allow this straight after a press, so not when a notification started the timer.
@@ -1184,7 +1196,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       if (sheet.open) sheet.close();
       const busy = s.focus && s.focus.id !== d.id ? L.get(s, s.focus.id) : null;
       tab = 'timer'; fresh = ''; query = '';
-      if (busy) { render(true); toast(`Still timing: ${cut(busy.text)}`); }
+      if (busy) { render(true); toast(`Still timing: ${cut(busy.text)}`, null, `<button data-a="start" data-id="${esc(d.id)}">Switch</button>`); }
       else { change(() => { delete s.rest; if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); $('doing')?.focus({ preventScroll: true }); }
       scrollTo(0, 0);
     },
@@ -1193,10 +1205,14 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     stop: () => {
       const i = L.get(s, s.focus.id);
       Voice.quiet();
-      // Counted, or in steps, it already knows where you got to, so there's nothing to ask.
+      // Counted, or in steps, it already knows where you got to, so there's nothing to say. Otherwise a note is there to leave, but nobody is made to.
       const known = i.tally ? Tally.words(i.tally) : i.steps?.length > 1 && count(i) ? `${count(i)} steps done` : i.steps?.length > 1 ? 'It’s all here for next time' : '';
-      change(() => L.stop(s, Date.now()), known && `Stopped. ${known}.`);
-      if (known) return;
+      change(() => L.stop(s, Date.now()), known ? `Stopped. ${known}.` : ['Stopped', `<button data-a="leftoff" data-id="${esc(i.id)}">Leave a note</button>`]);
+    },
+    'choose-all': () => { everything = true; $('options').innerHTML = options($('chosen').value); $('options').querySelector('button')?.focus({ preventScroll: true }); },
+    leftoff: d => {
+      const i = L.get(s, d.id);
+      if (!i) return;
       open(`<form id="leftoff" data-id="${esc(i.id)}"><h1>Where did you get to?</h1><label>A note for next time, if you like<input id="left" autocomplete="off" placeholder="Page one done, start on page two"></label><button class="main">OK</button></form>`);
       $('left').focus();
     },
@@ -1212,7 +1228,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);
     },
-    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
+    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Now a note'),
     task: d => send(d.id, 'later', 'Now a to-do'),
     lookmore: () => LookBack.more(),
@@ -1461,12 +1477,12 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       if (id) go(id); else $('freshbox').focus();
     } else if (f.id === 'choose') {
       const text = $('chosen').value.trim(), same = list().find(i => i.text.toLowerCase() === text.toLowerCase());
-      if (same) return actions['take-up']({ id: same.id });
+      if (same) return s.focus && s.focus.id !== same.id ? go(same.id) : actions['take-up']({ id: same.id });
       if (!text) return $('chosen').focus();
       let made;
       sheet.close();
-      change(() => { [made] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([made]); L.bringUp(s, made.id, Date.now(), true); });
-      actions['take-up']({ id: made.id });
+      change(() => { [made] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([made]); if (!s.focus) L.bringUp(s, made.id, Date.now(), true); });
+      s.focus ? go(made.id) : actions['take-up']({ id: made.id });
     } else if (f.id === 'dayform') {
       const text = $('daybox').value, day = f.dataset.day;
       if (!text.trim()) return $('daybox').focus();

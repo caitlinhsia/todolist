@@ -36,7 +36,7 @@ And on every tab:
 | Buttons are a distraction too | Five seconds into a timer, everything but the dial, the task and its main button fades. Moving the mouse, pressing a key or tapping an empty spot brings it all back, and the first tap never presses something hidden. *Keep buttons showing*, in *Settings* under *More* and *Timer*, turns this off. |
 | Distracting thoughts mid-task | *Park a thought* stays in sight, so it can be written down without leaving the timer. |
 | Drifting off partway | Coming back to a running timer after three minutes away asks *Still on it?* *Fresh 5 minutes* starts again from there. The time away isn't counted, and nothing notes that it happened. |
-| Forgetting where you were | Stopping asks where you got to and shows it next time. Something counted or in steps already knows, so it doesn't ask. |
+| Forgetting where you were | Stopping keeps the place of anything counted or in steps. For the rest, *Leave a note* says where you got to, if you want, and it's shown next time. Switching from one thing to another is a tap in *More* or on the to-do, and the first keeps its place. |
 | Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. A missed repeat is only ever today's or the next one, never a trail of missed days (less than weekly, like the rent, it waits). Three days after its date, anything else moves to the top of *Any time*, which has no number on it. Things untouched for a month stay on the list but stop being suggested. |
 
 ## Reminders
