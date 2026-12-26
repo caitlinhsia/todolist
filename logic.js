@@ -1,6 +1,7 @@
 // The rules of the app, with no page code in here, so they can be tested with `node --test`.
 (root => {
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
+  const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];
@@ -108,6 +109,10 @@
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
+    // Routines, and the one under way today. Only there when used.
+    const routines = R.tidy(raw.routines), run = routines && R.under(raw.run, routines, dayOf(now));
+    if (routines) s.routines = routines;
+    if (run) s.run = run;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
@@ -428,7 +433,7 @@
     return { jobs, words };
   }
 
-  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

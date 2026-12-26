@@ -1,0 +1,12 @@
+/* Routines: one quiet line on the To do tab, and one step at a time over the scene */
+.r-line{display:flex;align-items:center;gap:8px;margin-top:14px;border-block:1px solid var(--line);padding-block:4px}
+.r-line .item{min-width:0}.r-line small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-line .quiet{flex:none;font-size:16px}
+.r-list .item{min-width:0}
+.r-off{margin-left:auto}
+.now.run{--rest:348px;align-content:safe center}
+.run .task{gap:16px}.going.run .task h1{font-size:clamp(28px,3.4vw,42px);font-weight:400;line-height:1.2}
+.run .task>p{font-size:17px}
+.run .row+.row{margin-top:-4px}
+/* The pond isn't behind this dial, so its face is dark by itself. */
+[data-scene=pond] .run:not(.timed){--dial:0px}
