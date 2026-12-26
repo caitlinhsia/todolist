@@ -1161,7 +1161,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
-    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
+    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();

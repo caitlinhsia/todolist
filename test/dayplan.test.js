@@ -89,3 +89,8 @@ test('a day full of events still fits the bar', () => {
   const w = shapes(Array.from({ length: 14 }, (_, k) => ({ mins: k ? 1 : 200 })));
   assert.ok(Math.abs(w.reduce((a, b) => a + b) - 100) < 1e-9 && Math.min(...w) > 0);
 });
+test('the app hands Plan my day everything it asks for', () => {
+  const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+  const given = read('app.js').match(/DayPlan\.open\(\{(.*?)done: picks/)[1];
+  for (const [, name] of read('dayplan.js').matchAll(/\bo\.(\w+)/g)) if (name !== 'done') assert.match(given, new RegExp(`\\b${name}\\b`), name);
+});
