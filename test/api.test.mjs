@@ -44,6 +44,13 @@ test('with QStash connected', async t => {
     await POST(new Request(r.url.replace('https:', 'http:'), { method: 'POST', body: await r.text() }));
     assert.ok(calls.at(-1).url.endsWith('/https://app.test/api/send'), calls.at(-1).url);
   });
+  await t.test('the direct test skips the scheduler and says what happened', async () => {
+    const before = calls.length, r = await POST(req('POST', { key: 'testnow', sub }));
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.ok('sent' in b || 'failed' in b);
+    assert.equal(calls.length, before);
+  });
   await t.test('accepts follow-ups and the halfway check', async () => {
     for (const key of ['f1-abc', 'f2-abc', 'mid']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
     assert.equal((await POST(req('POST', { key: 'f3-abc', at: Date.now() + 1e5, sub }))).status, 400);

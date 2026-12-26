@@ -429,9 +429,16 @@
     noremind: d => { sheet.close(); change(() => L.get(s, d.id).remind = 0, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
     testpush: () => withNotices(async said => {
-      said.textContent = 'Sending…';
-      await Remind.test();
-      said.textContent = 'It’ll arrive in about 10 seconds. Close the app to see it.';
+      said.textContent = 'Getting ready…';
+      const r = await Remind.test(t => said.textContent = t);
+      sync(); // the sign-up is new, so reminders already set need to move to it
+      const yes = b => b ? 'yes' : 'no';
+      said.textContent = (!r.shown ? 'This browser refused to show a notification.'
+        : r.direct && r.scheduled ? 'All three tests reached this device. If you didn’t see them pop up, the device is hiding them. Turn off Do Not Disturb or Focus, and allow notifications for your browser in the system settings.'
+        : r.direct ? 'The server can reach this device, but the scheduled test didn’t arrive.'
+        : r.sent ? 'The server sent it, but it never reached this browser. A VPN, a school or work network, or a browser setting may be blocking it.'
+        : 'The notification service turned the test away.')
+        + ` (Shown ${yes(r.shown)}, direct ${yes(r.direct)}, code ${r.code}, queued ${yes(r.queued)}, scheduled ${yes(r.scheduled)})`;
     }),
     copy: async () => {
       const text = JSON.stringify(s);

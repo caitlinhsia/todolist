@@ -82,9 +82,25 @@
     try { for (const n of await (await navigator.serviceWorker.ready).getNotifications({ tag })) n.close(); } catch {}
   };
 
-  const test = async () => {
-    const sub = await subscribe();
-    await call('POST', { key: 'test', at: Date.now() + 1e4, sub });
-  };
+  // Three notifications by three routes, to find out where things stop: from this device, straight from the server, and through the scheduler.
+  // sw.js reports each push that gets here, even if the device then hides it.
+  async function test(say) {
+    const got = new Set(), hear = e => { if (e.data?.arrived) got.add(e.data.arrived); };
+    navigator.serviceWorker.addEventListener('message', hear);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.update().catch(() => {});
+      await (await reg.pushManager.getSubscription())?.unsubscribe(); // a fresh sign-up, in case the old one went bad
+      const sub = await subscribe();
+      let shown = true;
+      try { await reg.showNotification('Test 1 of 3', { body: 'From this device.', tag: 'test1', icon: 'icons/icon-192.png' }); } catch { shown = false; }
+      say('Sending three tests. Keep this open for up to 30 seconds…');
+      const direct = await call('POST', { key: 'testnow', sub });
+      let queued = true;
+      try { await call('POST', { key: 'test', at: Date.now() + 5e3, sub }); } catch { queued = false; }
+      for (let n = 0; n < 25 && !(got.has('test') && got.has('testnow')); n++) await new Promise(r => setTimeout(r, 1000));
+      return { shown, direct: got.has('testnow'), code: direct.sent || direct.failed, sent: !!direct.sent, queued, scheduled: got.has('test') };
+    } finally { navigator.serviceWorker.removeEventListener('message', hear); }
+  }
   root.Remind = { enable, isOn, sync, test, clear };
 })(globalThis);
