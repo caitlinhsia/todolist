@@ -6,14 +6,14 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 1. **Empty your head.** Add one thought at a time and watch the list grow. No sorting. There's a box for new thoughts on every screen.
 2. **Pick up to three for today.** Or press *Pick for me*.
-3. **Do one.** Name the smallest first step, set a few minutes, and watch the scene change.
+3. **Do one.** Press Start and watch the scene change. The bars disappear until you pause or finish.
 
 ## Choices worth keeping
 
 | Problem | What the app does |
 | --- | --- |
-| Long lists are overwhelming | *Now* shows one task large. Today holds three at most. |
-| Starting is the hard part | It asks for the smallest first step. *I'm stuck* offers a way in for each reason. |
+| Long lists are overwhelming | *Now* shows one task large, with one main button. The rest is behind *More*. Today holds three at most. |
+| Starting is the hard part | *I'm stuck* offers a way in for each reason, starting with the smallest first step. |
 | Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond (with a waterfall you can mute), or the clouds thin over the mountains. Scene, at the top, switches between them or holds them still. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | *Keep in view* opens a small window that stays on top of other apps, with the one thing and the time left (Chrome and Edge on a computer). |
