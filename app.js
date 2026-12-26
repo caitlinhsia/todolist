@@ -147,8 +147,8 @@
   addEventListener('pagehide', keepFresh); document.addEventListener('visibilitychange', keepFresh);
   const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list()[0];
   // How long to give something: what today's plan says, or the usual.
-  const setLen = m => { s.mins = m; const i = current(); if (i?.mins) i.mins = m; };
-  const len = i => i?.mins || s.mins;
+  const setLen = m => { const i = current(); if (i?.est) i.est = m; else s.mins = m; if (i?.mins) i.mins = m; };
+  const len = i => i?.mins || i?.est || s.mins;
   function timer() {
     if (s.focus) return running(Date.now());
     if (s.rest) return resting(Date.now());
@@ -180,7 +180,7 @@
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('hear', 'Background sound', hearing())}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
@@ -193,7 +193,7 @@
       <div class="clock">${dial(Math.max(0, ms), Math.min(1, 1 - ms / s.rest.total), `<p class="ends" id="ends">${over ? 'Break’s over' : endsAt(ms)}</p>`)}</div>
       <div class="task"><h1 tabindex="-1">${over ? on ? `Ready for ${esc(i.text)}?` : 'Ready for the next thing?' : 'Taking a break'}</h1>
       ${over ? '' : `<p>${REST[Math.floor(s.rest.at / 1000) % REST.length]}</p>`}
-      <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${over ? `Start ${s.mins} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${over ? on ? 'Something else' : 'Pick something' : 'End the break'}</button></div>
+      <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${over ? `Start ${len(i)} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${over ? on ? 'Something else' : 'Pick something' : 'End the break'}</button></div>
       </div></section>`;
   }
   function running(t) {
@@ -217,6 +217,8 @@
   const pick = (name, label, id, now, opts) => menu(label, now ? opts.find(o => o[0] === now)?.[1] || label : label, `id="${id}-${name}" data-p="${name}"`, now, opts);
   // Date, priority and repeat, for the add box and for the edit sheet.
   const REPEATS = { day: { n: 1, unit: 'day' }, weekday: { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, week: { n: 1, unit: 'week' }, month: { n: 1, unit: 'month' }, year: { n: 1, unit: 'year' } };
+  const lasting = m => m < 60 || m % 30 ? `${m} min` : m === 60 ? '1 hour' : `${m / 60} hours`;
+  const lengths = now => [['', 'No set length'], ...[...new Set([5, 10, 15, 25, 30, 45, 60, 90, 120, ...(now ? [now] : [])])].sort((a, b) => a - b).map(m => [String(m), lasting(m)])];
   function fields(v, id) {
     const t = Date.now(), mon = L.addDays(t, (8 - new Date(t).getDay()) % 7 || 7);
     const days = [['', 'No date'], [L.addDays(t, 0), 'Today'], [L.addDays(t, 1), 'Tomorrow'], [mon, 'Next week']];
@@ -227,7 +229,8 @@
     return pick('due', 'Date', id, v.due, [...days.filter((d, k) => days.findIndex(x => x[0] === d[0]) === k), ['pick', 'Pick a date…']])
       + `<input type="date" id="${id}-date" data-p="due" aria-label="Pick a date" value="${esc(v.due)}" hidden>`
       + pick('pri', 'Priority', id, String(v.pri || ''), [['', 'No priority'], ['1', 'High'], ['2', 'Medium'], ['3', 'Low']])
-      + pick('repeat', 'Repeat', id, rep, reps);
+      + pick('repeat', 'Repeat', id, rep, reps)
+      + (v.est && id === 'n' ? pick('est', 'How long', id, String(v.est), lengths(v.est)) : '');
   }
   const dmy = !/^en-US$|^en$/i.test(navigator.language);
   // What the words in the add box would become, with anything chosen by hand on top.
@@ -235,10 +238,10 @@
     const x = L.empty(0), [i] = L.capture(x, s.draft.split('\n')[0], Date.now(), chosen, { dmy });
     return i || { due: '', at: '', pri: 0, repeat: null, ...chosen };
   }
-  const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : { repeat: v ? REPEATS[v] : null };
+  const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? REPEATS[v] : null };
   function about(i, g) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
@@ -451,18 +454,19 @@
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   // What a to-do was before its sheet opened, for Undo.
   let before = null;
-  const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent]);
+  const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent, i.est]);
   function edit(i) {
     if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // What's folded away still says what's in it.
-    const kept = [topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, topic, reminder';
+    const kept = [i.est && lasting(i.est), topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, length, topic, reminder';
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
       ${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
       <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
       <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
         <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
+        <label>How long it takes<select id="e-est">${lengths(i.est).map(([v, l]) => `<option value="${v}" ${v === String(i.est || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>
         <div class="row between" id="e-place">${place(i)}</div>
@@ -600,6 +604,7 @@
       <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>`)}
       ${group('timer', 'Timer', 'Sounds, check-ins and the mini player', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
+      <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <label class="between"><span>Buzz while a timer runs<small>A soft sound and a buzz, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}
       <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>`)}
@@ -610,13 +615,24 @@
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace my list with this</button></div>`)}</div>
       <p id="said" role="status"></p>
+      ${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}
       <button class="main" data-a="close">Close</button></div>`);
   }
 
+  /* The sound behind the timer */
+  const HEAR = { '': 'Goes with the scene', rain: 'Steady rain', hum: 'Low hum', fire: 'Crackling fire', off: 'Off' };
+  const hears = () => s.ambient ? s.hum || '' : 'off', hearing = () => HEAR[hears()];
+  function hear() {
+    open(`<div class="stackup hears"><h1 tabindex="-1" autofocus>Background sound</h1><p>Plays while a timer runs. Tap one to try it.</p>
+      <fieldset class="picks"><legend class="sr">Sound</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
+      <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
+      <button class="main" data-a="close">Close</button></div>`);
+    ambient();
+  }
   function scenes() {
     open(`<div class="stackup"><h1>Choose a scene</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
-      <label class="check"><input type="checkbox" id="ambient" ${s.ambient ? 'checked' : ''}><span>Scene sounds<small>Waves, raindrops or a breeze while the timer runs</small></span></label>
+      <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
     sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
   }
@@ -642,8 +658,8 @@
     scrollTo(0, 0);
   }
   // Each scene's sound runs with the timer, and while choosing a scene.
-  const audible = () => s.ambient && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector('.scenes')));
-  const ambient = () => Sounds.ambient(audible() ? s.scene : '');
+  const audible = () => s.ambient && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector(s.hum ? '.hears' : '.scenes,.hears')));
+  const ambient = () => { Sounds.volume(s.loud || 5); Sounds.ambient(audible() ? s.hum || s.scene : ''); };
   const NOISE = { sea: 'waves', pond: 'rain', peak: 'breeze' };
   function tickRest(t) {
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
@@ -701,7 +717,7 @@
   const actions = {
     ...Routines.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
-    settings, scenes, choose,
+    settings, scenes, choose, hear, keys,
     day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
@@ -852,7 +868,14 @@
     if (e.target.id === 'chosen') $('options').innerHTML = options(e.target.value);
     const el = e.target, d = el.dataset, i = d.id && L.get(s, d.id);
     if (el.id === 'name') s.name = el.value;
-    else if (el.id === 'ambient') { s.ambient = el.checked; ambient(); }
+    else if (el.name === 'hum') {
+      s.ambient = el.value !== 'off';
+      if (s.ambient) { if (el.value) s.hum = el.value; else delete s.hum; }
+      $('loud').disabled = !s.ambient;
+      Sounds.wake(); setTimeout(ambient, 100);
+    }
+    else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
+    else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
     else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'new') {
@@ -888,6 +911,7 @@
     toast('');
     save();
   });
+  const span = (i, m) => { if (m) i.est = m; else delete i.est; };
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
   document.addEventListener('change', e => {
     const el = e.target, name = el.dataset.p, t = Date.now();
@@ -901,11 +925,17 @@
     // Adding "every thur" or "tmr" to the words of something already there sets it, as it does in the add box.
     if (el.id === 'e-text' && $('e-plan')) {
       const i = L.get(s, el.dataset.id), read = x => When.parse(x, t, { dmy, not: ['pri', 'topic'] }), was = read(el.defaultValue), p = read(el.value);
-      if (!i || !(p.repeat || p.due) || (p.due === was.due && p.at === was.at && !!p.repeat === !!was.repeat)) return;
-      L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }) }, t);
+      if (!i || !(p.repeat || p.due || p.long) || (p.due === was.due && p.at === was.at && !!p.repeat === !!was.repeat && p.long === was.long)) return;
+      if (p.long) { span(i, p.long); $('e-est').innerHTML = lengths(i.est).map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); $('e-est').value = i.est; }
+      if (p.due || p.repeat) L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }) }, t);
       i.text = el.value = el.defaultValue = p.text; i.touched = t;
       if (i.at) alarm([i]);
       save(); $('e-at').value = i.at; $('e-plan').innerHTML = fields(i, 'e');
+      return;
+    }
+    if (el.id === 'e-est') {
+      const i = L.get(s, $('e-plan').dataset.id);
+      span(i, +el.value); i.touched = t; save();
       return;
     }
     if (el.id === 'e-at' || el.id === 'e-topic') {
@@ -993,6 +1023,28 @@
     play('add');
     const made = L.add(clone(s), text, Date.now()).length;
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
+  });
+  // Single keys, for a computer. Never while typing, with a sheet open, or with Ctrl, Alt or Cmd held.
+  const KEYS = [['N', 'Add something'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Map, Done'], ['?', 'This list']];
+  function keys() {
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1><dl class="keys">${KEYS.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl>
+      <label class="check"><input type="checkbox" id="keys" ${s.keys === false ? '' : 'checked'}><span>Use these keys</span></label>
+      <button class="main" data-a="close">Close</button></div>`);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+    const k = e.key.toLowerCase(), to = ['home', 'todo', 'timer', 'map', 'done'][k - 1];
+    const go = tab => actions.go({ to: tab });
+    if (to) go(to);
+    else if (k === '?') keys();
+    else if (k === 'n') { if (!$('new')) go('todo'); $('new').focus(); }
+    else if (k === 'f') { if (!$('find')) go('todo'); ($('find') || $('new')).focus(); }
+    else if (k === 's' && !(s.rest && restLeft(Date.now()) > 0)) {
+      if (s.focus && L.left(s.focus, Date.now()) > 0) actions.pause();
+      else if (!s.focus && current()) begin(current().id, len(current()));
+      else return go('timer');
+    } else return;
+    e.preventDefault();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts

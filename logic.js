@@ -76,6 +76,8 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // How long it usually takes, if that was said.
+        ...(Number.isInteger(r.est) && r.est > 0 && r.est <= LONGEST && { est: r.est }),
         // How long it was given in today's plan.
         ...(r.state === 'today' && Number.isInteger(r.mins) && r.mins > 0 && r.mins <= LONGEST && { mins: r.mins }),
         // Moved by hand: below 0 sits above everything sorted automatically, over 0 below it.
@@ -107,7 +109,11 @@
     s.scene = SCENES.includes(raw.scene) ? raw.scene : 'sea';
     s.still = !!raw.still;
     s.ambient = raw.ambient !== false;
+    // The background sound, if not the scene's own, and how loud.
+    if (['rain', 'hum', 'fire'].includes(raw.hum)) s.hum = raw.hum;
+    if (Number.isInteger(raw.loud) && raw.loud >= 1 && raw.loud <= 10 && raw.loud !== 5) s.loud = raw.loud;
     s.name = str(raw.name).slice(0, 40);
+    if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
@@ -151,12 +157,14 @@
 
   // Adds typed lines, reading the dates and so on in them. `set` holds what was chosen by hand, which wins.
   function capture(s, text, now, set = {}, opts = {}) {
-    const not = [['due', 'date'], ['repeat', 'repeat'], ['pri', 'pri']].filter(([k]) => k in set && !set[k]).map(x => x[1]);
+    const not = [['due', 'date'], ['repeat', 'repeat'], ['pri', 'pri'], ['est', 'long']].filter(([k]) => k in set && !set[k]).map(x => x[1]);
     return text.split('\n').flatMap(line => {
       const made = add(s, line, now);
       for (const i of made) {
         const r = W.parse(i.text, now, { ...opts, not });
         Object.assign(i, { text: r.text, due: r.due, at: r.at, pri: r.pri, repeat: r.repeat });
+        if (r.long) i.est = r.long;
+        if (set.est) i.est = set.est;
         plan(i, set, now);
         if (r.topic) i.parent = topic(s, r.topic, now).id;
       }
