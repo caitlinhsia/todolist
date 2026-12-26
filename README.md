@@ -18,7 +18,7 @@ There are four tabs.
 | --- | --- |
 | Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
 | Starting is the hard part | *Break it down* turns a task into small steps, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
-| Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
+| Time is hard to feel | A round dial with the time in the middle: its ring shrinks as the minutes go, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |

@@ -20,6 +20,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .say h1{font-size:clamp(16px,min(5.6vw,9vh),32px);line-height:1.25;margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .say .note{font-size:clamp(14px,4.2vw,20px);font-weight:600;line-height:1.3;margin-bottom:4px}
 .say p:empty{display:none}
+.bar{position:absolute;z-index:1;inset:auto 0 0;height:6px;background:#fff3}.bar i{display:block;height:100%;width:calc((1 - var(--gone,0))*100%);background:#fff}
 .do{top:clamp(10px,5vh,24px);display:flex;flex-wrap:wrap;gap:8px;opacity:0;transition:opacity .15s}
 .mini.pulse::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 5px #fff,inset 0 0 40px #fffc;opacity:0;animation:pulse .8s ease-in-out 3}
 @keyframes pulse{50%{opacity:1}}
@@ -50,7 +51,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
     const theme = document.documentElement.dataset.theme;
     if (theme) doc.documentElement.dataset.theme = theme;
     doc.body.className = 'mini';
-    doc.body.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say"><p class="note"></p><p class="left" role="timer"></p><h1></h1></div><div class="do"></div>';
+    doc.body.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say"><p class="note"></p><p class="left" role="timer"></p><h1></h1></div><div class="do"></div><div class="bar" aria-hidden="true"><i></i></div>';
     Scene.view(doc.querySelector('canvas'), w);
     doc.addEventListener('click', tap);
     // This window is always visible, so its clock keeps time when the app's own tab is slowed down.
@@ -65,6 +66,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
     body.classList.toggle('wait', next.wait);
     body.classList.toggle('dim', !!(next.wait || next.note));
     if (next.title !== shown.title) q('h1').textContent = next.title;
+    if (next.gone !== shown.gone) body.style.setProperty('--gone', next.gone);
     if (next.note !== shown.note) q('.note').textContent = next.note;
     if (next.time !== shown.time) q('.left').innerHTML = next.time;
     if (next.btns !== shown.btns) {

@@ -14,7 +14,8 @@
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
+  const LONGEST = 180; // minutes, for one timer
+  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, custom: 0, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
 
   const spots = r => { const out = {}; for (const k of ['w', 'n']) if (Array.isArray(r?.[k]) && r[k].length === 2 && r[k].every(x => Number.isFinite(x) && Math.abs(x) < 2e4)) out[k] = [r[k][0], r[k][1]]; return out.w || out.n ? out : null; };
 
@@ -79,7 +80,8 @@
     untangle(s);
     s.day = str(raw.day) || s.day;
     s.seen = num(raw.seen, now);
-    s.mins = Math.min(60, Math.max(1, num(raw.mins, 15)));
+    s.mins = Math.min(LONGEST, Math.max(1, Math.round(num(raw.mins, 15))));
+    s.custom = Math.min(LONGEST, Math.max(0, Math.round(num(raw.custom, 0))));
     s.sound = raw.sound !== false;
     s.nudge = /^\d\d:\d\d$/.test(raw.nudge) ? raw.nudge : '';
     s.draft = str(raw.draft);
@@ -414,7 +416,7 @@
     return { jobs, words };
   }
 
-  const api = { stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
