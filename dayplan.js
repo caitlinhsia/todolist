@@ -13,7 +13,12 @@
     if (picks.some(p => p.id === id)) return picks.filter(p => p.id !== id);
     return picks.length < MOST ? [...picks, { id, mins }] : picks;
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { finish, near, toggle }; return; }
+  // The day as shapes: how much of the bar each thing gets, out of 100. Nothing is too thin to see its number.
+  function shapes(picks, least = 9) {
+    const all = picks.reduce((n, p) => n + p.mins, 0), wide = picks.map(p => Math.max(least, p.mins / all * 100)), over = wide.reduce((a, b) => a + b, 0) - 100, room = wide.reduce((n, w) => n + w - least, 0);
+    return wide.map(w => room ? w - over * (w - least) / room : w);
+  }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { finish, near, toggle, shapes }; return; }
 
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const long = m => m === 60 ? '1 hour' : `${m} min`;
@@ -28,9 +33,21 @@
       return `<b>Done by ${esc(o.clock(at))}</b> if you start now.${late ? ` That’s a late one. ${picks.length > 1 ? 'Fewer is fine.' : 'Tomorrow is fine too.'}` : ''}`;
     };
     o.open(`<form id="dayplan" class="stackup"><h1 tabindex="-1" autofocus>Plan my day</h1><p>Tap up to three, in the order you’ll do them.</p>
-      <ul id="dp-list"></ul><p id="dp-said" role="status"></p>
+      <ul id="dp-list"></ul><div id="dp-day" aria-hidden="true"></div><p id="dp-said" role="status"></p>
       <div class="row"><button class="main" id="dp-go">Use this plan</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
-    const form = document.getElementById('dayplan'), ul = form.querySelector('ul'), line = form.querySelector('#dp-said');
+    const form = document.getElementById('dayplan'), ul = form.querySelector('ul'), line = form.querySelector('#dp-said'), day = form.querySelector('#dp-day');
+    // Each shape keeps its own element, so it grows and shrinks instead of being swapped.
+    function shape() {
+      const wide = shapes(picks);
+      for (const b of [...day.children]) if (!picks.some(p => p.id === b.dataset.of)) b.remove();
+      picks.forEach((p, k) => {
+        let b = [...day.children].find(x => x.dataset.of === p.id);
+        if (!b) { b = document.createElement('div'); b.dataset.of = p.id; b.style.flexGrow = 0; day.append(b); b.offsetWidth; }
+        const x = `${root.Pictures.draw(o.items.find(i => i.id === p.id)?.text || '') || `<b>${k + 1}</b>`}<span>${long(p.mins)}</span>`;
+        if (b.dataset.x !== x) { b.dataset.x = x; b.innerHTML = x; }
+        b.style.flexGrow = wide[k];
+      });
+    }
     function draw() {
       const at = document.activeElement?.id, full = picks.length === MOST;
       // What's picked is never folded away.
@@ -40,7 +57,7 @@
         return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"${full && n < 0 ? ' disabled' : ''}><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span></button>${p ? `<select id="dl-${esc(i.id)}" data-long="${esc(i.id)}" aria-label="How long: ${esc(i.text)}">${[...new Set([...LENGTHS, p.mins])].sort((a, b) => a - b).map(m => `<option value="${m}"${m === p.mins ? ' selected' : ''}>${long(m)}</option>`).join('')}</select>` : ''}</li>`;
       }).join('') + (all ? '' : `<li><button type="button" class="quiet" id="dp-all">Show all ${o.items.length}</button></li>`);
       form.querySelector('#dp-go').disabled = !picks.length;
-      say();
+      say(); shape();
       if (at) document.getElementById(at)?.focus({ preventScroll: true });
     }
     const say = () => { const x = said(); if (line.dataset.x !== x) { line.dataset.x = x; line.innerHTML = x; } };
@@ -49,7 +66,7 @@
       if (b?.id === 'dp-all') { all = true; draw(); ul.querySelectorAll('[data-pick]')[FEW]?.focus(); }
       else if (b?.dataset.pick) { picks = toggle(picks, b.dataset.pick, lasts(b.dataset.pick) || usual); draw(); }
     });
-    form.addEventListener('change', e => { const p = picks.find(p => p.id === e.target.dataset.long); if (p) { p.mins = +e.target.value; say(); } });
+    form.addEventListener('change', e => { const p = picks.find(p => p.id === e.target.dataset.long); if (p) { p.mins = +e.target.value; say(); shape(); } });
     form.addEventListener('submit', e => { e.preventDefault(); if (!picks.length) return; o.sheet.close(); o.done(picks); });
     // The time keeps moving while someone decides.
     const clock = setInterval(() => form.isConnected ? say() : clearInterval(clock), 5000);
