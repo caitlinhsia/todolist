@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Just This</title>
+<meta name="claude:search" content="Just This is a to-do list for people with inattentive ADHD. You empty your head one line at a time, pick up to three things for today, and do one at a time beside a red dial that shrinks as time passes. Pink and red, works on a phone. Similar to a brain dump app, focus timer or visual timer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A to-do list that shows you one thing at a time.">
+<meta name="theme-color" content="#ffc6d3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#42132f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><b>Just This</b><button id="settings" class="quiet" data-a="settings">Settings</button></header>
+<main id="view"></main>
+<div id="toast" role="status"></div>
+<footer>
+  <form id="capture">
+    <label class="sr" for="thought">Add a thought</label>
+    <input id="thought" autocomplete="off" enterkeyhint="done">
+    <button>Add</button>
+  </form>
+  <nav aria-label="Main">
+    <button data-a="go" data-to="now">Now</button>
+    <button data-a="go" data-to="thoughts">Thoughts<span id="count"></span></button>
+    <button data-a="go" data-to="done">Done</button>
+  </nav>
+</footer>
+<dialog id="sheet"></dialog>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
