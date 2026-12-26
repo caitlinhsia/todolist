@@ -59,7 +59,7 @@
     show(`<div class="stackup month"><div class="row between"><h1 id="m-name">${esc(name)}</h1><div class="m-go">${go(-1, 'Previous', 'prev')}${go(1, 'Next', 'next')}</div></div>
       <div role="grid" id="m-grid" aria-labelledby="m-name"><div role="row" class="m-names">${names}</div>${body}</div>
       ${every}
-      <button type="button" class="quiet back" data-a="close">Back</button></div>`);
+      <button type="button" class="quiet back" data-a="close">Close</button></div>`);
     const grid = document.getElementById('m-grid'), to = at !== 'day' && document.getElementById(`m-${at}`);
     (to && !to.disabled ? to : grid.querySelector('[tabindex="0"]')).focus();
     grid.addEventListener('keydown', e => {

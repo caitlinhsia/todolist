@@ -10,11 +10,11 @@
   const validId = id => /^[\w-]{1,60}$/.test(id) && id !== '__proto__';
 
   // The app itself put a thing back after its day was over. That's no reason to win over something a person did on another device.
-  // The same goes for what was only for that day: how much was enough, and being out of the way until tomorrow.
   const eased = (a, b) => {
-    if (!a || b.enough || b.off) return false;
-    const today = ({ enough, off, ...x }) => x, rest = ({ state, carried, mins, pos, ...x }) => same(today(x));
-    return a.state === 'today' && b.state === 'later' && b.carried === true ? rest(a) === rest(b) : !!(a.enough || a.off) && same(today(a)) === same(b);
+    const over = a?.state === 'today' && b.state === 'later' && b.carried === true;
+    // A day's share, and whether spreading was offered, are its own doing too. What a person chooses changes `touched`.
+    const rest = ({ enough, off, spread, ...x }) => { if (over) for (const k of ['state', 'carried', 'mins', 'pos']) delete x[k]; return same([x, !!spread?.on, spread?.n || 0]); };
+    return !!a && rest(a) === rest(b);
   };
   // Writes down what changed on this device since the last look.
   function note(book, items, now, sure, gone = []) {
