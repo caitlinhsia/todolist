@@ -68,10 +68,27 @@ test('with QStash connected', async t => {
     for (const key of ['f1-abc', 'f2-abc', 'mid']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
     assert.equal((await POST(req('POST', { key: 'f3-abc', at: Date.now() + 1e5, sub }))).status, 400);
   });
-  await t.test('far away: a schedule that knows it is once only', async () => {
-    const at = Date.now() + 30 * 864e5, r = await POST(req('POST', { key: 'i-abc', at, sub }));
-    assert.match((await r.json()).id, /^s:jt-/);
-    assert.equal(JSON.parse(calls.at(-1).body).once, at);
+  await t.test('far away: passed along every few days until its time, then sent', async () => {
+    const until = Date.now() + 13 * 864e5, r = await POST(req('POST', { key: 'i-abc', at: until, sub }));
+    let m = JSON.parse(calls.at(-1).body);
+    assert.equal((await r.json()).id, 'c:' + m.chain);
+    assert.ok(!calls.at(-1).url.includes('schedules'));
+    const signed = m => { const body = JSON.stringify(m), b = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = Math.floor(Date.now() / 1000);
+      const head = `${b({ alg: 'HS256', typ: 'JWT' })}.${b({ iss: 'Upstash', sub: 'https://app.test/api/send', exp: now + 300, nbf: now - 5, iat: now, body: createHash('sha256').update(body).digest('base64url') })}`;
+      return req('POST', body, { 'upstash-signature': `${head}.${createHmac('sha256', 'sig_a').update(head).digest('base64url')}` }); };
+    const times = [m.at];
+    while (m.at < until) {
+      const n = calls.length;
+      assert.deepEqual(await (await send(signed(m))).json(), { waiting: true });
+      assert.equal(calls.length, n + 1);
+      m = JSON.parse(calls.at(-1).body); times.push(m.at);
+      assert.ok(times.length < 5);
+    }
+    assert.equal(times.length, 3);
+    assert.equal(m.at, until);
+    const n = calls.length, last = await (await send(signed(m))).json();
+    assert.ok(!last.waiting, 'the last one goes to the device');
+    assert.equal(calls.slice(n).filter(c => c.method === 'POST').length, 0, 'and books nothing more');
   });
   await t.test('repeating: books the first of a chain, not a schedule', async () => {
     const r = await POST(req('POST', { key: 'daily', time: '08:05', tz: 'America/Los_Angeles', sub })), c = calls.at(-1);

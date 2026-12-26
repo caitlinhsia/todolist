@@ -177,7 +177,9 @@
   const PRI = ['No priority', 'High', 'Medium', 'Low'];
   const dayText = due => { const x = dueText({ due }).replace(/^(Was due|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
   const atText = i => { const m = L.moment(i); return m ? clock(m) : ''; };
-  const pick = (name, label, id, now, opts) => `<label class="pill${now ? ' set' : ''}"><span class="sr">${label}</span><select id="${id}-${name}" data-p="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  // The words show what's chosen (or the menu's name), and the real menu lies over them, so a pill is only as wide as it needs to be.
+  const menu = (label, words, attrs, now, opts, set = words !== label) => `<label class="pill${set ? ' set' : ''}"><span class="sr">${label}</span><span aria-hidden="true">${esc(words)}</span><select ${attrs}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  const pick = (name, label, id, now, opts) => menu(label, now ? opts.find(o => o[0] === now)?.[1] || label : label, `id="${id}-${name}" data-p="${name}"`, now, opts);
   // Date, priority and repeat, for the add box and for the edit sheet.
   const REPEATS = { day: { n: 1, unit: 'day' }, weekday: { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, week: { n: 1, unit: 'week' }, month: { n: 1, unit: 'month' }, year: { n: 1, unit: 'year' } };
   function fields(v, id) {
@@ -201,27 +203,36 @@
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : { repeat: v ? REPEATS[v] : null };
   function about(i, g) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? PRI[i.pri] : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
-  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}"><button class="tick" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on this">${PLAY}</button></li>`; };
+  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on this">${PLAY}</button></li>`; };
+  // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
+  const FEW = 5, whole = new Set(['today', 'tom']);
+  const group = g => {
+    const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
+    return `<section class="list"><h2>${esc(g.title)} <span class="n">${g.items.length}</span></h2><ul role="list">${items.map(i => todoRow(i, g.key)).join('')}</ul>${few ? `<button class="quiet rest" data-a="rest" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}</section>`;
+  };
+  const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
+  // One row under the add box: the menus while typing, otherwise find and group, or a tip on a short list. It keeps its height, so nothing below it jumps.
+  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : tip;
+  const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   function todo() {
     const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), due = L.groups(s, t).find(g => g.key === 'today')?.items.length || 0;
     const up = new Set(L.topics(s).map(i => i.id)), notes = L.inState(s, 'note').filter(i => !up.has(i.id)).reverse();
     const [en] = greeting();
     return `${strip(en, welcome || (!open ? 'What’s on your mind? Put it here, one thing at a time.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing has to happen today.'))}
-      <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room tomorrow'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
-        <div class="pills" id="plan">${s.draft ? fields(draft(), 'n') : tip(open)}</div></section>
+      <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
+        <div class="pills" id="plan">${plan(open)}</div></section>
       ${tray()}
-      ${open > 5 ? `<div class="list tools"><label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off"><label class="pill"><span class="sr">Group by</span><select id="by">${[['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']].map(([v, l]) => `<option value="${v}" ${v === s.by ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>` : ''}
-      <div id="found">${query ? found() : L.groups(s, t, s.by).map(g => `<section class="list"><h2>${esc(g.title)}<span class="n">${g.items.length}</span></h2><ul>${g.items.map(i => todoRow(i, g.key)).join('')}</ul></section>`).join('')
-        + (notes.length ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')}</div>`;
+      <div id="found">${listed()
+        + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')}</div>`;
   }
-  const tip = open => open > 3 ? '' : '<p>You can type the day too: <i>math homework tmr</i>, <i>gym every tue</i>, <i>essay next friday p1</i></p>';
+  const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
   const where = { note: 'Note', done: 'Done' };
   function found() {
     const q = query.toLowerCase(), hits = s.items.filter(i => (i.text + ' ' + i.step + ' ' + i.left).toLowerCase().includes(q)).reverse();
-    return hits.length ? `<section class="list"><h2>Found</h2><ul>${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '<section class="list"><p>No match for that.</p></section>';
+    return hits.length ? `<section class="list"><h2>Found <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '<section class="list"><p>No match for that.</p></section>';
   }
 
   /* Map */
@@ -298,8 +309,10 @@
   }
   function render(focusTop) {
     const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
+    // Ticking something off moves on to the next one, not back to the top.
+    const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
     view.innerHTML = { todo, timer, map, done }[tab]();
-    const back = inView && id && $(id);
+    const back = inView && ((id && $(id)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -318,14 +331,19 @@
   /* Sheets */
   function open(html) { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
   function edit(i) {
-    const id = esc(i.id), note = i.state === 'note', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id);
-    open(`<form method="dialog"><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
-      ${i.state === 'done' || note ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
-      <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(L.topicOf(s, i)?.text || '')}" placeholder="None" autocomplete="off"></label></div>
-      <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
-      <label>Smallest first step<input id="e-step" data-f="step" data-id="${id}" value="${esc(i.step)}" autocomplete="off"></label>
-      <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>`}
-      <div class="row"><button class="main">Save</button>${i.state === 'done' ? act('again', i, 'Not done') : note ? act('task', i, 'Make it a to-do') : act('take-up', i, 'Work on it') + act('note', i, 'Just a note', 'quiet')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:line|quiet)" data-a)/g, '<button type="button" '));
+    const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
+    // What's folded away still says what's in it.
+    const kept = [topic, i.step && `First: ${cut(i.step)}`, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, topic, first step, reminder';
+    // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
+    open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
+      ${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
+      <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
+        <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
+        <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
+        <label>Smallest first step<input id="e-step" data-f="step" data-id="${id}" value="${esc(i.step)}" autocomplete="off"></label>
+        <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>
+        <div>${act('note', i, 'Turn into a note', 'quiet')}</div></div></details>`}
+      <div class="row"><button class="main">Save</button>${i.state === 'done' ? act('again', i, 'Not done') : note ? act('task', i, 'Make it a to-do') : act('take-up', i, 'Work on it')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:line|quiet)" data-a)/g, '<button type="button" '));
   }
   function stuck(i) {
     const w = (k, a, b) => `<button data-a="way" data-k="${k}" data-id="${esc(i.id)}">${a}<small>${b}</small></button>`;
@@ -500,6 +518,7 @@
   const actions = {
     go: d => { tab = d.to; offered = []; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes,
+    rest: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
@@ -571,7 +590,7 @@
     way: d => way(d.k, L.get(s, d.id)),
     remind: d => { remind(L.get(s, d.id)); if (d.at) setRemind(d.id, +d.at); },
     setremind: d => setRemind(d.id, +d.at),
-    noremind: d => { sheet.close(); change(() => L.get(s, d.id).remind = 0, 'Reminder removed'); },
+    noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
     testpush: () => withNotices(async said => {
       said.textContent = 'Getting ready…';
@@ -618,7 +637,8 @@
     else if (el.id === 'new') {
       s.draft = el.value;
       if (!s.draft) chosen = {};
-      $('plan').innerHTML = s.draft ? fields(draft(), 'n') : tip(L.groups(s, Date.now()).length);
+      if (query) { query = ''; $('found').innerHTML = listed(); }
+      $('plan').innerHTML = plan(L.groups(s, Date.now()).reduce((n, g) => n + g.items.length, 0));
       return save();
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }
@@ -716,7 +736,7 @@
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
   });
   sheet.addEventListener('close', () => { if (!sheet.open) { sheet.innerHTML = ''; render(); } }); // it may have been reopened already
-  addEventListener('storage', e => { if (e.key === KEY && !sheet.open) { s = load() || s; toast(''); render(); } });
+  addEventListener('storage', e => { if (e.key === KEY) { s = load() || s; toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
   document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });

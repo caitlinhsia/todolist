@@ -3,7 +3,8 @@
 // A book is { id: { at, item } }: when each thing last changed, and what it is now (null once deleted).
 (root => {
   const L = typeof module !== 'undefined' && module.exports ? require('./logic.js') : root.Logic;
-  const same = x => JSON.stringify(x, x && Object.keys(x).sort());
+  // The same thing always reads the same, whatever order its parts were saved in, however deep.
+  const same = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
   const validId = id => /^[\w-]{1,60}$/.test(id) && id !== '__proto__';
 
   // Writes down what changed on this device since the last look.

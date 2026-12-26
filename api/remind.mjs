@@ -1,6 +1,6 @@
 // Schedules and cancels pushes. Holds no task text: only a time, a random key and a push address.
 import { randomUUID } from 'node:crypto';
-import { book, cleanPlan, cleanSub, endChain, json, nextTime, push, qstash, ready, site } from './_push.mjs';
+import { HOP, book, cleanPlan, cleanSub, endChain, json, nextTime, push, qstash, ready, site } from './_push.mjs';
 
 const DAY = 864e5;
 
@@ -17,12 +17,6 @@ export async function POST(request) {
     try { return json({ sent: (await push(sub, b.key, request)).statusCode }); }
     catch (e) { console.error('test push failed', e?.statusCode, e?.message); return json({ failed: e?.statusCode || 0 }); }
   }
-  const to = new URL('/api/send', site(request)).href;
-  const schedule = async (cron, extra) => {
-    const scheduleId = `jt-${randomUUID()}`;
-    await qstash().schedules.create({ destination: to, scheduleId, cron, retries: 3, body: JSON.stringify({ sub, key: b.key, schedule: scheduleId, ...extra }), headers: { 'content-type': 'application/json' } });
-    return json({ id: `s:${scheduleId}` });
-  };
   try {
     if (b.key === 'daily' || b.key === 'work') {
       const plan = cleanPlan(b), chain = `jt-${randomUUID()}`;
@@ -33,12 +27,13 @@ export async function POST(request) {
       return json({ id: `c:${chain}` });
     }
     if (!Number.isFinite(b.at) || b.at < now - 6e4 || b.at > now + 360 * DAY) return json({ error: 'bad request' }, 400);
-    // Single messages can only wait about a week, so later ones use a schedule that removes itself.
-    if (b.at > now + 6 * DAY) {
-      const d = new Date(b.at);
-      return await schedule(`${d.getUTCMinutes()} ${d.getUTCHours()} ${d.getUTCDate()} ${d.getUTCMonth() + 1} *`, { once: b.at });
+    // Single messages can only wait about a week, so later ones are passed along every few days until their time.
+    if (b.at > now + HOP) {
+      const chain = `jt-${randomUUID()}`;
+      await book(request, { sub, key: b.key, chain, until: b.at }, now + HOP);
+      return json({ id: `c:${chain}` });
     }
-    const { messageId } = await qstash().publishJSON({ url: to, body: { sub, key: b.key }, notBefore: Math.ceil(b.at / 1000), retries: 3 });
+    const { messageId } = await qstash().publishJSON({ url: new URL('/api/send', site(request)).href, body: { sub, key: b.key }, notBefore: Math.ceil(b.at / 1000), retries: 3 });
     return json({ id: `m:${messageId}` });
   } catch (e) {
     console.error('schedule failed', e?.status, e?.message);
