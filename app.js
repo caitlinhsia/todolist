@@ -1,3 +1,12 @@
+// On a poor connection some of the files may not arrive. Running without them could mistake a good list for a broken one, so nothing starts: it opens again by itself once, then offers a button.
+if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 'LookBack', 'MindMap', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Tidy', 'Voice', 'Welcome', 'When'].every(n => globalThis[n])) {
+  const AGAIN = 'just-this-again';
+  let last = Infinity;
+  try { last = +sessionStorage.getItem(AGAIN) || 0; sessionStorage.setItem(AGAIN, Date.now()); } catch {}
+  if (Date.now() - last > 6e4) setTimeout(() => location.reload(), 800);
+  else document.getElementById('view').innerHTML = '<section class="band"><h1>This didn’t open properly</h1><p>Part of it didn’t arrive. Your list is safe.</p><div class="row"><button class="main" id="again">Try again</button></div></section>', document.getElementById('again').onclick = () => location.reload();
+  throw Error('Part of the app is missing');
+}
 {
   const L = Logic, KEY = 'just-this', $ = id => document.getElementById(id);
   const view = $('view'), sheet = $('sheet'), toastBox = $('toast'), box = $('thought');
@@ -113,7 +122,7 @@
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
   // Something spread out shows only today's share of it.
   const today = i => L.spreading(i) && along(i), portion = i => { const a = today(i); return Pace.portion(i, a) + (i.steps && i.step && !a.met ? ` · ${L.doNext(i)}` : ''); };
-  const stepText = i => today(i) ? portion(i) : L.spreading(i) && i.off === L.dayOf(Date.now()) ? 'Enough for today' : i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
+  const stepText = i => today(i) ? portion(i) : L.spreading(i) && i.off === L.dayOf(Date.now()) ? 'Enough for today' : i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${i.steps.length > 1 ? `${count(i)} steps · ` : ''}${L.doNext(i)}` : 'All steps done';
   const hint = i => [remindText(i), dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   // How long it's had, or how long it took last time. For Home and the Timer.
@@ -527,11 +536,11 @@
   /* Done */
   const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, row: i => li({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined }, `<small>${spentText(i.spent)}</small>${act('again', i, 'Put back', 'quiet')}`) });
 
+  let scene = '';
   function look() {
     Scene.shade(s.shade); // first, so the app opens in the right one
-    if (document.documentElement.dataset.scene !== s.scene) {
-      Scene.set(s.scene);
-    } else Scene.place();
+    if (scene !== s.scene) Scene.set(scene = s.scene);
+    else Scene.place();
     Scene.still(s.still);
     if (!s.focus) Scene.progress(0);
   }
@@ -923,7 +932,7 @@
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
     if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (ms > -6e4) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   function tick() {
     // Left open overnight: the new day starts by itself, unless something is going on.
@@ -959,7 +968,7 @@
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / f.total)); }
   }
   // Coming back partway through something: a timer still going opens on the Timer. A paused or finished one waits on Home, with one button to carry on.
   // One still going also asks “Still with it?”, once, and only here: never beside the other.
@@ -1031,7 +1040,7 @@
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
-    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
+    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   let ticked = { id: '', at: 0 };
   const actions = {
     ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,

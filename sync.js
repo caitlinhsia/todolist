@@ -86,20 +86,23 @@
     return { cut, soon };
   }
   const SETTLE = 15e3;
+  const each = (book, f) => { const out = {}; for (const id in book) { const e = book[id]; out[id] = e.item ? { at: e.at, item: f(e.item) } : e; } return out; };
+  const slimmer = p => JSON.stringify({ ...p, book: each(p.book, L.slim) });
+  const keepable = p => { const text = JSON.stringify(p); return text.length > 1e6 ? slimmer(p) : text; };
   // Everything besides to-dos that is shared. A new kind only has to be added here.
   const KINDS = ['routines', 'stickies', 'pages'];
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { needless, note, merge, apply, combine, routines, stickies, pages }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { keepable, needless, note, merge, apply, combine, routines, stickies, pages }; return; }
 
   const { Auth, Google } = root;
   const KEY = 'just-this-sync', FILES = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
-  // Stored without the empty parts, as the list is. In the Drive file everything is spelled out, for older versions.
-  const each = (book, f) => { const out = {}; for (const id in book) { const e = book[id]; out[id] = e.item ? { at: e.at, item: f(e.item) } : e; } return out; };
+  // Spelled out, here and in the Drive file: an older version would take anything shorter for a change of its own, and put old things over newer ones from other devices.
+  // Only a very long list is stored without its empty parts, as the list itself is.
   const full = i => L.fill(L.slim(i));
   function write(p) {
-    const text = JSON.stringify({ ...p, book: each(p.book, L.slim) });
+    const text = keepable(p);
     try { localStorage.setItem(KEY, text); }
-    catch { localStorage.removeItem('just-this-dayold'); localStorage.removeItem('just-this-spare'); localStorage.setItem(KEY, text); } // the spare copies go first
+    catch { localStorage.removeItem('just-this-dayold'); localStorage.removeItem('just-this-spare'); localStorage.setItem(KEY, slimmer(p)); } // the spare copies go first
   }
   const read = () => { try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.who === Auth.user()?.id) return { ...p, book: each(p.book, L.fill) }; } catch {} return { who: Auth.user()?.id, device: crypto.randomUUID(), book: {} }; };
 
