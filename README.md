@@ -44,6 +44,8 @@ To-dos can be put in any order: `arrange.js` works out where something was dropp
 
 Open `index.html` in a browser. There is nothing to build. Reminders need the hosted version. To install it on a phone or use it offline, host the folder on any static host over https.
 
+`./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
+
 Data is saved in the browser on that device. *Settings* can copy a backup and restore it.
 
 Tests: `node --test`

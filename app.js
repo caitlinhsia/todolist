@@ -1024,5 +1024,20 @@
   navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); });
   const asked = new URLSearchParams(location.search), from = asked.get('r');
   if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
+  // From a link, a shortcut or another app's Share. Cleared from the address, so a reload doesn't bring it back.
+  const quick = () => {
+    const q = QuickAdd.read(location.search, location.hash);
+    if (!q) return;
+    history.replaceState(null, '', location.pathname);
+    if (sheet.open) sheet.close();
+    if (Routines.leave()) save();
+    if (q.text) { s.draft = QuickAdd.join(s.draft, q.text); save(); }
+    tab = q.to === 'timer' ? 'timer' : 'todo';
+    render(true);
+    if (q.to === 'add') { const e = $('new'); e?.focus(); e?.setSelectionRange(e.value.length, e.value.length); }
+    else if (q.to === 'timer') ($('freshbox') || view.querySelector('#fresh .main'))?.focus();
+  };
+  quick();
+  addEventListener('hashchange', quick); // a bookmark used while the app is already open
   Welcome.greet();
 }
