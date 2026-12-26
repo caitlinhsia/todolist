@@ -20,7 +20,7 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 
 ## Capabilities and Constraints
 
-- Five tabs, always visible except while a timer runs: Home, To do, Timer, Notes, Done. Home is one column: the next thing, a box to add, one line that opens to the rest of today, and the week in small pictures. Days gone by show nothing.
+- Five tabs, always visible except while a timer runs: Home, To do, Timer, Notes, Done. Home is one column: the next thing, a box to add, one line that opens to the rest of today, and the week, with a dot for each thing. Days gone by show nothing.
 - To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus. Only the first group is open on a longer list. Common things (repeat, *Remind me*, *Delete*, *Plan my day*, *Routines*) are at most three taps from Home; what's used less is under *More*, which always says what's in it.
 - A pile or a set of steps due in a few days can be spread over them. Each day shows only its share, and missed days are absorbed without a word.
 - While a timer runs, only the dial, the task, its main button and *Park a thought* stay in sight; the rest fades until it's wanted.
