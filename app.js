@@ -353,9 +353,7 @@
 
   /* Map */
   const map = () => '<h1 class="sr" tabindex="-1">Map</h1><div id="map"></div>';
-  const mapTools = { get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
-    // What hung from something deleted moves up, and stays on the map.
-    remove: (ids, msg) => change(() => { for (const id of ids) { const kids = s.items.filter(i => i.parent === id); L.remove(s, id); kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; }); } }, msg),
+  const mapTools = { logic: L, get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
     open: id => edit(L.get(s, id)), 
     add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 

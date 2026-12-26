@@ -17,7 +17,8 @@ test('only what’s really left over, and only once there are three', () => {
 });
 test('every choice settles it, and undo puts it back exactly', () => {
   for (const what of ['today', '2026-06-20', 'whenever', 'go']) {
-    const s = L.empty(NOW); add(s, 'first'); const i = add(s, 'x', { due: '2026-06-10', pri: 2, state: 'today', carried: true }); add(s, 'kid', { parent: i.id }); add(s, 'last');
+    const s = L.empty(NOW); add(s, 'first'); const i = add(s, 'x', { due: '2026-06-10', pri: 2, state: 'today', carried: true }); add(s, 'kid', { parent: i.id }); const last = add(s, 'last');
+    L.link(s, last.id, i.id); L.link(s, i.id, s.items[0].id);
     const was = structuredClone(s), u = T.decide(s, i.id, what, NOW), x = L.get(s, i.id);
     assert.equal(x?.due, { today: '2026-06-17', '2026-06-20': '2026-06-20', whenever: '' }[what]);
     assert.ok(!T.leftovers(s, NOW).length, what); assert.deepEqual(L.clean(s, NOW).items, s.items);

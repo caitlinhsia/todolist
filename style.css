@@ -383,14 +383,14 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 /* Tidy up (tidy.js) */
 .tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 @media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}
-/* On phones the pond stays clear of the task's name under it. */
-@media(max-width:759px){[data-scene=pond] .hero .pane{width:min(26vw,120px)}}
 @media(max-width:350px){header i{display:none}}
 #toast button{white-space:nowrap;flex:none}@media(max-width:759px){#toast{padding:2px 6px 2px 14px;gap:2px}#toast span{padding-right:4px}#toast button{padding-inline:8px}}
 /* The tabs sit beside the name here, and there isn't room for both */
 @media(min-width:760px) and (max-width:899px){header i{display:none}}
 .notify .between{flex-wrap:wrap}.notify .between>:first-child{flex:1 1 9em}
-@media(max-width:19.9em){header .mark{display:none}.notify #nudgeat{width:100%;flex:1 1 100%}}
+@media(max-width:19.9em){header .mark{display:none}.notify input[type=time]{width:100%;max-width:100%;flex:1 1 100%;font-size:.8em;padding-inline:8px}.notify .check{flex-basis:100%}}
+/* On phones the pond stays clear of the task's name under it. */
+@media(max-width:759px){[data-scene=pond] .hero .pane{width:min(26vw,120px)}}
 /* With more room, the task's name wraps beside the pond instead of running under it. */
 @media(min-width:760px){[data-scene=pond] .hero .upnext{max-width:calc(100% - min(34vw,320px,56dvh - 90px) - 28px)}}
 @media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}
