@@ -1,0 +1,54 @@
+const test = require('node:test'), assert = require('node:assert');
+const G = require('../google.js'), S = require('../sync.js'), L = require('../logic.js');
+const at = (d, h = 10) => new Date(2026, 5, d, h).getTime();
+
+test('assignments: only what is still to hand in, with the due time in local time', () => {
+  const due = new Date(at(5, 20)), w = (id, o) => ({ id, courseId: 'c', title: id, creationTime: new Date(at(1)).toISOString(), ...o });
+  const dueDate = { year: due.getUTCFullYear(), month: due.getUTCMonth() + 1, day: due.getUTCDate() }, dueTime = { hours: due.getUTCHours() };
+  const out = G.assignments({ id: 'c', name: 'Biology' }, [w('essay', { dueDate, dueTime }), w('handed in'), w('no date'), w('ancient', { dueDate: { year: 2026, month: 1, day: 1 } })],
+    [{ courseWorkId: 'essay', state: 'CREATED' }, { courseWorkId: 'handed in', state: 'TURNED_IN' }, { courseWorkId: 'no date', state: 'NEW' }, { courseWorkId: 'ancient', state: 'NEW' }], at(2));
+  assert.deepEqual(out.map(e => [e.title, e.at, e.due]), [['essay', at(5, 20), '2026-06-05'], ['no date', 0, '']]);
+  assert.deepEqual(G.toThought(out[0]), { text: 'essay (Biology)', due: '2026-06-05' });
+});
+test('events: all-day ones land on the right day, declined ones are left out', () => {
+  const out = G.events([{ id: 'a', summary: 'Trip', start: { date: '2026-06-03' } }, { id: 'b', start: { dateTime: new Date(at(3)).toISOString() } }, { id: 'c', start: { date: '2026-06-03' }, attendees: [{ self: true, responseStatus: 'declined' }] }], '', at(1));
+  assert.deepEqual(out.map(e => [e.title, e.due, e.allDay]), [['Trip', '2026-06-03', true], ['Busy', '2026-06-03', false]]);
+});
+test('emails: newsletters are left out and senders are readable', () => {
+  const m = (id, from, labels = []) => ({ id, internalDate: '5', labelIds: ['INBOX', ...labels], payload: { headers: [{ name: 'From', value: from }, { name: 'Subject', value: 'Hi' }] } });
+  const out = G.emails([m('1', '"Ms Lee" <lee@s.edu>'), m('2', 'Shop <x@y.z>', ['CATEGORY_PROMOTIONS']), m('3', '<a@b.c>')], 'me@x.y');
+  assert.deepEqual(out.map(e => e.about), ['Ms Lee', 'a@b.c']);
+  assert.equal(G.toThought(out[0]).text, 'Reply to Ms Lee: Hi');
+});
+
+const device = () => ({ s: L.empty(at(1)), book: {} });
+const go = (d, now, ...others) => { const r = S.combine(d.s, d.book, others.map(o => o.book), now); d.s = r.state; d.book = r.book; };
+const texts = d => d.s.items.map(i => i.text).sort();
+test('sync: both devices end up the same, including edits, additions and deletions', () => {
+  const a = device(), b = device();
+  L.add(a.s, 'one\ntwo\nthree', at(1)); go(a, at(1)); go(b, at(1), a);
+  assert.deepEqual(texts(b), ['one', 'three', 'two']);
+  b.s.items = b.s.items.filter(i => i.text !== 'two'); b.s.items[0].text = 'one!'; L.add(a.s, 'four', at(1, 11));
+  go(b, at(1, 11)); go(a, at(1, 12), b); go(b, at(1, 12), a);
+  assert.deepEqual(texts(a), ['four', 'one!', 'three']); assert.deepEqual(texts(b), texts(a));
+  const settled = JSON.stringify(a.book); go(a, at(1, 13), b); assert.equal(JSON.stringify(a.book), settled);
+});
+test('sync: edits on both sides, the later one wins whichever way round', () => {
+  const a = device(), b = device(); L.add(a.s, 'x', at(1)); go(a, at(1)); go(b, at(1), a);
+  a.s.items[0].text = 'early'; go(a, at(1, 11)); b.s.items[0].text = 'late'; go(b, at(1, 12));
+  go(a, at(1, 13), b); go(b, at(1, 13), a);
+  assert.deepEqual([texts(a), texts(b)], [['late'], ['late']]);
+});
+test('sync: today still holds three, and yesterday’s picks come back as leftovers', () => {
+  const a = device(), b = device();
+  for (const d of [a, b]) for (const i of L.add(d.s, '1\n2\n3', at(1))) L.move(d.s, i.id, 'today', at(1));
+  go(b, at(1)); go(a, at(1, 11), b);
+  assert.equal(L.inState(a.s, 'today').length, 3); assert.equal(a.s.items.length, 6);
+  const c = device(); go(c, at(2), b);
+  assert.deepEqual(c.s.items.map(i => [i.state, i.carried]), Array(3).fill(['later', true]));
+});
+test('sync: junk from a damaged file is ignored', () => {
+  const a = device(); L.add(a.s, 'x', at(1)); go(a, at(1));
+  go(a, at(1), { book: { bad: { at: 'soon', item: {} }, 'a b': { at: 1, item: null }, z: { at: 9, item: { id: 'other', text: 't' } } } }, { book: null });
+  assert.deepEqual(texts(a), ['x']);
+});
