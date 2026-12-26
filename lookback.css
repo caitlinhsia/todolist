@@ -1,5 +1,5 @@
 /* The look back on the Done tab: dots for things finished, bars for minutes, seven days across */
-.look-keys{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:15px;margin-bottom:8px}
+.look-keys{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:0.9375rem;margin-bottom:8px}
 .look-keys i{background:var(--red)}.look-keys .dot{width:11px;height:11px;border-radius:50%}.look-keys .bar{width:9px;height:15px;border-radius:3px 3px 0 0;margin-left:12px}
 .look-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-inline:-4px}
 .look-days button{display:grid;grid-template-rows:calc(var(--tall)*17px + 6px) 90px auto;padding:8px 0 6px;border-radius:min(var(--r),14px);font-weight:400;justify-items:center}
@@ -7,14 +7,14 @@
 .look-days i{display:block;background:var(--red)}
 .look-dots{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding-bottom:6px}
 .look-dots i{width:13px;height:13px;border-radius:50%}
-.look-days b{font-weight:400;font-size:14px;line-height:13px;color:var(--soft);white-space:nowrap}
+.look-days b{font-weight:400;font-size:0.875rem;line-height:13px;color:var(--soft);white-space:nowrap}
 /* The faint line is the ground the bars stand on; a quiet day is just the ground. */
 .look-bar{width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
 .look-bar i{width:min(24px,56%);border-radius:4px 4px 0 0}
-.look-name{padding-top:6px;font-size:14px;line-height:1.3;color:var(--soft)}
+.look-name{padding-top:6px;font-size:0.875rem;line-height:1.3;color:var(--soft)}
 .look-days button:last-child .look-name,.look-days [aria-pressed=true] .look-name{color:var(--ink);font-weight:600}
 @media(hover:hover){.look-days button:hover{background:var(--field)}}
 #looksay{margin-top:10px;min-height:1.5em}
 .look-all{margin-left:-8px}
-.look~.list h3{font-size:16px;font-weight:600;margin:14px 0 0;color:var(--soft)}
+.look~.list h3{font-size:1rem;font-weight:600;margin:14px 0 0;color:var(--soft)}
 @media(forced-colors:active){.look i{background:CanvasText;forced-color-adjust:none}}
