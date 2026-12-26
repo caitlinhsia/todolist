@@ -620,6 +620,7 @@
     if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (tab === 'timer') render(); else toast('Time’s up'); return; }
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
+    if (face) { face.style.setProperty('--gone', gone(f)); face.firstChild.textContent = left(f); }
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
@@ -715,6 +716,7 @@
       Remind.clear('i-' + i.id);
       change(() => L.move(s, d.id, 'done', Date.now()), () => i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`);
       play('done');
+      Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);
     },
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => L.bringUp(s, i.id, Date.now(), true)); play('pick'); scrollTo(0, 0); },
