@@ -72,11 +72,10 @@
 
   // A small drawing of each layout.
   const D = {
-    page: 'M14 20h36M14 30h36M14 40h28M14 50h33', map: 'M32 36L16 20M32 36L50 22M32 36L48 54M32 36L15 52M10 17h11v6H10zM45 18h11v7H45zM43 51h11v7H43zM9 50h11v6H9zM25 31h14v10H25z',
-    cornell: 'M24 8v44M4 52h56M9 18h9M9 32h9M30 18h24M30 26h19M30 34h24M30 42h16M10 61h40', cards: 'M10 22h36v26H10zM17 15h37v27M18 32h20M18 39h12',
-    compare: 'M32 8v56M10 17h15M39 17h15M10 29h15M39 29h15M10 38h11M39 38h13M10 47h14M39 47h9', steps: 'M16 18v36M16 18h.1M16 36h.1M16 54h.1M25 18h27M25 36h21M25 54h25', explain: 'M10 14h38v22H26l-8 8v-8h-8zM17 22h24M17 29h16M12 56h34'
+    page: 'M4 6h16M4 12h16M4 18h10', map: 'M3 12h6M9 12c5 0 5-6 11-6M9 12h11M9 12c5 0 5 6 11 6', cornell: 'M9 4v16M3 8h3M3 14h3M13 8h8M13 14h6', cards: 'M3 9h13v10H3zM8 5h13v10',
+    compare: 'M12 4v16M3 8h6M3 14h5M15 8h6M15 14h5', steps: 'M3 19h6v-5h6V9h6V4', explain: 'M3 5h18v11H11l-4 4v-4H3z'
   };
-  const pic = k => `<svg class="n-pic" viewBox="0 0 64 72" aria-hidden="true"><rect class="n-sheet" x="4" y="2" width="56" height="68" rx="6"/><path d="${D[k]}"/></svg>`;
+  const pic = k => `<svg class="n-pic" viewBox="0 0 24 24" aria-hidden="true"><path d="${D[k]}"/></svg>`;
 
   /* The list */
   function maps() {
@@ -103,7 +102,7 @@
   const FIRST = ['page', 'map'];
   function choose() {
     const ways = ks => `<div class="ways n-kinds">${ks.map(k => `<button type="button" data-a="note-make" data-kind="${k}">${pic(k)}<span>${KINDS[k][0]}<small>${KINDS[k][1]}</small></span></button>`).join('')}</div>`;
-    A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1>${ways(FIRST)}<details class="n-rest"><summary><span>More layouts<small>To study, compare, or talk it through</small></span></summary>${ways(Object.keys(KINDS).filter(k => !FIRST.includes(k)))}</details><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
+    A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1>${ways(FIRST)}<details class="n-rest"><summary><span>More layouts</span></summary>${ways(Object.keys(KINDS).filter(k => !FIRST.includes(k)))}</details><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('[data-kind]').focus();
   }
 
