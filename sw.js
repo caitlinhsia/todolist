@@ -70,7 +70,8 @@ async function open(e) {
   e.waitUntil(fresh);
   const name = saved ? await Promise.race([fresh, new Promise(r => setTimeout(r, WAIT, saved))]) : await fresh;
   const r = name && await (await caches.open(name)).match(path('./'));
-  if (!r) return fetch(e.request);
+  // Never the full address: words shared from another app are in it. The page still sees them.
+  if (!r) return fetch(path('./'));
   if (name !== saved) await bind(e.resultingClientId, name);
   return r;
 }
