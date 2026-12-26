@@ -1,6 +1,6 @@
 /* Rounds: a dot for each one, under the dial */
 .rounds{display:flex;justify-content:center;gap:9px;min-height:9px}
-.rounds i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}
+.rounds i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px currentColor}
 .rounds .on{background:var(--ring);box-shadow:none}
 .rounds .here{background:radial-gradient(circle,currentColor 2.4px,#0000 3px)}
 .clock>.quiet{margin-block:-10px}
@@ -9,7 +9,7 @@
 @media(max-width:429px){.mins .most:not([aria-pressed=true]){display:none}}
 /* Enough for today */
 .tallied{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px;margin-block:-8px}
-.met{font-size:1.125rem;font-weight:600}
+.met{font-size:1.125rem;font-weight:500}
 .amounts button{min-width:64px}
 @media(min-width:760px){.now.going:has(.rounds){--rest:374px}.now.counting.going:has(.rounds){--rest:386px}}
 @media(max-width:379px),(max-height:700px) and (max-width:759px){.now:has(.rounds){--rest:414px}.now.going:has(.rounds){--rest:240px}.now.counting.going:has(.rounds){--rest:290px}}

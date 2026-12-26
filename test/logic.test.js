@@ -237,3 +237,10 @@ test('something to swap to is ready now, and chores come first', () => {
   const [b] = L.capture(s, 'read', now); assert.equal(L.swap(s, a.id, now), b);
   const [c] = L.capture(s, 'dishes every day', now); c.due = L.addDays(now, 0); assert.equal(L.swap(s, a.id, now), c);
 });
+
+test('a repeat on certain days starts on one of them, unless a date was picked', () => {
+  const now = new Date(2026, 11, 26, 12).getTime(), s = L.empty(now), week = { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, [a, b, c] = L.capture(s, 'a\nb\nc tue', now);
+  L.plan(a, { repeat: week }, now); assert.equal(a.due, '2026-12-28');
+  L.plan(b, { repeat: week, due: '2026-12-27' }, now); assert.equal(b.due, '2026-12-27');
+  L.plan(c, { repeat: week }, now); assert.equal(c.due, '2026-12-29');
+});

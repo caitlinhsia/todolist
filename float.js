@@ -16,13 +16,13 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .say,.do{position:absolute;z-index:1;left:clamp(12px,5vw,28px);right:clamp(12px,5vw,28px)}
 .say{bottom:clamp(20px,11vh,40px);text-align:center;text-shadow:0 1px 8px #0a1626cc}
 .say p{line-height:1}
-.say .left{font-size:clamp(34px,min(17vw,27vh),110px)}
-.left i{font-style:normal;display:inline-block;width:.6em;text-align:center}.left b{font-weight:400}
+.say .left{font-weight:300;font-size:clamp(34px,min(17vw,27vh),110px)}
+.left i{font-style:normal;display:inline-block;width:.6em;text-align:center}.left b{font-weight:300}
 .say h1{font-size:clamp(16px,min(5.6vw,9vh),32px);line-height:1.25;margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.say .note{font-size:clamp(14px,4.2vw,20px);font-weight:600;line-height:1.3;margin-bottom:4px}
+.say .note{font-size:clamp(14px,4.2vw,20px);font-weight:500;line-height:1.3;margin-bottom:4px}
 .say p:empty{display:none}
-/* The Timer's sixty marks, in a row */
-.bar{position:absolute;z-index:1;inset:auto clamp(12px,5vw,28px) clamp(7px,4vh,16px);height:clamp(6px,4vh,12px);background:#ffffff3d;--mark:repeating-linear-gradient(90deg,#000 0 1.5px,#0000 1.5px calc(100%/60));mask:var(--mark)}.bar i{display:block;height:100%;width:calc((1 - var(--gone,0))*100%);background:var(--glow)}
+/* The Timer's fine ring, as a line */
+.bar{position:absolute;z-index:1;inset:auto clamp(12px,5vw,28px) clamp(7px,4vh,16px);height:2px;border-radius:1px;background:#ffffff3d}.bar i{display:block;height:100%;width:calc((1 - var(--gone,0))*100%);background:var(--glow)}
 .do{top:clamp(10px,5vh,24px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;opacity:0;transition:opacity .15s}
 .mini.pulse::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 5px #fff,inset 0 0 40px #fffc;opacity:0;animation:pulse .8s ease-in-out 3}
 @keyframes pulse{50%{opacity:1}}
@@ -30,15 +30,15 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .wait .do,.mini:hover .do,.do:focus-within{opacity:1}
 @media(hover:none){.do{opacity:1}}
 .do button{min-height:38px;min-width:0;padding:6px 16px;font-size:15px}
-.do button{border-radius:12px}
-.do .main{background:var(--glow);color:#12304c}
+.do button{border-radius:20px;font-weight:500}
+.do .main{background:color-mix(in srgb,var(--glow) 26%,#0a1626);color:#fff}
 .do .line{background:#0a1626b3;color:#fff}
 .do .line:hover:enabled{background:#0a1626d9}
 /* Counting: One done stays put, and the time makes room for how many. */
 .counting .do{opacity:1}
 .counting .say{bottom:clamp(20px,11.5vh,44px)}
 .counting .left{display:inline-block;font-size:clamp(24px,min(12vw,18vh),64px)}
-.count{display:inline-block;margin-left:10px;font-size:clamp(14px,min(4.4vw,7vh),22px);font-weight:600}
+.count{display:inline-block;margin-left:10px;font-size:clamp(14px,min(4.4vw,7vh),22px);font-weight:500}
 .counting .say h1{font-size:clamp(14px,min(4.4vw,7vh),22px);-webkit-line-clamp:1;margin-top:4px}
 .counting::after{background:linear-gradient(#0a162600 50%,#0a1626a6 72%,#0a1626d9)}
 .counting.dim::after{background:linear-gradient(#0a162633,#0a162666 45%,#0a1626d9 80%)}
