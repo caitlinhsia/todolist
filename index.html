@@ -14,7 +14,7 @@
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
-<header><b>Just This</b><span><button class="quiet" data-a="scenes">Scene</button><button id="settings" class="quiet" data-a="settings">Settings</button></span></header>
+<header><b>Just This</b><button id="settings" class="quiet" data-a="settings">Settings</button></header>
 <main id="view"></main>
 <div id="toast" role="status"></div>
 <footer>
@@ -25,8 +25,8 @@
   </form>
   <nav aria-label="Main">
     <button data-a="go" data-to="now">Now</button>
-    <button data-a="go" data-to="thoughts">Thoughts<span id="count"></span></button>
-    <button data-a="go" data-to="done">Done</button>
+    <button data-a="go" data-to="thoughts">My list<span id="count"></span></button>
+    <button data-a="go" data-to="done">Finished</button>
   </nav>
 </footer>
 <dialog id="sheet"></dialog>
