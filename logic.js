@@ -6,6 +6,8 @@
   const Pages = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const P = typeof module !== 'undefined' && module.exports ? require('./pace.js') : root.Pace;
+  // One of these files didn't arrive. Without it a good save would look broken and be replaced by an empty list, so nothing starts (app.js tries again).
+  if (!W || !R || !N || !Pages || !T || !P) throw Error('Part of the app is missing');
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];

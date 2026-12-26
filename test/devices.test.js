@@ -59,3 +59,10 @@ test('changes made offline are dated when made, in every list, so an old one doe
     for (const d of [phone, laptop]) assert.ok(got(d).includes('newer') && !got(d).includes('offline'), `mark() in sync.js leaves out “${k}”`);
   }
 });
+test('what is stored about each to-do is spelled out, so an older version doesn’t take it for a change of its own', () => {
+  const S = require('../sync.js'), [i] = L.add(L.empty(1), 'milk', 1), p = { who: 'x', device: 'd', book: S.note({}, [i], 1) };
+  assert.deepEqual(JSON.parse(S.keepable(p)).book[i.id].item, JSON.parse(JSON.stringify(i)));
+  // A very long list is stored short: it has to fit.
+  const big = { ...p, book: S.note({}, Array.from({ length: 5000 }, (_, k) => ({ ...i, id: `k${k}` })), 1) };
+  assert.ok(S.keepable(big).length < 1e6);
+});

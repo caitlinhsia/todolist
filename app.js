@@ -1,3 +1,12 @@
+// On a poor connection some of the files may not arrive. Running without them could mistake a good list for a broken one, so nothing starts: it opens again by itself once, then offers a button.
+if (!['Arrange', 'Auth', 'DayPlan', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 'LookBack', 'MindMap', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Tidy', 'Voice', 'Welcome', 'When'].every(n => globalThis[n])) {
+  const AGAIN = 'just-this-again';
+  let last = Infinity;
+  try { last = +sessionStorage.getItem(AGAIN) || 0; sessionStorage.setItem(AGAIN, Date.now()); } catch {}
+  if (Date.now() - last > 6e4) setTimeout(() => location.reload(), 800);
+  else document.getElementById('view').innerHTML = '<section class="band"><h1>This didn’t open properly</h1><p>Part of it didn’t arrive. Your list is safe.</p><div class="row"><button class="main" id="again">Try again</button></div></section>', document.getElementById('again').onclick = () => location.reload();
+  throw Error('Part of the app is missing');
+}
 {
   const L = Logic, KEY = 'just-this', $ = id => document.getElementById(id);
   const view = $('view'), sheet = $('sheet'), toastBox = $('toast'), box = $('thought');
