@@ -1,15 +1,14 @@
 /* The first look, and the steps for putting the app on a device */
-#welcome{width:min(380px,calc(100vw - 32px));padding:28px;text-align:center}
 #welcome h1{font-size:1.625rem;outline:0;margin-top:20px;text-wrap:balance}
 #welcome p{min-height:3em;line-height:1.5;margin-top:8px;font-size:1.125rem;text-wrap:balance}
-#welcome .row{justify-content:center;margin-top:20px}
-.w-art{height:104px;display:grid;place-items:center}
+#welcome .row{margin-top:20px}
+.w-art{height:104px;display:grid;place-items:center start}
 .w-art img{border-radius:var(--r)}
 .w-type{padding:10px 4px;border-bottom:1px solid var(--soft);font-size:1.1875rem}
 .w-type::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:3px;vertical-align:-.2em;background:var(--red)}
 .w-ring{width:100px;height:100px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(closest-side,var(--bg) 95%,#0000 97%),conic-gradient(var(--line) 30%,var(--ring) 0)}
 .w-ring i{font-style:normal;font-size:1.375rem}
-.w-dots{display:flex;justify-content:center;gap:8px;margin-top:20px}
+.w-dots{display:flex;gap:8px;margin-top:20px}
 .w-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.w-dots .on{background:var(--ink)}
 .w-how{margin:10px 0 0;padding-left:22px;display:grid;gap:6px;font-size:1.0625rem}
 .w-how li{display:list-item;border:0;padding:0}

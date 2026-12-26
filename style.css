@@ -46,7 +46,7 @@ button:active:enabled{opacity:.62}
 .stackup>.main{justify-self:start}
 .quiet{padding-inline:8px;font-weight:400}
 /* A hairline under the words says they can be pressed. Those at the very top, and in the map's own bar, are known by their place. */
-:is(.line,.quiet,#toast button):not(header *,.map-menu *,.map-tools *,.back){text-decoration:underline 1px color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:.42em;text-decoration-skip-ink:none}
+:is(.line,.quiet,#toast button):not(header *,.map-menu *,.map-tools *){text-decoration:underline 1px color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:.42em;text-decoration-skip-ink:none}
 @media(hover:hover){:is(.line,.quiet,#toast button):hover:enabled{text-decoration-color:currentColor}}
 /* Words line up with the edge and with each other, and are kept apart by space alone. */
 .row>:is(.line,.quiet,.main){padding-inline:0;min-width:44px;margin-inline:0;text-align:start}
@@ -213,12 +213,12 @@ dialog{border:0;border-radius:0;background:var(--bg);color:var(--ink);width:100%
   --in:max(var(--side,20px),calc((100vw - 480px)/2));padding:max(44px,calc(env(safe-area-inset-top) + 24px)) var(--in) calc(32px + env(safe-area-inset-bottom));align-content:start}
 @media(min-width:760px){dialog{padding-top:max(72px,14dvh)}}
 dialog::backdrop{background:var(--bg)}
-dialog form,dialog .stackup{display:grid;gap:16px}
+dialog form,dialog .stackup{display:grid;gap:16px}dialog :is(form,.stackup)>:is(.main,.line,.quiet){justify-self:start;padding-inline:0;text-align:start}
 dialog h1{font-size:1.75rem;margin-bottom:6px}dialog h2{font-size:1.125rem;margin-top:8px}
 dialog p,dialog small{color:var(--soft)}
 /* Choices are plain rows, a fine line between them */
 .ways,.sets{display:grid}
-.ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}.ways button:focus-visible{z-index:1;outline-offset:5px;border-radius:6px}
+.ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}.ways button:focus-visible{z-index:1;outline-offset:5px}
 .ways button::after{content:"";position:absolute;right:7px;top:calc(50% - 4px);width:7px;height:7px;border:solid var(--soft);border-width:1px 1px 0 0;rotate:45deg}
 .ways button+button,.sets details+details{border-top:1px solid var(--rule)}
 .sets summary{outline-offset:-3px}.sets .stackup{padding:4px 0 18px}
@@ -285,7 +285,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold [open] small{display:none}
 .fold .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
 @media(hover:hover){.week button:hover :is(b,small){color:var(--ink)}}
-.none{color:var(--soft)}.back{justify-self:start;margin-left:-8px}
+.none{color:var(--soft)}
 nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav button{font-size:1rem;padding-inline:0}}
 @media(max-width:759px){body:has(.map-tabs) #toast{top:calc(116px + env(safe-area-inset-top))}}
 /* Small steps: only the current one while the timer runs */
@@ -349,7 +349,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
   nav button[aria-current]:not(:focus-visible){outline:0}nav [aria-current]::after{background:CanvasText;forced-color-adjust:none}
   :is(.ways button+button,.sets details+details){border-top-color:CanvasText}
-  :focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}
+  :focus-visible:not(h1){outline:3px solid Highlight!important;outline-offset:2px!important}
   .tick::before{border-color:ButtonText!important}.did .tick::before{background:Highlight!important;forced-color-adjust:none}
   select{appearance:auto;background-image:none;padding-right:12px}dialog{border:2px solid CanvasText}.land,.dots i{background:Highlight;forced-color-adjust:none}
 }
@@ -377,7 +377,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 }
 @media(min-width:760px) and (max-width:47em){.ja,header i{display:none}.week small{font-size:.75rem}.strip,.hero{padding-top:84px}}
 /* The background sound: one of a few, and a volume */
-.picks{border:0;margin:0;padding:0}
+.picks{border:0;margin:0;padding:0}.picks legend{padding:0 0 4px;color:var(--soft)}
 .picks .check+.check{border-top:1px solid var(--rule)}.picks .check{min-height:50px}
 .picks .check input{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}
 .picks .check input::before{width:10px;height:10px;margin:0;opacity:0}.picks .check input:checked::before{opacity:1;translate:none}
@@ -389,7 +389,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 input[type=range]:disabled{opacity:.4;cursor:default}
 @media(forced-colors:active){input[type=range]{appearance:auto}}
 .keys{margin:0;display:grid}.keys div{display:grid;grid-template-columns:72px 1fr;align-items:center;min-height:44px}.keys div+div{border-top:1px solid var(--rule)}.keys dd{margin:0}
-kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background:var(--field);box-shadow:inset 0 0 0 1px var(--rule)}
+kbd{font:inherit;font-weight:500}
 /* A heading, with where it leads on the same line */
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.head h2{margin:0}.head .quiet{margin-right:-8px;font-size:1rem;color:var(--soft)}
 /* One solid button at a time: Add waits until there's something to add. */
@@ -401,7 +401,7 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 #found .fold{padding-block:8px 0}#found .list:not(.fold)+.fold{padding-top:26px}.fold .tools{margin:0}
 .fold.into summary{border-radius:var(--r);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
 #plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;font-size:1rem;color:var(--soft)}
-/* Work on it waits for the mouse or the keyboard. On a phone it is on the to-do's own page. */
+/* Work on it waits for the mouse or the keyboard. On a phone, Start is on the to-do's own page. */
 @media(hover:hover){.todo .play{opacity:0}.todo:is(:hover,:focus-within) .play{opacity:1}}
 @media(hover:none){.todo .play{display:none}}
 /* Tidy up (tidy.js) */

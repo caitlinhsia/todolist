@@ -40,7 +40,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const long = m => m === 60 ? '1 hour' : `${m} min`;
   const DATE = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500h15v13h-15zM4.500 10.500h15M8.500 4v4M15.500 4v4"/></svg>';
-  // o: { items: in list order, picked: what's in today already, mins: the usual length, events: from the calendar, face(item): its picture, open(html), sheet, clock(t), done(picks) }
+  // o: { items: in list order, picked: what's in today already, mins: the usual length, events: from the calendar, open(html), sheet, clock(t), done(picks) }
   function open(o) {
     const usual = near(o.mins);
     const lasts = id => o.items.find(i => i.id === id)?.est;
@@ -63,7 +63,7 @@
         let b = [...day.children].find(x => x.dataset.of === p.key);
         if (!b) { b = document.createElement('div'); b.dataset.of = p.key; b.classList.toggle('event', !!p.event); b.style.flexGrow = 0; }
         if (day.children[k] !== b) { day.insertBefore(b, day.children[k] || null); b.offsetWidth; }
-        const x = p.event ? `${DATE}<span>${esc(o.clock(p.event.at))}</span>` : `${o.face(o.items.find(i => i.id === p.id)) || `<b>${picks.findIndex(x => x.id === p.id) + 1}</b>`}<span>${long(Math.max(1, Math.round(p.mins)))}</span>`;
+        const x = p.event ? `${DATE}<span>${esc(o.clock(p.event.at))}</span>` : `<b>${picks.findIndex(x => x.id === p.id) + 1}</b><span>${long(Math.max(1, Math.round(p.mins)))}</span>`;
         if (b.dataset.x !== x) { b.dataset.x = x; b.innerHTML = x; }
         b.style.flexGrow = wide[k];
       });
