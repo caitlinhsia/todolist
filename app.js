@@ -34,7 +34,7 @@
   function change(fn, msg) {
     const before = clone(s);
     welcome = '';
-    fn();
+    fn(s);
     save();
     render();
     const [say, extra] = [typeof msg === 'function' ? msg() : msg].flat();
@@ -229,7 +229,7 @@
   /* Map */
   const map = () => '<h1 class="sr" tabindex="-1">Map</h1><div id="map"></div>';
   const mapTools = { get items() { return s.items; }, change, open: id => edit(L.get(s, id)), start: id => actions['take-up']({ id }),
-    add: (text, parent = '', state = 'later') => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made; } };
+    add: (text, parent = '', state = 'later') => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }, 'Added to the map'); return made; } };
 
   /* Google: always optional. Nothing joins the list until it's picked. */
   const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
@@ -305,7 +305,7 @@
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (tab === 'map') MindMap.render($('map'), mapTools); else globalThis.MindMap?.close?.();
+    if (tab === 'map') MindMap.render($('map'), mapTools); else MindMap.close();
     { const n = L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0; $('count').textContent = n ? `\u00a0${n}` : ''; }
     document.body.dataset.tab = tab;
     document.body.dataset.bars = tab === 'timer' && s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'focus' : '';
@@ -500,7 +500,7 @@
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   const actions = {
-    go: d => { tab = d.to; choosing = timing = false; query = ''; welcome = ''; render(true); scrollTo(0, 0); },
+    go: d => { tab = d.to; choosing = timing = false; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes,
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
@@ -729,7 +729,6 @@
   setInterval(tick, 1000);
   sheet.addEventListener('close', () => ambient());
 
-  if (!globalThis.MindMap) document.querySelector('[data-to=map]').remove();
   s = load() || L.empty(Date.now());
   // Drafts from the old many-line box become separate things.
   if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
