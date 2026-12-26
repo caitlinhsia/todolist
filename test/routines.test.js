@@ -1,0 +1,60 @@
+const test = require('node:test'), assert = require('node:assert');
+const R = require('../routines.js'), L = require('../logic.js'), Sync = require('../sync.js');
+const NOW = new Date(2026, 5, 17, 8).getTime(), MIN = 6e4, DAY = 864e5;
+const with1 = () => { const s = L.empty(NOW); R.save(s, { id: 'r1', text: 'Morning', steps: R.read('Water\nTeeth 3 min\nBag') }); return s; };
+
+test('steps are read one per line, with a time at the end if there is one', () => {
+  assert.deepEqual(R.read('- Get up\n\n2. Brush teeth 3 min\nRead for 10 minutes\n  Shower (5 mins)\nRun 5k\nWait 500 min'),
+    [{ text: 'Get up' }, { text: 'Brush teeth', mins: 3 }, { text: 'Read', mins: 10 }, { text: 'Shower', mins: 5 }, { text: 'Run 5k' }, { text: 'Wait 500 min' }]);
+  const steps = R.read('a 5 min\nb\n10 min');
+  assert.deepEqual(R.read(R.write(steps)), steps);
+});
+test('a save without routines stays as it was, and a bad one is cleaned', () => {
+  const s = L.clean(L.empty(NOW), NOW);
+  assert.ok(!('routines' in s) && !('run' in s));
+  const bad = L.clean({ items: [], routines: [null, { id: 'a b', text: 'x', steps: [{ text: 'y' }] }, { id: 'ok', text: ' Bed ', steps: [{ text: 'Lights', mins: 9999 }, 4, { text: ' ' }] }, { id: 'none', text: 'z', steps: [] }], run: { id: 'gone', day: L.dayOf(NOW), n: 0 } }, NOW);
+  assert.deepEqual(bad.routines, [{ id: 'ok', text: 'Bed', steps: [{ text: 'Lights' }] }]); assert.ok(!('run' in bad));
+  assert.deepEqual(L.clean(bad, NOW), bad);
+  assert.deepEqual(L.clean({ items: [], routines: [] }, NOW).routines, []);
+});
+test('one step after another, back again, and the end', () => {
+  const s = with1();
+  R.start(s, 'r1', L.dayOf(NOW), NOW);
+  assert.equal(R.left(s, NOW), null);
+  assert.ok(R.go(s, 1, NOW)); assert.equal(R.left(s, NOW + MIN), 2 * MIN); assert.equal(R.left(s, NOW + 9 * MIN), 0);
+  R.go(s, -1, NOW); R.go(s, -1, NOW); assert.equal(s.run.n, 0);
+  R.go(s, 1, NOW); R.go(s, 1, NOW); assert.equal(R.go(s, 1, NOW), false); assert.ok(!('run' in s));
+});
+test('left halfway it keeps its place and time today, and forgets by tomorrow', () => {
+  let s = with1();
+  R.start(s, 'r1', L.dayOf(NOW), NOW); R.go(s, 1, NOW); R.pause(s, NOW + MIN);
+  s = L.clean(JSON.parse(JSON.stringify(s)), NOW + 60 * MIN);
+  R.resume(s, NOW + 60 * MIN); assert.equal(R.left(s, NOW + 61 * MIN), MIN);
+  assert.ok(L.clean(s, new Date(2026, 5, 18, 2).getTime()).run); // the night still counts as today
+  assert.ok(!L.clean(s, NOW + DAY).run);
+});
+test('routines reach the other device, with edits and deletes, and leave the to-dos alone', () => {
+  const a = with1(); L.add(a, 'essay', NOW);
+  const one = Sync.routines(a, {}, [], NOW), b = Sync.routines(L.empty(NOW), {}, [one.book], NOW + 1);
+  assert.deepEqual(b.state.routines, a.routines); assert.equal(b.state.items.length, 0);
+  R.save(b.state, { id: 'r1', text: 'Mornings', steps: [{ text: 'Up' }] });
+  const two = Sync.routines(b.state, b.book, [one.book], NOW + 2), a2 = Sync.routines(one.state, one.book, [two.book], NOW + 3);
+  assert.equal(a2.state.routines[0].text, 'Mornings'); assert.equal(a2.state.items.length, 1);
+  R.remove(a2.state, 'r1');
+  const gone = Sync.routines(a2.state, a2.book, [two.book], NOW + 4), b2 = Sync.routines(two.state, two.book, [gone.book], NOW + 5);
+  assert.deepEqual([gone.state.routines, b2.state.routines], [[], []]);
+});
+test('deleting two at once counts, but a save that lost them brings them back', () => {
+  const s = with1(); R.save(s, { id: 'r2', text: 'Bed', steps: [{ text: 'x' }] });
+  const { book } = Sync.routines(s, {}, [], NOW), lost = L.empty(NOW);
+  assert.equal(Sync.routines(lost, book, [], NOW + 1).state.routines.length, 2);
+  assert.deepEqual(Sync.routines({ ...lost, routines: [] }, book, [], NOW + 1).state.routines, []);
+});
+test('without routines, syncing adds nothing', () => {
+  const s = L.empty(NOW), out = Sync.routines(s, {}, [{}], NOW);
+  assert.ok(!('routines' in out.state)); assert.deepEqual(out.book, {});
+});
+test('a deleted routine under way is forgotten too', () => {
+  const s = with1(); R.start(s, 'r1', L.dayOf(NOW), NOW); R.remove(s, 'r1');
+  assert.ok(!('run' in s)); assert.deepEqual(s.routines, []);
+});

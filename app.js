@@ -279,12 +279,14 @@
   const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : tip;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   function todo() {
+    const routine = Routines.screen();
+    if (routine) return routine;
     const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), due = L.groups(s, t).find(g => g.key === 'today')?.items.length || 0;
     const up = new Set(L.topics(s).map(i => i.id)), notes = L.inState(s, 'note').filter(i => !up.has(i.id) && !i.hub).reverse();
     const hint = open > 1 && !s.moved && !query ? `<p class="hint">${matchMedia('(hover:hover)').matches ? 'Drag' : 'Hold and drag'} to put things in your own order</p>` : '';
     return `${strip('To do', welcome || (!open ? 'What’s on your mind? Put it here, one thing at a time.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing has to happen today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
-        <div class="pills" id="plan">${plan(open)}</div></section>
+        <div class="pills" id="plan">${plan(open)}</div>${query ? '' : Routines.line()}</section>
       ${tray()}
       <div id="found">${listed() + hint
         + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')}</div>`;
@@ -408,6 +410,7 @@
     const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
+    if (tab !== 'todo' && Routines.leave()) save();
     view.innerHTML = { home, todo, timer, map, done }[tab]();
     const back = inView && ((id && $(id)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
@@ -626,6 +629,7 @@
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
   }
   function tick() {
+    Routines.tick();
     ambient();
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
@@ -667,8 +671,11 @@
 
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
+  Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); },
+    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); d.style.setProperty('--gone', gone.toFixed(4)); } });
   const actions = {
-    go: d => { tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
+    ...Routines.actions,
+    go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes, choose,
     day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },

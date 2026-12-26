@@ -8,7 +8,7 @@
   const validId = id => /^[\w-]{1,60}$/.test(id) && id !== '__proto__';
 
   // Writes down what changed on this device since the last look.
-  function note(book, items, now) {
+  function note(book, items, now, sure) {
     const out = { ...book }, here = new Set();
     for (const i of items) {
       here.add(i.id);
@@ -17,7 +17,7 @@
     }
     // If everything known has vanished at once, the save was lost, not cleared by hand. Bringing things back is the safer mistake.
     const known = Object.keys(book).filter(id => book[id].item);
-    if (known.length > 1 && !known.some(id => here.has(id))) return out;
+    if (!sure && known.length > 1 && !known.some(id => here.has(id))) return out;
     for (const id of known) if (!here.has(id)) out[id] = { at: Math.max(now, book[id].at + 1), item: null };
     return out;
   }
@@ -53,7 +53,17 @@
     return { state, book: note(all, state.items, now) };
   }
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { note, merge, apply, combine }; return; }
+  // Routines have a book of their own, so a version of the app from before they existed can't mistake them for to-dos.
+  // No list at all means this device has never had any, or lost them: nothing was deleted. An empty list means they were.
+  function routines(s, book, others, now) {
+    const mine = s.routines, all = others.reduce(merge, mine ? note(book, mine, now, true) : book);
+    const ids = new Set([...(mine || []).map(r => r.id), ...Object.keys(all)]), list = [...ids].filter(id => all[id]?.item).map(id => all[id].item);
+    if (!mine && !list.length) return { state: s, book: all };
+    const state = L.clean({ ...s, routines: list }, now);
+    return { state, book: note(all, state.routines, now, true) };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { note, merge, apply, combine, routines }; return; }
 
   const { Auth, Google } = root;
   const KEY = 'just-this-sync', FILES = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -73,17 +83,18 @@
       files.push(...(b.files || []).filter(f => /^list-.+\.json$/.test(f.name)));
       pageToken = b.nextPageToken;
     } while (pageToken);
-    const books = await Promise.all(files.map(async f => { const b = await (await Google.request(`${FILES}/${f.id}`, { alt: 'media' })).json().catch(() => null); return b?.v === 1 ? b.book : {}; }));
+    const books = await Promise.all(files.map(async f => { const b = await (await Google.request(`${FILES}/${f.id}`, { alt: 'media' })).json().catch(() => null); return b?.v === 1 ? b : {}; }));
     if (Auth.user()?.id !== who || !Auth.has('sync')) return false;
     // From here to setState nothing waits, so anything typed in the meantime is included.
-    const s = getState(), before = JSON.stringify(s.items), out = combine(s, read().book, books, Date.now());
-    p = { ...p, book: out.book };
+    const s = getState(), saw = x => JSON.stringify([x.items, x.routines]), before = saw(s), old = read(), now = Date.now();
+    const mid = combine(s, old.book, books.map(b => b.book), now), out = routines(mid.state, old.routines || {}, books.map(b => b.routines), now);
+    p = { ...p, book: mid.book, ...(Object.keys(out.book).length && { routines: out.book }) };
     localStorage.setItem(KEY, JSON.stringify(p));
-    const changed = JSON.stringify(out.state.items) !== before;
+    const changed = saw(out.state) !== before;
     if (changed) setState(out.state);
-    const mine = files.findIndex(f => f.name === mineName), body = JSON.stringify({ v: 1, book: p.book });
+    const mine = files.findIndex(f => f.name === mineName), pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }) }), body = pack(p);
     if (mine >= 0) {
-      if (JSON.stringify({ v: 1, book: books[mine] }) !== body) await Google.request(`${UP}/${files[mine].id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
+      if (pack(books[mine]) !== body) await Google.request(`${UP}/${files[mine].id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
     } else {
       const { id } = await (await Google.request(FILES, { fields: 'id' }, { method: 'POST', body: JSON.stringify({ name: mineName, parents: ['appDataFolder'], mimeType: 'application/json' }), headers: { 'content-type': 'application/json' } })).json();
       await Google.request(`${UP}/${id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
