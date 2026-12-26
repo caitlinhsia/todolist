@@ -53,6 +53,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:1rem}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .between{justify-content:space-between;flex-wrap:nowrap}
 small{font-size:0.9375rem;font-weight:400}
+h1:focus-visible{outline:0}
 ::selection{background:var(--btn);color:var(--onbtn)}
 button:disabled,input:disabled{opacity:.55;cursor:default}
 @media(hover:hover){.main:hover:enabled{opacity:.9}.line:hover:enabled,.ways button:hover:enabled{background:color-mix(in srgb,currentColor 10%,transparent)}.quiet:hover{text-decoration-thickness:2px}}
