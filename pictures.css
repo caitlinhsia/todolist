@@ -3,8 +3,7 @@
 .pic{--tone:color-mix(in srgb,var(--c,var(--soft)) 45%,var(--soft));width:16px;height:16px;flex:none;stroke:var(--tone);stroke-width:1.25}
 .pic text{fill:var(--tone);stroke:none;font-size:18px;font-weight:400}
 .leaving.ticked .pic{--tone:var(--bg);stroke:var(--tone)}@media(hover:hover){.tick:hover .pic{--tone:var(--bg);stroke:var(--tone)}}
-/* On the week, and on a day's own page */
-.week .pic{width:18px;height:18px}
+/* On a day's own page */
 .slot{flex:none;width:24px;display:grid;place-items:center start}.slot .pic{width:18px;height:18px}#daylist:not(:has(.pic)) .slot{display:none}
 /* Where the timer names the task, and where you choose one */
 .doing .pic{width:20px;height:20px}.doing .pic+span{flex:1}.task h1 .pic{width:.9em;height:.9em;margin-right:.45em;vertical-align:-.1em}
@@ -15,5 +14,5 @@
 /* A clock time is longer than a length, so its picture makes way first */
 @container (min-width:5.61rem) and (max-width:7rem){#dp-day .event .pic{display:none}}
 /* The words do the work: pictures stay in the shape of a planned day and in routines. Take this line out to have them everywhere again. */
-:is(.todo,.doing,.task h1,.option,.week,.slot,#dp-list) .pic,.slot{display:none}
+:is(.todo,.doing,.task h1,.option,.slot,#dp-list) .pic,.slot{display:none}
 @media(forced-colors:active){.pic{stroke:ButtonText}.pic text{fill:ButtonText}#dp-day .pic{stroke:CanvasText}#dp-day .pic text{fill:CanvasText}}

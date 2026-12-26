@@ -22,12 +22,12 @@
     return !to ? '' : within(to, today) ? to : day;
   }
   // What a day is called out loud.
-  // The names of the first few, since the pictures that show them can't be heard.
+  // The names of the first few, since the marks that show them can't be heard.
   const said = (names, past, most = 3) => {
     const n = names.length, more = n - most;
     return past ? '' : !n ? ', nothing to do' : `, ${n} to do: ${names.slice(0, most).join(', ')}${more > 0 ? `, and ${more} more` : ''}`;
   };
-  // What a day looks like: a few pictures, then one small dot if there's anything else. What comes round every day would fill
+  // What a day looks like: a few marks, then one more if there's anything else. What comes round every day would fill
   // every day with the same picture, so in the week it only counts towards the dot, and the month names it once underneath.
   // draw(item) gives a picture, or '' if there isn't one.
   const daily = r => !!r && ((r.unit === 'day' && r.n === 1) || (r.unit === 'week' && r.n === 1 && r.days?.length > 4));
@@ -39,9 +39,9 @@
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   const start = () => { try { const l = new Intl.Locale(navigator.language); return (l.getWeekInfo?.() || l.weekInfo).firstDay % 7; } catch { return 0; } };
-  // on(day) gives what falls on a day, draw(item) its picture and often(item) how it repeats. at is the control to be on: 'prev', 'next', or the day itself.
+  // on(day) gives what falls on a day and often(item) how it repeats. at is the control to be on: 'prev', 'next', or the day itself.
   function open(day, at, given) {
-    const { today, on, draw, often, esc, show } = given;
+    const { today, on, often, esc, show } = given;
     if (!within(day, today)) day = today;
     const first = start(), rows = weeks(day, first), name = dateOf(day).toLocaleDateString([], { month: 'long', year: 'numeric' });
     const go = (n, word, id) => { const to = `${shift(day, n).slice(0, 8)}01`; return `<button type="button" class="quiet" id="m-${id}" data-a="month" data-day="${to}" data-at="${id}" aria-describedby="m-name"${within(to, today) ? '' : ' disabled'}>${word}<span class="sr"> month</span></button>`; };
@@ -51,7 +51,7 @@
       if (!k) return '<span role="gridcell"></span>';
       const d = dateOf(k), past = k < today, has = past ? [] : on(k);
       for (const i of has) if (daily(i.repeat)) same.set(i.id, i);
-      return `<span role="gridcell"><button type="button" class="${past ? 'gone' : ''}" data-a="day" data-day="${k}" data-from="month" tabindex="${k === stop ? 0 : -1}"${k === today ? ' aria-current="date"' : ''} aria-label="${esc(d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + said(has.map(i => i.text), past))}"><b>${d.getDate()}</b>${marks(has.filter(i => !daily(i.repeat)), 2, draw)}</button></span>`;
+      return `<span role="gridcell"><button type="button" class="${past ? 'gone' : ''}" data-a="day" data-day="${k}" data-from="month" tabindex="${k === stop ? 0 : -1}"${k === today ? ' aria-current="date"' : ''} aria-label="${esc(d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + said(has.map(i => i.text), past))}"><b>${d.getDate()}</b>${marks(has.filter(i => !daily(i.repeat)), 2, () => '<i></i>')}</button></span>`;
     };
     const names = Array.from({ length: 7 }, (_, k) => { const d = new Date(2023, 0, 1 + first + k); return `<span role="columnheader" aria-label="${esc(d.toLocaleDateString([], { weekday: 'long' }))}">${esc(d.toLocaleDateString([], { weekday: 'narrow' }))}</span>`; }).join('');
     const body = rows.map(r => `<div role="row">${r.map(cell).join('')}</div>`).join(''), all = [...same.values()];

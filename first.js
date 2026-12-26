@@ -13,5 +13,6 @@
   try { raw = localStorage.getItem('just-this') || ''; } catch {}
   const d = new Date(), { scene, light } = opening(raw, d.getHours() + d.getMinutes() / 60), html = document.documentElement;
   html.dataset.scene = scene; html.dataset.theme = light ? 'light' : 'dark'; html.toggleAttribute('data-light', light);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim();
   root.Daylight = { sky };
 })(globalThis);
