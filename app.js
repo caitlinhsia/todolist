@@ -565,7 +565,7 @@
       <div class="row between"><span>Scene<small>${Scene.names[s.scene][0]}</small></span><button class="line" data-a="scenes" aria-label="Change scene">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
       ${Welcome.row()}
-      ${group('remind', 'Reminders', 'Daily, for work, and how blunt they are', `
+      <div class="sets">${group('remind', 'Reminders', 'Daily, for work, and how blunt they are', `
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
       <label class="between">Remind me to work<select id="every">${[[0, 'Off'], [30, 'Every 30 min'], [60, 'Every hour'], [120, 'Every 2 hours']].map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -582,7 +582,7 @@
       <p>${Auth.has('sync') ? 'Your thoughts stay on your devices and in your own Google Drive.' : 'Your thoughts stay in this browser, on this device.'} Reminders send only a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace what’s here</button></div>`)}
+      <div class="row"><button class="line" data-a="restore">Replace what’s here</button></div>`)}</div>
       <p id="said" role="status"></p>
       <button class="main" data-a="close">Close</button></div>`);
   }
