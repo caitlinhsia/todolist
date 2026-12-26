@@ -6,6 +6,8 @@
 
   let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
+  // Out loud, if that's on. After a chime, it waits for the chime.
+  const say = (parts, chimed) => { if (s.voice) Voice.say(parts, chimed && s.sound ? 1200 : 0); };
 
   function load() {
     try { return L.clean(JSON.parse(localStorage.getItem(KEY)), Date.now()); } catch { return null; }
@@ -188,7 +190,7 @@
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`)}${w('hear', 'Background sound', hearing())}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`)}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
@@ -301,7 +303,7 @@
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // One row under the add box: the menus while typing, otherwise find and group, or a tip on a short list. It keeps its height, so nothing below it jumps.
-  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : tip;
+  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find something</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open || !touch ? tip : `<div>${tip}<p>${MIC}</p></div>`;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   function todo() {
     const routine = Routines.screen();
@@ -356,7 +358,8 @@
       ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>`}
       <button type="button" class="quiet back" ${from ? `data-a="month" data-day="${day}"` : 'data-a="close"'}>Back</button></form>`);
   }
-  const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
+  const touch = matchMedia('(pointer:coarse)').matches;
+  const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>', MIC = 'You can talk instead of typing. Tap the microphone on your keyboard.';
   const where = { note: 'Note', done: 'Done' };
   function found() {
     const q = query.toLowerCase(), hits = s.items.filter(i => [i.text, i.step, i.left, ...(i.steps || []).map(x => x.text)].join(' ').toLowerCase().includes(q)).reverse();
@@ -666,21 +669,22 @@
     const group = (id, title, about, inside) => inside && `<details id="set-${id}" ${was.has(`set-${id}`) ? 'open' : ''}><summary><span>${title}<small>${about}</small></span></summary><div class="stackup">${inside}</div></details>`;
     open(`<div class="stackup"><h1>Settings</h1>
       <div class="row between"><span>Notifications<small id="noted">${notices()}</small></span><button class="line" data-a="notify" aria-label="Change notifications">Change</button></div>
-      <div class="row between"><span>Scene<small>${Scene.names[s.scene][0]}</small></span><button class="line" data-a="scenes" aria-label="Change scene">Change</button></div>
+      <div class="row between"><span>Look<small>${Scene.names[s.scene][0]}. Picture and colors</small></span><button class="line" data-a="scenes" aria-label="Change the look">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
       ${Welcome.row()}
-      <div class="sets">${group('timer', 'Timer', 'Sounds and the mini player', `
+      <div class="sets">${group('timer', 'Timer', Voice.supported() ? 'Sounds, speaking and the mini player' : 'Sounds and the mini player', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>What you’re doing, halfway, time’s up, and each step of a routine. Only while the app is open${touch ? ', and a phone on silent may stay quiet' : ''}.</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
-      <p>${Auth.has('sync') ? 'Your list stays on your devices and in your own Google Drive.' : 'Your list stays in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
+      <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace my list with this</button></div>`)}</div>
+      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}</div>
       <p id="said" role="status"></p>
-      ${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}
+      <div class="row"><button class="quiet" data-a="tour">Show me around again</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>
       <button class="main" data-a="close">Close</button></div>`);
   }
 
@@ -692,7 +696,7 @@
     open(`<div class="stackup notify"><h1 tabindex="-1" autofocus>Notifications</h1>
       ${Remind.isOn() ? '' : '<div class="row between off"><span>Off on this device<small>Nothing below arrives until you turn them on</small></span><button class="main" data-a="noticeson">Turn on</button></div>'}
       <section><div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}><span>Once a day<small>A nudge to pick one thing</small></span></label>
-      <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div></section>
+      <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}" ${s.nudge ? '' : 'hidden'}></div></section>
       <section><label class="between"><span>Through the day<small>A nudge to start something</small></span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div></section>
       <section><p><b>For one to-do</b><br>Open it, then More, then Remind me. Or type a time when you add it, like <i>essay fri 3pm</i>.</p></section>
@@ -715,7 +719,7 @@
     ambient();
   }
   function scenes() {
-    open(`<div class="stackup"><h1>Choose a scene</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+    open(`<div class="stackup"><h1>Choose a look</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -723,10 +727,11 @@
   }
 
   /* Starting and ticking */
+  const half = Voice.halfway();
   // Longer after a long one.
   const restMins = () => s.focus && s.focus.total >= 45 * 6e4 ? 10 : 5;
-  // r: which round this is, when working in rounds.
-  function begin(id, mins, r) {
+  // r: which round this is, when working in rounds. longer: the same thing, carried on past time's up.
+  function begin(id, mins, r, longer) {
     if (s.sound) Sounds.wake();
     rang = false; tab = 'timer'; fresh = '';
     Remind.clear('i-' + id);
@@ -739,6 +744,7 @@
       i.left = '';
     });
     play('start');
+    say(longer ? [`${mins} more minutes`] : [L.get(s, id).text, r && `Round ${r.k} of ${r.of}`, Voice.minutes(mins)]);
     // Browsers only allow this straight after a press, so not when a notification started the timer.
     if (s.auto && Float.supported() && !Float.isOpen() && navigator.userActivation?.isActive) openFloat();
     scrollTo(0, 0);
@@ -755,7 +761,7 @@
   function tickRest(t) {
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
-    if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (tab === 'timer') render(); else toast('Break’s over'); return; }
+    if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (ms > -6e4) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
   }
   function tick() {
@@ -777,16 +783,18 @@
     if (up) {
       const end = f.since + f.total - f.used;
       if (s.sound && t - end < 6e4) Sounds.play('timeup');
+      if (t - end < 6e4) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
       rang = false;
       L.rest(s, f.id, up.rest, t, end, up); save(); render();
       if (tab !== 'timer') toast('Round done. Time for a break.');
       return;
     }
-    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (tab === 'timer') render(); else toast('Time’s up'); return; }
+    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (ms > -6e4) say(['Time’s up'], true); if (tab === 'timer') render(); else toast('Time’s up'); return; }
     // Enough minutes for today: said once, when it happens.
     const now = L.get(s, f.id), line = now?.enough && along(now), el = $('enoughline');
     if (line?.met && line.n && Pace.kind(now) === 'mins' && !view.querySelector('.met') && tab === 'timer') { play('done'); render(); return; }
     if (line && el && el.textContent !== Pace.words(now, line)) el.textContent = Pace.words(now, line);
+    if (half(`${f.id} ${f.total}`, f.total - ms, f.total)) say(['Halfway']);
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
@@ -822,7 +830,7 @@
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   Notes.use({ s: () => s, esc, open, change, save, render, strip, loose, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
-  Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); },
+  Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
   let ticked = { id: '', at: 0 };
   const actions = {
@@ -856,6 +864,7 @@
     },
     wave: d => { Google.hide(d.key); render(); },
     close: () => sheet.close(),
+    tour: () => { sheet.close(); Welcome.greet(true); },
     undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
@@ -869,8 +878,8 @@
       if (s.sound) Sounds.wake();
       if (!await openFloat()) toast('The mini player couldn’t open. Try again.');
     },
-    extend: () => { const { id, r } = s.focus, more = r && Pace.another(r); begin(id, more ? r.mins : 5, more); },
-    rest: () => { if (s.sound) Sounds.wake(); rang = false; tab = 'timer'; const mins = restMins(); change(() => L.rest(s, s.focus?.id || '', mins, Date.now(), Date.now(), s.focus?.r)); play('pick'); scrollTo(0, 0); },
+    extend: () => { const { id, r } = s.focus, more = r && Pace.another(r); begin(id, more ? r.mins : 5, more, !more); },
+    rest: () => { Voice.quiet(); if (s.sound) Sounds.wake(); rang = false; tab = 'timer'; const mins = restMins(); change(() => L.rest(s, s.focus?.id || '', mins, Date.now(), Date.now(), s.focus?.r)); play('pick'); scrollTo(0, 0); },
     unrest: () => { change(() => { delete s.rest; }); },
     more: d => more(L.get(s, d.id)),
     // From the More sheet: close it, then do the thing.
@@ -884,9 +893,11 @@
       else { change(() => { delete s.rest; if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); $('doing')?.focus({ preventScroll: true }); }
       scrollTo(0, 0);
     },
-    pause: () => change(() => L.pause(s, Date.now())),
+    pause: () => { Voice.quiet(); change(() => L.pause(s, Date.now())); },
+    unvoice: () => { Voice.quiet(); change(() => { delete s.voice; }, 'I’ll stay quiet'); },
     stop: () => {
       const i = L.get(s, s.focus.id);
+      Voice.quiet();
       change(() => L.stop(s, Date.now()));
       open(`<form id="leftoff" data-id="${esc(i.id)}"><h1>Where did you get to?</h1><label>A note for next time, if you like<input id="left" autocomplete="off" placeholder="Page one done, start on page two"></label><button class="main">OK</button></form>`);
       $('left').focus();
@@ -897,6 +908,7 @@
       ticked = { id: d.id, at: Date.now() };
       const i = L.get(s, d.id), timed = s.focus?.id === d.id;
       Remind.clear('i-' + i.id);
+      if (timed) Voice.quiet();
       change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
       play('done');
       Scene.glow();
@@ -983,7 +995,7 @@
       try { next = L.clean(JSON.parse($('restore').value), Date.now()); } catch {}
       if (!next) { $('copied').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
       // Replacing everything takes a second press.
-      const b = sheet.querySelector('[data-a=restore]'), n = s.items.length;
+      const b = sheet.querySelector('[data-a=restore]'), n = ['items', 'pages', 'stickies', 'routines'].reduce((sum, k) => sum + (s[k]?.length || 0), 0);
       if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('copied').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ones in the backup.`; return; }
       sheet.close();
       change(() => s = next, 'Backup restored');
@@ -995,6 +1007,7 @@
     if (b?.dataset.id && !L.get(s, b.dataset.id)) { if (sheet.open) sheet.close(); else render(); }
     else if (b) actions[b.dataset.a](b.dataset);
     else if (e.target === sheet) sheet.close();
+    if (s.voice && (s.focus || s.rest)) Voice.wake();
   };
   // Sound needs a tap first, including after a reload in the middle of a timer.
   document.addEventListener('pointerup', () => { if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); } });
@@ -1030,6 +1043,17 @@
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
+    else if (el.id === 'voice') {
+      if (!el.checked) { delete s.voice; Voice.quiet(); }
+      else {
+        s.voice = true;
+        Voice.test(['I’ll read things out like this']).then(ok => {
+          if (ok) return;
+          delete s.voice; save();
+          if ($('voice')) { $('voice').checked = false; $('said').textContent = 'This browser has no voice that keeps your words on this device, so I’ve left speaking off.'; $('said').scrollIntoView({ block: 'nearest' }); }
+        });
+      }
+    }
     else if (el.id === 'blunt') s.blunt = el.checked;
     else if (el.id === 'auto') s.auto = el.checked;
     else if (el.id === 'buzz') { s.buzz = +el.value; buzzed = { id: '', n: 0, at: 0 }; if (s.buzz) { play('pick'); navigator.vibrate?.([120, 80, 120]); } }
@@ -1045,9 +1069,10 @@
     }
     else if (el.id === 'nudge' || el.id === 'nudgeat') {
       const time = $('nudgeat').value;
+      $('nudgeat').hidden = !$('nudge').checked;
       if (!$('nudge').checked || !time) s.nudge = '';
       else if (Remind.isOn()) s.nudge = time;
-      else return void withNotices(said => { s.nudge = time; save(); said.textContent = 'Daily reminder is on.'; }).then(ok => { if (!ok && $('nudge')) $('nudge').checked = false; });
+      else return void withNotices(said => { s.nudge = time; save(); said.textContent = 'Daily reminder is on.'; }).then(ok => { if (!ok && $('nudge')) { $('nudge').checked = false; $('nudgeat').hidden = true; } });
     }
     else if (el.id === 'find') { query = el.value.trim(); return render(); }
     else return;

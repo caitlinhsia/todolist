@@ -62,6 +62,7 @@
   ];
   const sheet = document.getElementById('sheet'), $ = id => document.getElementById(id);
   let A, showing = false, ended = '', rung = '', tapped = 0;
+  const half = root.Voice.halfway();
   const today = () => root.Logic.dayOf(Date.now());
   const active = () => under(A.s().run, A.s().routines, today());
   const count = r => `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`;
@@ -88,23 +89,30 @@
         <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button><button class="line" data-a="routine-next">Skip</button></div>
         <div class="row">${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
   }
+  // Each step out loud, if that's on. The first one comes with the routine's name.
+  function speak() {
+    const run = active(), r = run && find(A.s(), run.id), x = r?.steps[run.n];
+    if (x) A.say([!run.n && r.text, x.text, x.mins && root.Voice.minutes(x.mins)]);
+  }
   // Once a second, from app.js.
   function tick() {
     const run = showing && !ended && active(), dial = run && document.querySelector('.run .dial');
     if (!dial) return;
     const s = { ...A.s(), run }, ms = left(s, Date.now()), e = dial.querySelector('.time'), n = String(Math.ceil(ms / 1000)), key = `${run.id} ${run.n}`;
     if (ms === null || e.dataset.n === n) return;
-    A.paint(e, dial, ms, 1 - ms / (find(s, run.id).steps[run.n].mins * MIN));
-    if (ms <= 0 && rung !== key) { rung = key; A.play('timeup'); dial.querySelector('.ends').outerHTML = face(0); }
+    const all = find(s, run.id).steps[run.n].mins * MIN;
+    A.paint(e, dial, ms, 1 - ms / all);
+    if (half(key, all - ms, all)) A.say(['Halfway']);
+    if (ms <= 0 && rung !== key) { rung = key; A.play('timeup'); A.say(['Time’s up'], true); dial.querySelector('.ends').outerHTML = face(0); }
   }
   // Going to another screen keeps the place. True if there was something to put down.
   function leave() {
     const was = showing && !ended && active();
     showing = false; ended = '';
-    if (was) pause(A.s(), Date.now());
+    if (was) { pause(A.s(), Date.now()); A.hush(); }
     return !!was;
   }
-  const show = fn => { showing = true; ended = ''; rung = ''; if (sheet.open) sheet.close(); A.change(fn); top(); };
+  const show = fn => { showing = true; ended = ''; rung = ''; if (sheet.open) sheet.close(); A.change(fn); top(); speak(); };
   const top = () => { scrollTo(0, 0); document.querySelector('#view h1')?.focus({ preventScroll: true }); };
 
   /* The sheets */
@@ -167,7 +175,7 @@
       let more;
       A.change(s => { more = go(s, 1, now); if (!more) ended = name; });
       A.play(more ? 'add' : 'done', d.done || !more);
-      if (!more) A.glow();
+      if (more) speak(); else { A.glow(); A.say(['All done']); }
       top();
     },
     'routine-leave': () => { if (leave()) A.save(); A.render(true); scrollTo(0, 0); }
