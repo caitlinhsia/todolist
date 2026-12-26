@@ -7,13 +7,18 @@
   const same = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
   const validId = id => /^[\w-]{1,60}$/.test(id) && id !== '__proto__';
 
+  // The app itself put a thing back after its day was over. That's no reason to win over something a person did on another device.
+  const eased = (a, b) => {
+    const rest = ({ state, carried, mins, pos, ...x }) => same(x);
+    return !!a && a.state === 'today' && b.state === 'later' && b.carried === true && rest(a) === rest(b);
+  };
   // Writes down what changed on this device since the last look.
   function note(book, items, now, sure) {
     const out = { ...book }, here = new Set();
     for (const i of items) {
       here.add(i.id);
       const old = book[i.id];
-      if (!old || same(old.item) !== same(i)) out[i.id] = { at: Math.max(now, (old?.at || 0) + 1), item: { ...i } };
+      if (!old || same(old.item) !== same(i)) out[i.id] = { at: eased(old?.item, i) ? old.at + 1 : Math.max(now, (old?.at || 0) + 1), item: { ...i } };
     }
     // If everything known has vanished at once, the save was lost, not cleared by hand. Bringing things back is the safer mistake.
     const known = Object.keys(book).filter(id => book[id].item);
@@ -101,7 +106,16 @@
     }
     return changed;
   }
+  // Dates each change when it's made, not when there's next a connection. Otherwise an old change made offline would beat a newer one from elsewhere.
+  function mark(s) {
+    if (!Auth.has('sync') || !localStorage.getItem(KEY)) return;
+    const p = read(), now = Date.now(), before = JSON.stringify(p);
+    p.book = note(p.book, s.items, now);
+    if (s.routines) p.routines = note(p.routines || {}, s.routines, now, true);
+    const after = JSON.stringify(p);
+    if (after !== before) try { localStorage.setItem(KEY, after); } catch {} // the next round tries again
+  }
   let queue = Promise.resolve();
   const run = (getState, setState) => queue = queue.catch(() => {}).then(() => navigator.locks ? navigator.locks.request(KEY, () => round(getState, setState)) : round(getState, setState));
-  root.Sync = { run };
+  root.Sync = { run, mark };
 })(globalThis);

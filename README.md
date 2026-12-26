@@ -42,6 +42,14 @@ To-dos can be put in any order: `arrange.js` works out where something was dropp
 
 `remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.
 
+How reminders are kept from getting lost or doubled:
+
+- `remind.js` writes down each booking, under a name it picks itself, before asking the server. If the answer is lost, it can still cancel or ask again.
+- Failed bookings are retried while the app is open. One that comes due unbooked is shown by the open app. With the app closed and no connection, it waits until the app is next opened.
+- `sw.js` shows a second copy, or one for something finished or moved, without a sound. (Browsers don't allow showing nothing.)
+- A repeat left unticked still reminds on its next dates, up to a week of them ahead (`coming()` in `logic.js`).
+- Repeating and far-off ones are booked afresh every three days when the app is opened, in case one was dropped on the way.
+
 `sw.js` keeps one complete copy of the app and opens the newest version if it arrives within 2.5 seconds, or the saved copy if not. A new file only needs to be named in `index.html`. Fonts, pictures and icons also need to be in its `FILES` list to work offline.
 
 ## Run it
@@ -52,7 +60,7 @@ On Android, the installed app is also in the Share menu: what you share lands in
 
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
 
-Data is saved in the browser on that device. *Settings* can copy a backup and restore it.
+Data is saved in the browser on that device. *Settings* can copy a backup and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
 
 Tests: `node --test`
 

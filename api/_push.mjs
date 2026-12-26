@@ -40,11 +40,9 @@ export const cleanPlan = b => !validZone(b.tz) ? null
 // When a repeating reminder is next due after t: at its time of day, or `every` minutes on, moved to the start of the day if that falls outside their hours.
 export function nextTime(p, t) {
   const minute = at => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: p.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':'); return h * 60 + +m; };
-  const until = (at, m) => Math.floor(at / MIN) * MIN + ((m - minute(at) + 1440) % 1440) * MIN;
-  if (p.time) {
-    const m = clock(p.time), at = until(t + MIN, m);
-    return minute(at) === m ? at : until(at - 120 * MIN, m); // the clocks changed in between
-  }
+  const ahead = (at, m) => Math.floor(at / MIN) * MIN + ((m - minute(at) + 1440) % 1440) * MIN;
+  const until = (t, m) => { const at = ahead(t, m); return minute(at) === m ? at : ahead(at - 120 * MIN, m); }; // the clocks changed in between
+  if (p.time) return until(t + MIN, clock(p.time));
   const at = t + p.every * MIN, m = minute(at), a = clock(p.from), b = clock(p.to);
   return (a <= b ? m >= a && m <= b : m >= a || m <= b) ? at : until(at, a);
 }
@@ -55,9 +53,10 @@ export const book = (request, msg, at) => qstash().publishJSON({
 });
 export const endChain = chain => qstash().messages.cancel({ filter: { label: chain } });
 
-const TTL = { timer: 600, test: 600, testnow: 60, daily: 6 * 3600, mid: 300, work: 900 };
+const TTL = { timer: 600, rest: 600, test: 600, testnow: 60, daily: 6 * 3600, mid: 300, work: 900 };
 // A follow-up that arrives late is just noise.
 const ttl = key => TTL[key] || (/^f[12]-/.test(key) ? 900 : 86400);
-export const push = (sub, key, request, chain) => sendNotification(sub, JSON.stringify({ key, chain }), {
+// `at` is when it was meant for: the device can then tell a second copy, or one that has been changed since.
+export const push = (sub, key, request, { chain, at } = {}) => sendNotification(sub, JSON.stringify({ key, chain, at }), {
   TTL: ttl(key), urgency: 'high', timeout: 8000, vapidDetails: { subject: site(request).href, ...vapid() }
 });

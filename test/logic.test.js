@@ -218,3 +218,64 @@ test('a length typed with something is kept, and survives saving', () => {
   assert.ok(!('est' in L.clean({ ...s, items: [{ ...a, est: 9999 }] }, now).items[0]));
   assert.equal(L.capture(s, 'nap for 20 min', now, { est: 0 })[0].text, 'nap for 20 min');
 });
+
+/* Reminders that must not get lost */
+const ring = (s, now) => L.notices(s, now, 'UTC').jobs.filter(j => /^[in]/.test(j.key)).map(j => j.at);
+test('every kind of notification the app asks for is one the server knows', () => {
+  const known = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'api', 'remind.mjs'), 'utf8').match(/\/(\^\(daily.*?\$)\//)[1], t = at(1), m = 6e4;
+  const s = setup('a', 'b'), [a, b] = s.items; Object.assign(s, { every: 60, nudge: '09:00', midway: true });
+  L.plan(b, { due: L.addDays(t, 0), at: '23:00', repeat: { n: 1, unit: 'day' } }, t); b.remind = L.moment(b); b.follow = true;
+  L.bringUp(s, a.id, t); L.start(s, a.id, 20, t);
+  const keys = L.notices(s, t, 'UTC').jobs.map(j => j.key);
+  L.rest(s, a.id, 5, t + m); keys.push(...L.notices(s, t + m, 'UTC').jobs.map(j => j.key));
+  for (const kind of ['timer', 'mid', 'rest', 'daily', 'work', 'i-', 'f1-', 'n']) assert.ok(keys.some(k => k.startsWith(kind)), kind);
+  for (const k of keys) assert.match(k, new RegExp(known));
+});
+test('a repeat left unticked still reminds on the days after', () => {
+  const s = setup('pills'), i = s.items[0], t = new Date(2026, 5, 1, 8).getTime(), day = n => new Date(2026, 5, n, 9).getTime();
+  L.plan(i, { due: '2026-06-01', at: '09:00', repeat: { n: 1, unit: 'day' } }, t); i.remind = day(1);
+  assert.deepEqual(ring(s, t).sort(), [1, 2, 3, 4, 5, 6, 7, 8].map(day));
+  assert.deepEqual(ring(s, day(3) - 6e4), [3, 4, 5, 6, 7, 8, 9].map(day), 'two days on, still on the first one');
+  const keys = L.notices(s, t).jobs.map(j => j.key);
+  assert.equal(new Set(keys).size, keys.length); assert.ok(keys.every(k => L.idOf(k) === i.id));
+  L.move(s, i.id, 'done', t);
+  assert.deepEqual(ring(s, t).sort(), [2, 3, 4, 5, 6, 7, 8, 9].map(day), 'done early: not today');
+  i.remind = 0; delete i.again;
+  assert.deepEqual(ring(s, t), [], 'switched off is off');
+});
+test('repeats: the day before, rare ones, check-ins, and a year without a tick', () => {
+  const t = new Date(2026, 5, 1, 8).getTime(), s = setup('bins', 'rent'), [a, b] = s.items;
+  L.plan(a, { due: '2026-06-02', repeat: { n: 1, unit: 'week' } }, t); a.remind = new Date(2026, 5, 1, 20).getTime(); a.follow = true;
+  const later = new Date(2026, 5, 3).getTime();
+  assert.deepEqual(ring(s, later), [new Date(2026, 5, 8, 20).getTime(), new Date(2026, 5, 15, 20).getTime()]);
+  assert.deepEqual(L.notices(s, later).jobs.filter(j => /^f/.test(j.key)).map(j => j.at - new Date(2026, 5, 8, 20)), [6e5, 15e5]);
+  L.plan(b, { due: '2026-06-30', at: '10:00', repeat: { n: 1, unit: 'month' } }, t); b.remind = L.moment(b); a.remind = 0; delete a.again;
+  assert.deepEqual(ring(s, t).length, 2);
+  assert.equal(ring(s, new Date(2027, 5, 1).getTime())[0], new Date(2027, 5, 30, 10).getTime());
+});
+test('starting early leaves a reminder for another day, and one that comes up during the timer stays quiet', () => {
+  const s = setup('essay'), i = s.items[0], t = at(1), m = 6e4;
+  i.remind = t + 2 * L.DAY; i.follow = true;
+  L.bringUp(s, i.id, t); L.start(s, i.id, 15, t); L.stop(s, t + 5 * m);
+  assert.equal(i.remind, t + 2 * L.DAY);
+  L.move(s, i.id, 'later', t); assert.equal(i.remind, t + 2 * L.DAY, 'not today, but still then');
+  i.remind = t + 90 * m; L.bringUp(s, i.id, t); L.start(s, i.id, 45, t); s.focus.total = 100 * m;
+  assert.deepEqual(L.notices(s, t).jobs.map(j => j.key), ['timer']);
+  L.stop(s, t + 95 * m); assert.equal(i.remind, 0, 'it was being worked on, so no check-ins after');
+});
+test('putting off a repeat for today keeps its next reminders', () => {
+  const s = setup('gym'), i = s.items[0], t = new Date(2026, 5, 1, 8).getTime();
+  L.plan(i, { due: '2026-06-01', at: '09:00', repeat: { n: 1, unit: 'day' } }, t); i.remind = L.moment(i); i.follow = true;
+  L.move(s, i.id, 'today', t); L.move(s, i.id, 'later', t);
+  assert.equal(ring(s, t)[0], new Date(2026, 5, 2, 9).getTime());
+});
+test('two tabs: what each one changed is kept, and what either deleted stays gone', () => {
+  const copy = x => JSON.parse(JSON.stringify(x)), t = at(1), base = setup('a', 'b', 'c', 'd'), one = copy(base), two = copy(base);
+  L.add(one, 'from one', t); one.items[0].text = 'a!'; L.remove(one, base.items[1].id); one.scene = 'peak';
+  L.add(two, 'from two', t); two.items[2].text = 'c!'; L.remove(two, base.items[3].id); two.name = 'Hana';
+  const out = L.join(copy(base), one, two);
+  assert.deepEqual(out.items.map(i => i.text).sort(), ['a!', 'c!', 'from one', 'from two']);
+  assert.deepEqual([out.scene, out.name], ['peak', 'Hana']);
+  assert.deepEqual(L.join(copy(base), one, copy(base)), one, 'a tab that did nothing takes it all');
+  const both = copy(base); both.items[0].text = 'mine'; assert.equal(L.join(copy(base), one, both).items[0].text, 'mine');
+});

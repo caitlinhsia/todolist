@@ -30,6 +30,7 @@ test('repeating reminders keep to the hours chosen, in the right time zone', () 
   assert.equal(at(daily, '2026-06-01T12:05:00Z'), '2026-06-02T12:05:00.000Z', 'on the dot means tomorrow');
   assert.equal(at(daily, '2026-03-07T13:05:00Z'), '2026-03-08T12:05:00.000Z', 'clocks go forward');
   assert.equal(at(daily, '2026-10-31T12:05:00Z'), '2026-11-01T13:05:00.000Z', 'clocks go back');
+  assert.equal(at({ ...p, tz: 'America/New_York' }, '2026-03-08T01:30:00Z'), '2026-03-08T02:30:00.000Z'.replace('02:30', '13:00'), 'the first of the day too, on the day they go forward');
 });
 test('says so when it has not been set up', async () => {
   assert.equal(GET().status, 503);
@@ -44,9 +45,13 @@ test('with QStash connected', async t => {
     assert.ok(d.headers.Authorization.includes(key));
   });
   await t.test('soon: one delayed message', async () => {
-    const at = Date.now() + 36e5, r = await POST(req('POST', { key: 'i-abc', at, sub }));
-    assert.deepEqual(await r.json(), { id: 'm:msg_12345678' });
+    const at = Date.now() + 36e5, id = 'a1b2c3d4-0000-4000-8000-000000000000', r = await POST(req('POST', { key: 'i-abc', at, id, sub }));
+    assert.deepEqual(await r.json(), { id: `c:jt-${id}` }, 'under the name the device picked, so it can cancel it even if this answer is lost');
     const c = calls.at(-1);
+    assert.equal(c.headers['upstash-label'], `jt-${id}`);
+    assert.equal(c.headers['upstash-deduplication-id'], `jt-${id}-${at}`);
+    assert.equal(JSON.parse(c.body).at, at);
+    assert.match((await (await POST(req('POST', { key: 'i-abc', at, id: '../x', sub }))).json()).id, /^c:jt-[\w-]{36}$/);
     assert.ok(c.url.endsWith('/https://app.test/api/send'), c.url);
     assert.equal(+c.headers['upstash-not-before'], Math.ceil(at / 1000));
   });
@@ -64,8 +69,8 @@ test('with QStash connected', async t => {
     assert.ok('sent' in b || 'failed' in b);
     assert.equal(calls.length, before);
   });
-  await t.test('accepts follow-ups and the halfway check', async () => {
-    for (const key of ['f1-abc', 'f2-abc', 'mid']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
+  await t.test('accepts every kind the app asks for: breaks, follow-ups, repeats and the halfway check', async () => {
+    for (const key of ['f1-abc', 'f2-abc', 'mid', 'rest', 'n0-abc', 'n15-abc']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
     assert.equal((await POST(req('POST', { key: 'f3-abc', at: Date.now() + 1e5, sub }))).status, 400);
   });
   await t.test('far away: passed along every few days until its time, then sent', async () => {

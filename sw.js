@@ -98,35 +98,45 @@ self.addEventListener('fetch', e => {
   e.respondWith(part(e));
 });
 
-// The push only carries a key. The words are kept on the device by remind.js.
-self.addEventListener('push', e => e.waitUntil((async () => {
-  let key = '', chain = '', words;
-  try { ({ key, chain } = e.data.json()); } catch {}
-  try { words = (await (await (await caches.open('reminders')).match('words')).json())[key]; } catch {}
+// The push only carries a key and its time. The words are kept on the device by remind.js.
+async function nudge({ key = '', chain = '', at = 0 }, pushed) {
+  const box = await caches.open('reminders'), file = async n => { try { return await (await box.match(n)).json(); } catch { return null; } };
+  const all = await file('words'), ids = await file('ids'), seen = await file('seen') || {}, test = /^test/.test(key), about = /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key);
+  let words = all?.[key];
+  // A repeating one that was switched off, or replaced, but is still coming.
+  const stray = !!chain && !!all && (ids ? ids[key] !== `c:${chain}` : !words);
+  // Finished, or moved to another time, since this was sent off.
+  const old = !test && !!all && (words ? !!(at && words.at && words.at !== at) : !!about || /^(mid|timer|rest)$/.test(key) || stray);
+  // The same one twice: the scheduler promises at least once, not only once.
+  const twice = !!at && !test && !!seen[`${key}@${at}`];
+  if (!pushed && (old || twice || !words)) return;
+  if (at && !test) await box.put('seen', new Response(JSON.stringify({ ...Object.fromEntries(Object.entries(seen).filter(([, t]) => t > Date.now() - 2 * 864e5)), [`${key}@${at}`]: Date.now() })));
+  if (stray) await fetch('api/remind', { method: 'DELETE', body: JSON.stringify({ id: `c:${chain}` }), headers: { 'content-type': 'application/json' } }).catch(() => {});
   if (key === 'testnow') words = { title: 'Test 2 of 3', body: 'Sent over the internet.' };
   if (key === 'test') words = { title: 'Test 3 of 3', body: 'Reminders work.' };
-  if (/^test/.test(key)) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
-  const about = /^(?:i|f[12])-(.+)$/.exec(key);
-  if (!words && /^(f[12]-|mid$)/.test(key)) words = { title: 'Just This', body: 'Already on it? Carry on.' };
-  // One that was switched off but is still coming: stop it for good.
-  if (!words && chain) await fetch('api/remind', { method: 'DELETE', body: JSON.stringify({ id: `c:${chain}` }), headers: { 'content-type': 'application/json' } }).catch(() => {});
+  if (test) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
+  // Browsers insist that every push shows something, so this one does it without a sound.
+  if (old) return self.registration.showNotification('Just This', { body: /^(f[12]-|mid$)/.test(key) ? 'Already on it? Carry on.' : 'Already dealt with. Nothing to do.', tag: 'old', silent: true, icon: 'icons/icon-192.png', data: { key } });
   words ||= { title: 'Just This', body: key === 'work' ? 'Got 5 minutes for one thing?' : key === 'rest' ? 'Break’s over.' : 'You asked for a reminder.' };
   // Already being asked to start something? Then this one arrives without a sound.
-  const quiet = key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-'));
+  const quiet = twice || stray || (key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-')));
   await self.registration.showNotification(words.title, {
     // Check-ins about the same thing replace each other instead of piling up.
     body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key },
     requireInteraction: !!words.stay,
     actions: about ? [{ action: 'start', title: 'Start 5 minutes' }, { action: 'stuck', title: 'I’m stuck' }] : key === 'work' && words.start ? [{ action: 'start', title: 'Start 5 minutes' }] : []
   });
-})()));
+}
+self.addEventListener('push', e => { let sent = {}; try { sent = e.data.json(); } catch {} e.waitUntil(nudge(sent, true)); });
+// From remind.js, for one that couldn't be sent off in time while the app was open.
+self.addEventListener('message', e => { if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const key = e.notification.data?.key || '', act = e.action || '';
   e.waitUntil((async () => {
     const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
     if (!open) return self.clients.openWindow(`./?r=${encodeURIComponent(key)}&act=${encodeURIComponent(act)}`);
-    await open.focus();
+    await open.focus().catch(() => {});
     open.postMessage({ nudged: key, act });
   })());
 });

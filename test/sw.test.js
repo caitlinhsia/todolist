@@ -71,3 +71,40 @@ test('requests from the page do not carry its address, which can hold shared wor
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), at = html.indexOf('<meta name="referrer" content="strict-origin">');
   assert.ok(at > 0 && at < html.search(/<link|<script/));
 });
+
+/* Notifications */
+function phone({ words, ids }) {
+  const w = worker(version(1)), on = {}, shown = [], asked = [], box = new Map();
+  if (words) box.set('words', JSON.stringify(words)); if (ids) box.set('ids', JSON.stringify(ids));
+  const self = { registration: { scope: AT, getNotifications: async () => [], showNotification: async (title, o) => { shown.push({ title, ...o }); } }, clients: { matchAll: async () => [] }, addEventListener: (n, f) => on[n] = f };
+  const caches = { open: async () => ({ match: async k => box.has(k) ? new Response(box.get(k)) : undefined, put: async (k, r) => { box.set(k, await r.text()); } }) };
+  vm.runInNewContext(code, { self, caches, fetch: async (u, o) => { asked.push([o.method, JSON.parse(o.body).id]); return new Response('{}'); }, location: { origin: AT.slice(0, -1) }, URL, Response, Date, Math, Set, Promise, Error, Object, JSON, setTimeout });
+  const fire = (n, data) => new Promise((yes, no) => { let p; on[n]({ data, waitUntil: x => { p = x; } }); Promise.resolve(p).then(yes, no); });
+  return { shown, asked, push: m => fire('push', { json: () => m }), tell: m => fire('message', m) };
+}
+test('a reminder rings once, even when it is delivered twice', async () => {
+  const p = phone({ words: { 'i-a': { title: 'Essay', body: 'Go', at: 5 } } });
+  await p.push({ key: 'i-a', at: 5 }); await p.push({ key: 'i-a', at: 5 });
+  assert.deepEqual(p.shown.map(n => [n.title, n.silent, n.renotify, n.tag]), [['Essay', false, true, 'i-a'], ['Essay', true, false, 'i-a']]);
+  await p.tell({ show: 'i-a', at: 5 }); assert.equal(p.shown.length, 2, 'and the open app adds nothing');
+});
+test('one for something finished or moved arrives without a sound, and says so', async () => {
+  const p = phone({ words: { 'i-moved': { title: 'Essay', at: 900 } } });
+  for (const m of [{ key: 'i-moved', at: 5 }, { key: 'i-done', at: 5 }, { key: 'timer', at: 5 }, { key: 'n3-done', at: 5 }]) await p.push(m);
+  assert.deepEqual(p.shown.map(n => [n.title, n.silent, n.tag]), Array(4).fill(['Just This', true, 'old'])); assert.deepEqual(p.asked, []);
+});
+test('without its words a reminder still rings, and a repeating one is not cancelled for it', async () => {
+  const p = phone({});
+  await p.push({ key: 'daily', chain: 'jt-1', at: 5 }); await p.push({ key: 'i-a', at: 5 });
+  assert.deepEqual(p.shown.map(n => n.silent), [false, false]); assert.deepEqual(p.asked, []);
+});
+test('a second chain of the same repeating reminder is stopped, and the real one goes on', async () => {
+  const p = phone({ words: { daily: { title: 'Hi', body: 'x' } }, ids: { daily: 'c:jt-real' } });
+  await p.push({ key: 'daily', chain: 'jt-real', at: 5 }); await p.push({ key: 'daily', chain: 'jt-stray', at: 5 });
+  assert.deepEqual(p.shown.map(n => n.silent), [false, true]); assert.deepEqual(p.asked, [['DELETE', 'c:jt-stray']]);
+});
+test('the open app can show one that never got sent off, unless it has been dealt with', async () => {
+  const p = phone({ words: { 'i-a': { title: 'Essay', at: 5 } } });
+  await p.tell({ show: 'i-a', at: 5 }); await p.tell({ show: 'i-b', at: 5 });
+  assert.deepEqual(p.shown.map(n => n.title), ['Essay']);
+});

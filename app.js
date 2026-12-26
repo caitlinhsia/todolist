@@ -7,31 +7,59 @@
   let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
 
+  const DAYOLD = KEY + '-dayold'; // the list as it was when today began
+  const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const store = (key, text) => { try { localStorage.setItem(key, text); return true; } catch { return false; } };
+  const parse = raw => { try { return L.clean(JSON.parse(raw), Date.now()); } catch { return null; } };
+  let last = null, base = null; // what storage held when this tab last looked, and the list as it was then
   function load() {
-    try { return L.clean(JSON.parse(localStorage.getItem(KEY)), Date.now()); } catch { return null; }
+    last = stored(KEY);
+    let next = parse(last);
+    // A save that can't be read is put aside, never written over, and the day-old copy steps in.
+    if (!next && last) { store(KEY + '-broken', last); next = parse(stored(DAYOLD)); }
+    base = next && JSON.stringify(next);
+    return next;
+  }
+  // Another tab may have saved since, perhaps while this one was asleep. Takes in what it did. True if there was anything.
+  function catchUp() {
+    const raw = stored(KEY);
+    if (raw === last) return false;
+    const theirs = raw && parse(raw), from = JSON.parse(base);
+    last = raw;
+    if (!theirs || !from) return false;
+    s = L.clean(L.join(from, theirs, s), Date.now());
+    base = JSON.stringify(theirs);
+    return true;
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); }
-    catch { toast('This browser isn’t letting me save. Copy a backup from Settings.'); }
+    catchUp();
+    const text = JSON.stringify(s);
+    if (store(KEY, text) || (stored(DAYOLD) && (localStorage.removeItem(DAYOLD), store(KEY, text)))) last = base = text;
+    else toast('This browser isn’t letting me save. Copy a backup from Settings.');
     clearTimeout(syncTimer);
     syncTimer = setTimeout(sync, 400);
     share(4000);
   }
-  // Tells the server about new, changed and cancelled reminders. Anything that fails is tried again next time.
-  let warned = false;
+  // Tells the server about new, changed and cancelled reminders. Anything that fails is tried again, less and less often.
+  let warned = false, wait = 0;
   function sync() {
     clearTimeout(syncTimer);
     syncTimer = 0;
+    catchUp();
+    Sync.mark(s);
     if (!Remind.isOn()) return;
     const { jobs, words } = L.notices(s, Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-    Remind.sync(jobs, words).then(() => warned = false, e => {
-      if (!warned) toast(e.why === 'offline' ? 'You’re offline. Reminders will be set when you’re back.' : 'A reminder didn’t get set. I’ll try again next time you open this.');
+    Remind.sync(jobs, words).then(() => { warned = false; wait = 0; }, e => {
+      if (!warned) toast(e.why === 'offline' ? 'You’re offline. Reminders will be set when you’re back.' : 'A reminder didn’t get set. I’ll keep trying while this is open.');
       warned = true;
+      wait = Math.min(3e5, wait * 2 || 1e4);
+      if (!syncTimer) syncTimer = setTimeout(sync, wait);
     });
   }
   // Every change goes through here, so every change can be undone.
   // msg can be a function, for words that depend on what changed; it may return [words, extra button].
   function change(fn, msg) {
+    catchUp();
     const before = clone(s);
     welcome = '';
     fn(s);
@@ -521,7 +549,7 @@
   function way(k, i) {
     if (k === 'dull') { sheet.close(); return begin(i.id, 5); }
     if (k === 'big') return breakDown(i);
-    if (k === 'not') { sheet.close(); return change(() => { L.move(s, i.id, 'later', Date.now()); if (i.follow) i.remind = 0; }, 'Back in the list'); }
+    if (k === 'not') { sheet.close(); return change(() => { const t = Date.now(), x = L.get(s, i.id); if (!x) return; L.move(s, x.id, 'later', t); if (x.follow) L.hush(x, L.tonight(t)); }, 'Back in the list'); }
     open(`<form id="smaller" data-id="${esc(i.id)}"><h1>What do you need to find out?</h1>
       <label>Finding out is your first step<input id="small" autocomplete="off" placeholder="Ask Sam which form it is"></label>
       <button class="main">Start 5 min</button></form>`);
@@ -698,13 +726,14 @@
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
   function arrive() {
-    const t = Date.now(), away = t - s.seen;
+    const news = catchUp(), t = Date.now(), away = t - s.seen;
+    if (s.items.length && s.day !== L.dayOf(t)) store(DAYOLD, JSON.stringify(s));
     const turned = L.rollover(s, t);
     if (turned && s.items.length) welcome = away > 3 * L.DAY ? 'Good to see you. Pick one thing to start.' : 'New day. Pick one thing.';
     s.seen = t;
     save();
     if (turned) toast('');
-    return turned;
+    return turned || news;
   }
 
   // Something with a time gets a reminder for it, once reminders are on.
@@ -857,6 +886,7 @@
       const b = sheet.querySelector('[data-a=restore]'), n = s.items.length;
       if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('copied').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ones in the backup.`; return; }
       sheet.close();
+      next.focus = null; delete next.rest; delete next.run; // a timer from back then isn't running now
       change(() => s = next, 'Backup restored');
     }
   };
@@ -1067,7 +1097,7 @@
     sheet.innerHTML = ''; render(); settle(openedBy);
     const b = before, now = b && L.get(s, b.id); before = null;
     if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`Changed: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
-  addEventListener('storage', e => { if (e.key === KEY) { s = load() || s; toast(''); if (!sheet.open) render(); } });
+  addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
   document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });
@@ -1078,6 +1108,9 @@
   sheet.addEventListener('close', () => ambient());
 
   s = load() || L.empty(Date.now());
+  base ||= JSON.stringify(s);
+  // Asks the browser not to clear the list when space runs low. Firefox would put up a question, so not there.
+  if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
   // Drafts from the old many-line box become separate things.
   if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
   arrive();
