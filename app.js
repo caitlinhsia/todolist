@@ -492,7 +492,7 @@
       ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
       <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
       <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
-        <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
+        <div class="pair"><label><span>Time <small id="e-no-at" ${i.at ? 'hidden' : ''}>not set</small></span><input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
         <label>How long it takes<select id="e-est">${lengths(i.est).map(([v, l]) => `<option value="${v}" ${v === String(i.est || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>
@@ -1089,6 +1089,8 @@
     toast('');
     save();
   });
+  // An empty time box can look like a set time in Safari (a grey 12:30), so the label says when there isn't one.
+  const showTime = i => { $('e-at').value = i.at; $('e-no-at').hidden = !!i.at; };
   const span = (i, m) => { if (m) i.est = m; else delete i.est; };
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
   document.addEventListener('change', e => {
@@ -1108,7 +1110,7 @@
       if (p.due || p.repeat) L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }) }, t);
       i.text = el.value = el.defaultValue = p.text; i.touched = t;
       if (i.at) alarm([i]);
-      save(); $('e-at').value = i.at; $('e-plan').innerHTML = fields(i, 'e');
+      save(); showTime(i); $('e-plan').innerHTML = fields(i, 'e');
       return;
     }
     if (el.id === 'e-est') {
@@ -1121,7 +1123,7 @@
       if (el.id === 'e-at') L.plan(i, { at: el.value, ...(el.value && !i.due && { due: L.addDays(t, 0) }) }, t), alarm(el.value ? [i] : []);
       else { const x = el.value.trim() && L.topic(s, el.value.trim(), t); i.parent = x && x !== i ? x.id : ''; L.untangle(s); }
       i.touched = t; save();
-      if (el.id === 'e-at') $('e-plan').innerHTML = fields(i, 'e');
+      if (el.id === 'e-at') { $('e-no-at').hidden = !!i.at; $('e-plan').innerHTML = fields(i, 'e'); }
       return;
     }
     if (!name) return;
@@ -1134,7 +1136,7 @@
     }
     if (el.type === 'date' && !(el.value >= '2000')) return;
     if (el.value === 'keep') return;
-    if (i) { L.plan(i, chose(name, el.value), t); i.touched = t; save(); $('e-at').value = i.at; }
+    if (i) { L.plan(i, chose(name, el.value), t); i.touched = t; save(); showTime(i); }
     else Object.assign(chosen, chose(name, el.value));
     at.innerHTML = fields(i || draft(), i ? 'e' : 'n');
     (at.querySelector(`select[data-p=${name}]`))?.focus();
