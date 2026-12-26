@@ -37,6 +37,10 @@ test('with QStash connected', async t => {
     assert.ok(c.url.endsWith('/https://app.test/api/send'), c.url);
     assert.equal(+c.headers['upstash-not-before'], Math.ceil(at / 1000));
   });
+  await t.test('accepts follow-ups and the halfway check', async () => {
+    for (const key of ['f1-abc', 'f2-abc', 'mid']) assert.equal((await POST(req('POST', { key, at: Date.now() + 1e5, sub }))).status, 200);
+    assert.equal((await POST(req('POST', { key: 'f3-abc', at: Date.now() + 1e5, sub }))).status, 400);
+  });
   await t.test('far away: a schedule that knows it is once only', async () => {
     const at = Date.now() + 30 * 864e5, r = await POST(req('POST', { key: 'i-abc', at, sub }));
     assert.match((await r.json()).id, /^s:jt-/);

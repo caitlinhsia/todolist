@@ -77,9 +77,14 @@
     if (trouble) throw trouble;
   }
 
+  // Takes down a notification that has been dealt with.
+  const clear = async tag => {
+    try { for (const n of await (await navigator.serviceWorker.ready).getNotifications({ tag })) n.close(); } catch {}
+  };
+
   const test = async () => {
     const sub = await subscribe();
     await call('POST', { key: 'test', at: Date.now() + 1e4, sub });
   };
-  root.Remind = { enable, isOn, sync, test };
+  root.Remind = { enable, isOn, sync, test, clear };
 })(globalThis);

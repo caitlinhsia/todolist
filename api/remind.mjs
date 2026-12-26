@@ -12,7 +12,7 @@ async function read(request) {
 export async function POST(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
   const b = await read(request), sub = cleanSub(b?.sub), now = Date.now();
-  if (!sub || !/^(daily|timer|test|i-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
+  if (!sub || !/^(daily|timer|mid|test|(i|f[12])-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
   const to = new URL('/api/send', request.url).href;
   const schedule = async (cron, extra) => {
     const scheduleId = `jt-${randomUUID()}`;
