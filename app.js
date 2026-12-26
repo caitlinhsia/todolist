@@ -80,6 +80,9 @@
   const facts = i => [hint(i), sofar(i)].filter(Boolean).join(' · ');
 
   /* Pieces */
+  // A thing's picture, in its topic's colour. The colours are worked out once for each drawing of the page.
+  let tints = null;
+  const face = i => { const t = i && L.topicOf(s, i); return i ? Pictures.draw(i.text, t?.text, t ? (tints ||= MindMap.colours(s.items)).get(i.id) : undefined) : ''; };
   const li = (i, btn = '') => `<li><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</button>${btn}</li>`;
   const act = (a, i, label, cls = 'line') => `<button class="${cls}" data-a="${a}" data-id="${esc(i.id)}" aria-label="${esc(label + ': ' + i.text)}">${label}</button>`;
   const section = (title, sub, items, btn) => items.length ? `<section class="list"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}<ul>${items.map(i => li(i, btn?.(i))).join('')}</ul></section>` : '';
@@ -171,7 +174,7 @@
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
         <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" ${m === 45 ? 'class="most" ' : ''}aria-pressed="${!r && m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!r && !PRESETS.includes(mins)}"${r || PRESETS.includes(mins) ? '' : ` aria-label="Custom, ${mins} minutes"`}>Custom</button><button data-a="rounds" aria-pressed="${!!r}">Rounds</button></div>${r ? `${Pace.dots(r, 0, 0)}<button class="quiet" data-a="roundsedit" aria-label="${Pace.say(r)}. Change">${Pace.say(r)}</button>` : ''}</div>
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
-        ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
+        ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog">${face(i)}<span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
           : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
         ${i ? tallyNow(i) : ''}<div class="row"><button class="main">Start</button>${i?.tally ? '' : split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${source(i)}${ahead()}</div></section>`;
@@ -187,7 +190,7 @@
     const now = current()?.id, find = q.trim().toLowerCase(), all = L.groups(s, Date.now()).map(g => ({ ...g, items: g.items.filter(i => i.text.toLowerCase().includes(find)) })).filter(g => g.items.length);
     const exact = all.some(g => g.items.some(i => i.text.toLowerCase() === find));
     return (find && !exact ? `<button class="option new"><span>Add “${esc(q.trim())}”<small>And work on it now</small></span></button>` : '')
-      + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}><span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
+      + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}>${face(i)}<span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
   }
   // Back to the assignment or event it came from.
   const source = (i, cls = 'quiet') => { const from = i?.url && Google.place(i.url); return from ? `<a class="source ${cls}" id="source" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open in ${from}<span class="sr">, in a new tab</span></a>` : ''; };
@@ -216,7 +219,7 @@
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : '';
     return `<section class="band now going${i.tally ? ' counting' : ''}">
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
-      <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
+      <div class="task"><h1 tabindex="-1">${face(i)}${esc(i.text)}</h1>
       ${(over && !i.tally ? '' : tallyNow(i, over)) || stepNow(i, over)}
       ${line && !i.tally && !met ? `<p id="enoughline">${Pace.words(i, line)}</p>` : ''}
       ${met ? `<p class="met">That’s enough for today.</p>
@@ -266,7 +269,7 @@
     return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
-  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${Pictures.draw(i.text)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   const group = g => {
@@ -309,19 +312,21 @@
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // One row under the add box: the menus while typing, otherwise find and group, or a tip on a short list. It keeps its height, so nothing below it jumps.
-  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open || !touch ? tip : `<div>${tip}<p>${MIC}</p></div>`;
+  const plan = open => s.draft ? fields(draft(), 'n') : open > 5 || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
+  // Everything's ticked off, and some of it today: that's worth saying before asking for more.
+  const cleared = () => s.items.some(i => i.state === 'done' && L.dayOf(i.doneAt) === L.dayOf(Date.now()));
   function todo() {
     const routine = Routines.screen();
     if (routine) return routine;
     const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), due = L.groups(s, t).find(g => g.key === 'today')?.items.length || 0;
     const hint = open > 1 && !s.moved && !query ? `<p class="hint">${matchMedia('(hover:hover)').matches ? 'Drag' : 'Hold and drag'} to put things in your own order</p>` : '';
-    return `${strip('To do', welcome || (!open ? 'Add one thing you need to do.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing is due today.'))}
+    return `${strip('To do', welcome || (!open ? cleared() ? 'All done for now.' : 'Add one thing.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing is due today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
         <div class="pills" id="plan">${plan(open)}</div>${query || !Routines.on() ? '' : Routines.line()}</section>
       ${tray()}
       <div id="found">${listed() + hint
-        + (query ? '' : `<section class="list tools"><button class="quiet" id="head-open" data-a="head" aria-haspopup="dialog">Empty your head</button>${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}${Tidy.line()}</section>`)}</div>`;
+        + (query ? '' : `<section class="list tools"><button class="quiet" id="head-open" data-a="head" aria-haspopup="dialog">Empty your head</button>${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() || !(open || s.routines?.length || cleared()) ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}${Tidy.line()}</section>`)}</div>`;
   }
   /* Home: the next thing, the rest of today, and the week. */
   // What you were in the middle of, and where you got to.
@@ -338,7 +343,7 @@
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${back ? midway(i) : i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
-        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
+        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2><p>${cleared() ? 'Rest, or add something.' : 'One thing is enough.'}</p></div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${show.length ? `<section class="part"><div class="head"><h2>${now.length ? 'Also today' : 'Also on your list'}</h2>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo" aria-label="See all ${every.length} to-dos">See all ${every.length}</button>` : ''}</div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
@@ -452,7 +457,7 @@
   let drawnFor = '';
   function render(focusTop) {
     if (drag.busy()) return drag.cancel(); // it draws again once let go
-    drawnFor = era();
+    drawnFor = era(); tints = null;
     const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const ticks = a?.matches('.todo .tick') ? [...view.querySelectorAll('.todo .tick')] : [], near = (ticks[ticks.indexOf(a) + 1] || ticks.at(-2))?.id;
@@ -474,6 +479,7 @@
     box.placeholder = s.focus ? 'Distracted? Park it here' : 'Add something…';
     document.title = 'Just This';
     look();
+    Tide.draw(view.querySelector('.now'), tab === 'timer' && !s.rest && (s.focus ? L.get(s, s.focus.id) : current()));
     tick();
     Stickies.draw();
     Motion.after(view, tab, tab !== 'timer' ? '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
@@ -515,17 +521,17 @@
     return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
   }
   /* Counting: one tap for each worksheet, and the scene grows */
-  // The offer, when the words say how many. Once taken up, the marks and one big button.
+  // The offer, when the words say how many. Once taken up, how many are left and one big button. tide.js draws the water behind.
   // Once time's up, One done goes in the row underneath, so there's one big button.
   const oneDone = (i, cls) => `<button type="button" class="${cls}" id="onedone" data-a="tallyone" data-id="${esc(i.id)}">One done<span class="sr">. ${Tally.words(i.tally)}</span></button>`;
   function tallyNow(i, over = false) {
     const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
     if (!c) {
       const f = !i.step && !i.steps && Tally.find(i.text);
-      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(f))}</small></span></button>` : '';
+      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene))}</small></span></button>` : '';
     }
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
-    return `${Tally.marks(c, line ? i.enough.from + i.enough.n : 0)}${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : `<p class="sr">${Tally.words(c)}</p>`}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
+    return `${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : ''}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
   }
   /* Enough for today */
   // How far along today's line is, if one was drawn.
@@ -923,7 +929,7 @@
     tour: () => { sheet.close(); Welcome.greet(true); },
     undo: () => { ticked.id = ''; if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
-    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
+    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     custom: () => {
       open(`<form id="customform"><h1>How long?</h1><label>Minutes<input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${s.custom || ''}" placeholder="30"></label><p>Anything from 1 to ${L.LONGEST}.</p><div class="row"><button class="main">Set</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
       $('custommins').select();

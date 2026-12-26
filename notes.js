@@ -86,7 +86,7 @@
   function list() {
     const every = entries(), many = every.length > 3 || (every.length && A.s().items.length > 5);
     if (!many) find = '';
-    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep. Tap New note to start.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${listed(every)}</div>`;
+    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new" aria-haspopup="dialog">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${listed(every)}</div>`;
   }
   // The two that suit most things. The rest are there for when they're wanted.
   const FIRST = ['page', 'map'];

@@ -50,7 +50,7 @@ test('it reaches the other device', () => {
 });
 test('the words are kind whatever the week held', () => {
   const s = L.empty(NOW);
-  assert.match(B.words(s, NOW).title, /collect here/);
+  assert.match(B.words(s, NOW).say, /shows up here/);
   add(s, 'ages ago', { state: 'done', doneAt: NOW - 30 * DAY });
   assert.equal(B.words(s, NOW).title, 'A quiet week');
   spend(s, add(s, 'x'), 25, NOW - DAY);

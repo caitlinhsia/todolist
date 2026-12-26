@@ -5,15 +5,14 @@
 .rounds .here{background:radial-gradient(circle,currentColor 2.4px,#0000 3px)}
 .clock>.quiet{margin-block:-10px}
 .now:has(.rounds){--rest:446px}.now.going:has(.rounds){--rest:270px}.now.going:has(.rounds):has(.stepnow,.stepdone){--rest:342px}
-.now.counting:has(.rounds){--rest:432px}.now.counting.going:has(.rounds){--rest:378px}
+.now.counting:has(.rounds){--rest:416px}.now.counting.going:has(.rounds){--rest:340px}
 @media(max-width:429px){.mins .most:not([aria-pressed=true]){display:none}}
-/* Enough for today: a small line after the mark to stop at */
-.tally b{width:2px;height:16px;margin:-4px 1px;border-radius:1px;background:currentColor}
+/* Enough for today */
 .tallied{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px;margin-block:-8px}
 .met{font-size:1.125rem;font-weight:500}
 .amounts button{min-width:64px}
-@media(min-width:760px){.now.going:has(.rounds){--rest:374px}.now.counting.going:has(.rounds){--rest:424px}}
-@media(max-width:379px),(max-height:700px) and (max-width:759px){.now:has(.rounds){--rest:414px}.now.going:has(.rounds){--rest:240px}.now.counting.going:has(.rounds){--rest:324px}}
+@media(min-width:760px){.now.going:has(.rounds){--rest:374px}.now.counting.going:has(.rounds){--rest:386px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now:has(.rounds){--rest:414px}.now.going:has(.rounds){--rest:240px}.now.counting.going:has(.rounds){--rest:290px}}
 /* Time's up on a small phone, with steps still to do */
 @media(max-height:700px) and (max-width:759px){body:has(footer[hidden]) .now.going:has(.stepnow){--rest:370px}}
 /* The smallest phones: the whole row still fits, with every button wide enough to press */

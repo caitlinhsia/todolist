@@ -1,6 +1,6 @@
 /* The mind map. Colours follow the scene; each branch also has its own. */
-.map{--m0:light-dark(#a8452b,#f4a58a);--m1:light-dark(#2f6a94,#8fc7e8);--m2:light-dark(#4c7030,#b9d58a);--m3:light-dark(#7d5e0c,#e6c46a);--m4:light-dark(#6f4fa3,#c9b0ee);--m5:light-dark(#20716a,#8fd6c4);
-  display:flex;flex-direction:column;height:max(340px,var(--map-h,calc(100dvh - 180px)))}
+.map,.pic{--m0:light-dark(#a8452b,#f4a58a);--m1:light-dark(#2f6a94,#8fc7e8);--m2:light-dark(#4c7030,#b9d58a);--m3:light-dark(#7d5e0c,#e6c46a);--m4:light-dark(#6f4fa3,#c9b0ee);--m5:light-dark(#20716a,#8fd6c4)}
+.map{display:flex;flex-direction:column;height:max(340px,var(--map-h,calc(100dvh - 180px)))}
 .map ul{list-style:none;margin:0;padding:0}.map li{display:contents}
 .map-c0{--c:var(--m0)}.map-c1{--c:var(--m1)}.map-c2{--c:var(--m2)}.map-c3{--c:var(--m3)}.map-c4{--c:var(--m4)}.map-c5{--c:var(--m5)}
 .map-port{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
