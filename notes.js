@@ -137,6 +137,7 @@
     if (!p) return;
     fn(p); p.touched = Date.now(); draft = p;
     if (!blank(p)) put(A.s(), p); else if (all().some(x => x.id === p.id)) remove(A.s(), p.id); else return;
+    A.typed(s => { const p = all().find(p => p.id === cur); if (p) put(s, p); });
     A.save();
   }
   const row = (p, k) => { p.rows ||= []; while (p.rows.length <= k) p.rows.push({}); return p.rows[k]; };

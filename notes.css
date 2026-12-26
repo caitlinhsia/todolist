@@ -45,3 +45,5 @@
 .n-face :is(h1,p){white-space:pre-line;overflow-wrap:anywhere;max-width:100%}.n-face p{font-size:1.25rem;outline:0;padding-top:18px;border-top:1px solid #1d2a3340}
 .n-lines li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;border-top:1px solid var(--rule)}.n-lines span{overflow-wrap:anywhere}.n-lines button{flex:none}.n-lines [aria-disabled]{opacity:.6}
 @media(forced-colors:active){.n-card,.n-face,.n-cover{border:1px solid ButtonBorder}}
+/* Below the row of maps, which “All notes” pushes down */
+@media(max-width:759px){body:has(.n-over+h1+#map .map-tabs) #toast{top:calc(162px + env(safe-area-inset-top))}}
