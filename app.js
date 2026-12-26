@@ -332,7 +332,7 @@
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
-      ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
+      ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
@@ -795,7 +795,7 @@
       if (tab !== 'timer') toast('Round done. Time for a break.');
       return;
     }
-    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (ms > -6e4) say(['Time’s up'], true); if (tab === 'timer') render(); else toast('Time’s up'); return; }
+    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (ms > -6e4) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
     // Enough minutes for today: said once, when it happens.
     const now = L.get(s, f.id), line = now?.enough && along(now), el = $('enoughline');
     if (line?.met && line.n && Pace.kind(now) === 'mins' && !view.querySelector('.met') && tab === 'timer') { play('done'); render(); return; }
