@@ -66,7 +66,10 @@
   const remindText = i => !i.remind ? '' : i.remind > Date.now() ? `${i.follow ? 'Starting' : 'Reminder'} ${whenText(i.remind)}` : i.follow ? 'Time to start' : 'You asked for a reminder';
   const spentText = ms => ms < 6e4 ? '' : `${Math.round(ms / 6e4)} min`;
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
-  const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
+  // How far along the small steps are, or just the first one.
+  const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
+  const stepText = i => !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'Every step done';
+  const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   /* Pieces */
   const li = (i, btn = '') => `<li><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</button>${btn}</li>`;
@@ -143,7 +146,7 @@
         ${offered.length ? `<div class="picks" role="group" aria-label="From your list">${offered.map(id => L.get(s, id)).map(x => `<button type="button" data-a="take-up" data-id="${esc(x.id)}" aria-pressed="${!fresh.trim() && x === i}">${esc(cut(x.text))}</button>`).join('')}</div>` : ''}
         ${about ? `<p class="about">${esc(about)}</p>` : ''}
         <label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go">
-        <div class="row"><button class="main">Start</button>${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
+        <div class="row"><button class="main">Start</button>${split(i)}${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${ahead()}</div></section>`;
   }
   // Everything else you can do with the task on screen.
@@ -152,7 +155,7 @@
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
       ${f ? w('stop', 'Stop for now', 'It’ll ask where you got to') : w('finish', 'It’s already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
-      ${f ? '' : w('edit', 'Change it', 'Wording, date, priority or first step') + w('remind', i.remind ? 'Change the reminder' : 'Remind me later', remindText(i))}
+      ${f ? '' : w('edit', 'Change it', 'Wording, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me later', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
   }
@@ -161,7 +164,7 @@
     return `<section class="band now going">${hello()}${pane}
       <div class="clock">${time(L.left(f, t))}${over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient">${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}</button>`}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
-      ${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
+      ${stepNow(i, over)}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
         <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="stop">Stop here</button></div>`
       : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${act('more', i, 'More', 'quiet')}</div>`}
@@ -198,7 +201,7 @@
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : { repeat: v ? REPEATS[v] : null };
   function about(i, g) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : i.step ? `First: ${i.step}` : ''].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on this">${PLAY}</button></li>`; };
@@ -278,7 +281,7 @@
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
   const where = { note: 'Note', done: 'Done' };
   function found() {
-    const q = query.toLowerCase(), hits = s.items.filter(i => (i.text + ' ' + i.step + ' ' + i.left).toLowerCase().includes(q)).reverse();
+    const q = query.toLowerCase(), hits = s.items.filter(i => [i.text, i.step, i.left, ...(i.steps || []).map(x => x.text)].join(' ').toLowerCase().includes(q)).reverse();
     return hits.length ? `<section class="list"><h2>Found <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '<section class="list"><p>No match for that.</p></section>';
   }
 
@@ -343,7 +346,7 @@
     const name = i => L.dayOf(i.doneAt) === L.dayOf(t) ? 'Today' : new Date(i.doneAt - 4 * 36e5).toLocaleDateString([], { weekday: 'long' });
     return `${strip(week.length ? `${week.length} finished this week` : 'Finished things collect here', week.length ? '' : 'For the days it feels like you got nothing done.')}
       ${week.length ? `<div class="list dots" aria-hidden="true">${'<i></i>'.repeat(Math.min(week.length, 60))}</div>` : ''}
-      ${[...days.values()].map(d => section(name(d[0]), '', d.map(i => ({ ...i, due: '', remind: 0, left: '', step: '' })), i => `<small>${spentText(i.spent)}</small>${act('again', i, 'Not done')}`)).join('')}
+      ${[...days.values()].map(d => section(name(d[0]), '', d.map(i => ({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined })), i => `<small>${spentText(i.spent)}</small>${act('again', i, 'Not done')}`)).join('')}
       ${older ? `<section class="list"><p>And ${older} before that.</p></section>` : ''}`;
   }
 
@@ -382,23 +385,60 @@
   function edit(i) {
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // What's folded away still says what's in it.
-    const kept = [topic, i.step && `First: ${cut(i.step)}`, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, topic, first step, reminder';
+    const kept = [topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, topic, reminder';
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
       ${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
+      <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
       <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
         <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
-        <label>Smallest first step<input id="e-step" data-f="step" data-id="${id}" value="${esc(i.step)}" autocomplete="off"></label>
         <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>
         <div class="row between" id="e-place">${place(i)}</div>
         <div>${act('note', i, 'Turn into a note', 'quiet')}</div></div></details>`}
       <div class="row"><button class="main">Save</button>${i.state === 'done' ? act('again', i, 'Not done') : note ? act('task', i, 'Make it a to-do') : act('take-up', i, 'Work on it')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:line|quiet)" data-a)/g, '<button type="button" '));
   }
+  /* Small steps */
+  // On the Timer: a button before starting, and only the current step while it runs.
+  const split = i => `<button type="button" class="quiet" data-a="split" data-id="${esc(i?.id || '')}">${!i?.steps ? 'Break it down' : s.focus ? 'See all steps' : `Steps, ${count(i)}`}</button>`;
+  function stepNow(i, over) {
+    if (!i.step && !i.steps) return over ? '' : split(i);
+    if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>${over ? '' : split(i)}`;
+    const n = i.steps ? i.steps.findIndex(x => !x.done) + 1 : 1;
+    return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>${over ? '' : split(i)}`;
+  }
+  const stepList = i => L.stepsOf(i).map((x, k) => { const b = (a, label, mark, cls = '') => `<button type="button" class="${cls}" data-a="${a}" data-id="${esc(i.id)}" data-n="${k}" aria-label="${label}: ${esc(x.text)}"${a === 'steptick' ? ` aria-pressed="${x.done}"` : ''}>${mark}</button>`;
+    return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<input data-n="${k}" value="${esc(x.text)}" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');
+  const ask = i => L.stepsOf(i).length ? 'What comes after that?' : 'What could you do in two minutes? It can be silly small.';
+  function breakDown(i) {
+    const id = esc(i.id), here = s.focus?.id === i.id;
+    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>
+      <form id="stepadd"><label><span id="stepask">${ask(i)}</span><span class="join"><input id="stepbox" autocomplete="off" enterkeyhint="next" placeholder="${L.stepsOf(i).length ? 'Next step' : 'Open the book'}"><button class="line">Add</button></span></label></form>
+      <p class="sr" id="stepsaid" role="status"></p>
+      <div class="row">${s.focus ? `<button class="main" data-a="close">${here ? 'Back to it' : 'Done here'}</button>` : `<button class="main" data-a="start" data-id="${id}" data-m="5">Start 5 minutes</button><button class="quiet" data-a="close">Save for later</button>`}</div></div>`);
+    $('stepbox').focus();
+  }
+  // Saves as it goes, and redraws only the list, so the box keeps the keyboard.
+  function resteps(i, list, said) {
+    L.setSteps(i, list); i.touched = Date.now(); toast(''); save();
+    if (!$('steps')) return;
+    sheet.querySelector('.steps').innerHTML = stepList(i);
+    $('stepask').textContent = ask(i); $('stepbox').placeholder = 'Next step'; $('stepsaid').textContent = said;
+  }
+  function moreSteps() {
+    const el = $('stepbox'), i = el && L.get(s, $('steps').dataset.id), text = el?.value;
+    if (!i || !text.trim()) return;
+    const x = { step: i.step, steps: i.steps };
+    L.addSteps(x, text); el.value = '';
+    resteps(i, x.steps, `Added. ${x.steps.length} ${x.steps.length === 1 ? 'step' : 'steps'}.`);
+    const list = sheet.querySelector('.steps'); list.scrollTop = list.scrollHeight;
+  }
+  const stepBtn = (a, n) => (sheet.querySelector(`.steps [data-a=${a}][data-n="${n}"]`) || $('stepbox')).focus();
+
   function stuck(i) {
     const w = (k, a, b) => `<button data-a="way" data-k="${k}" data-id="${esc(i.id)}">${a}<small>${b}</small></button>`;
     open(`<div class="stackup"><h1>What’s in the way?</h1><div class="ways">
-      ${w('big', 'It’s too big', 'Find a piece that takes two minutes')}
+      ${w('big', 'It’s too big', 'Break it into small steps')}
       ${w('unclear', 'I don’t know what to do', 'Work out the first question')}
       ${w('dull', 'It’s boring', 'Do five minutes, then you’re free to stop')}
       ${w('not', 'Not today', 'Put it back in the list')}</div>
@@ -406,10 +446,10 @@
   }
   function way(k, i) {
     if (k === 'dull') { sheet.close(); return begin(i.id, 5); }
+    if (k === 'big') return breakDown(i);
     if (k === 'not') { sheet.close(); return change(() => { L.move(s, i.id, 'later', Date.now()); if (i.follow) i.remind = 0; }, 'Back in the list'); }
-    const big = k === 'big';
-    open(`<form id="smaller" data-id="${esc(i.id)}"><h1>${big ? 'What could you do in two minutes?' : 'What do you need to find out?'}</h1>
-      <label>${big ? 'It can be silly small' : 'Finding out is the first step'}<input id="small" autocomplete="off" placeholder="${big ? 'Put the letter on the table' : 'Ask Sam which form it is'}"></label>
+    open(`<form id="smaller" data-id="${esc(i.id)}"><h1>What do you need to find out?</h1>
+      <label>Finding out is the first step<input id="small" autocomplete="off" placeholder="Ask Sam which form it is"></label>
       <button class="main">Do that for 5 minutes</button></form>`);
     $('small').focus();
   }
@@ -465,7 +505,7 @@
     if (how === 'start') return begin(i.id, 5);
     if (how === 'stuck') return stuck(i);
     const t = Date.now();
-    open(`<div class="stackup"><h1>${esc(i.text)}</h1>${i.step ? `<p>First: ${esc(i.step)}</p>` : ''}
+    open(`<div class="stackup"><h1>${esc(i.text)}</h1>${i.step ? `<p>${esc(L.doNext(i))}</p>` : ''}
       <div class="row"><button class="main" data-a="start" data-m="5" data-id="${esc(i.id)}">Start 5 minutes</button><button class="line" data-a="stuck" data-id="${esc(i.id)}">I’m stuck</button></div>
       <h2>Not now? Pick a new time</h2>
       <div class="ways">${L.times({}, t).map(([label, at]) => `<button class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
@@ -644,6 +684,21 @@
     },
     edit: d => edit(L.get(s, d.id)),
     stuck: d => stuck(L.get(s, d.id)),
+    split: d => {
+      // Something just typed on the Timer is what's meant, so it goes on the list first.
+      if (!sheet.open && !s.focus && fresh.trim()) {
+        const text = fresh; let made;
+        fresh = '';
+        change(() => { [made] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([made]); L.bringUp(s, made.id, Date.now(), true); });
+        return breakDown(made);
+      }
+      const i = L.get(s, d.id);
+      if (i) breakDown(i); else $('freshbox')?.focus();
+    },
+    ticked: d => { const i = L.get(s, d.id), was = i.step; change(() => L.tickStep(i), `Done: ${cut(was)}`); play('add'); },
+    steptick: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i), on = !list[n].done; resteps(i, list.map((x, k) => k === n ? { ...x, done: on } : x), on ? 'Ticked' : 'Not done'); if (on) play('add'); stepBtn('steptick', n); },
+    stepup: d => { const i = L.get(s, d.id), n = +d.n, list = [...L.stepsOf(i)]; [list[n - 1], list[n]] = [list[n], list[n - 1]]; resteps(i, list, `Now step ${n}`); n > 1 ? stepBtn('stepup', n - 1) : stepBtn('steptick', 0); },
+    stepoff: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i); resteps(i, list.filter((x, k) => k !== n), 'Removed'); stepBtn('stepoff', Math.min(n, list.length - 2)); },
     way: d => way(d.k, L.get(s, d.id)),
     remind: d => { remind(L.get(s, d.id)); if (d.at) setRemind(d.id, +d.at); },
     setremind: d => setRemind(d.id, +d.at),
@@ -734,6 +789,13 @@
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
   document.addEventListener('change', e => {
     const el = e.target, name = el.dataset.p, t = Date.now();
+    if (el.closest('.steps')) {
+      const i = L.get(s, $('steps').dataset.id), list = L.stepsOf(i), n = +el.dataset.n;
+      // Emptied by accident: the old words come back. Remove is the button for removing.
+      if (!el.value.trim()) el.value = list[n].text;
+      else { L.setSteps(i, list.map((x, k) => k === n ? { ...x, text: el.value } : x)); i.touched = t; toast(''); save(); }
+      return;
+    }
     if (el.id === 'e-at' || el.id === 'e-topic') {
       const i = L.get(s, $('e-plan').dataset.id);
       if (el.id === 'e-at') L.plan(i, { at: el.value, ...(el.value && !i.due && { due: L.addDays(t, 0) }) }, t), alarm(el.value ? [i] : []);
@@ -761,7 +823,8 @@
     const f = e.target;
     if (f.method === 'dialog') return;
     e.preventDefault();
-    if (f.id === 'capture') {
+    if (f.id === 'stepadd') moreSteps();
+    else if (f.id === 'capture') {
       if (!box.value.trim()) return;
       const text = box.value;
       box.value = '';
@@ -780,7 +843,7 @@
     } else if (f.id === 'smaller') {
       const step = $('small').value.trim(), id = f.dataset.id;
       sheet.close();
-      if (step) L.get(s, id).step = step;
+      if (step) { const i = L.get(s, id); if (i.steps) L.addSteps(i, step, true); else i.step = step; }
       begin(id, 5);
     } else if (f.id === 'leftoff') {
       const text = $('left').value.trim(), id = f.dataset.id;
@@ -790,16 +853,19 @@
   });
   // A pasted list becomes separate thoughts, even in the one-line box.
   document.addEventListener('paste', e => {
-    if (e.target !== box && e.target.id !== 'new') return;
+    if (e.target !== box && !['new', 'stepbox'].includes(e.target.id)) return;
     const text = e.clipboardData.getData('text');
     if (!text.trim().includes('\n')) return;
     e.preventDefault();
+    if (e.target.id === 'stepbox') { const el = e.target; for (const t of text.split('\n')) { el.value = t; moreSteps(); } el.value = ''; return; }
     if (e.target !== box) return put(text);
     play('add');
     const made = L.add(clone(s), text, Date.now()).length;
     change(() => L.add(s, text, Date.now()), `Added ${made} things`);
   });
-  sheet.addEventListener('close', () => { if (!sheet.open) { sheet.innerHTML = ''; render(); } }); // it may have been reopened already
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
+  sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
+    sheet.innerHTML = ''; render(); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY) { s = load() || s; toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.

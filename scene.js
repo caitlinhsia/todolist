@@ -211,6 +211,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (!band) return;
     const pane = band.querySelector('.pane'), at = pane?.offsetWidth ? pane : band;
     if (at !== seen) { if (seen) watch.unobserve(seen); watch.observe(seen = at); }
+    if (!canvas.offsetParent) return; // hidden: nothing to place
     const a = canvas.offsetParent.getBoundingClientRect(), b = at.getBoundingClientRect(), c = canvas.style;
     c.left = `${b.left - a.left}px`; c.top = `${b.top - a.top}px`; c.width = `${b.width}px`; c.height = `${b.height}px`;
     strip = band.classList.contains('now') ? 0 : 1;

@@ -148,7 +148,7 @@ summary::before{content:"+";width:1.2em}details[open] summary::before{content:"\
 .todo[data-id]::before{content:"";position:absolute;left:-26px;top:50%;translate:0 -50%;width:10px;height:18px;opacity:0;background:radial-gradient(circle,var(--soft) 1.5px,transparent 2px) 0 0/5px 6px}
 @media(hover:hover){.todo[data-id]:hover{cursor:grab}.todo[data-id]:hover::before{opacity:1}}
 .hint{padding:14px max(var(--side),calc((100vw - 760px)/2)) 0;color:var(--soft);font-size:16px}
-.moving,.moving *{cursor:grabbing!important}
+body.moving,body.moving *{cursor:grabbing!important}
 .lifted{opacity:.35}
 .moving [data-group].no{opacity:.4}
 .moving [data-group] ul:empty{min-height:44px;border:1px dashed var(--soft);border-radius:min(var(--r),14px)}
@@ -241,3 +241,15 @@ label.between{display:flex;align-items:center;gap:12px;font-size:17px;font-weigh
 nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav button{font-size:16px;padding-inline:0}}
 .big{display:flex;align-items:center;gap:8px;font-size:52px;line-height:1}.big i{font-style:normal;font-size:18px;color:var(--soft)}
 @media(max-width:759px){body:has(.map-tabs) #toast{top:calc(116px + env(safe-area-inset-top))}}
+/* Small steps: only the current one while the timer runs */
+.stepnow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;text-align:start;font-size:21px;line-height:1.3;overflow-wrap:anywhere;border-radius:min(var(--r),18px);background:color-mix(in srgb,var(--bg) 55%,transparent);box-shadow:inset 0 0 0 1px currentColor}
+.stepnow::before{content:"";flex:none;width:26px;height:26px;border:2px solid;border-radius:50%}
+.stepnow small{display:block}
+@media(hover:hover){.stepnow:hover::before{background:currentColor}}
+.task>.quiet{margin-left:-8px}
+.steps{list-style:none;margin:0;padding:0 3px 0 10px;max-height:min(38dvh,300px);overflow:auto}.steps:empty{display:none}
+.steps li{gap:4px;--ring:var(--soft)}.steps li>button{flex:none;width:44px;padding:0;font-size:20px;font-weight:400}
+.steps input{flex:1;min-height:44px;padding-inline:8px;border-color:transparent;background:none}
+.steps .did .tick::before{background:var(--ink);border-color:var(--ink)}.steps .did input{color:var(--soft);text-decoration:line-through}
+#stepadd{gap:0}
+.steps input{text-overflow:ellipsis}@media(max-width:420px){.steps{padding-inline:4px 0}.steps li{gap:0}.steps li>button:not(.tick){width:38px}dialog:has(.steps){padding-inline:16px}}
