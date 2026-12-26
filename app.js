@@ -632,7 +632,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const p = L.pile(i), now = L.spreading(i) && L.perDay(i, Date.now())?.n, id = esc(i.id);
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>A little each day</h1><p>${esc(cut(i.text))}, due ${esc(dayText(i.due))}</p>
       <div class="ways">${Pace.speeds(p, ...L.since(i, Date.now())).map(({ n, by }) => `<button type="button" data-a="spreadset" data-id="${id}" data-n="${n}" aria-pressed="${n === now}">${Pace.each(p, n)}<small>${n === now ? 'Now. ' : ''}Done by ${esc(dayText(by).replace(/^To/, 'to'))}</small></button>`).join('')}</div>
-      <div class="row">${L.spreading(i) ? `<button type="button" class="line" data-a="spreadoff" data-id="${id}">Stop spreading it</button>` : ''}<button type="button" class="quiet" data-a="close">Back</button></div></div>`);
+      <div class="row">${L.spreading(i) ? `<button type="button" class="line" data-a="spreadoff" data-id="${id}">Stop spreading it</button>` : ''}<button type="button" class="quiet" data-a="close">Close</button></div></div>`);
   }
 
   /* Small steps */
