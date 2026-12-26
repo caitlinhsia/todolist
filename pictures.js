@@ -1,4 +1,4 @@
-// A small picture for a to-do, chosen from its own words, so a list can be scanned without reading. Nothing to pick: no match, no picture.
+// A small picture for a to-do, chosen from its own words, so a list can be scanned without reading. Nothing to pick: no match and no topic, no picture.
 (root => {
   // Whole words, each in one place only.
   const WORDS = {
@@ -69,7 +69,12 @@
     if (words[0] === 'book') words.shift(); // “Book a haircut” isn't reading
     return by.get(words.find(w => by.has(w))) || '';
   }
-  const draw = text => { const k = pictureOf(text); return k ? `<svg class="pic" viewBox="0 0 24 24" aria-hidden="true">${DRAW[k]}</svg>` : ''; };
+  // The first of these words to have a picture gives it: a to-do's own, then its topic's. With a topic but no picture, the
+  // topic's first letter stands in. colour is the topic's number on the map, so the same colour means the same thing in both.
+  function draw(text, topic = '', colour) {
+    const k = pictureOf(text) || pictureOf(topic), letter = k ? '' : (String(topic).match(/[\p{L}\p{N}]/u) || [''])[0].toUpperCase();
+    return k || letter ? `<svg class="pic${topic && Number.isInteger(colour) ? ` map-c${colour}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${k ? DRAW[k] : `<text x="12" y="19" text-anchor="middle">${letter}</text>`}</svg>` : '';
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = { pictureOf, draw, WORDS, DRAW };
   else root.Pictures = { draw };
 })(globalThis);

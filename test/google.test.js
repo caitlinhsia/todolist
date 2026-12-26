@@ -14,6 +14,11 @@ test('events: all-day ones land on the right day, declined ones are left out', (
   const out = G.events([{ id: 'a', summary: 'Trip', start: { date: '2026-06-03' } }, { id: 'b', start: { dateTime: new Date(at(3)).toISOString() } }, { id: 'c', start: { date: '2026-06-03' }, attendees: [{ self: true, responseStatus: 'declined' }] }], '', at(1));
   assert.deepEqual(out.map(e => [e.title, e.due, e.allDay]), [['Trip', '2026-06-03', true], ['Busy', '2026-06-03', false]]);
 });
+test('events: when they end, unless they don’t take up the time', () => {
+  const when = h => ({ dateTime: new Date(at(3, h)).toISOString() }), e = (id, o) => ({ id, start: when(10), end: when(11), ...o });
+  const out = G.events([e('a'), e('b', { transparency: 'transparent' }), e('c', { end: undefined }), e('d', { start: { date: '2026-06-03' }, end: { date: '2026-06-04' } })], '', at(1));
+  assert.deepEqual(out.map(x => x.end), [at(3, 11), 0, 0, 0]);
+});
 test('emails: newsletters are left out and senders are readable', () => {
   const m = (id, from, labels = []) => ({ id, internalDate: '5', labelIds: ['INBOX', ...labels], payload: { headers: [{ name: 'From', value: from }, { name: 'Subject', value: 'Hi' }] } });
   const out = G.emails([m('1', '"Ms Lee" <lee@s.edu>'), m('2', 'Shop <x@y.z>', ['CATEGORY_PROMOTIONS']), m('3', '<a@b.c>')], 'me@x.y');

@@ -160,8 +160,15 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 .tick{margin-left:-10px}
 /* A to-do's picture sits in its circle (pictures.js). */
 .todo .tick{margin-left:-7px}.tick>*,.tick::before{grid-area:1/1}.todo .tick::before{width:30px;height:30px}
-.pic{width:18px;height:18px;fill:none;stroke:color-mix(in srgb,var(--ink) 82%,var(--bg));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.leaving.ticked .pic{stroke:var(--bg)}@media(hover:hover){.tick:hover .pic{stroke:var(--bg)}}
+.pic{width:18px;height:18px;flex:none;fill:none;stroke:var(--c,color-mix(in srgb,var(--ink) 82%,var(--bg)));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.pic text{fill:var(--c,var(--ink));stroke:none;font-size:20px;font-weight:600}
+.leaving.ticked .pic{stroke:var(--bg);--c:var(--bg)}@media(hover:hover){.tick:hover .pic{stroke:var(--bg);--c:var(--bg)}}
+/* The same picture where the timer names the task */
+.doing .pic{width:26px;height:26px}.doing .pic+span{flex:1}.task h1 .pic{width:1.25em;height:1.25em;margin-right:.4em;vertical-align:-.27em}
+.option{display:grid;grid-template-columns:30px minmax(0,1fr)}.option.new{display:flex}
+.option:has(.pic)::before{width:30px;height:30px;background:none;border:1.5px solid var(--ring)}.option.p1:has(.pic)::before,.option.p2:has(.pic)::before,.option.p3:has(.pic)::before{border-width:2px;background:color-mix(in srgb,var(--ring) 14%,transparent)}
+.option::before,.option .pic{grid-area:1/1;place-self:center}
+@media(max-width:379px){.doing{gap:10px;padding-inline:14px}.doing .pic{width:22px;height:22px}}
 .tick::before{content:"";width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ring)}
 .p1 .tick::before,.p2 .tick::before,.p3 .tick::before{border-width:2px;background:color-mix(in srgb,var(--ring) 14%,transparent)}
 .play{color:var(--soft);margin-right:-10px}.play svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
@@ -393,4 +400,4 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 @media(max-width:759px){[data-scene=pond] .hero .pane{width:min(26vw,120px)}}
 /* With more room, the task's name wraps beside the pond instead of running under it. */
 @media(min-width:760px){[data-scene=pond] .hero .upnext{max-width:calc(100% - min(34vw,320px,56dvh - 90px) - 28px)}}
-@media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}
+@media(forced-colors:active){.pic{stroke:ButtonText}.pic text{fill:ButtonText}#dp-day .pic{stroke:CanvasText}}

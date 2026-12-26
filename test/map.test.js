@@ -133,3 +133,10 @@ test('a connection bends round what is in its way', () => {
   assert.ok(pts.length > 5 && pts.every(([x, y]) => !(x > 200 && x < 280 && y > 0 && y < 40)));
   assert.ok(!/NaN/.test(M.tie({ a: box(0, 0), b: box(0, 0) }, 'a', 'b').d));
 });
+test('a thing in the list has the colour of its branch', () => {
+  const n = (id, parent = '', o = {}) => ({ id, parent, text: id, state: 'note', made: 1, ...o }), items = [n('a'), n('b'), n('x', 'b', { state: 'later' }), n('y', 'x', { state: 'today' }), n('alone', '', { state: 'later' })];
+  const slots = {}, c = M.colours(items, slots);
+  assert.equal(c.get('x'), c.get('b')); assert.equal(c.get('y'), c.get('b')); assert.notEqual(c.get('a'), c.get('b'));
+  assert.equal(c.has('alone'), false);
+  assert.equal(M.colours(items.filter(i => i.id !== 'a'), slots).get('x'), c.get('x'), 'and keeps it when another goes');
+});

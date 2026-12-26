@@ -40,7 +40,7 @@ They can be about a single to-do (with follow-ups if it isn't started), the end 
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
 
-*Plan my day* (`dayplan.js`) picks up to three things with a rough length each. `planDay()` in `logic.js` makes them today's, without touching their dates, and the plan is gone the next day.
+*Plan my day* (`dayplan.js`) picks up to three things with a rough length each. `planDay()` in `logic.js` makes them today's, without touching their dates, and the plan is gone the next day. The bar shows each as a shape as long as it takes. With Calendar connected, events reached before the end are outlined in their place, and the finish time allows for them (`lay()`).
 
 To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due).
 
@@ -60,4 +60,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `pace.js` (rounds, and enough for today), `herd.js` (where each koi, lantern or crane is), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `pictures.js` (the small picture for a to-do, from its words or its topic, in the topic's colour from the map), `lookback.js` (the Done tab), `month.js` (the month view), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `pace.js` (rounds, and enough for today), `herd.js` (where each koi, lantern or crane is), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.

@@ -13,3 +13,10 @@ test('every kind has a drawing, and no word is claimed twice', () => {
   const all = Object.values(WORDS).join(' ').split(' ');
   assert.deepEqual(all.filter((w, k) => all.indexOf(w) !== k), []);
 });
+test('a topic lends its picture, or its first letter, and its colour', () => {
+  assert.equal(draw('Finish the handout', 'Science', 2), draw('biology').replace('"pic"', '"pic map-c2"'));
+  assert.match(draw('Pay rent', 'Science', 0), /^<svg class="pic map-c0".*M4 7h16/, 'its own picture comes first');
+  assert.match(draw('Finish the handout', '<émile>', 1), /map-c1".*>É<\/text>/);
+  assert.equal(draw('Finish the handout', '!?', 1), '');
+  assert.equal(draw('Pay rent', '', 3), draw('Pay rent'), 'no topic, no colour');
+});
