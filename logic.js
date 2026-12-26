@@ -132,6 +132,7 @@
     if (['rain', 'hum', 'fire'].includes(raw.hum)) s.hum = raw.hum;
     if (Number.isInteger(raw.loud) && raw.loud >= 1 && raw.loud <= 10 && raw.loud !== 5) s.loud = raw.loud;
     if (raw.voice === true) s.voice = true; // the timer speaks
+    if (raw.shown === true) s.shown = true; // the buttons stay while a timer runs
     s.name = str(raw.name).slice(0, 40);
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
@@ -148,11 +149,11 @@
     if (pages) s.pages = pages;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
-      s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }) };
+      s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }), ...(P.mark(f.was) && { was: P.mark(f.was) }) };
     if (P.sets(raw.sets)) s.sets = P.sets(raw.sets);
     // A break that ended over an hour ago is forgotten.
     const b = raw.rest;
-    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total, ...(P.round(b.r) && { r: P.round(b.r) }) };
+    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total, ...(P.round(b.r) && { r: P.round(b.r) }), ...(P.mark(b.was) && { was: P.mark(b.was) }) };
     return s;
   }
 
@@ -535,16 +536,19 @@
   // A break: the timer stops, and something calls you back when it's over.
   // at: when it began, if that was a while ago. r: the round it comes before.
   function rest(s, id, mins, now, at = now, r) {
+    const was = s.focus?.id === id && s.focus.was;
     if (s.focus) stop(s, now);
-    s.rest = { id, at, total: mins * MIN, ...(r && { r }) };
+    s.rest = { id, at, total: mins * MIN, ...(r && { r }), ...(was && { was }) };
   }
-  function start(s, id, mins, now, r) {
+  // was: how far along it was to begin with. Carrying on, or coming back from a break, is still the same go at it.
+  function start(s, id, mins, now, r, was) {
+    was ||= [s.focus, s.rest].find(x => x?.id === id)?.was || P.mark(P.here(get(s, id)));
     delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
     hush(get(s, id), now + Math.max(60, mins) * MIN);
-    s.focus = { id, total: mins * 6e4, used: 0, since: now, ...(r && { r }) };
+    s.focus = { id, total: mins * 6e4, used: 0, since: now, ...(r && { r }), ...(was && { was }) };
   }
   function pause(s, now) {
     const f = s.focus;
