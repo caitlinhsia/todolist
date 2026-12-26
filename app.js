@@ -297,29 +297,26 @@
     const hint = open > 1 && !s.moved && !query ? `<p class="hint">${matchMedia('(hover:hover)').matches ? 'Drag' : 'Hold and drag'} to put things in your own order</p>` : '';
     return `${strip('To do', welcome || (!open ? 'Add one thing you need to do.' : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing is due today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
-        <div class="pills" id="plan">${plan(open)}</div>${query ? '' : Routines.line()}</section>
+        <div class="pills" id="plan">${plan(open)}</div>${query || !Routines.on() ? '' : Routines.line()}</section>
       ${tray()}
       <div id="found">${listed() + hint
-        + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')}</div>`;
+        + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')
+        + (query ? '' : `<section class="list tools">${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}</section>`)}</div>`;
   }
-  /* Home: the next thing, the rest of today, the week, and the map. */
+  /* Home: the next thing, the rest of today, and the week. */
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
-    const rest = (today.length ? today : every).filter(x => x !== i), show = rest.slice(0, 4), won = L.inState(s, 'done').filter(x => t - x.doneAt < 7 * L.DAY).length;
-    const drawn = s.items.some(x => x.state === 'note' || x.onmap || x.parent), [en, ja] = greeting(), about = i && hint(i);
+    const rest = (today.length ? today : every).filter(x => x !== i), show = rest.slice(0, 3);
+    const [en, ja] = greeting(), about = i && hint(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
-      <div class="home"><div>
-        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${plan(0)}</div></section>
-        ${show.length ? `<section class="part"><h2>${today.length ? 'Also today' : 'Also on your list'}</h2><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
-        ${every.length > 1 && !f ? '<button class="quiet rest" data-a="planday">Plan my day</button>' : ''}
-        ${every.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</div>
-      <div><section class="part"><h2>Your week</h2>${week(t)}</section>
-        <section class="part"><h2>${drawn ? 'Your map' : 'Mind map'}</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(drawn ? s.items : SAMPLE)}</button></section>
-        ${won ? `<button class="quiet rest" data-a="go" data-to="done">${won} finished in the last 7 days</button>` : ''}</div></div>`;
+      <div class="home">
+        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft ? plan(0) : ''}</div></section>
+        ${show.length ? `<section class="part"><div class="row between"><h2>${today.length ? 'Also today' : 'Also on your list'}</h2>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See all ${every.length}</button>` : ''}</div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
+        <section class="part"><h2>Your week</h2>${week(t)}</section></div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
   const falls = (i, day) => {
@@ -344,7 +341,6 @@
       <label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>
       <button type="button" class="quiet back" data-a="close">Back</button></form>`);
   }
-  const SAMPLE = ['a', 'b', 'c', 'd'].flatMap((id, k) => [{ id, text: 'topic', state: 'note', parent: '', made: k }, ...[1, 2].map(n => ({ id: id + n, text: 'a thing', state: 'later', parent: id, made: 9 + n }))]);
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
   const where = { note: 'Note', done: 'Done' };
   function found() {
@@ -592,22 +588,14 @@
     const was = new Set([...sheet.querySelectorAll('details[open]')].map(d => d.id));
     const group = (id, title, about, inside) => inside && `<details id="set-${id}" ${was.has(`set-${id}`) ? 'open' : ''}><summary><span>${title}<small>${about}</small></span></summary><div class="stackup">${inside}</div></details>`;
     open(`<div class="stackup"><h1>Settings</h1>
+      <div class="row between"><span>Notifications<small id="noted">${notices()}</small></span><button class="line" data-a="notify" aria-label="Change notifications">Change</button></div>
       <div class="row between"><span>Scene<small>${Scene.names[s.scene][0]}</small></span><button class="line" data-a="scenes" aria-label="Change scene">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
       ${Welcome.row()}
-      <div class="sets">${group('remind', 'Reminders', 'When they come, and how blunt they are', `
-      <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me every day</label>
-      <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
-      <label class="between">Remind me to work<select id="every">${[[0, 'Off'], [30, 'Every 30 min'], [60, 'Every hour'], [120, 'Every 2 hours']].map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div>
-      <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
-      <div class="row"><button class="line" data-a="testpush">Send a test notification</button></div>`)}
-      ${group('timer', 'Timer', 'Sounds, check-ins and the mini player', `
+      <div class="sets">${group('timer', 'Timer', 'Sounds and the mini player', `
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}>Sound effects</label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
-      <label class="between"><span>Buzz while a timer runs<small>A soft sound and a buzz, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}
-      <label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>`)}
+      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
       ${group('backup', 'Your data', 'Where it’s kept, and backups', `
       <p>${Auth.has('sync') ? 'Your list stays on your devices and in your own Google Drive.' : 'Your list stays in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
@@ -617,6 +605,26 @@
       <p id="said" role="status"></p>
       ${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}
       <button class="main" data-a="close">Close</button></div>`);
+  }
+
+  /* When notifications come: each one, its time, and whether it's on */
+  const hour = at => clock(new Date(`2000-01-01T${at}`).getTime());
+  const EVERY = [[0, 'Off'], [30, 'Every 30 min'], [60, 'Every hour'], [120, 'Every 2 hours']];
+  const notices = () => !Remind.isOn() ? 'Off' : [s.nudge && `Daily at ${hour(s.nudge)}`, s.every && EVERY.find(e => e[0] === s.every)[1].toLowerCase().replace(/^e/, 'E')].filter(Boolean).join(' · ') || 'Only for to-dos with a time';
+  function notify() {
+    open(`<div class="stackup notify"><h1 tabindex="-1" autofocus>Notifications</h1>
+      ${Remind.isOn() ? '' : '<div class="row between off"><span>Off on this device<small>Nothing below arrives until you turn them on</small></span><button class="main" data-a="noticeson">Turn on</button></div>'}
+      <section><div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}><span>Once a day<small>A nudge to pick one thing</small></span></label>
+      <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div></section>
+      <section><label class="between"><span>Through the day<small>A nudge to start something</small></span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div></section>
+      <section><p><b>For one to-do</b><br>Open it, then More, then Remind me. Or type a time when you add it, like <i>essay fri 3pm</i>.</p></section>
+      <details><summary><span>While a timer runs<small>Halfway, and a buzz to bring you back</small></span></summary><div class="stackup"><label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
+      <label class="between"><span>Buzz while a timer runs<small>A soft sound and a buzz, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      </div></details>
+      <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! No more procrastinating. Start now.”</small></span></label>
+      <p id="said" role="status"></p>
+      <div class="row"><button class="main" data-a="settings">Done</button><button class="quiet" data-a="testpush">Send a test</button></div></div>`);
   }
 
   /* The sound behind the timer */
@@ -717,7 +725,7 @@
   const actions = {
     ...Routines.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
-    settings, scenes, choose, hear, keys,
+    settings, scenes, choose, hear, keys, notify,
     day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
@@ -818,6 +826,7 @@
     setremind: d => setRemind(d.id, +d.at),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
+    noticeson: () => withNotices(() => { save(); notify(); $('said').textContent = 'Notifications are on.'; }),
     testpush: () => withNotices(async said => {
       said.textContent = 'Getting ready…';
       const r = await Remind.test(t => said.textContent = t);
