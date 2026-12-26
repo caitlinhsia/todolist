@@ -69,11 +69,13 @@
   const pondSize = count => .30 * Math.min(1, Math.max(.36, Math.sqrt(7 / count)));
 
   // Everything the scene needs to draw them now, or null when nothing is being counted.
-  function at(kind, t, as, K, still) {
+  // big: larger ones for a small window, where lanterns and cranes would be specks.
+  function at(kind, t, as, K, still, big = 1) {
     if (id === null) return null;
     const now = clock(), count = size(of, of), all = !whole ? 0 : still ? 1 : ease((now - whole) / GATHER);
     // Far ones first, so near ones lie over them.
     const list = Array.from({ length: n }, (_, k) => KINDS[kind](k, t, as, K, count, still ? 1 : 1 - (1 - Math.min(1, (now - born[k]) / ARRIVE)) ** 3, all));
+    if (big !== 1 && kind !== 'pond') for (const p of list) p[2] *= big;
     if (kind === 'sea') list.sort((a, b) => b[1] - a[1]);
     list.forEach((p, k) => spots.set(p.slice(0, 4), k * 4));
     return { n, spots, size: pondSize(count) };

@@ -10,6 +10,13 @@ test('assignments: only what is still to hand in, with the due time in local tim
   assert.deepEqual(out.map(e => [e.title, e.at, e.due]), [['essay', at(5, 20), '2026-06-05'], ['no date', 0, '']]);
   assert.deepEqual(G.toThought(out[0]), { text: 'essay (Biology)', due: '2026-06-05' });
 });
+test('a way back is kept, but only to Google’s own pages', () => {
+  const link = 'https://classroom.google.com/c/NzE/a/ODI/details', t = G.toThought({ from: 'classroom', title: 'essay', due: '', link }), s = L.empty(at(1)), [i] = L.add(s, 'essay', at(1));
+  assert.equal(t.url, link); assert.deepEqual([link, 'https://www.google.com/calendar/event?eid=x', 'https://mail.google.com/mail/#all/1'].map(G.place), ['Classroom', 'Calendar', 'Gmail']);
+  for (const bad of ['', null, 5, 'javascript:alert(1)', 'http://classroom.google.com/', 'https://classroom.google.com.evil.test/', 'https://evil.test/classroom.google.com', 'https://a:b@classroom.google.com/', 'https://www.google.com/url?q=x', 'https://sites.google.com/x']) assert.equal(G.place(bad), '');
+  i.url = link; assert.equal(L.clean(s, at(1)).items[0].url, link);
+  for (const bad of ['javascript:alert(1)', 'https://evil.test/', 7, link + ' x']) { i.url = bad; assert.ok(!('url' in L.clean(s, at(1)).items[0])); }
+});
 test('events: all-day ones land on the right day, declined ones are left out', () => {
   const out = G.events([{ id: 'a', summary: 'Trip', start: { date: '2026-06-03' } }, { id: 'b', start: { dateTime: new Date(at(3)).toISOString() } }, { id: 'c', start: { date: '2026-06-03' }, attendees: [{ self: true, responseStatus: 'declined' }] }], '', at(1));
   assert.deepEqual(out.map(e => [e.title, e.due, e.allDay]), [['Trip', '2026-06-03', true], ['Busy', '2026-06-03', false]]);

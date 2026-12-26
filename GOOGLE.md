@@ -24,16 +24,18 @@ Changing the secret signs everyone out. Never commit it.
 
 Google's review for email is the strictest, so the public app launches without it. Show only what is in `Auth.offered`. The server refuses to ask for Gmail unless `GOOGLE_GMAIL=on`, which is meant for a private test copy with its own Google Cloud project and the Gmail API enabled.
 
-## Wiring it in
+## How it's wired in
 
-Load `auth.js`, `google.js`, `sync.js` in that order, after `logic.js` and before `app.js`, and add them to `FILES` in `sw.js`.
+Already done in `app.js`. `auth.js`, `google.js` and `sync.js` load in that order, after `logic.js`. Nothing about Google shows until the server has its keys.
 
 - `Auth.start()` once on opening. `Auth.result` is `ok`, `partly`, `cancelled`, `blocked`, `setup`, `error` or null after returning from Google.
 - `Auth.available()` is false until the server has its Google keys. Until then, don't show anything about Google.
 - `Auth.user()` is `{ name, email, id }` or null. `Auth.has('calendar')`, `Auth.expired()`, `Auth.onChange(f)`.
 - `Auth.signIn()`, `Auth.connect('classroom', 'calendar', 'sync')`, `Auth.disconnect('calendar')`, `Auth.signOut()`, `Auth.signOut({ everywhere: true })`.
 - `Google.feed()` is `{ classroom: [], calendar: [] }` for whatever is connected, saved from last time. `await Google.refresh()` updates it and returns problems, such as `{ classroom: 'blocked' }`.
-- Entries are `{ key, from, title, about, at, allDay, due, link }`. Escape them like any other text. To add one: `const t = Google.toThought(e); L.add(s, t.text, now)[0].due = t.due; Google.hide(e.key)`.
+- Entries are `{ key, from, title, about, at, allDay, due, link }`. Escape them like any other text. To add one: `take` in `app.js`, which uses `Google.toThought(e)`.
+- An added entry keeps its link as `url`, shown as *Open in Classroom* (or Calendar). `Google.place(url)` allows only Google's own pages, and is checked each time a link is shown.
+- To-dos, routines, sticky notes and notes all sync. If the same note is edited on two devices, the later edit is kept whole.
 - `Sync.run(() => s, next => { s = next; save(); render(); })` on opening, on return to the app, and shortly after each save. Clear the undo state when it changes something, and don't redraw while someone is typing.
 
 If two or more synced things all vanish between syncs, that is treated as a lost save and they come back.

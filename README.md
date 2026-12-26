@@ -6,15 +6,18 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 There are five tabs.
 
-- **Home.** The next thing with a Start button, what else is on today, your week (tap a day to see it or add to it), and your map. *Plan my day* picks up to three things and says when they'd be done.
+- **Home.** The next thing with a Start button, what else is on today, your week (tap a day to see it or add to it). *Plan my day* picks up to three things and says when they'd be done.
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus. The list is grouped by date, priority or topic, and can be dragged into any order. Tap something to edit it, the circle to finish it, or the arrow to work on it.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with its picture, a row showing how far along you are, and a countdown if the step has one. *Morning*, *Homework* and *Before bed* can be added in one tap and changed later. Stop halfway and it waits until the end of the day.
   *Tidy up* appears under the list once three things are from earlier days, or undated and untouched for two weeks. It goes through them one at a time: today, another day, keep for whenever, or let it go.
 - **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer. *Speak out loud*, off until you turn it on in *Settings*, says what you're doing, "halfway", "time's up" and each step of a routine.
-- **Sticky notes.** A few words on paper, kept on any tab. On a wide screen they can be dragged anywhere. On a phone they wait behind the button at the top. They're put away while a timer runs.
-- **Keyboard.** On a computer, press ? to see the shortcuts.
 - **Notes.** Pages to keep, in a few layouts: a blank page, a mind map, questions and notes (cover the notes to test yourself), flashcards, compare, steps, and explain it simply. Everything saves as you type, and any line can become a to-do. In a mind map, tap a bubble to add, rename or delete, and drag it to move it.
 - **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
+
+And on every tab:
+
+- **Sticky notes.** A few words on paper, kept on any tab. On a wide screen they can be dragged anywhere. On a phone they wait behind the button at the top. They're put away while a timer runs.
+- **Keyboard.** On a computer, press ? to see the shortcuts.
 
 ## Choices worth keeping
 
@@ -22,9 +25,9 @@ There are five tabs.
 | --- | --- |
 | Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
 | Starting is the hard part | *Break it down* turns a task into small steps, with ready-made ones for common jobs such as tidying a room, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
-| Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
+| Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. *Look*, in *Settings*, switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
-| Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
+| Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). While you count a pile, it has *One done* and the growing scene. |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into 40 small marks and one big button. The dial opens onto the scene, and each one done adds a koi, a lantern or a crane. They're still there tomorrow. |
 | Long stretches wear you out | *Rounds* are short sprints with breaks built in. The break starts by itself, but the next round waits for a tap, so wandering off never counts as work. |
 | It never feels like enough | *How much is enough today?* draws a line at 10 worksheets, a step or 20 minutes. Reaching it makes *Stop here* the big button, and the rest is there tomorrow. A line that's missed says nothing. |
@@ -36,7 +39,7 @@ There are five tabs.
 
 A reminder reaches you when the app is closed. Repeating ones (daily, and *Remind me to work*) are a chain of single QStash messages, each booking the next, because the free plan allows only 10 schedules.
 
-They can be about a single to-do (with follow-ups if it isn't started), the end of a timer or a break, halfway through a timer, work every so often between chosen hours, or once a day. The last three are in *Settings*, along with how blunt they are. On iPhone and iPad the app has to be on the Home Screen first.
+They can be about a single to-do (with follow-ups if it isn't started), the end of a timer or a break, halfway through a timer, work every so often between chosen hours, or once a day. The last three are in *Settings*, under *Notifications*, along with how blunt they are. On iPhone and iPad the app has to be on the Home Screen first.
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
 
@@ -58,7 +61,7 @@ On Android, the installed app is also in the Share menu: what you share lands in
 
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
 
-Data is saved in the browser on that device. *Settings* can copy a backup and restore it.
+Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it.
 
 Tests: `node --test`
 

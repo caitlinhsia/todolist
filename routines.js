@@ -69,11 +69,8 @@
   const active = () => under(A.s().run, A.s().routines, today());
   const count = r => `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`;
 
-  // How far along, without reading: what's behind you is filled in, and where you are is ringed. Each step keeps its picture, or
-  // its number if it has none. Long routines get plain bars, and so does the To do tab. Skipped steps look the same as done ones.
+  // How far along, without reading: what's behind you is filled in, and where you are is outlined. Skipped steps look the same as done ones.
   const bars = (r, n) => `<span class="r-bars" aria-hidden="true">${r.steps.map((x, k) => `<i${k < n ? ' class="did"' : k === n ? ' class="on"' : ''}></i>`).join('')}</span>`;
-  const path = (r, n) => r.steps.length > 8 ? bars(r, n) : `<ol class="r-path" aria-hidden="true">${r.steps.map((x, k) => `<li${k < n ? ' class="did"' : k === n ? ' class="on"' : ''}>${root.Pictures.draw(x.text) || k + 1}</li>`).join('')}</ol>`;
-  const pics = steps => `<span class="r-pics" aria-hidden="true">${steps.slice(0, 8).map(x => root.Pictures.draw(x.text)).join('')}</span>`;
 
   // The one line on the To do tab.
   function line() {
@@ -93,7 +90,7 @@
     const r = find(s, run.id), x = r.steps[run.n], ms = left({ ...s, run }, Date.now());
     return `<section class="band now going run${ms === null ? '' : ' timed'}">
       ${ms === null ? POND : `<div class="clock">${A.dial(ms, 1 - ms / (x.mins * MIN), face(ms))}</div>`}
-      <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p>${path(r, run.n)}<h1 tabindex="-1">${root.Pictures.draw(x.text)}${A.esc(x.text)}</h1>
+      <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p>${bars(r, run.n)}<h1 tabindex="-1">${root.Pictures.draw(x.text)}${A.esc(x.text)}</h1>
         <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button><button class="line" data-a="routine-next">Skip</button></div>
         <div class="row">${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
   }
@@ -127,9 +124,9 @@
   function all() {
     const mine = A.s().routines || [], names = new Set(mine.map(r => r.text)), more = EXAMPLES.map((x, k) => [...x, k]).filter(x => !names.has(x[0]));
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Routines</h1>
-      ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small>${pics(r.steps)}</span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>`
+      ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small></span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>`
         : '<p>For things you do the same way each time. You see one step at a time, so there’s nothing to remember.</p>'}
-      ${more.length ? `<div><h2>${mine.length ? 'More ideas' : 'Add one of these, and change it any time'}</h2><ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small>${pics(read(EXAMPLES[k][1]))}</span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul></div>` : ''}
+      ${more.length ? `<div><h2>${mine.length ? 'More ideas' : 'Add one of these, and change it any time'}</h2><ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul></div>` : ''}
       <div class="row between"><button type="button" class="line" data-a="routine-edit">Make my own</button><button type="button" class="quiet" data-a="close">Back</button></div></div>`);
   }
   function edit(d) {

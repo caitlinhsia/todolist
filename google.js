@@ -41,10 +41,16 @@
   }
   // Everything together, soonest first, so one busy service can't crowd out another.
   const blend = feed => Object.values(feed).flat().sort((a, b) => (a.at || Infinity) - (b.at || Infinity) || 0);
-  // Ready for L.add: one line, with the date kept separately.
-  const toThought = e => ({ text: (e.from === 'gmail' ? `Reply to ${e.about}: ${e.title}` : e.from === 'classroom' && e.about ? `${e.title} (${e.about})` : e.title).replace(/\s+/g, ' ').trim(), due: e.due });
+  // Where a thing came from, if it's a page of Google's: 'Classroom', 'Calendar' or 'Gmail', or '' for anything else.
+  const PLACES = { 'classroom.google.com': 'Classroom', 'calendar.google.com': 'Calendar', 'mail.google.com': 'Gmail' };
+  function place(link) {
+    if (typeof link !== 'string' || link.length > 600) return '';
+    try { const u = new URL(link); return u.protocol !== 'https:' || u.username || u.password || u.port ? '' : u.hostname === 'www.google.com' && u.pathname.startsWith('/calendar/') ? 'Calendar' : Object.hasOwn(PLACES, u.hostname) ? PLACES[u.hostname] : ''; } catch { return ''; }
+  }
+  // Ready for L.add: one line, with the date and the way back kept separately.
+  const toThought = e => ({ text: (e.from === 'gmail' ? `Reply to ${e.about}: ${e.title}` : e.from === 'classroom' && e.about ? `${e.title} (${e.about})` : e.title).replace(/\s+/g, ' ').trim(), due: e.due, ...(place(e.link) && { url: e.link }) });
 
-  const pure = { assignments, events, emails, order, nextUp, blend, toThought };
+  const pure = { assignments, events, emails, order, nextUp, blend, place, toThought };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   const { Auth } = root;
@@ -124,5 +130,5 @@
     const p = read();
     write({ ...p, feed: Object.fromEntries(Object.entries(p.feed).filter(([k]) => Auth.has(k))) });
   });
-  root.Google = { nextUp, blend, feed, refresh, hide, toThought, request };
+  root.Google = { nextUp, blend, place, feed, refresh, hide, toThought, request };
 })(globalThis);

@@ -7,25 +7,14 @@
 .r-line b{flex:none;font-weight:400;font-size:1rem;padding-inline:8px;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}.r-line:hover b{text-decoration-thickness:2px}
 .r-list .item{min-width:0}
 .r-off{margin-left:auto}#r-form .main{min-width:88px;padding-inline:20px}#r-form .line{padding-inline:14px}
-.now.run{--rest:396px;align-content:safe center}
+.now.run{--rest:368px;align-content:safe center}
 .run .task{gap:16px}.going.run .task h1{font-size:clamp(1.75rem,3.4vw,2.625rem);font-weight:400;line-height:1.2}
 .run{user-select:none;-webkit-user-select:none}
 .run .task>p{font-size:1.0625rem}
 .run .row+.row{margin-top:-4px}
-/* Where you are in it: filled is behind you, ringed is now */
-.r-path{list-style:none;margin:0;padding:0;display:flex;align-items:center;justify-content:center;gap:6px}
-.r-path li{flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;border:1.5px solid color-mix(in srgb,currentColor 60%,transparent);border-radius:50%;font-size:.9375rem;line-height:1}
-.r-path .pic{width:17px;height:17px;stroke:currentColor}
-.r-path .did{background:var(--btn);border-color:var(--btn);color:var(--onbtn)}
-.r-path .on{width:36px;height:36px;border:3px solid currentColor;font-weight:600}.r-path .on .pic{width:20px;height:20px}
-.r-bars{display:flex;gap:3px;width:100%;max-width:280px;height:8px;align-items:center}
-.r-bars i{flex:1;height:4px;border-radius:4px;background:color-mix(in srgb,currentColor 30%,transparent)}.r-bars .did{background:currentColor}.r-bars .on{height:8px;background:none;box-shadow:inset 0 0 0 1.5px currentColor}
-.r-line .r-bars{max-width:160px;margin-top:4px}
-.r-pics{display:flex;flex-wrap:wrap;gap:8px;margin-top:5px}
-/* With no countdown, the step's picture is the big thing on the page */
-.run:not(.timed) h1 .pic{display:block;width:clamp(56px,13dvh,104px);height:auto;margin:0 auto 12px;stroke:currentColor;stroke-width:1.1}.run h1 .pic{stroke:currentColor}
-@media(forced-colors:active){.r-path .did,.r-bars .did{background:Highlight;forced-color-adjust:none}.r-bars i{border:1px solid CanvasText}}
-[data-scene=pond] .run>.pane{justify-self:center;width:clamp(120px,min(44vw,30dvh),260px);aspect-ratio:1;border-radius:50%;margin-bottom:12px}
-@media(min-height:501px){body:has(footer[hidden]) .now.run{--rest:440px}}
-/* Small phones: everything above the tabs */
-@media(max-height:620px){.run .task{gap:10px}.r-path li{width:24px;height:24px}.r-path .on{width:30px;height:30px}.r-path .pic,.r-path .on .pic{width:15px;height:15px}}
+/* Where you are in it: filled is behind you, outlined is now */
+.r-bars{display:flex;gap:4px;width:100%;max-width:200px;height:6px;align-items:center}
+.r-bars i{flex:1;height:2px;border-radius:3px;background:color-mix(in srgb,currentColor 32%,transparent)}.r-bars .did{background:currentColor}.r-bars .on{height:6px;background:none;box-shadow:inset 0 0 0 1px currentColor}
+.r-line .r-bars{max-width:140px;margin-top:5px}
+@media(forced-colors:active){.r-bars i{border:1px solid CanvasText}.r-bars .did{background:CanvasText;forced-color-adjust:none}}
+@media(max-height:620px){.run .task{gap:10px}}
