@@ -120,37 +120,47 @@
     const name = s.name.trim() || (Auth.user()?.name || '').split(' ')[0];
     return [`${en}${name ? `, ${esc(name)}` : ''}`, ja];
   }
-  function hello() {
-    const [en, ja] = greeting();
-    return `<p class="hi">${en}</p><p class="ja" lang="ja" aria-hidden="true">${ja}</p>`;
-  }
   const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
   const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return [...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join(''); };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
-  // The dial: the number in the middle, and a ring that shrinks as the time goes.
-  const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}<p class="time${long(ms)}" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
+  // The dial: a countdown inside sixty fine marks. They fade one by one, clockwise from the top, as the time goes.
+  const MARKS = [...Array(60)].map((_, n) => { const a = n * Math.PI / 30, at = r => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`; return `M${at(89.5)}L${at(n % 5 ? 96.5 : 98.5)}`; }).join('');
+  const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}
+    <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><path class="mark" d="${MARKS}"/><path class="mark lit" d="${MARKS}" mask="url(#kept)"/></svg>
+    <p class="time${long(ms)}" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
+  const endsAt = ms => `Ends ${clock(Date.now() + ms)}`;
+  const icon = d => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const SPEAKER = 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11', SILENT = 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5', DOWN = 'M6 9.500l6 6 6-6';
   const PRESETS = [5, 10, 15, 25, 45];
   const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
-  // The Timer tab, on one screen: how long, what you're doing (from the list or new), and Start.
-  let offered = [], fresh = '';
+  // The Timer tab, on one screen: how long, what you're doing (picked from the list, or new), and Start.
+  let fresh = '';
   const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list()[0];
   function timer() {
     if (s.focus) return running(Date.now());
-    const all = list(), i = current();
-    // The choices keep their places when one is tapped, so nothing jumps.
-    offered = offered.filter(id => all.some(x => x.id === id));
-    if (i && (!offered.includes(i.id) || offered.length < Math.min(3, all.length))) offered = [i, ...all.filter(x => x !== i)].slice(0, 3).map(x => x.id);
-    const about = i && !fresh.trim() && hint(i);
-    return `<section class="band now">${hello()}
-      <div class="clock">${dial(s.mins * 6e4, 0)}
+    const i = current(), about = i && hint(i), ms = s.mins * 6e4;
+    return `<section class="band now">
+      <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
         <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === s.mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!PRESETS.includes(s.mins)}"${PRESETS.includes(s.mins) ? '' : ` aria-label="Custom, ${s.mins} minutes"`}>Custom</button></div></div>
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
-        ${offered.length ? `<div class="picks" role="group" aria-label="From your list">${offered.map(id => L.get(s, id)).map(x => `<button type="button" data-a="take-up" data-id="${esc(x.id)}" aria-pressed="${!fresh.trim() && x === i}">${esc(cut(x.text))}</button>`).join('')}${all.length > 1 ? '<button type="button" class="quiet" data-a="pick">Pick for me</button>' : ''}</div>` : ''}
-        ${about ? `<p class="about">${esc(about)}</p>` : ''}
-        <div class="go"><label class="sr" for="freshbox">Something else</label><input id="freshbox" value="${esc(fresh)}" placeholder="${i ? 'Or type something else' : 'Type it here'}" autocomplete="off" enterkeyhint="go"><button class="main">Start</button>${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div>
-        ${split(i)}</form>
+        ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span>${esc(i.text)}${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
+          : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
+        <div class="row"><button class="main">Start</button>${split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${ahead()}</div></section>`;
+  }
+  // Choosing what to do: the whole list by day, or something new.
+  function choose() {
+    open(`<form id="choose" class="stackup"><h1 tabindex="-1" autofocus>What are you doing?</h1>
+      <label><span class="sr">Find it, or type something new</span><input id="chosen" autocomplete="off" enterkeyhint="go" placeholder="Find it, or type something new"></label>
+      <div class="options" id="options">${options('')}</div>
+      <div class="row between">${list().length > 1 ? '<button type="button" class="line" data-a="pick">Pick for me</button>' : '<span></span>'}<button type="button" class="quiet" data-a="close">Back</button></div></form>`);
+  }
+  function options(q) {
+    const now = current()?.id, find = q.trim().toLowerCase(), all = L.groups(s, Date.now()).map(g => ({ ...g, items: g.items.filter(i => i.text.toLowerCase().includes(find)) })).filter(g => g.items.length);
+    const exact = all.some(g => g.items.some(i => i.text.toLowerCase() === find));
+    return (find && !exact ? `<button class="option new"><span>Add “${esc(q.trim())}”<small>And work on it now</small></span></button>` : '')
+      + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}><span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
   }
   // Everything else you can do with the task on screen.
   function more(i) {
@@ -164,8 +174,8 @@
   }
   function running(t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
-    return `<section class="band now going">${hello()}
-      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), over || f.since === null ? `<p id="state">${over ? 'Time’s up' : 'Paused'}</p>` : `<button class="quiet" data-a="ambient">${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}</button>`)}</div>
+    return `<section class="band now going">
+      <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${stepNow(i, over)}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
@@ -263,22 +273,46 @@
       <div id="found">${listed() + hint
         + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')}</div>`;
   }
-  /* Home: what's next, and a way into everything else. */
+  /* Home: the next thing, the rest of today, the week, and the map. */
   function home() {
-    const t = Date.now(), all = L.groups(s, t), open = all.reduce((n, g) => n + g.items.length, 0), today = all.find(g => g.key === 'today')?.items || [], soon = all.find(g => g.key === 'tom') || all.find(g => g.key === 'week') || all.find(g => g.key === 'after');
-    const next = today.length ? today : all.flatMap(g => g.items), show = next.slice(0, 3), won = L.inState(s, 'done').filter(i => t - i.doneAt < 7 * L.DAY).length;
-    const maps = s.items.filter(i => i.hub && i.state === 'note').length, drawn = s.items.some(i => i.state === 'note' || i.onmap || i.parent), f = s.focus;
-    const card = (to, title, about, art = '') => `<button class="card" data-a="go" data-to="${to}">${art}<b>${title}</b><small>${about}</small></button>`;
-    return `${strip(greeting()[0], welcome || (!open ? 'What’s on your mind?' : today.length ? `${today.length} ${today.length === 1 ? 'thing' : 'things'} for today. One at a time.` : 'Nothing has to happen today.'))}
-      <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
-        <div class="pills" id="plan">${plan(0)}</div></section>
-      ${show.length ? `<section class="list"><h2>${today.length ? 'Today' : 'You could start with'}</h2><ul role="list">${show.map(i => todoRow(i, 'today')).join('')}</ul>${open > show.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${open}</button>` : ''}</section>` : ''}
-      <section class="list cards" aria-label="Go to">
-        ${card('timer', f ? 'Timer is running' : 'Focus timer', f ? esc(cut(L.get(s, f.id).text)) : `${s.mins} minutes, one thing`, `<span class="art clockface" aria-hidden="true"><i>${f ? '' : s.mins}</i></span>`)}
-        ${card('map', maps ? 'Mind maps' : 'Mind map', drawn ? 'See how it all connects' : 'Get it out of your head', `<span class="art">${MindMap.sketch(drawn ? s.items : SAMPLE)}</span>`)}
-        ${soon && !today.includes(soon.items[0]) ? card('todo', 'Coming up', `${esc(cut(soon.items[0].text))}, ${esc(dayText(soon.items[0].due))}`, `<span class="art big" aria-hidden="true">${+soon.items[0].due.slice(8)}<i>${new Date(soon.items[0].due + 'T12:00').toLocaleDateString([], { month: 'short' })}</i></span>`) : ''}
-        ${card('done', 'Done', won ? `${won === 1 ? '1 thing' : `${won} things`} this week` : 'Finished things collect here', `<span class="art big" aria-hidden="true">${won}</span>`)}
-      </section>`;
+    const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
+    const rest = (today.length ? today : every).filter(x => x !== i), show = rest.slice(0, 4), won = L.inState(s, 'done').filter(x => t - x.doneAt < 7 * L.DAY).length;
+    const drawn = s.items.some(x => x.state === 'note' || x.onmap || x.parent), [en, ja] = greeting(), about = i && hint(i);
+    const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
+      <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
+      ${i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>` : about ? `<p>${esc(about)}</p>` : ''}
+        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, `Start ${s.mins} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Put it in the box below. One thing is enough.</p></div>'}</section>
+      <div class="home"><div>
+        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${plan(0)}</div></section>
+        ${show.length ? `<section class="part"><h2>${today.length ? 'Also today' : 'Whenever you like'}</h2><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
+        ${every.length ? `<button class="quiet rest" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</div>
+      <div><section class="part"><h2>Your week</h2>${week(t)}</section>
+        <section class="part"><h2>${drawn ? 'Your map' : 'Mind map'}</h2><button class="peek" data-a="go" data-to="map" aria-label="Open the map">${MindMap.sketch(drawn ? s.items : SAMPLE)}</button></section>
+        ${won ? `<button class="quiet rest" data-a="go" data-to="done">${won} finished this week</button>` : ''}</div></div>`;
+  }
+  // What falls on a day, counting the days a repeat will come round to.
+  const falls = (i, day) => {
+    if (!i.due || i.due > day) return false;
+    if (i.due === day || !i.repeat) return i.due === day;
+    let d = i.base || i.due;
+    for (let k = 0; k < 400 && d < day; k++) d = When.next(i.repeat, d, When.date(d).getTime() + L.DAY / 2);
+    return d === day;
+  };
+  const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && i.due < day)).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
+  // The next seven days. Tapping one shows it, and adds to it.
+  function week(t) {
+    return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(n => {
+      const day = L.addDays(t, n), d = When.date(day), has = onDay(day, t);
+      return `<button data-a="day" data-day="${day}"${n ? '' : ' aria-current="date"'} aria-label="${esc(d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}, ${has.length || 'nothing'} to do"><small>${esc(d.toLocaleDateString([], { weekday: 'short' }))}</small><b>${d.getDate()}</b><span class="marksof">${has.slice(0, 3).map(i => `<i class="p${i.pri}"></i>`).join('')}</span></button>`;
+    }).join('')}</div>`;
+  }
+  function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing here. That’s fine.</li>'; }
+  function daySheet(day) {
+    open(`<form id="dayform" class="stackup" data-day="${day}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
+      <ul role="list" id="daylist">${dayList(day)}</ul>
+      <label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>
+      <button type="button" class="quiet back" data-a="close">Back</button></form>`);
   }
   const SAMPLE = ['a', 'b', 'c', 'd'].flatMap((id, k) => [{ id, text: 'topic', state: 'note', parent: '', made: k }, ...[1, 2].map(n => ({ id: id + n, text: 'a thing', state: 'later', parent: id, made: 9 + n }))]);
   const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>';
@@ -403,7 +437,7 @@
   }
   /* Small steps */
   // On the Timer: a button before starting, and only the current step while it runs.
-  const split = i => `<button type="button" class="quiet" data-a="split" data-id="${esc(i?.id || '')}">${!i?.steps ? 'Break it down' : s.focus ? 'Steps' : `Steps, ${count(i)}`}</button>`;
+  const split = i => `<button type="button" class="quiet" data-a="split" data-id="${esc(i?.id || '')}">${!i?.steps && !s.focus ? 'Break it down' : 'Steps'}</button>`;
   function stepNow(i, over) {
     if (!i.step && !i.steps) return '';
     if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>`;
@@ -578,7 +612,8 @@
     ambient();
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
-    const f = s.focus, t = Date.now();
+    const f = s.focus, t = Date.now(), end = $('ends'), says = end && (!f ? endsAt(s.mins * 6e4) : f.since !== null && L.left(f, t) > 0 ? endsAt(L.left(f, t)) : '');
+    if (says && end.textContent !== says) end.textContent = says;
     if (!f) return;
     const ms = L.left(f, t);
     document.title = ms > 0 ? `${Math.ceil(ms / 6e4)} min · Just This` : 'Time’s up · Just This';
@@ -615,8 +650,9 @@
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   const actions = {
-    go: d => { tab = d.to; offered = []; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
-    settings, scenes,
+    go: d => { tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
+    settings, scenes, choose,
+    day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
     rest: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
@@ -664,7 +700,7 @@
       const busy = s.focus && s.focus.id !== d.id ? L.get(s, s.focus.id) : null;
       tab = 'timer'; fresh = ''; query = '';
       if (busy) { render(true); toast(`Still timing: ${cut(busy.text)}`); }
-      else { change(() => { if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); view.querySelector('.picks [aria-pressed=true]')?.focus({ preventScroll: true }); }
+      else { change(() => { if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); $('doing')?.focus({ preventScroll: true }); }
       scrollTo(0, 0);
     },
     pause: () => change(() => L.pause(s, Date.now())),
@@ -681,7 +717,7 @@
       play('done');
       if (tab === 'timer') scrollTo(0, 0);
     },
-    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; fresh = ''; change(() => L.bringUp(s, i.id, Date.now(), true)); play('pick'); scrollTo(0, 0); },
+    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => L.bringUp(s, i.id, Date.now(), true)); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Kept as a note'),
     task: d => send(d.id, 'later', 'Now a to-do'),
     again: d => send(d.id, 'later', 'Back in the list'),
@@ -754,7 +790,8 @@
     document.activeElement.scrollIntoView({ block: 'nearest' });
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'freshbox') { fresh = e.target.value; const on = !fresh.trim() && current()?.id; view.querySelectorAll('.picks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === on)); return; }
+    if (e.target.id === 'freshbox') fresh = e.target.value;
+    if (e.target.id === 'chosen') $('options').innerHTML = options(e.target.value);
     const el = e.target, d = el.dataset, i = d.id && L.get(s, d.id);
     if (el.id === 'name') s.name = el.value;
     else if (el.id === 'ambient') { s.ambient = el.checked; ambient(); }
@@ -850,11 +887,25 @@
     } else if (f.id === 'add') {
       put($('new').value);
     } else if (f.id === 'fresh') {
-      const text = $('freshbox').value;
+      const text = $('freshbox')?.value || '';
       // Straight to begin(), with nothing waited for: the mini player may only open right after a press.
       let id = current()?.id;
       if (text.trim()) change(() => { const [i] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([i]); id = i.id; });
       if (id) begin(id, s.mins); else $('freshbox').focus();
+    } else if (f.id === 'choose') {
+      const text = $('chosen').value.trim(), same = list().find(i => i.text.toLowerCase() === text.toLowerCase());
+      if (same) return actions['take-up']({ id: same.id });
+      if (!text) return $('chosen').focus();
+      let made;
+      sheet.close();
+      change(() => { [made] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([made]); L.bringUp(s, made.id, Date.now(), true); });
+      actions['take-up']({ id: made.id });
+    } else if (f.id === 'dayform') {
+      const text = $('daybox').value, day = f.dataset.day;
+      if (!text.trim()) return $('daybox').focus();
+      change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy })));
+      play('add');
+      $('daybox').value = ''; $('daylist').innerHTML = dayList(day); $('daybox').focus();
     } else if (f.id === 'remindform') {
       setRemind(f.dataset.id, new Date($('remindat').value).getTime());
     } else if (f.id === 'smaller') {
