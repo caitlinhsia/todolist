@@ -166,7 +166,7 @@
         ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
           : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
         ${i ? tallyNow(i) : ''}<div class="row"><button class="main">Start</button>${i?.tally ? '' : split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
-      <div class="next">${ahead()}</div></section>`;
+      <div class="next">${source(i)}${ahead()}</div></section>`;
   }
   // Choosing what to do: the whole list by day, or something new.
   function choose() {
@@ -181,6 +181,8 @@
     return (find && !exact ? `<button class="option new"><span>Add “${esc(q.trim())}”<small>And work on it now</small></span></button>` : '')
       + all.map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => { const sub = about(i, g.key); return `<button type="button" class="option p${i.pri}" data-a="take-up" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}><span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`; }).join('')}`).join('');
   }
+  // Back to the assignment or event it came from.
+  const source = (i, cls = 'quiet') => { const from = i?.url && Google.place(i.url); return from ? `<a class="source ${cls}" id="source" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open in ${from}<span class="sr">, in a new tab</span></a>` : ''; };
   // Everything else you can do with the task on screen.
   function more(i) {
     const f = s.focus;
@@ -216,7 +218,7 @@
       : over ? `<p>${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>
         <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>${more ? act('finish', i, 'Done', 'quiet') : ''}</div>`
       : `<div class="row">${i.tally && !all ? '' : act('finish', i, 'Done', 'main')}${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
-      </div><div class="next">${ahead()}</div></section>`;
+      </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
 
   /* To do */
@@ -474,7 +476,7 @@
     const kept = [i.est && lasting(i.est), topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, length, topic, reminder';
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
-      ${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
+      ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e')}</div>
       <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down<small>${esc(stepText(i) || 'Small steps, one at a time')}</small></button></div>
       <details><summary><span>More<small>${esc(kept)}</small></span></summary><div class="stackup">
         <div class="pair"><label>Time<input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
@@ -848,7 +850,7 @@
       if (!e) return;
       const thought = Google.toThought(e);
       Google.hide(e.key);
-      change(() => { for (const i of L.add(s, thought.text, Date.now())) i.due = thought.due; });
+      change(() => { for (const i of L.add(s, thought.text, Date.now())) { i.due = thought.due; if (thought.url) i.url = thought.url; } });
       toast('Added to your list');
       play('add');
     },
