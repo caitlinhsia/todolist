@@ -105,6 +105,7 @@
       return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('extend', '5 more minutes') : btn('pause', f.since === null ? 'Carry on' : 'Pause', 'main') + btn('finish', 'Done'),
         { note: over ? 'Time’s up' : f.since === null ? 'Paused' : t - buzzed.at < 8000 ? 'Still on it?' : '', wait: over || f.since === null });
     }
+    if (s.rest && restLeft(t) > 0) { idle = { id: '', since: 0, told: false }; return show('Taking a break', restLeft(t), i ? btn('start', 'Back to it', 'main') : '', { wait: false }); }
     if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { note: 'Add a thought in the app.' });
     if (idle.id !== i.id) idle = { id: i.id, since: t, told: false };
     const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
@@ -139,6 +140,7 @@
   const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list()[0];
   function timer() {
     if (s.focus) return running(Date.now());
+    if (s.rest) return resting(Date.now());
     const i = current(), about = i && hint(i), ms = s.mins * 6e4;
     return `<section class="band now">
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
@@ -167,10 +169,21 @@
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('stop', 'Stop for now', 'It’ll ask where you got to') : w('finish', 'It’s already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'It’ll ask where you got to') : w('finish', 'It’s already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
       ${f ? '' : w('edit', 'Change it', 'Wording, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me later', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
+  }
+  const REST = ['Stand up and stretch.', 'Get some water.', 'Look at something far away.', 'Take a slow breath.', 'Walk to another room and back.'];
+  const restLeft = t => s.rest.at + s.rest.total - t;
+  function resting(t) {
+    const ms = restLeft(t), i = L.get(s, s.rest.id), on = i && i.state !== 'done', over = ms <= 0;
+    return `<section class="band now going">
+      <div class="clock">${dial(Math.max(0, ms), Math.min(1, 1 - ms / s.rest.total), `<p class="ends" id="ends">${over ? 'Break’s over' : endsAt(ms)}</p>`)}</div>
+      <div class="task"><h1 tabindex="-1">${over ? on ? `Ready for ${esc(i.text)}?` : 'Ready for the next thing?' : 'Taking a break'}</h1>
+      ${over ? '' : `<p>${REST[Math.floor(s.rest.at / 1000) % REST.length]}</p>`}
+      <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${over ? `Start ${s.mins} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${over ? on ? 'Something else' : 'Pick something' : 'End the break'}</button></div>
+      </div></section>`;
   }
   function running(t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
@@ -179,7 +192,7 @@
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
       ${stepNow(i, over)}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
-        <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="stop">Stop here</button></div>`
+        <div class="row">${act('finish', i, 'It’s done', 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop here</button></div>`
       : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${ahead()}</div></section>`;
   }
@@ -401,7 +414,7 @@
     document.body.dataset.tab = tab;
     document.body.dataset.bars = tab === 'timer' && s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'focus' : '';
     // The other tabs have their own box, so there's only ever one.
-    document.querySelector('footer').hidden = tab !== 'timer' || !!$('fresh');
+    document.querySelector('footer').hidden = tab !== 'timer' || !s.focus || L.left(s.focus, Date.now()) <= 0;
     box.placeholder = s.focus ? 'Distracted? Park it here' : 'Add a thought';
     document.title = 'Just This';
     look();
@@ -579,6 +592,8 @@
   }
 
   /* Starting and ticking */
+  // Longer after a long one.
+  const restMins = () => s.focus && s.focus.total >= 45 * 6e4 ? 10 : 5;
   function begin(id, mins) {
     if (s.sound) Sounds.wake();
     rang = false; tab = 'timer'; fresh = '';
@@ -600,10 +615,17 @@
   const audible = () => s.ambient && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector('.scenes')));
   const ambient = () => Sounds.ambient(audible() ? s.scene : '');
   const NOISE = { sea: 'waves', pond: 'rain', peak: 'breeze' };
+  function tickRest(t) {
+    const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
+    document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
+    if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (tab === 'timer') render(); else toast('Break’s over'); return; }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
+  }
   function tick() {
     ambient();
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
+    if (!s.focus && s.rest) return tickRest(Date.now());
     const f = s.focus, t = Date.now(), end = $('ends'), says = end && (!f ? endsAt(s.mins * 6e4) : f.since !== null && L.left(f, t) > 0 ? endsAt(L.left(f, t)) : '');
     if (says && end.textContent !== says) end.textContent = says;
     if (!f) return;
@@ -683,6 +705,8 @@
       if (!await openFloat()) toast('The mini player couldn’t open. Try again.');
     },
     extend: () => begin(s.focus.id, 5),
+    rest: () => { if (s.sound) Sounds.wake(); rang = false; tab = 'timer'; const mins = restMins(); change(() => L.rest(s, s.focus?.id || '', mins, Date.now())); play('pick'); scrollTo(0, 0); },
+    unrest: () => { change(() => { delete s.rest; }); },
     more: d => more(L.get(s, d.id)),
     // From the More sheet: close it, then do the thing.
     via: d => { sheet.close(); actions[d.do](d); },
@@ -692,7 +716,7 @@
       const busy = s.focus && s.focus.id !== d.id ? L.get(s, s.focus.id) : null;
       tab = 'timer'; fresh = ''; query = '';
       if (busy) { render(true); toast(`Still timing: ${cut(busy.text)}`); }
-      else { change(() => { if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); $('doing')?.focus({ preventScroll: true }); }
+      else { change(() => { delete s.rest; if (!s.focus) L.bringUp(s, d.id, Date.now(), true); }); play('pick'); $('doing')?.focus({ preventScroll: true }); }
       scrollTo(0, 0);
     },
     pause: () => change(() => L.pause(s, Date.now())),
@@ -703,14 +727,14 @@
       $('left').focus();
     },
     finish: d => {
-      const i = L.get(s, d.id);
+      const i = L.get(s, d.id), timed = s.focus?.id === d.id;
       Remind.clear('i-' + i.id);
-      change(() => L.move(s, d.id, 'done', Date.now()), () => i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`);
+      change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
       play('done');
       Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);
     },
-    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => L.bringUp(s, i.id, Date.now(), true)); play('pick'); scrollTo(0, 0); },
+    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Kept as a note'),
     task: d => send(d.id, 'later', 'Now a to-do'),
     lookday: d => { LookBack.pick(d.k); render(); },
@@ -948,7 +972,7 @@
   if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
   arrive();
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
-  if (s.focus) tab = 'timer';
+  if (s.focus || s.rest) tab = 'timer';
   render();
   const back = { ok: 'Connected to Google', partly: 'Signed in, but a box was left unticked, so not everything is connected.', cancelled: 'Google sign-in was cancelled.', blocked: 'Your school or workplace blocks this app. An admin can allow it.', setup: 'Google sign-in hasn’t been connected on the server yet.', error: 'Google sign-in didn’t work. Try again.' }[Auth.result];
   if (back) toast(back);

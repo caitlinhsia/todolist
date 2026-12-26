@@ -111,6 +111,9 @@
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null };
+    // A break that ended over an hour ago is forgotten.
+    const b = raw.rest;
+    if (!s.focus && b && num(b.at, 0) > 0 && b.at <= now + MIN && num(b.total, 0) > 0 && b.total <= 60 * MIN && b.at + b.total > now - 60 * MIN) s.rest = { id: s.items.some(i => i.id === b.id && i.state !== 'done') ? b.id : '', at: b.at, total: b.total };
     return s;
   }
 
@@ -356,7 +359,13 @@
 
   const used = (f, now) => Math.min(f.total, f.used + (f.since === null ? 0 : Math.max(0, now - f.since)));
   const left = (f, now) => f.total - used(f, now);
+  // A break: the timer stops, and something calls you back when it's over.
+  function rest(s, id, mins, now) {
+    if (s.focus) stop(s, now);
+    s.rest = { id, at: now, total: mins * MIN };
+  }
   function start(s, id, mins, now) {
+    delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
@@ -418,17 +427,23 @@
         if (at > now) jobs.push({ key: 'mid', at });
       }
     }
+    const over = s.rest ? s.rest.at + s.rest.total : 0;
+    if (over > now) {
+      const i = get(s, s.rest.id);
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${i.text}?` : 'Pick one thing. One is plenty.' };
+      jobs.push({ key: 'rest', at: over });
+    }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
     if (s.every) {
       // Starts counting again from when the timer ends, so it stays quiet during one and just after.
-      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : 0, top = inState(s, 'today')[0];
+      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today')[0];
       jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
       words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Back to work. Just start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
     }
     return { jobs, words };
   }
 
-  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);
