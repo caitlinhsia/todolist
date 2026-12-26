@@ -56,4 +56,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
