@@ -7,7 +7,7 @@
   let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
   // Out loud, if that's on. After a chime, it waits for the chime.
-  const say = (parts, chimed) => { if (s.voice) Voice.say(parts, chimed && s.sound ? 1200 : 0); };
+  const say = (parts, chimed) => { if (s.voice) Voice.say(parts, chimed && s.sound ? 1500 : 0); };
 
   const DAYOLD = KEY + '-dayold'; // the list as it was when today began
   const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -136,7 +136,7 @@
     if (buzzed.id !== f.id || n < buzzed.n) buzzed = { id: f.id, n, at: 0 };
     if (n === buzzed.n) return;
     buzzed = { id: f.id, n, at: t };
-    if (ms < 6e4) return; // nearly done anyway
+    if (ms < 6e4 || wondering(f)) return; // nearly done anyway, or already being asked
     if (s.sound) Sounds.play('pick');
     navigator.vibrate?.([120, 80, 120]);
     if (Float.isOpen()) { paintFloat(); Float.pulse(); } else toast('Still on it?');
@@ -262,7 +262,7 @@
     return `<section class="band now going${i.tally ? ' counting' : ''}">
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
       <div class="task"><h1 tabindex="-1">${face(i)}${esc(i.text)}</h1>
-      ${(over && !i.tally ? '' : tallyNow(i, over)) || stepNow(i, over)}
+      ${(over && !i.tally ? '' : tallyNow(i, over || wondering(f))) || stepNow(i, over)}
       ${line && !i.tally && !met ? `<p id="enoughline">${Pace.words(i, line)}</p>` : ''}
       ${met ? `<p class="met">That’s enough for today.</p>
         <div class="row"><button class="main" data-a="enoughstop">Stop here</button><button class="quiet" data-a="enoughmore">Keep going</button></div>`
@@ -270,6 +270,8 @@
         <div class="row"><button class="main" data-a="extend">One more round</button>${one}<button class="line" data-a="stop">Stop for now</button>${act('finish', i, 'Done', 'quiet')}</div>`
       : over ? `<p class="sofar">${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>
         <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' + one : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>${more ? act('finish', i, 'Done', 'quiet') : ''}</div>`
+      : wondering(f) ? `<p class="met" role="status">Still with it?</p>
+        <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">I drifted</button>${i.tally && !all ? '' : act('finish', i, 'Done', 'quiet')}</div><p>If you drifted, take a fresh 5 minutes.</p>`
       : `<div class="row">${i.tally && !all ? '' : act('finish', i, 'Done', 'main')}${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
@@ -793,7 +795,7 @@
   const HEAR = { '': 'Goes with the scene', rain: 'Steady rain', hum: 'Low hum', fire: 'Crackling fire', off: 'Off' };
   const hears = () => s.ambient ? s.hum || '' : 'off', hearing = () => HEAR[hears()];
   function hear() {
-    open(`<div class="stackup hears"><h1 tabindex="-1" autofocus>Background sound</h1><p>Plays while a timer runs. Tap one to try it.</p>
+    open(`<div class="stackup hears"><h1 tabindex="-1" autofocus>Background sound</h1><p>Plays while a timer runs, and gets softer near the end. Tap one to try it.</p>
       <fieldset class="picks"><legend class="sr">Sound</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
       <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
       <button class="main" data-a="close">Close</button></div>`);
@@ -840,7 +842,12 @@
   }
   // Each scene's sound runs with the timer, and while choosing a scene.
   const audible = () => s.ambient && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector(s.hum ? '.hears' : '.scenes,.hears')));
-  const ambient = () => { Sounds.volume(s.loud || 5); Sounds.ambient(audible() ? s.hum || s.scene : ''); };
+  const ambient = () => {
+    const f = s.focus, on = audible(), trying = sheet.open && sheet.querySelector('.scenes,.hears'); // one being tried out is as loud as it will be
+    Sounds.volume(s.loud || 5);
+    if (on) Sounds.settle(f && !trying ? Sounds.near(L.left(f, Date.now()), f.total) : 1);
+    Sounds.ambient(on ? s.hum || s.scene : '');
+  };
   const NOISE = { sea: 'waves', pond: 'rain', peak: 'breeze' };
   function tickRest(t) {
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
@@ -885,16 +892,20 @@
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
   // Coming back partway through something: a timer still going opens on the Timer. A paused or finished one waits on Home, with one button to carry on.
-  const LEFT = 'just-this-left', AWAY = 5 * 6e4;
-  let resume = '';
+  // One still going also asks “Still with it?”, once, and only here: never beside the other.
+  const LEFT = 'just-this-left', AWAY = 5 * 6e4, WANDER = 3 * 6e4;
+  let resume = '', asking = null; // { id, since, left }: the timer it's about, and when they left. Never saved.
+  const wondering = f => !!asking && !!f && f.id === asking.id && f.since === asking.since;
   const leave = () => { try { localStorage.setItem(LEFT, Date.now()); } catch {} };
   addEventListener('pagehide', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
   function comeBack(f, t) {
     let left = 0;
     try { left = +localStorage.getItem(LEFT) || 0; } catch {}
-    if (!f || !left || t - left < AWAY || t - left > L.DAY || Float.isOpen() || !L.get(s, f.id)) return false;
+    const going = !!f && f.since !== null && L.left(f, t) > 0;
+    asking = null;
+    if (!f || !left || t - left < (going ? WANDER : AWAY) || t - left > L.DAY || Float.isOpen() || !L.get(s, f.id)) return false;
     if (Routines.leave()) save();
-    if (s.focus && f.since !== null && L.left(f, t) > 0) tab = 'timer';
+    if (s.focus && going) { tab = 'timer'; if (left > f.since) { asking = { id: f.id, since: f.since, left }; say(['Still with it?']); } }
     else { resume = f.id; tab = 'home'; welcome = ''; }
     return true;
   }
@@ -1014,6 +1025,14 @@
     },
     head,
     extend: () => { const { id, r } = s.focus, more = r && Pace.another(r); begin(id, more ? r.mins : 5, more, !more); },
+    still: () => { Voice.quiet(); render(true); },
+    drifted: () => {
+      const f = s.focus;
+      if (!wondering(f)) return render();
+      L.drift(s, asking.left, Date.now());
+      asking = null;
+      begin(f.id, 5, f.r, true);
+    },
     rest: () => { Voice.quiet(); if (s.sound) Sounds.wake(); rang = false; tab = 'timer'; const mins = restMins(); change(() => L.rest(s, s.focus?.id || '', mins, Date.now(), Date.now(), s.focus?.r)); play('pick'); scrollTo(0, 0); },
     unrest: () => { change(() => { delete s.rest; }); },
     more: d => more(L.get(s, d.id)),
@@ -1142,7 +1161,7 @@
     const b = e.target.closest('[data-a]');
     // Another device may have removed it while this screen was waiting to be redrawn.
     if (b?.dataset.id && !L.get(s, b.dataset.id)) { if (sheet.open) sheet.close(); else render(); }
-    else if (b) actions[b.dataset.a](b.dataset);
+    else if (b) { if (b.dataset.a !== 'drifted') asking = null; actions[b.dataset.a](b.dataset); } // doing anything else is a yes
     else if (e.target === sheet) sheet.close();
     if (s.voice && (s.focus || s.rest)) Voice.wake();
   };
