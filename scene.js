@@ -209,9 +209,6 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     }
     return me;
   }
-  // What the light is doing at this hour: night falls and lifts over an hour and a half, and the morning's warmth fades by eleven.
-  const ease = (a, b, v) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
-  const sky = h => ({ night: Math.max(ease(17.5, 19, h), 1 - ease(5, 6.5, h)), dawn: ease(5, 6.5, h) * (1 - ease(9, 11, h)) });
   // Shows if a slow device hasn't finished drawing yet.
   const BEHIND = { sea: '#0a2137', pond: '#12302f', peak: '#111c30' }, LIGHT = { sea: '#e8eff2', pond: '#12302f', peak: '#eceff4' };
   const canvas = document.getElementById('scene'), html = document.documentElement;
@@ -224,7 +221,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   let lit = -1e9;
   const beam = () => { const g = (performance.now() - lit) / 1500; return g < 1 ? g : 0; };
   // The page is light by day and dark in the evening, or always the one that was chosen. Then the scene keeps to that too: daylight, or the moon.
-  let looked = -1e9, shade = '';
+  // Drawing starts with the first set(). Any sooner, and it would hold up the rest of the app.
+  let looked = -1e9, shade = '', going = false;
   function lighten() {
     const on = night < .5;
     if (on !== light) { light = on; stir(); }
@@ -236,12 +234,12 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   function look(t) {
     if (t - looked < 20000) return;
     looked = t;
-    const d = new Date(), at = sky(d.getHours() + d.getMinutes() / 60);
+    const d = new Date(), at = Daylight.sky(d.getHours() + d.getMinutes() / 60);
     if (shade) at.night = shade === 'dark' ? 1 : 0;
     else if (at.night >= .5) at.night = Math.max(.9, at.night); // white words need a sky this dark, so it steps down as the page turns
     if (at.night === night && at.dawn === dawn) return;
     // Between light and dark, the colours and the scene melt over. Not at the start, when there is nothing to melt from.
-    if (html.dataset.theme && at.night < .5 !== light && !frozen() && !document.hidden) {
+    if (going && at.night < .5 !== light && !frozen() && !document.hidden) {
       html.classList.add('melt');
       clearTimeout(melted);
       melted = setTimeout(() => { html.classList.remove('melt'); lighten(); }, MELT + 250);
@@ -258,7 +256,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   }
   const frozen = () => still || calm.matches, clock = t => frozen() ? 40 : 40 + t / 1000 % 1800;
   // Asks for the next frame only when there's something to draw, so the phone can rest in between. stir() is for when something has changed.
-  function ask() { if (!asked) { clearTimeout(nap); asked = requestAnimationFrame(frame); } }
+  function ask() { if (going && !asked) { clearTimeout(nap); asked = requestAnimationFrame(frame); } }
   function stir() { dirty = true; ask(); }
   function sleep(ms) { clearTimeout(nap); nap = setTimeout(ask, ms); }
   function frame(t) {
@@ -324,11 +322,10 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   watch.observe(document.getElementById('view'));
   addEventListener('resize', place);
   document.fonts?.ready.then(place);
-  ask();
 
   root.Scene = {
     names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily pads, with rain on the water'], peak: ['Mountain', 'The clouds clear as you work'] },
-    set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); },
+    set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); going = true; ask(); },
     // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
     shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },
     // Held still, it's drawn again only once the sun or moon would have moved enough to see.
