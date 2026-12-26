@@ -435,8 +435,8 @@
   function look() {
     if (document.documentElement.dataset.scene !== s.scene) {
       Scene.set(s.scene);
-      document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
     } else Scene.place();
+    Scene.shade(s.shade);
     Scene.still(s.still);
     herd();
     if (!s.focus) Scene.progress(0);
@@ -732,6 +732,7 @@
   }
   function scenes() {
     open(`<div class="stackup"><h1>Choose a look</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+      <label class="between"><span>Light or dark<small>For Sea and Mountain</small></span><select id="shade">${[['', 'By time of day'], ['light', 'Always light'], ['dark', 'Always dark']].map(([v, t]) => `<option value="${v}"${v === (s.shade || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
       <div class="row between"><span>Background sound<small>${hearing()}</small></span><button class="line" data-a="hear">Change</button></div>
       <button class="main" data-a="close">Close</button></div>`);
@@ -1045,6 +1046,7 @@
     }
     else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
     else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
+    else if (el.id === 'shade') { if (el.value) s.shade = el.value; else delete s.shade; Scene.shade(s.shade); }
     else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'new') {
