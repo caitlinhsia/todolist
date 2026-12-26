@@ -24,4 +24,4 @@
 @media(max-height:500px) and (min-width:560px){.now.counting,.now.counting.going{--rest:178px}}
 /* Time's up, and still counting: the dial gives way, so every button shows */
 @media(min-height:501px){body:has(footer[hidden]) .now.counting.going{--rest:384px}}
-@media(max-height:740px) and (min-height:501px){.counting .sofar{display:none}}
+@media(max-height:800px) and (min-height:501px){.counting .sofar{display:none}}
