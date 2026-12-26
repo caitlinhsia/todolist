@@ -1,29 +1,46 @@
-// The moving scenes behind the app, drawn by the graphics chip so there are no videos to download.
+// The moving scenes behind the app, drawn by the graphics chip so there are no videos to download. Only the mountain's land is a picture.
 // Each one shows time passing: the sun sets, the screen slides shut, the clouds clear.
 (root => {
   const SHARED = `precision highp float;uniform vec2 R;uniform float T,P,K;
 float H(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float V(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),f.x),f.y);}
 float F(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*V(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+// Drifting clouds on a high, flat layer, so they crowd together towards the horizon. up: height above it. s: the sun, from here.
+// Returns how much light each bit of cloud catches, and how thick it is.
+vec2 clouds(float x,float up,vec2 s,float cover,float speed){float k=1./(up+.10);vec2 u=vec2(x*k*.62-T*speed,k*.85+T*speed*.18);
+ vec2 w=vec2(F(u*1.3+4.),F(u*1.3+9.))-.5;float n=F(u+w*.9)+.16*(F(u*4.3+w)-.5);
+ float toward=F(u+w*.9+vec2(.16*clamp(s.x*6.,-1.,1.),-.22));float a=smoothstep(cover,cover+.24,n);
+ return vec2(clamp(.52+(n-toward)*2.3+.28*(1.-a),0.,1.),a*smoothstep(.0,.05,up));}
+vec3 film(vec3 c){return pow((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3(.4545));}
 `;
   const DRAW = {
-    sea: `void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,x=(q.x-.5)*as,hz=mix(as>1.?.56:.72,.70,K);
- float sx=mix(as>1.?.17*as:.10,.0,K),r=mix(as>1.?.15:.055,.11,K),sy=mix(hz+mix(as>1.?.26:.075,.02,K),hz-mix(as>1.?.13:.045,.0,K),P);
- vec3 top=mix(vec3(.17,.37,.56),vec3(.11,.15,.36),P),low=mix(vec3(.93,.90,.82),vec3(.97,.52,.42),smoothstep(0.,.85,P));
- low=mix(low,vec3(.42,.27,.46),smoothstep(.85,1.,P));
- float d=length(vec2(x-sx,q.y-sy));vec3 sun=mix(vec3(1.,.97,.88),vec3(1.,.36,.26),smoothstep(0.,.7,P)),c;
- if(q.y>hz){float k=(q.y-hz)/(1.-hz);c=mix(low,top,pow(k,.72));
-  float cl=F(vec2(x*1.3+T*.006,q.y*9.));c=mix(c,mix(low,vec3(1.),.35),smoothstep(.52,.8,cl)*.35*(1.-k));
-  c+=sun*.28*exp(-d*4.);c=mix(c,sun,smoothstep(r+1.5/R.y,r-1.5/R.y,d));
+    sea: `void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,hz=mix(mix(.72,.56,wide),.70,K);
+ float sx=mix(mix(.10,.17*as,wide),.0,K),r=mix(mix(.020,.040,wide),.042,K),sy=mix(hz+mix(mix(.105,.25,wide),.10,K),hz-r*1.3,P);
+ float low=smoothstep(.0,1.,P),dusk=smoothstep(.82,1.,P);
+ vec3 zen=mix(vec3(.045,.135,.33),vec3(.030,.045,.15),low),mid=mix(vec3(.21,.40,.62),vec3(.24,.15,.30),low),hor=mix(vec3(.72,.70,.66),vec3(1.05,.33,.13),low);hor=mix(hor,vec3(.42,.13,.15),dusk);
+ vec3 sun=mix(vec3(1.,.93,.78),vec3(1.,.42,.13),smoothstep(0.,.9,P)),c;
+ float up=max(q.y-hz,0.);vec2 s=vec2(x-sx,q.y-sy);float d=length(s);
+ vec3 haze=hor*mix(.80,1.05,exp(-abs(s.x)*2.2));
+ if(q.y>hz){float h=up/(1.-hz);c=mix(haze,mid,smoothstep(.0,.42,h));c=mix(c,zen,smoothstep(.25,1.05,h));
+  float glow=.030/(d*d*9.+.030)*.75+.55*exp(-d*7.)+.22*exp(-d*2.6);c+=sun*glow*mix(1.,.72,low);
+  // The sun: brighter in the middle, softened by the air, flatter and dimmer as it nears the water.
+  float dd=length(s*vec2(1.,1.+.12*low)),disc=smoothstep(r*1.10,r*.90,dd);vec3 face=mix(vec3(9.,8.2,6.8),vec3(5.2,1.75,.46),smoothstep(.1,.95,P))*mix(.62,1.,sqrt(max(0.,1.-min(1.,dd*dd/(r*r)))));
+  face*=mix(1.,.55+.45*smoothstep(-.6,1.,s.y/r),low);
+  c=mix(c,max(face,c),disc);
+  vec2 cl=clouds(x,up,s,.50,.020);vec3 lit=mix(vec3(.95,.93,.90),vec3(1.35,.50,.27),low),dark=mix(vec3(.36,.43,.53),vec3(.17,.11,.20),low);
+  vec3 cc=mix(dark,lit,cl.x)+sun*exp(-d*6.)*1.1*(1.-cl.y*.6);cc=mix(cc,haze,exp(-up*9.)*.75);
+  c=mix(c,cc,cl.y*mix(.78,.86,low)*(1.-disc*.55));
+ // A deeper sky behind the words at the top.
+  c*=mix(1.,mix(mix(.30,.62,wide),.50,low),smoothstep(hz+(1.-hz)*mix(.30,.45,wide),hz+(1.-hz)*.80,q.y)*(1.-disc));
  }else{float y=hz-q.y,z=.11/(y+.012);vec2 w=vec2(x*z*3.,z*3.);
-  float n=F(w*vec2(1.,2.6)+vec2(T*.12,T*.35)),m=F(w*vec2(2.7,6.)-vec2(T*.22,-T*.5));float f=smoothstep(.0,.34,y);
-  vec3 deep=mix(vec3(.05,.23,.36),vec3(.05,.09,.22),P),near=mix(vec3(.03,.15,.27),vec3(.03,.05,.14),P);
-  c=mix(mix(low,deep,.55),deep,smoothstep(0.,.1,y));c=mix(c,near,f);
-  float wave=n*.6+m*.4-.48;c+=mix(low,top,.4)*wave*mix(.55,.35,f);
-  float wd=.05+y*.42,col=exp(-pow((x-sx)/wd,2.));float gl=smoothstep(.50,.66,m*.6+n*.4+.05*(1.-f));
-  float up=smoothstep(hz-r-.02,hz+r*.5,sy);c+=sun*col*gl*mix(.95,.0,smoothstep(.1,.85,f))*mix(.12,1.,up);
-  c=mix(c,low,.55*exp(-y*90.));}
- c+=(H(gl_FragCoord.xy)-.5)/160.;gl_FragColor=vec4(c,1.);}`,
+  float n=F(w*vec2(1.,2.6)+vec2(T*.12,T*.35)),m=F(w*vec2(2.7,6.)-vec2(T*.22,-T*.5)),f=smoothstep(.0,.36,y),wave=n*.6+m*.4-.48;
+  vec3 deep=mix(vec3(.020,.085,.165),vec3(.018,.026,.075),low),near=mix(vec3(.008,.036,.085),vec3(.008,.011,.034),low);
+  float shine=pow(1.-clamp(y*2.6+wave*.55,0.,1.),4.);c=mix(mix(deep,near,f),mix(mid,haze,.35)*.80,shine*.72);
+  c+=mix(mid,haze,.3)*wave*mix(.34,.10,f);
+  float wd=r*1.2+y*.36,col=exp(-pow((x-sx)/wd,2.)),gl=smoothstep(.50,.63,m*.62+n*.38+.05*(1.-f));
+  float seen=smoothstep(hz-r*1.6,hz+r*1.2,sy);c+=sun*col*(gl*2.4+.10)*mix(1.,.0,smoothstep(.06,.62,f))*mix(.16,1.,seen);
+  c=mix(c,haze*.92,.60*exp(-y*75.));}
+ c=film(c*.86);c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`,
     pond: `float ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float a=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 k=vec2(float(i),float(j)),id=g+k;float h=H(id+o),t=fract(T*.16+h*7.);vec2 c=k+(vec2(H(id+o+3.),H(id+o+7.))-.5)*.7;float d=length(f-c),r=t*1.05;a+=sin((d-r)*42.)*smoothstep(.13,0.,abs(d-r))*(1.-t)*(1.-t);}return a;}
 float pad(vec2 p,vec2 c,float r,float a){vec2 d=p-c;float l=length(d),an=atan(d.y,d.x)-a;an=mod(an+3.1416,6.2832)-3.1416;return smoothstep(.004,-.004,l-r)*smoothstep(.0,.03,abs(an)-.22*smoothstep(0.,r*.5,l));}
 // Where koi k is at time t: a slow wandering loop that stays inside the window.
@@ -56,30 +73,38 @@ void main(){vec2 p=gl_FragCoord.xy/R.y;float e=.004;vec2 q=p*1.5;
   c*=1.-.35*pad(p,o+vec2(.008,-.012),r,k*2.);vec2 d=p-o;float vein=smoothstep(.12,0.,abs(fract((atan(d.y,d.x))*1.75)-.5))*smoothstep(0.,r,length(d));
   c=mix(c,mix(vec3(.24,.42,.25),vec3(.46,.62,.33),length(d)/r*.6+.4*H(vec2(k,2.)))+vein*.06,pad(p,o,r,k*2.));}
  gl_FragColor=vec4(c,1.);}`,
-    peak: `float ridge(float x,float s,float o){return V(vec2(x*s+o,o))*.55+V(vec2(x*s*2.3+o,o+4.))*.28+V(vec2(x*s*6.+o,o+8.))*.11+V(vec2(x*s*17.,o))*.035;}
-void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-.5)*as,Y=q.y-up;
- vec3 sky=mix(vec3(.94,.84,.84),vec3(.74,.84,.91),smoothstep(.45,1.,q.y));sky=mix(sky,vec3(.98,.80,.74),.55*exp(-pow((Y-.52)*5.,2.)));
- float d=length(vec2(x-mix(.20,-.24,K)*as,Y-mix(.71,.60,K)));vec3 c=mix(sky,vec3(1.,.98,.95),smoothstep(.072+1.5/R.y,.072-1.5/R.y,d)*.95),puff=vec3(.99,.955,.945),shade=vec3(.80,.80,.87);
- // High, thin cloud crossing the sky and the sun.
- float hi=F(vec2(x*1.1-T*.026,q.y*6.5+T*.004));c=mix(c,puff,smoothstep(.42,.66,hi)*.85*smoothstep(.46,.60,Y));
- for(int i=0;i<6;i++){float k=float(i),h=.60-k*.095+(ridge(x,1.05+k*.32,k*7.3+2.)-.5)*(.34-k*.030);
-  if(i==1)h=max(h,.70-abs(x-.02*as)*.62+(V(vec2(x*22.,3.))-.5)*.022-.02*smoothstep(.03,.0,abs(x-.02*as)));
-  vec3 ink=mix(vec3(.52,.60,.73),vec3(.075,.125,.21),pow(k/5.,.8));
-  float below=h-Y;c=mix(c,mix(ink,shade,smoothstep(.0,.24,below)*(.42-.06*k)),smoothstep(-.7/R.y,.9/R.y,below));
-  // A belt of cloud always crosses the peak, however much the rest has cleared.
-  if(i==1){vec2 b=vec2(x*(as>1.?1.9:3.6)-T*.045,Y*8.);float e=F(b+vec2(0.,T*.010)),m=(as>1.?.545:.585)+(F(vec2(x*2.2-T*.045,2.))-.5)*.11,z=abs(Y-m)+(e-.5)*.05;
-   c=mix(c,mix(shade,puff,smoothstep(-.05,.03,Y-m+(e-.5)*.06)),smoothstep(.06,.01,z)*smoothstep(.24,.48,e+.06)*.93);}
-  // A bank of cloud lies in front of each ridge, drifting; near banks move faster. It thins out as time passes.
-  if(i<5){float v=T*(.028+.013*k),s=2.1+k*.35;vec2 w=vec2(x*s-v,Y*s*2.3+k*5.);
-   float n=F(w+vec2(0.,T*.012)),top=(as>1.?.55:.62)-k*.098+(F(vec2(x*s*1.4-v*1.35,k*9.))-.5)*.26-P*.045+.02;
-   float body=smoothstep(.0,.055,top-Y+(n-.5)*.10)*smoothstep(.24,.06,top-Y);
-   float a=body*smoothstep(.22+.20*P,.50+.20*P,n+.12)*(1.-.07*k);
-   c=mix(c,mix(shade,puff,smoothstep(.10,.0,top-Y-(n-.5)*.12)*.8+.2*n),clamp(a,0.,1.));}}
- float lo=mix(as>1.?.28:.41,.34,K),hiE=mix(as>1.?.50:.53,.66,K);
- c=mix(c,vec3(.067,.11,.188),smoothstep(hiE,lo,q.y)*.97);
- c+=(H(gl_FragCoord.xy)-.5)/120.;gl_FragColor=vec4(c,1.);}`
+    // The land is a picture (img/mountain.webp): colour on top, then how far away and how high each point is, so cloud can lie between the ridges.
+    peak: `uniform sampler2D M;
+void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as;
+ float size=max(mix(mix(.62,.70,wide),as*.40,K),as/2.95),top=mix(mix(.665,.70,wide),.90,K);vec2 m=vec2(x/(size*2.998)+mix(.512,.507,wide),(top-q.y)/size+.018);
+ float land=0.,far=1.,high=0.,soft=1.;vec3 rock=vec3(0.);if(m.y>0.){float my=min(m.y,.78);vec4 a=texture2D(M,vec2(m.x,my*.6664));rock=pow(a.rgb,vec3(2.2));vec2 lo=vec2(clamp(m.x,.002,.998)*.5,.6675+min(my,.99)*.3325);far=texture2D(M,lo).r;high=texture2D(M,lo+vec2(.5,0.)).r*3.6;land=a.a*step(far,.992);vec2 e=vec2(.0035,.0045);soft=(texture2D(M,lo+e).r+texture2D(M,lo-e).r+texture2D(M,lo+e*vec2(1,-1)).r+texture2D(M,lo-e*vec2(1,-1)).r+far)*.2;high=mix(high,(texture2D(M,lo+e+vec2(.5,0.)).r+texture2D(M,lo-e+vec2(.5,0.)).r)*1.8,.6);}
+ float hz=top-size*.34,up=max(q.y-hz,0.),low=smoothstep(0.,1.,P);
+ vec2 s=vec2(x-mix(mix(.155,.27*as,wide),.30*as,K),q.y-mix(mix(.640,.80,wide),.86,K));float d=length(s);
+ vec3 sun=mix(vec3(1.,.84,.66),vec3(1.,.72,.46),low),haze=mix(vec3(.66,.50,.48),vec3(.80,.50,.36),low),h2=vec3(.30,.40,.56);
+ vec3 c=mix(haze,vec3(.34,.47,.66),smoothstep(.03,.34,up));c=mix(c,vec3(.17,.34,.60),smoothstep(.22,.72,up));
+ float r=mix(.021,.028,wide);c+=sun*(.020/(d*d*10.+.020)*.45+.26*exp(-d*7.)+.07*exp(-d*2.4));
+ float disc=smoothstep(r*1.12,r*.88,d);c=mix(c,vec3(8.,7.,5.6),disc);
+ vec2 cl=clouds(x*1.35+3.,up*.42+.20,s,mix(.445,.50,P),.030);vec3 cc=mix(vec3(.42,.46,.57),vec3(1.05,.90,.83),cl.x)+sun*exp(-d*7.)*.7;cc=mix(cc,haze,exp(-up*8.)*.6);
+ c=mix(c,cc,cl.y*.86*(1.-disc*.5));
+ // The land, fading into the air with distance.
+ float z=2.+12.6*soft;vec3 ground=pow(rock,vec3(1.16))*1.22*mix(vec3(1.),vec3(1.12,.98,.86),low);float air=1.-exp(-pow(far,1.25)*1.35);
+ ground=mix(ground,mix(h2,haze,.45+.25*exp(-abs(s.x)*2.)),air*.54);c=mix(c,ground,land);
+ // A sea of cloud in the valleys. It is thickest low down and drifts between the ridges, and thins as time passes.
+ vec2 w=vec2(x*z*.95/size-T*.10,z*1.15+T*.02);float ww=F(w*.5+T*.015)*.8,n=F(w*.8+ww),nn=F(w*.8+vec2(.22,-.1)+ww);
+ float roof=mix(.86,.66,P)+(n-.5)*1.25+soft*.55,fog=smoothstep(roof+.12,roof-.34,high)*smoothstep(.07,.22,soft)*smoothstep(.27+.10*P,.52+.10*P,n)*land;
+ vec3 fc=mix(vec3(.38,.43,.55),vec3(1.0,.87,.80),clamp(.50+(n-nn)*3.+(high-roof+.3)*.6,0.,1.));
+ c=mix(c,fc,fog*mix(.94,.80,P));
+ // Two loose banks: one across the big peak, one in front of the nearer hills.
+ for(int i=0;i<2;i++){float k=float(i),dk=mix(.50,.20,k),yb=top-size*mix(.205,.355,k),v=T*mix(.020,.032,k),sc=mix(3.2,2.6,k)/max(size,.3)*.62;vec2 b=vec2(x*sc-v*sc,(q.y-yb)*sc*2.6+k*5.);
+  float wb=F(b*.7+T*.02)*.9,g=F(b+wb),gg=F(b+vec2(.18,.24)+wb),shape=exp(-pow((q.y-yb-(F(vec2(b.x*.6,k*7.))-.5)*size*.10)/(size*.052),2.));
+  float a=smoothstep(.36+.06*P,.66+.06*P,g+.16*shape)*shape*smoothstep(dk-.02,dk+.05,mix(1.,far,land));
+  c=mix(c,mix(vec3(.42,.47,.59),vec3(1.08,.93,.85),clamp(.55+(g-gg)*2.6,0.,1.)),a*.90);}
+ float dl=mix(mix(.35,.22,wide),.30,K),dh=mix(mix(.52,.46,wide),.62,K);c=film(c*.80);c=mix(c,vec3(.067,.11,.188),smoothstep(dh,dl,q.y)*.965);
+ c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`
   };
   // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
+  let land = null; // the mountain picture, once it has loaded
+  const waiting = new Set(), fetchLand = () => { if (land) return; land = new Image(); land.onload = () => waiting.forEach(f => f()); land.src = 'img/mountain.webp'; };
   function painter(canvas) {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, onready: null };
     function program(k) {
@@ -98,9 +123,21 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const k of ['WRAP_S', 'WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 0])); // only sky until the picture arrives
+      if (land?.complete && land.naturalWidth) upload();
+      me.onready?.();
+    }
+    function upload() {
+      if (gl.isContextLost()) return;
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, land);
       me.onready?.();
     }
     function draw(k, w, h, t, p, K) {
+      if (k === 'peak') fetchLand();
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       const g = program(k);
@@ -109,17 +146,20 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (gl) {
+      waiting.add(upload);
       setup();
       canvas.addEventListener('webglcontextlost', e => e.preventDefault());
       canvas.addEventListener('webglcontextrestored', setup);
     }
     return me;
   }
+  // Shows if a slow device hasn't finished drawing yet.
+  const BEHIND = { sea: '#2b5a90', pond: '#12302f', peak: '#93b4cd' };
   const canvas = document.getElementById('scene'), html = document.documentElement;
   const main = painter(canvas), { gl, draw } = main;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let name = 'sea', still = false, goal = 0, now = 0, strip = 0, last = 0, dirty = true, thumbs = [], seen = null;
-  main.onready = () => dirty = true;
+  let name = 'sea', still = false, goal = 0, now = 0, strip = 0, last = 0, dirty = true, thumbs = [], shown = [], seen = null, budget = 1.3e6, slow = 0;
+  main.onready = () => { dirty = true; thumbs.push(...shown.filter(([el]) => el.isConnected)); };
 
   const frozen = () => still || calm.matches, clock = t => frozen() ? 40 : 40 + t / 1000 % 1800;
   function frame(t) {
@@ -133,6 +173,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
       dirty = true;
     }
     if (!dirty && frozen()) return;
+    // Falling behind? Draw fewer pixels: the scenes are soft enough for it not to show.
+    slow = gap > 55 && gap < 500 ? slow + 1 : Math.max(0, slow - .5);
+    if (slow > 12 && budget > 3e5) { budget *= .7; slow = 0; }
     last = t;
     if (!gl) return;
     const secs = clock(t);
@@ -140,7 +183,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
     const box = canvas.getBoundingClientRect();
     if (box.bottom < 0 || box.top > innerHeight) { dirty = false; return; } // scrolled away
     // Fewer pixels on big screens: the scenes are soft, and it saves battery.
-    const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1.3e6 / Math.max(1, box.width * box.height)));
+    const scale = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(budget / Math.max(1, box.width * box.height)));
     draw(name, Math.max(1, Math.round(box.width * scale)), Math.max(1, Math.round(box.height * scale)), secs, now, strip);
     dirty = false;
   }
@@ -174,6 +217,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
     dirty = true;
   }
   if (!gl) canvas.hidden = true;
+  // Not for looks: when something fully solid covers the bottom edge of the picture, Chrome can cut the same amount off the top instead.
+  document.querySelector('footer').style.opacity = '.999';
   const watch = new ResizeObserver(place);
   watch.observe(document.getElementById('view'));
   addEventListener('resize', place);
@@ -182,10 +227,10 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,up=mix(-.05,.16,K),x=(q.x-
 
   root.Scene = {
     names: { sea: ['Sea', 'The sun sets as time passes'], pond: ['Koi pond', 'A paper screen slides shut'], peak: ['Mountain', 'The clouds clear as you work'] },
-    set(k) { name = k; html.dataset.scene = k; place(); },
+    set(k) { name = k; html.dataset.scene = k; canvas.style.background = BEHIND[k]; place(); },
     progress(p) { goal = Math.min(1, Math.max(0, p)); },
     still(on) { still = on; dirty = true; },
-    thumb(el, k) { thumbs.push([el, k]); dirty = true; },
+    thumb(el, k) { if (k === 'peak') shown = [[el, k]]; thumbs.push([el, k]); dirty = true; },
     place, view
   };
 })(globalThis);
