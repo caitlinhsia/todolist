@@ -479,7 +479,7 @@
     const today = addDays(now, 0), rank = i => pressing(i, now) ? 0 : i.carried ? 1 : 2;
     // What's due now comes before what slipped, and the latest slip before older ones.
     const near = (a, b) => (a.due < today) - (b.due < today) || (a.due < today ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due));
-    return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && i.off !== dayOf(now) && !resting(i, now))
+    return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && i.off !== dayOf(now) && !early(i, now) && !resting(i, now))
       .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? !a.due || !b.due ? !a.due - !b.due : near(a, b) : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
   }
   function pickForMe(s, now, rnd = Math.random) {
@@ -490,8 +490,17 @@
 
   // How long a thing has had so far, the timer that's going included.
   const spentOn = (s, i, now) => i.spent + (s.focus?.id === i.id ? used(s.focus, now) : 0);
-  // How long a repeating thing took the last time it was finished with the timer. 0 if that isn't known.
-  const lastTime = (s, i) => i.repeat ? s.items.filter(x => x.state === 'done' && x.of === i.id && x.spent >= MIN).sort((a, b) => b.doneAt - a.doneAt)[0]?.spent || 0 : 0;
+  // The times a thing was finished with the timer before, latest first: earlier ones of a repeat, or the same words.
+  const past = (s, i) => { const same = i.text.trim().toLowerCase(); return s.items.filter(x => x.state === 'done' && x.id !== i.id && x.spent >= MIN && (x.of === i.id || x.text.trim().toLowerCase() === same)).sort((a, b) => b.doneAt - a.doneAt); };
+  // How long it took last time. 0 if that isn't known.
+  const lastTime = (s, i) => past(s, i)[0]?.spent || 0;
+  // A timer length from the last three times: the middle one, rounded up to five minutes. 0 if there haven't been any.
+  function usual(s, i) {
+    const all = past(s, i).slice(0, 3).map(x => x.spent).sort((a, b) => a - b);
+    return all.length ? Math.min(LONGEST, Math.ceil(all[Math.floor((all.length - 1) / 2)] / MIN / 5 - .1) * 5 || 5) : 0;
+  }
+  // A repeat that's done for now: its next turn is another day, so it isn't offered yet.
+  const early = (i, now) => !!i.repeat && i.due > addDays(now, 0) && i.state !== 'today' && !(i.remind > 0 && i.remind <= now);
   // Something else to do in place of a boring thing: due by today if there is any, chores first, then whatever's shortest.
   function swap(s, id, now) {
     const today = addDays(now, 0), due = i => i.state === 'today' || (!!i.due && i.due <= today), size = i => i.est || LONGEST;
@@ -543,6 +552,24 @@
     return i.step ? `${lines[n]} ${doNext(i)}` : lines[n];
   }
   const idOf = key => /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key)?.[1] || '';
+
+  // Two tabs were open and the other one saved first. base is what both began from.
+  // Whatever only one of them changed is kept from that one. Where both did, mine is the later.
+  function join(base, theirs, mine) {
+    const text = x => JSON.stringify(x), out = {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const v = text(mine[k]) === text(base[k]) ? theirs[k] : mine[k];
+      if (v !== undefined) out[k] = v;
+    }
+    // Lists are taken thing by thing.
+    for (const k of ['items', 'routines', 'stickies']) {
+      if (!mine[k] || !theirs[k] || text(mine[k]) === text(base[k])) continue;
+      const was = new Map((base[k] || []).map(i => [i.id, text(i)])), now = new Map(theirs[k].map(i => [i.id, i])), have = new Set(mine[k].map(i => i.id));
+      out[k] = mine[k].flatMap(i => !was.has(i.id) || was.get(i.id) !== text(i) ? [i] : now.has(i.id) ? [now.get(i.id)] : []);
+      out[k].push(...theirs[k].filter(i => !have.has(i.id) && !was.has(i.id)));
+    }
+    return out;
+  }
 
   // The notifications that should exist right now, and the words for each. `at` in the words lets sw.js spot one that's out of date.
   function notices(s, now, tz) {
@@ -599,25 +626,8 @@
     return { jobs, words };
   }
 
-  // Two tabs were open and the other one saved first. base is what both began from.
-  // Whatever only one of them changed is kept from that one. Where both did, mine is the later.
-  function join(base, theirs, mine) {
-    const text = x => JSON.stringify(x), out = {};
-    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-      const v = text(mine[k]) === text(base[k]) ? theirs[k] : mine[k];
-      if (v !== undefined) out[k] = v;
-    }
-    // Lists are taken thing by thing.
-    for (const k of ['items', 'routines', 'stickies']) {
-      if (!mine[k] || !theirs[k] || text(mine[k]) === text(base[k])) continue;
-      const was = new Map((base[k] || []).map(i => [i.id, text(i)])), now = new Map(theirs[k].map(i => [i.id, i])), have = new Set(mine[k].map(i => i.id));
-      out[k] = mine[k].flatMap(i => !was.has(i.id) || was.get(i.id) !== text(i) ? [i] : now.has(i.id) ? [now.get(i.id)] : []);
-      out[k].push(...theirs[k].filter(i => !have.has(i.id) && !was.has(i.id)));
-    }
-    return out;
-  }
-
-  const api = { enough, join, hush, tonight, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
+  const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
+  Object.assign(api, { join, hush, tonight }); // for saving and reminders
 })(globalThis);
