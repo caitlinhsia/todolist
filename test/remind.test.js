@@ -21,7 +21,7 @@ function device() {
   class Clock extends Date { static now() { return d.now; } }
   const Notification = { permission: 'granted', requestPermission: async () => 'granted' };
   const page = () => { const g = { navigator: d.nav, Notification, PushManager: 1, fetch, Response, AbortSignal, atob, crypto, Date: Clock, setTimeout, setInterval: f => { d.tick = f; },
-    localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { if (d.full) throw Error('full'); kept[k] = v; } }, caches: { open: async () => ({ put: async (k, r) => { cache[k] = await r.json(); }, match: async k => cache[k] && Response.json(cache[k]), delete: async k => delete cache[k] }) } };
+    localStorage: { getItem: k => kept[k] ?? null, setItem: (k, v) => { if (d.full) throw Error('full'); kept[k] = v; } }, caches: { open: async () => ({ put: async (k, r) => { cache[k] = await r.json(); }, match: async k => { const v = cache[k.url?.split('/').pop() ?? k]; return v && Response.json(v); }, delete: async k => delete cache[k.url?.split('/').pop() ?? k], keys: async () => Object.keys(cache).map(k => ({ url: 'https://app.test/' + k })) }) } };
   g.window = g; vm.runInNewContext(code, g); return g.Remind; };
   d.page = page; d.left = () => [...d.booked.values()].map(j => j.key).sort();
   return d;
@@ -88,4 +88,14 @@ test('a booking another device cancelled is made again only if it is still wante
   const all = r.rings(); assert.deepEqual(Object.keys(all).sort(), ['i-a', 'i-b']); d.calls.length = 0;
   r.lost([all['i-a'].id, 'c:jt-other']); await r.sync([a, b], {}); assert.deepEqual(d.calls, ['POST i-a']);
   const now = r.rings(); d.calls.length = 0; r.lost([now['i-b'].id]); await r.sync([a], {}); assert.ok(!d.calls.includes('POST i-b') || !d.left().includes('i-b'));
+});
+
+test('what a notification button booked is taken over, not booked twice', async () => {
+  const [d, r] = await ready(); await r.sync([{ key: 'f1-a', at: d.now + 6e5 }], {});
+  const at = d.now + 9e5, id = 'sw-0123456789abcdef'; d.booked.set('c:jt-' + id, { key: 'i-a', at });
+  d.cache['press-1-a'] = { key: 'i-a', act: 'later', on: d.now, to: at, book: [{ key: 'i-a', at, id }] };
+  const got = []; await r.presses(l => got.push(...l)); await r.presses(l => got.push(...l));
+  assert.deepEqual(got.map(x => x.act), ['later']);
+  await r.sync([{ key: 'i-a', at }], {});
+  assert.deepEqual([...d.booked.keys()], ['c:jt-' + id]);
 });

@@ -80,7 +80,7 @@
         repeat: W.valid(r.due) && r.state !== 'done' ? W.repeat(r.repeat, r.due) : null,
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
-        ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        ...(num(r.again, 0) > 0 && { again: r.again }), ...(num(r.late?.at, 0) > 0 && num(r.late.of, 0) > 0 && { late: { at: r.late.at, of: r.late.of } }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
         // The page it came from, in Classroom or Calendar. Checked again before it's shown (google.js).
         ...(/^https:\/\/[\w.-]+\.google\.com\/\S*$/.test(r.url) && r.url.length <= 600 && { url: r.url }),
         // How long it usually takes, if that was said.
@@ -207,16 +207,18 @@
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
     if (i.due !== day) { delete i.pos; delete i.mins; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
-    if (was && (i.remind || i.again) === was) ring(i, moment(i), now);
+    if (was && rung(i) === was) ring(i, moment(i), now);
   }
   // Sets a reminder, or just remembers it if the time has gone, so that a repeat or a new date can bring it back.
   function ring(i, at, now) { i.remind = at > now ? at : 0; delete i.again; if (at && at <= now) i.again = at; }
+  // When its reminder was really for. `late` is there when "Later" on a notification put it off for a few minutes, and counts only until the reminder is changed.
+  const rung = i => (i.remind && i.late?.at === i.remind ? i.late.of : i.remind || i.again) || 0;
   // Silences a reminder that is due by then. One that's further off still has its job to do.
-  const hush = (i, by = Infinity) => { if (i.remind && i.remind <= by) { i.again = i.remind; i.remind = 0; } };
+  const hush = (i, by = Infinity) => { if (i.remind && i.remind <= by) { i.again = rung(i); i.remind = 0; } };
   // When a repeating thing's reminder rings for a given date: at its time, or as many days before as it was.
   function ringOn(i, due) {
     if (i.at) return moment({ due, at: i.at });
-    const r = new Date(i.remind || i.again), early = Math.min(0, Math.round((W.date(ymd(r)) - W.date(i.base || i.due)) / DAY)), d = W.date(due);
+    const r = new Date(rung(i)), early = Math.min(0, Math.round((W.date(ymd(r)) - W.date(i.base || i.due)) / DAY)), d = W.date(due);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + early, r.getHours(), r.getMinutes()).getTime();
   }
   // The times it rings after the one it's on now, so that leaving one unticked doesn't silence the rest: always the next, and up to a week of them.
@@ -235,7 +237,7 @@
   }
   // Moves a repeating thing to its next date, and its reminder with it: to its time, or as many days before as it was.
   function onward(i, now) {
-    const had = i.remind || i.again, was = { ...i };
+    const had = rung(i), was = { ...i };
     if (i.base) { i.due = i.base; delete i.base; }
     do i.due = W.next(i.repeat, i.due, now); while (i.at && moment(i) <= now);
     if (had) ring(i, ringOn(was, i.due), now);
@@ -377,7 +379,7 @@
     if (state === 'done') delete i.enough;
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
-      const { again, pos, mins, links, ...copy } = i;
+      const { again, late, pos, mins, links, ...copy } = i;
       delete i.mins;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
       delete i.days; // they stay with the finished copy
@@ -415,6 +417,17 @@
     if (state === 'done') { i.remind = 0; delete i.again; }
     else delete i.of;
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
+    return true;
+  }
+  // Done or Later, pressed on a notification: { key, act, at, on, to } is which one, what, when it rang, when it was pressed and the new time. False if it no longer applies.
+  function pressed(s, { key, act, at, on, to }) {
+    const i = get(s, idOf(key));
+    if (!i || i.state === 'done' || i.state === 'note') return false;
+    // Already moved on since, perhaps on another device. Doing it again would use up the next one.
+    if (rung(i) > at && (i.repeat || act === 'later')) return false;
+    if (act === 'done') return move(s, i.id, 'done', on);
+    if (act !== 'later' || !(to > on)) return false;
+    Object.assign(i, { late: { at: to, of: rung(i) || at }, remind: to, touched: on });
     return true;
   }
   // Leaves out one of a repeat, without counting it as done.
@@ -644,5 +657,5 @@
   const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
-  Object.assign(api, { slim, fill, packed, join, hush, tonight }); // for saving and reminders
+  Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
 })(globalThis);

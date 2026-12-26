@@ -73,14 +73,16 @@ test('requests from the page do not carry its address, which can hold shared wor
 });
 
 /* Notifications */
-function phone({ words, ids }) {
-  const w = worker(version(1)), on = {}, shown = [], asked = [], box = new Map();
+function phone({ words, ids, down }) {
+  const w = worker(version(1)), on = {}, shown = [], asked = [], told = [], sent = [], box = new Map();
   if (words) box.set('words', JSON.stringify(words)); if (ids) box.set('ids', JSON.stringify(ids));
-  const self = { registration: { scope: AT, getNotifications: async () => [], showNotification: async (title, o) => { shown.push({ title, ...o }); } }, clients: { matchAll: async () => [] }, addEventListener: (n, f) => on[n] = f };
+  const self = { registration: { scope: AT, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint: 'x' }) }, showNotification: async (title, o) => { shown.push({ title, ...o }); } }, clients: { matchAll: async () => [{ postMessage: m => told.push(m) }] }, addEventListener: (n, f) => on[n] = f };
   const caches = { open: async () => ({ match: async k => box.has(k) ? new Response(box.get(k)) : undefined, put: async (k, r) => { box.set(k, await r.text()); } }) };
-  vm.runInNewContext(code, { self, caches, fetch: async (u, o) => { asked.push([o.method, JSON.parse(o.body).id]); return new Response('{}'); }, location: { origin: AT.slice(0, -1) }, URL, Response, Date, Math, Set, Promise, Error, Object, JSON, setTimeout });
+  vm.runInNewContext(code, { self, caches, fetch: async (u, o) => { const b = JSON.parse(o.body); if (down) throw Error('down'); asked.push([o.method, b.id]); if (o.method === 'POST') sent.push(b); return new Response('{}'); }, navigator: {}, crypto, AbortSignal, location: { origin: AT.slice(0, -1) }, URL, Response, Date, Math, Set, Promise, Error, Object, JSON, setTimeout });
   const fire = (n, data) => new Promise((yes, no) => { let p; on[n]({ data, waitUntil: x => { p = x; } }); Promise.resolve(p).then(yes, no); });
-  return { shown, asked, push: m => fire('push', { json: () => m }), tell: m => fire('message', m) };
+  const click = (action, data) => new Promise((yes, no) => { let p; on.notificationclick({ action, notification: { close() {}, data }, waitUntil: x => { p = x; } }); Promise.resolve(p).then(yes, no); });
+  const file = n => JSON.parse(box.get(n) ?? 'null'), left = () => [...box.keys()].filter(k => k.startsWith('press-')).map(file);
+  return { shown, asked, told, sent, file, left, click, push: m => fire('push', { json: () => m }), tell: m => fire('message', m) };
 }
 test('a reminder rings once, even when it is delivered twice', async () => {
   const p = phone({ words: { 'i-a': { title: 'Essay', body: 'Go', at: 5 } } });
@@ -119,4 +121,34 @@ test('back online with the app closed: reminders left behind are sent off, and k
     assert.deepEqual(JSON.parse(box.get('did')), ok ? ['c:jt-x1', 'c:jt-9'] : ['c:jt-9']);
     assert.equal(box.has('unsent'), !ok); if (!ok) assert.deepEqual(JSON.parse(box.get('unsent')).book.map(j => j.id), ['x1']);
   }
+});
+
+test('the first two buttons are the useful ones: Later, or Done if it checks in again by itself', async () => {
+  const acts = async (words, key) => { const p = phone({ words }); await p.push({ key, at: 5 }); return p.shown[0].actions.map(a => a.action).join(); };
+  const all = { 'i-a': { title: 'A', at: 5 }, 'f1-a': { title: 'A', at: 5 }, 'f2-a': { title: 'A', at: 9 } };
+  assert.equal(await acts({ 'i-a': { title: 'A', at: 5 } }, 'i-a'), 'start,later,done');
+  assert.equal(await acts(all, 'i-a'), 'start,done,later');
+  assert.equal(await acts({ ...all, 'f2-a': { title: 'A', at: 5 } }, 'f2-a'), 'start,later,done');
+  assert.equal(await acts({ work: { title: 'A', start: true } }, 'work'), 'start');
+});
+const at = Date.now(), asking = { 'i-a': { title: 'Essay', body: 'Go', stay: true, at }, 'f1-a': { title: 'Essay', body: 'Still?', at: at + 6e5 }, 'f2-a': { title: 'Essay', body: 'Last', at: at + 15e5 }, 'n4-a': { title: 'Essay', at: at + 864e5 } };
+test('Done on a notification stops the check-ins, keeps its next dates, and is left for the app', async () => {
+  const p = phone({ words: asking, ids: { 'i-a': 'c:0', 'f1-a': 'c:1', 'f2-a': 'c:2', 'n4-a': 'c:4' } });
+  await p.click('done', { key: 'i-a', at });
+  assert.deepEqual([Object.keys(p.file('words')), p.file('ids')], [['n4-a'], { 'n4-a': 'c:4' }]);
+  assert.deepEqual(p.asked, [['DELETE', 'c:0'], ['DELETE', 'c:1'], ['DELETE', 'c:2']]);
+  assert.deepEqual(p.left().map(x => [x.key, x.act, x.at, x.book]), [['i-a', 'done', at, []]]); assert.equal(p.told.length, 1);
+  await p.push({ key: 'f1-a', at: at + 6e5 }); assert.equal(p.shown[0].silent, true);
+});
+test('Later books it again with its check-ins, and the new one rings', async () => {
+  const p = phone({ words: asking });
+  await p.click('later', { key: 'i-a', at });
+  const [x] = p.left(); assert.deepEqual(p.sent.map(j => [j.key, Math.round((j.at - x.on) / 6e4), !!j.sub]), [['i-a', 10, true], ['f1-a', 20, true], ['f2-a', 35, true]]);
+  assert.ok(!JSON.stringify(p.sent).includes('Essay')); assert.equal(x.to, p.sent[0].at);
+  await p.push({ key: 'i-a', at: x.to }); assert.deepEqual([p.shown[0].title, p.shown[0].silent, p.shown[0].body], ['Essay', false, 'Go']);
+});
+test('Later with no connection says so, when nothing can send it afterwards', async () => {
+  const p = phone({ words: { 'i-a': { title: 'Essay', at } }, down: true });
+  await p.click('later', { key: 'i-a', at });
+  assert.deepEqual(p.shown.map(n => n.body), ['I couldn’t set that. Tap to pick a time.']); assert.equal(p.file('unsent').book.length, 1);
 });

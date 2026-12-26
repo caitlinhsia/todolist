@@ -143,11 +143,11 @@
   }
   // Dates each change when it's made, not when there's next a connection. Otherwise an old change made offline would beat a newer one from elsewhere.
   let looked = '';
-  function mark(s) {
+  function mark(s, now = Date.now()) {
     if (!Auth.has('sync') || !localStorage.getItem(KEY)) return;
     const look = JSON.stringify([s.items, ...KINDS.map(k => s[k])]);
     if (look === looked) return;
-    const p = read(), now = Date.now(), was = p.book, before = JSON.stringify(KINDS.map(k => p[k]));
+    const p = read(), was = p.book, before = JSON.stringify(KINDS.map(k => p[k]));
     p.book = note(p.book, s.items, now, false, s.gone);
     for (const k of KINDS) if (s[k]) p[k] = note(p[k] || {}, s[k], now, true);
     const ids = Object.keys(p.book), changed = ids.length !== Object.keys(was).length || ids.some(id => p.book[id] !== was[id]);

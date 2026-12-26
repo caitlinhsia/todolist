@@ -132,6 +132,26 @@
     queue = queue.catch(() => {}).then(() => navigator.locks ? navigator.locks.request(KEY, drop) : drop());
     if (latest) sync(latest.jobs, latest.words).catch(() => {});
   };
+  // Buttons pressed on a notification, which sw.js has dealt with as far as it can. `apply` makes the changes to the list.
+  function presses(apply) {
+    const run = async () => {
+      const box = await caches.open('reminders'), found = [];
+      for (const k of await box.keys()) if (/\/press-[^/]+$/.test(k.url)) found.push({ k, ...await (await box.match(k)).json() });
+      if (!found.length) return;
+      found.sort((a, b) => a.on - b.on);
+      // What sw.js booked is taken over under the same names, so it isn't booked twice.
+      const p = read();
+      for (const x of found) for (const j of x.book) {
+        const old = p.jobs[j.key], id = `c:jt-${j.id}`;
+        if (old && old.id !== id && Number(old.sig) > Date.now()) p.gone.push({ id: old.id, until: Number(old.sig) });
+        p.jobs[j.key] = { sig: String(j.at), id, on: x.on, open: true };
+      }
+      write(p);
+      apply(found);
+      await Promise.all(found.map(x => box.delete(x.k)));
+    };
+    return queue = queue.catch(() => {}).then(() => navigator.locks ? navigator.locks.request(KEY, run) : run());
+  }
   // One that never got booked, with the app still open when its time comes: shown from here instead.
   const shown = new Set();
   setInterval(() => {
@@ -170,5 +190,5 @@
       return { shown, direct: got.has('testnow'), code: direct.sent || direct.failed, sent: !!direct.sent, queued, scheduled: got.has('test') };
     } finally { navigator.serviceWorker.removeEventListener('message', hear); }
   }
-  root.Remind = { rings, cut, lost, enable, isOn, sync, test, clear };
+  root.Remind = { presses, rings, cut, lost, enable, isOn, sync, test, clear };
 })(globalThis);

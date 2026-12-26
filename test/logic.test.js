@@ -308,3 +308,18 @@ test('what is stored leaves out the empty parts, and nothing is lost by it', () 
   assert.ok(text.length < JSON.stringify(full).length * .8);
   for (const i of full.items) assert.equal(JSON.stringify(L.fill(L.slim(i))), JSON.stringify(i), 'in the same order too');
 });
+
+test('Done and Later from a notification', () => {
+  const nine = new Date(2026, 5, 15, 9).getTime(), min = 6e4, day = n => new Date(2026, 5, 15 + n, 9).getTime();
+  const made = more => { const s = L.empty(nine - 36e5), [i] = L.add(s, 'Pills', nine - 36e5); Object.assign(i, { remind: nine, ...more }); return [s, i]; };
+  const press = (i, act, more) => ({ key: 'i-' + i.id, act, at: nine, on: nine + min, to: nine + 11 * min, ...more });
+  const [s, i] = made({ due: '2026-06-15', repeat: { n: 1, unit: 'day' } });
+  assert.ok(L.pressed(s, press(i, 'later'))); assert.equal(i.remind, nine + 11 * min);
+  const kept = L.clean(JSON.parse(JSON.stringify(s)), nine); assert.deepEqual(kept.items[0].late, i.late);
+  assert.ok(L.notices(s, nine + 2 * min).jobs.some(j => j.at === day(1)), 'the next dates keep the usual time');
+  assert.ok(L.pressed(s, press(i, 'done', { at: i.remind, on: i.remind + min })));
+  assert.deepEqual([i.due, i.remind, s.items.filter(x => x.state === 'done').length], ['2026-06-16', day(1), 1]);
+  // Pressed for one that has already moved on: tomorrow's is left alone.
+  assert.equal(L.pressed(s, press(i, 'done')), false); assert.equal(L.pressed(s, press(i, 'later')), false); assert.equal(i.remind, day(1));
+  const [o, k] = made(); assert.ok(L.pressed(o, press(k, 'done'))); assert.deepEqual([k.state, k.doneAt], ['done', nine + min]); assert.equal(L.pressed(o, press(k, 'done')), false);
+});

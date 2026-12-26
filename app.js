@@ -685,7 +685,7 @@
       if ($('follow')) s.follow = follow;
       sheet.close();
       Remind.clear('i-' + id);
-      change(() => { const i = L.get(s, id); if (i) { i.remind = at; i.follow = !!follow; i.touched = Date.now(); } }, `Reminder set for ${whenText(at)}`);
+      change(() => { const i = L.get(s, id); if (i) { delete i.late; i.remind = at; i.follow = !!follow; i.touched = Date.now(); } }, `Reminder set for ${whenText(at)}`);
     });
   };
   // Opened from a notification.
@@ -705,6 +705,25 @@
       <p id="said" role="status"></p>
       <div class="row"><button class="line" data-a="didit" data-id="${esc(i.id)}">Already done</button><button class="quiet" data-a="noremind" data-id="${esc(i.id)}">Stop reminding me</button></div></div>`);
   }
+  // Done or Later, pressed on a notification without opening the app.
+  function pressed(list) {
+    catchUp();
+    Sync.mark(s); // anything from before keeps its own time
+    const before = clone(s), said = [];
+    let any = false;
+    for (const x of list) {
+      const text = cut(L.get(s, L.idOf(x.key))?.text || '');
+      if (!L.pressed(s, x)) continue;
+      any = true;
+      Sync.mark(s, x.on);
+      if (x.act === 'done') said.push(`Done: ${text}`); else if (x.to > Date.now()) said.push(`Reminder ${whenText(x.to)}`);
+    }
+    if (!any) return;
+    const kept = save();
+    if (!sheet.open && !typing()) render();
+    if (kept && said.length) toast(said.length > 1 ? `${said.length} changes from your notifications` : said[0], before);
+  }
+  const takePresses = () => { if ('caches' in window) Remind.presses(pressed).catch(() => {}); };
   function settings() {
     // Folded into groups, and a group that was open stays open when this is redrawn.
     const was = new Set([...sheet.querySelectorAll('details[open]')].map(d => d.id));
@@ -1281,7 +1300,7 @@
     const b = before, now = b && L.get(s, b.id); before = null;
     if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`Changed: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!sheet.open) render(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); takePresses(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (saveTimer) save(); if (syncTimer) sync(); if (shareTimer) share(); } });
   // With the phone keyboard up, Start stays in sight under the box.
@@ -1306,7 +1325,8 @@
   Auth.onChange(() => { if (!sheet.open && !typing()) render(); });
   Auth.start().then(() => { share(); refreshGoogle(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); });
+  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); if (e.data?.pressed) takePresses(); });
+  takePresses();
   const asked = new URLSearchParams(location.search), from = asked.get('r');
   if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
   // From a link, a shortcut or another app's Share. Cleared from the address, so a reload doesn't bring it back.

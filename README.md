@@ -26,7 +26,7 @@ And on every tab:
 | Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
 | Starting is the hard part | *Break it down* turns a task into small steps, with ready-made ones for common jobs such as tidying a room, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
 | Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. The sea and the mountain are light by day and dark by evening. *Look*, in *Settings*, switches between them, holds them still, or keeps them light or dark all the time. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
-| One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
+| One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. *Done* and *Later (10 min)* on the notification work without opening the app. |
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). While you count a pile, it has *One done*. |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into 40 small marks and one big button. The marks are still there tomorrow. |
 | Long stretches wear you out | *Rounds* are short sprints with breaks built in. The break starts by itself, but the next round waits for a tap, so wandering off never counts as work. |
@@ -59,6 +59,7 @@ How reminders are kept from getting lost or doubled:
 - Failed bookings are retried while the app is open. One that comes due unbooked is shown by the open app. One made offline, with the app then closed, is sent off by `sw.js` once there's a connection (Chrome, Edge and Android). iPhones and Firefox can't do that, so it waits until the app is next opened.
 - With syncing on, finishing something on one device cancels its reminders on the others (`needless()` in `sync.js`). Each device's file in the person's own Drive names its bookings, so our server learns nothing new.
 - `sw.js` shows a second copy, or one for something finished or moved, without a sound. (Browsers don't allow showing nothing.)
+- *Done* and *Later* on a notification are handled by `press()` in `sw.js`, with the app closed: it cancels or books the reminders and leaves a note, and the app changes the list when it next opens. Android and most computers show two buttons at most. iPhones show none, so there a tap opens the same choices.
 - A repeat left unticked still reminds on its next dates, up to a week of them ahead (`coming()` in `logic.js`).
 - Repeating and far-off ones are booked afresh every three days when the app is opened, in case one was dropped on the way.
 
@@ -68,7 +69,7 @@ How reminders are kept from getting lost or doubled:
 
 Open `index.html` in a browser. There is nothing to build. Reminders need the hosted version. To install it on a phone or use it offline, host the folder on any static host over https.
 
-On Android, the installed app is also in the Share menu: what you share lands in the add box. `sw.js` answers the share on the phone and passes the words on after the `#`, so they stay off the server.
+On Android, the installed app is also in the Share menu: what you share lands in the add box. `sw.js` answers the share on the phone and passes the words on after the `#`, so they stay off the server. If the browser has thrown `sw.js` away, it sends the share to the site before the app gets a say. Nothing there reads it, and the add box opens empty.
 
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
 
