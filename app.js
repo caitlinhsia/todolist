@@ -70,7 +70,7 @@
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
   // How far along the small steps are, or just the first one.
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
-  const stepText = i => !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
+  const stepText = i => i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
   const hint = i => [remindText(i), dueText(i), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   /* Pieces */
@@ -153,13 +153,13 @@
     if (s.focus) return running(Date.now());
     if (s.rest) return resting(Date.now());
     const i = current(), about = i && hint(i), mins = len(i), ms = mins * 6e4;
-    return `<section class="band now">
+    return `<section class="band now${i?.tally ? ' counting' : ''}">
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
         <div class="mins" role="group" aria-label="Minutes">${PRESETS.map(m => `<button data-a="mins" data-m="${m}" aria-pressed="${m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}<button data-a="custom" aria-pressed="${!PRESETS.includes(mins)}"${PRESETS.includes(mins) ? '' : ` aria-label="Custom, ${mins} minutes"`}>Custom</button></div></div>
       <form class="task" id="fresh"><h1 tabindex="-1">What are you doing?</h1>
         ${i ? `<button type="button" class="doing" id="doing" data-a="choose" aria-haspopup="dialog"><span><span class="sr">Change: </span><span class="clip">${esc(i.text)}</span>${about ? `<small>${esc(about)}</small>` : ''}</span>${icon(DOWN)}</button>`
           : `<label class="sr" for="freshbox">What are you doing?</label><input id="freshbox" value="${esc(fresh)}" placeholder="Type it here" autocomplete="off" enterkeyhint="go">`}
-        <div class="row"><button class="main">Start</button>${split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
+        ${i ? tallyNow(i) : ''}<div class="row"><button class="main">Start</button>${i?.tally ? '' : split(i)}${i ? act('more', i, 'More', 'quiet').replace('<button', '<button type="button"') : ''}</div></form>
       <div class="next">${ahead()}</div></section>`;
   }
   // Choosing what to do: the whole list by day, or something new.
@@ -180,7 +180,7 @@
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('hear', 'Background sound', hearing())}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`)}${w('hear', 'Background sound', hearing())}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
@@ -197,14 +197,14 @@
       </div></section>`;
   }
   function running(t) {
-    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0;
-    return `<section class="band now going">
+    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of;
+    return `<section class="band now going${i.tally ? ' counting' : ''}">
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}</div>
       <div class="task"><h1 tabindex="-1">${esc(i.text)}</h1>
-      ${stepNow(i, over)}
+      ${tallyNow(i) || stepNow(i, over)}
       ${over ? `<p>Stopping here counts. So does carrying on.</p>
-        <div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
-      : `<div class="row">${act('finish', i, 'Done', 'main')}<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>${split(i)}${act('more', i, 'More', 'quiet')}</div>`}
+        <div class="row">${act('finish', i, 'Done', i.tally && !all ? 'line' : 'main')}<button class="line" data-a="extend">5 more minutes</button><button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
+      : `<div class="row">${i.tally && !all ? '' : act('finish', i, 'Done', 'main')}${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${ahead()}</div></section>`;
   }
 
@@ -413,6 +413,7 @@
       document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
     } else Scene.place();
     Scene.still(s.still);
+    herd();
     if (!s.focus) Scene.progress(0);
   }
   // How to find a control again after the page is redrawn, so the keyboard keeps its place.
@@ -480,6 +481,28 @@
     if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>`;
     const n = i.steps ? i.steps.findIndex(x => !x.done) + 1 : 1;
     return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
+  }
+  /* Counting: one tap for each worksheet, and the scene grows */
+  // The offer, when the words say how many. Once taken up, the marks and one big button.
+  function tallyNow(i) {
+    const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
+    if (!c) {
+      const f = !i.step && !i.steps && Tally.find(i.text);
+      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene, f))}</small></span></button>` : '';
+    }
+    const full = c.n >= c.of;
+    return `${Tally.marks(c)}${here ? `<p class="tallied">${Tally.words(c)}</p>` : `<p class="sr">${Tally.words(c)}</p>`}${here && !full ? `<button type="button" class="main onedone" id="onedone" data-a="tallyone" data-id="${id}">One done<span class="sr">. ${Tally.words(c)}</span></button>` : ''}`;
+  }
+  function tallyAsk(i) {
+    open(`<form id="tallyform" data-id="${esc(i.id)}"><h1>How many are there?</h1><p>${esc(i.text)}</p>
+      <label>Tap once for each one you finish<input id="tallybox" type="number" inputmode="numeric" min="2" max="${Tally.MOST}" required value="${Tally.find(i.text)?.of || ''}"></label>
+      <div class="row"><button class="main">Count it down</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
+    $('tallybox').focus();
+  }
+  // What's being counted on this tab, if anything, for the scene.
+  function herd() {
+    const i = tab === 'timer' ? (s.focus ? L.get(s, s.focus.id) : s.rest ? L.get(s, s.rest.id) : current()) : tab === 'home' ? current() : s.focus && L.get(s, s.focus.id);
+    if (i?.tally) Scene.grow(i.id, i.tally.n, i.tally.of); else Scene.grow(null);
   }
   const stepList = i => L.stepsOf(i).map((x, k) => { const b = (a, label, mark, cls = '') => `<button type="button" class="${cls}" data-a="${a}" data-id="${esc(i.id)}" data-n="${k}" aria-label="${label}: ${esc(x.text)}"${a === 'steptick' ? ` aria-pressed="${x.done}"` : ''}>${mark}</button>`;
     return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<input data-n="${k}" value="${esc(x.text)}" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');
@@ -822,6 +845,20 @@
       const i = L.get(s, d.id);
       if (i) breakDown(i); else $('freshbox')?.focus();
     },
+    tally: d => { change(() => { const i = L.get(s, d.id); i.tally = { of: +d.n, n: 0 }; i.touched = Date.now(); }); play('pick'); },
+    tallyask: d => tallyAsk(L.get(s, d.id)),
+    untally: d => change(() => { const i = L.get(s, d.id); delete i.tally; i.touched = Date.now(); }, 'Stopped counting'),
+    tallyone: d => {
+      const i = L.get(s, d.id);
+      if (!i?.tally || i.tally.n >= i.tally.of) return;
+      change(() => { Tally.step(i, 1); i.touched = Date.now(); });
+      const all = i.tally.n === i.tally.of;
+      play(all ? 'done' : 'add');
+      // Every tenth gets a little more light, and so does the last.
+      if (all || i.tally.n % 10 === 0) Scene.glow();
+      if (all) view.querySelector('.task [data-a=finish]')?.focus({ preventScroll: true });
+    },
+    tallyback: d => { change(() => { const i = L.get(s, d.id); Tally.step(i, -1); i.touched = Date.now(); }); if (!view.contains(document.activeElement)) settle('#onedone'); },
     ticked: d => { const i = L.get(s, d.id), was = i.step; change(() => L.tickStep(i), `Done: ${cut(was)}`); play('add'); },
     steptick: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i), on = !list[n].done; resteps(i, list.map((x, k) => k === n ? { ...x, done: on } : x), on ? 'Ticked' : 'Not done'); if (on) play('add'); stepBtn('steptick', n); },
     stepup: d => { const i = L.get(s, d.id), n = +d.n, list = [...L.stepsOf(i)]; [list[n - 1], list[n]] = [list[n], list[n - 1]]; resteps(i, list, `Now step ${n}`); n > 1 ? stepBtn('stepup', n - 1) : stepBtn('steptick', 0); },
@@ -1020,6 +1057,10 @@
       if (!(m >= 1 && m <= L.LONGEST)) return $('custommins').focus();
       sheet.close();
       change(() => { setLen(m); s.custom = m; });
+    } else if (f.id === 'tallyform') {
+      const id = f.dataset.id, of = Math.round(+$('tallybox').value);
+      sheet.close();
+      if (of >= 2 && of <= Tally.MOST) actions.tally({ id, n: of });
     } else if (f.id === 'leftoff') {
       const text = $('left').value.trim(), id = f.dataset.id;
       sheet.close();
