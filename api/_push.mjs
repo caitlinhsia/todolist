@@ -1,5 +1,6 @@
 import { createECDH, createHmac } from 'node:crypto';
 import { Client } from '@upstash/qstash';
+import { sendNotification } from 'web-push';
 
 export const ready = () => !!(process.env.QSTASH_TOKEN && process.env.QSTASH_CURRENT_SIGNING_KEY);
 export const qstash = () => new Client({ token: process.env.QSTASH_TOKEN });
@@ -28,3 +29,10 @@ export function cleanSub(sub) {
     return { endpoint: url.href, keys: { p256dh, auth } };
   } catch { return null; }
 }
+
+const TTL = { timer: 600, test: 600, testnow: 60, daily: 6 * 3600, mid: 300 };
+// A follow-up that arrives late is just noise.
+const ttl = key => TTL[key] || (/^f[12]-/.test(key) ? 900 : 86400);
+export const push = (sub, key, request) => sendNotification(sub, JSON.stringify({ key }), {
+  TTL: ttl(key), urgency: 'high', timeout: 8000, vapidDetails: { subject: site(request).href, ...vapid() }
+});
