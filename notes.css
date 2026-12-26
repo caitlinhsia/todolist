@@ -1,21 +1,20 @@
 /* Notes (notes.js) */
 .n-list{padding-top:18px}
-.n-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.n-find{flex:1 1 180px}
-.n-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:0}
-/* Each one is a plain sheet, a shade off the page */
-.n-card{position:relative;display:grid;align-items:stretch;padding:0;border:0;min-height:176px;background:var(--field);color:var(--ink);border-radius:12px}
-.n-open{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:14px 14px 12px;text-align:start;font-weight:400;border-radius:inherit;text-shadow:none}
+.n-top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.n-find{flex:1 1 180px}
+.n-cards{display:grid;gap:6px;margin:0}
+/* Listed like the contents of a book: the name, how it starts, and when */
+.n-card{display:block;padding:0;border:0}
+.n-open{display:grid;gap:2px;width:100%;padding:12px 0;text-align:start;font-weight:400}
 .n-open b{font-weight:500;font-size:1.0625rem;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.n-about{white-space:pre-line;font-size:.9375rem;line-height:1.45;overflow-wrap:anywhere;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-.n-open small{margin-top:auto;line-height:1.35;color:var(--soft)}
-.n-card :focus-visible{outline-color:var(--ink);outline-offset:-4px}
-@media(hover:hover){.n-card{transition:opacity var(--soften)}.n-card:hover{opacity:.9}}
+.n-about{white-space:pre-line;font-size:.9375rem;line-height:1.45;overflow-wrap:anywhere;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.n-open small{line-height:1.35;color:var(--soft)}
+@media(hover:hover){.n-open:hover b{text-decoration:underline 1px;text-underline-offset:5px}}
 /* Choosing a layout */
 .n-rest .ways{border-top:1px solid var(--rule)}
 .n-hits small{display:block}
 .n-kinds button{display:flex;gap:14px;align-items:center;padding-block:10px}
 .n-pic{flex:none;width:44px;height:50px;fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.n-pic .n-sheet{fill:var(--field);stroke:none}
+.n-pic .n-sheet{fill:none;stroke-width:1}
 /* Writing */
 
 .n-note{padding-top:calc(66px + env(safe-area-inset-top));padding-bottom:48px;display:grid;gap:16px;align-content:start}
@@ -26,7 +25,7 @@
 .n-note .n-title textarea{padding:0;border:0;border-radius:4px;background:none;font-size:clamp(1.75rem,3.4vw,2.25rem);line-height:1.25;font-weight:300}
 .n-title textarea:focus-visible{outline:0;box-shadow:0 1px 0 var(--soft)}
 .n-field{font-weight:400;gap:6px}.n-say{font-size:1rem;color:var(--soft);overflow-wrap:anywhere}
-.n-note .n-paper textarea{padding:18px;border:0;border-radius:12px;background:var(--field);box-shadow:none;line-height:1.65;min-height:min(46dvh,380px)}.n-note .n-paper .n-say+textarea{min-height:200px}
+.n-note .n-paper textarea{padding:18px;border:0;border-radius:var(--r);background:var(--field);box-shadow:none;line-height:1.65;min-height:min(46dvh,380px)}.n-note .n-paper .n-say+textarea{min-height:200px}
 .n-strong textarea{font-weight:500}
 .n-rows{display:grid;gap:18px;margin:0;padding:0;list-style:none}
 .n-row{position:relative;display:grid;align-items:stretch;gap:0;padding-block:0 14px;border-bottom:1px solid var(--rule)}
@@ -42,14 +41,14 @@
 .n-when textarea,.n-about-row textarea{color:var(--soft)}.n-note .n-when textarea{padding-top:0;min-height:36px}
 .n-heads{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--rule)}
 .n-row .n-cols .n-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.n-dots{position:absolute;right:-8px;top:0;width:44px;padding:0;display:grid;place-items:center;border-radius:12px;color:var(--soft);opacity:0}
+.n-dots{position:absolute;right:-8px;top:0;width:44px;padding:0;display:grid;place-items:center;border-radius:var(--r);color:var(--soft);opacity:0}
 .n-dots svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .n-now .n-dots,.n-dots:focus-visible{opacity:1}@media(hover:hover){.n-row:hover .n-dots{opacity:1}}
 .n-note :disabled{opacity:.45;cursor:default}
 @media(min-width:620px){.n-two{grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:16px}.n-two .n-field:first-child{padding-right:0}.n-two>.n-field:nth-child(2){padding-right:44px}}
 @media(max-width:480px){.n-cols[style*="3"]{grid-template-columns:minmax(0,1fr)}.n-heads[style*="3"]{position:static}.n-row .n-cols[style*="3"] .n-say{position:static;width:auto;height:auto;clip-path:none}}
 /* A flashcard */
-.n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;background:var(--field);color:var(--ink);border-radius:16px}
+.n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;background:var(--field);color:var(--ink);border-radius:var(--r)}
 .n-face :is(h1,p){white-space:pre-line;overflow-wrap:anywhere;max-width:100%}.n-face p{font-size:1.25rem;outline:0;padding-top:18px;border-top:1px solid var(--rule)}
 .n-lines li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;border-top:1px solid var(--rule)}.n-lines span{overflow-wrap:anywhere}.n-lines button{flex:none}.n-lines [aria-disabled]{opacity:.6}
 @media(forced-colors:active){.n-dots{opacity:1}.n-card,.n-face,.n-cover{border:1px solid ButtonBorder}}

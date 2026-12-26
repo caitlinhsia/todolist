@@ -4,7 +4,7 @@
 #welcome p{min-height:3em;line-height:1.5;margin-top:8px;font-size:1.125rem;text-wrap:balance}
 #welcome .row{justify-content:center;margin-top:20px}
 .w-art{height:104px;display:grid;place-items:center}
-.w-art img{border-radius:18px}
+.w-art img{border-radius:var(--r)}
 .w-type{padding:10px 4px;border-bottom:1px solid var(--soft);font-size:1.1875rem}
 .w-type::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:3px;vertical-align:-.2em;background:var(--red)}
 .w-ring{width:100px;height:100px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(closest-side,var(--bg) 95%,#0000 97%),conic-gradient(var(--line) 30%,var(--ring) 0)}

@@ -1,21 +1,22 @@
 /* Each scene brings its own colours and arrangement. The lettering and the controls are the same everywhere:
-   one light typeface, one soft button for the main thing to do, plain words for the rest, and fine lines instead of boxes. */
+   set like a printed page. One light typeface, and words instead of shapes: the main thing to do is underlined in the one accent colour,
+   everything beside it is plain. No cards, glows or shadows; the scene is the only decoration. */
 @font-face{font-family:Kaku;src:url(fonts/kaku-300.woff2) format('woff2');font-weight:300;font-display:swap}
 @font-face{font-family:Kaku;src:url(fonts/kaku-400.woff2) format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:Kaku;src:url(fonts/kaku-500.woff2) format('woff2');font-weight:500 600;font-display:swap}
 @font-face{font-family:KakuJa;src:url(fonts/kaku-ja.woff2) format('woff2');font-display:swap}
 :root,[data-scene=sea]{color-scheme:dark;
   --bg:#0a2137;--ink:#f1f5f8;--soft:#b3c6d6;--field:#12304c;--line:#2d4c69;--btn:#f3ecdf;--onbtn:#12304c;--red:#ff8a6e;--face:#12304c;--tick:#f1f5f8;
-  --over:#fff;--top:#fff;--r:12px;--sky:linear-gradient(#0e2a47,#1f4a6e 44%,#123a58 45%,#0a2137)}
+  --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#0e2a47,#1f4a6e 44%,#123a58 45%,#0a2137)}
 [data-scene=pond]{color-scheme:light dark;
   --bg:light-dark(#dfe5dc,#1a2421);--ink:light-dark(#1d2d2a,#e7ede4);--soft:light-dark(#475851,#aebdb4);--field:light-dark(#eff3ec,#24312d);--line:light-dark(#b7c3b8,#3c4d47);
-  --btn:light-dark(#1d2d2a,#e7ede4);--onbtn:light-dark(#fff,#1d2d2a);--red:light-dark(#3f7043,#8fbf7d);--face:light-dark(#fff,#24312d);--tick:var(--ink);--over:var(--ink);--top:var(--ink);--r:12px;--sky:none}
+  --btn:light-dark(#1d2d2a,#e7ede4);--onbtn:light-dark(#fff,#1d2d2a);--red:light-dark(#3f7043,#8fbf7d);--face:light-dark(#fff,#24312d);--tick:var(--ink);--over:var(--ink);--top:var(--ink);--r:2px;--sky:none}
 [data-scene=peak]{color-scheme:dark;
   --bg:#111c30;--ink:#f3f1f3;--soft:#b9c1d3;--field:#1c2a44;--line:#364665;--btn:#f6ece8;--onbtn:#1c2a44;--red:#f2b3a3;--face:#1c2a44;--tick:#f3f1f3;
-  --over:#fff;--top:#fff;--r:12px;--sky:linear-gradient(#18253f,#3a4a6b 40%,#263553 60%,#111c30)}
+  --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#18253f,#3a4a6b 40%,#263553 60%,#111c30)}
 :root[data-theme=light][data-scene=pond]{color-scheme:light}:root[data-theme=dark][data-scene=pond]{color-scheme:dark}
 
-*{box-sizing:border-box;--soften:.25s cubic-bezier(.2,.7,.3,1);min-width:0;--rule:color-mix(in srgb,var(--line) 70%,transparent);--edge:color-mix(in srgb,var(--soft) 72%,var(--bg));--pebble:color-mix(in srgb,var(--ink) 15%,var(--bg))}
+*{box-sizing:border-box;--soften:.25s cubic-bezier(.2,.7,.3,1);min-width:0;--rule:color-mix(in srgb,var(--line) 70%,transparent);--edge:color-mix(in srgb,var(--soft) 72%,var(--bg));--accent:light-dark(#b5432a,#f0937a);--pebble:color-mix(in srgb,var(--ink) 15%,var(--bg))}
 html{background:var(--bg)}
 html,body{min-height:100%}
 body{--side:max(20px,min(4.6vw,68px),env(safe-area-inset-left),env(safe-area-inset-right));--foot:66px;--nav:58px;
@@ -30,7 +31,7 @@ h2{font-size:1.25rem;font-weight:500;line-height:1.3}
 [hidden]{display:none!important}
 header,main{position:relative;z-index:1}
 header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:max(8px,env(safe-area-inset-top)) var(--side) 0;color:var(--top)}
-:is([data-scene=sea],[data-scene=peak]) header{text-shadow:0 1px 10px #0c2540b3}
+:is([data-scene=sea],[data-scene=peak]):not([data-light]) header{text-shadow:0 1px 10px #0c2540b3}
 header b{font-weight:500;white-space:nowrap}header b{display:flex;align-items:center;gap:.5em}header .mark{width:1.3em;height:1.25em;fill:currentColor;stroke:none;flex:none}header b i{font-style:normal;font-weight:400;font-size:.86em;letter-spacing:.14em;margin-left:.3em}header button{margin-right:-8px}
 main{flex:1}
 .list{padding-inline:max(var(--side),calc((100vw - 760px)/2))}
@@ -39,13 +40,14 @@ button,input,textarea{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:var(--r);padding:8px 16px;background:none;font-weight:500;cursor:pointer;touch-action:manipulation;transition:background-color var(--soften),color var(--soften),opacity var(--soften)}
 button:active:enabled{opacity:.62}
 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-/* The one thing to do is a soft shape. Everything beside it is only words. */
-.main{background:var(--pebble);color:var(--ink);min-height:48px;min-width:112px;padding-inline:28px;border-radius:26px}
-.line{padding-inline:12px}
+/* The one thing to do is larger, on a line of the accent colour. Everything beside it is only words. */
+.main{color:inherit;min-height:48px;min-width:44px;padding-inline:0;text-decoration:underline var(--accent) 2px;text-underline-offset:9px}
+.line{padding-inline:12px;font-weight:400}
+.stackup>.main{justify-self:start}
 .quiet{padding-inline:8px;font-weight:400}
-/* Words line up with the edge, though there's room to press around them. */
-.row.between>:is(.line,.quiet):last-child{margin-right:-12px}.row.between>.quiet:last-child{margin-right:-8px}
-:is(dialog,.list) .row>.line:first-child{margin-left:-12px}:is(dialog,.list) .row>.quiet:first-child{margin-left:-8px}dialog .row:not(.between,:has(.main,.line))>.quiet{margin-left:-8px}
+/* Words line up with the edge and with each other, and are kept apart by space alone. */
+.row>:is(.line,.quiet,.main){padding-inline:0;min-width:44px;margin-inline:0;text-align:start}
+.row:not(.between){gap:4px 26px}.row.between>:is(.line,.quiet):last-child{text-align:end}
 /* Somewhere to write is a line to write on */
 input:not([type=checkbox]),textarea{width:100%;min-height:48px;border:0;border-bottom:1px solid var(--edge);border-radius:0;padding:10px 0;background:none;transition:border-color var(--soften)}
 ::placeholder{color:var(--soft);opacity:1}
@@ -58,7 +60,7 @@ small{font-size:0.9375rem;font-weight:400}
 h1:focus-visible{outline:0}
 ::selection{background:var(--btn);color:var(--onbtn)}
 button:disabled,input:disabled{opacity:.55;cursor:default}
-@media(hover:hover){.main:hover:enabled{background:color-mix(in srgb,var(--ink) 11%,var(--pebble))}:is(.line,.quiet,.ways button):hover:enabled{background:color-mix(in srgb,currentColor 7%,transparent)}}
+@media(hover:hover){.main:hover:enabled{text-decoration-thickness:4px}:is(.line,.quiet,.ways button):hover:enabled{text-decoration:underline 1px;text-underline-offset:7px}}
 
 /* The one thing, over the scene */
 .band{color:var(--over)}
@@ -74,11 +76,11 @@ body:has(footer[hidden]){--foot:0px}
 @property --gone{syntax:"<number>";inherits:true;initial-value:0}
 .clock{display:grid;gap:14px;justify-items:center}
 .dial{width:var(--dial);aspect-ratio:1;position:relative;display:grid;place-items:center;container-type:size;isolation:isolate}
-.dial::before{content:"";pointer-events:none;position:absolute;inset:-9%;z-index:-2;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 66%,transparent) 58%,color-mix(in srgb,var(--bg) 44%,transparent) 84%,transparent)}
+.dial::before{content:"";pointer-events:none;position:absolute;inset:3%;z-index:-2;border-radius:50%;background:color-mix(in srgb,var(--bg) 38%,transparent)}
 .marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .marks circle{fill:none;transform:rotate(-90deg);transform-origin:100px 100px}
 .marks .mark{transform:none;stroke:var(--track);stroke-width:1.1}.marks .lit{stroke-width:1.6}.marks .lit{stroke:var(--ring)}
-.kept{stroke:#fff;stroke-width:16;stroke-dasharray:60 200;stroke-dashoffset:calc(var(--gone)*-60.3px + .15px)}
+.kept{stroke:#fff;stroke-width:16;stroke-dasharray:60.4 200;stroke-dashoffset:calc(var(--gone)*-60.4px + .2px)}
 :root,[data-scene=sea]{--ring:#fbf1e0;--track:#ffffff3d}[data-scene=peak]{--ring:#fbe6df;--track:#ffffff3d}[data-scene=pond]{--ring:light-dark(#2f5a3c,#c6d6be);--track:light-dark(#1d2d2a3d,#e7ede433)}
 .time{font-size:27cqi;font-weight:300;line-height:1;white-space:nowrap;letter-spacing:-.02em;translate:0 -6%}.time.long{font-size:23cqi}
 .time i{display:inline-block;width:.56em;text-align:center;font-style:normal}.time b{display:inline-block;width:.28em;text-align:center;font-weight:300}
@@ -90,20 +92,19 @@ body:has(footer[hidden]){--foot:0px}
 /* The pond itself is the dial's face. */
 [data-scene=pond] .dial{color:#fff}[data-scene=pond] .dial::before{content:none}
 [data-scene=pond] .dial .pane{position:absolute;z-index:-1;inset:9%;border-radius:50%;background:radial-gradient(closest-side,#0b1f1dcc 60%,#0b1f1d80 85%,#0b1f1d40)}
-.task{width:min(440px,100%);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.task{width:min(440px,100%);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:start}
 .task h1{font-size:1.125rem;font-weight:400;letter-spacing:0;line-height:1.35}.going .task h1{font-size:clamp(1.3125rem,2vw,1.625rem)}
-.task .row{justify-content:center;gap:8px 10px}.task .main{min-width:132px}.task p{text-wrap:balance}
+.task p{text-wrap:pretty}
 /* What you're doing, picked from the list */
-.doing{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px;text-align:start;font-size:1.125rem;line-height:1.35;overflow-wrap:anywhere;background:color-mix(in srgb,var(--bg) 55%,transparent);font-weight:400;border-radius:16px}
+.doing{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;text-align:start;font-size:1.25rem;line-height:1.35;overflow-wrap:anywhere;font-weight:400;border-bottom:1px solid color-mix(in srgb,currentColor 55%,transparent)}
 .doing small{display:block;opacity:.94}
-@media(hover:hover){.doing:hover{background:color-mix(in srgb,var(--bg) 74%,transparent)}}
+@media(hover:hover){.doing:hover{border-color:currentColor}}
 .now ::placeholder{color:inherit;opacity:.92}
 .options{display:grid;grid-auto-rows:max-content;gap:2px;max-height:min(46dvh,400px);overflow:auto;margin-inline:-10px;scrollbar-width:thin}
 .options h2{margin:12px 12px 2px;font-size:1rem;color:var(--soft)}.options h2:first-child{margin-top:0}
-.option{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:7px 12px;text-align:start;font-weight:400;line-height:1.35;overflow-wrap:anywhere;border-radius:min(var(--r),14px);outline-offset:-2px;--ring:var(--soft)}
+.option{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:7px 12px;text-align:start;font-weight:400;line-height:1.35;overflow-wrap:anywhere;border-radius:var(--r);outline-offset:-2px;--ring:var(--soft)}
 .option small{display:block;color:var(--soft)}
-.option::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ring)}.option.new::before{content:none}.option.new{background:var(--field)}
-.option[aria-current]{background:var(--field);font-weight:500}
+.option[aria-current]{font-weight:500}
 @media(hover:hover){.option:hover{background:var(--field)}}
 .next{text-align:center}.next:empty{display:none}
 .ahead{font-weight:500}.ahead small{display:block;color:inherit}
@@ -128,8 +129,7 @@ body:has(footer[hidden]){--foot:0px}
 /* Lists */
 .list{padding-block:26px 4px}
 .list h2+p{color:var(--soft);font-size:1rem}
-li{display:flex;align-items:center;gap:8px;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent);padding-block:6px}
-li:last-child{border:0}
+li{display:flex;align-items:center;gap:8px;padding-block:4px}
 .item{flex:1;text-align:start;padding:8px 0;border-radius:0;font-weight:400;overflow-wrap:anywhere;line-height:1.4}
 .pick{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px}.pick b{flex:none;font-size:1rem;font-weight:500}
 .item small{display:block;color:var(--soft);margin-top:1px}
@@ -141,7 +141,7 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 .sort h2{font-size:clamp(1.4375rem,3vw,1.875rem);overflow-wrap:anywhere}
 .list h2{display:flex;align-items:baseline;gap:8px;font-size:1.125rem;margin-bottom:4px}.n{font-size:0.9375rem;font-weight:400;color:var(--soft)}
 .list+.list,#found .list{padding-top:30px}
-.adder{display:flex;gap:8px}.adder button{flex:none;min-width:80px;padding-inline:22px}.adder input{min-height:52px;font-size:1.125rem}
+.adder{display:flex;gap:8px}.adder button{flex:none;padding-inline:8px 0}.adder input{min-height:52px;font-size:1.125rem}
 #fresh{margin-bottom:10px}
 .pills{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center}
 #plan{margin-top:10px;min-height:44px}#plan [type=search]{flex:1;width:auto;min-height:0;height:44px;padding-block:6px;border-color:transparent}#plan [type=search]:focus{border-color:var(--ink)}.pills p{color:var(--soft);font-size:1rem}.pills i{color:var(--ink);font-style:normal}
@@ -157,9 +157,8 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 .p1{--ring:#ff8a6e}.p2{--ring:#f0c15c}.p3{--ring:#7fb8ef}
 [data-scene=pond] .p1{--ring:light-dark(#b8432a,#ff9a7f)}[data-scene=pond] .p2{--ring:light-dark(#8f6a0c,#e8bf62)}[data-scene=pond] .p3{--ring:light-dark(#2f659b,#8fbfea)}
 .tick,.play{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
-.tick{margin-left:-10px}
-/* A to-do's picture sits in its circle (pictures.js). */
-.todo .tick{margin-left:-7px}.tick>*,.tick::before{grid-area:1/1}.todo .tick::before{width:30px;height:30px}
+.tick{margin-left:-11px}
+.tick>*,.tick::before{grid-area:1/1}
 .pic{width:18px;height:18px;fill:none;stroke:color-mix(in srgb,var(--ink) 82%,var(--bg));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .leaving.ticked .pic{stroke:var(--bg)}@media(hover:hover){.tick:hover .pic{stroke:var(--bg)}}
 .p0 .tick{--ring:color-mix(in srgb,var(--soft) 72%,var(--bg))}
@@ -179,14 +178,14 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 body.moving,body.moving *{cursor:grabbing!important}
 .lifted{opacity:.35}
 .moving [data-group].no{opacity:.4}
-.moving [data-group] ul:empty{min-height:44px;border:1px dashed var(--soft);border-radius:min(var(--r),14px)}
+.moving [data-group] ul:empty{min-height:44px;border:1px dashed var(--soft);border-radius:var(--r)}
 .land{height:4px;padding:0;margin-block:-2px;border:0;border-radius:2px;background:var(--red);position:relative;z-index:1}
-.moving [data-group] ul:has(>.land:only-child){min-height:44px;border:2px solid var(--red);border-radius:min(var(--r),14px)}.land:only-child{opacity:0}
+.moving [data-group] ul:has(>.land:only-child){min-height:44px;border:2px solid var(--red);border-radius:var(--r)}.land:only-child{opacity:0}
 .land::before{content:"";position:absolute;left:-14px;top:-4px;width:12px;height:12px;border-radius:50%;background:inherit}
-.ghost{opacity:.8;position:fixed;left:0;top:0;z-index:4;pointer-events:none;list-style:none;border:0;border-radius:min(var(--r),14px);background:var(--field);box-shadow:0 8px 28px #0006;padding-inline:12px}
+.ghost{opacity:.8;position:fixed;left:0;top:0;z-index:4;pointer-events:none;list-style:none;border:0;border-radius:var(--r);background:var(--field);outline:1px solid var(--soft);padding-inline:12px}
 .ghost::before{display:none}
 .why:empty{display:none}.why{flex:none;font-size:0.9375rem;color:var(--ink);padding-right:6px}.ghost:has(.why:not(:empty)) .play{display:none}
-.edit h1{outline:0}.edit .main{min-width:96px;padding-inline:20px}.edit textarea{font-size:1.1875rem;resize:none;field-sizing:content;min-height:56px;max-height:30dvh}dialog summary{color:var(--ink);font-weight:500;padding:12px 0}dialog summary small{display:block}dialog details .stackup{padding-top:10px}
+.edit h1{outline:0}.edit textarea{font-size:1.1875rem;resize:none;field-sizing:content;min-height:56px;max-height:30dvh}dialog summary{color:var(--ink);font-weight:500;padding:12px 0}dialog summary small{display:block}dialog details .stackup{padding-top:10px}
 
 /* Always there: somewhere to put a thought */
 footer{position:sticky;bottom:calc(var(--nav) + env(safe-area-inset-bottom));z-index:2;background:var(--bg);padding:9px max(var(--side),calc((100vw - 760px)/2))}
@@ -198,18 +197,21 @@ footer{position:sticky;bottom:calc(var(--nav) + env(safe-area-inset-bottom));z-i
 nav{position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:calc(var(--nav) + env(safe-area-inset-bottom));padding:4px 8px env(safe-area-inset-bottom);background:var(--bg)}
 nav button{position:relative;color:var(--soft);font-weight:400;padding-inline:4px}
 nav [aria-current]{color:var(--ink);font-weight:500}
-nav [aria-current]::after{content:"";position:absolute;left:50%;bottom:8px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
-#toast{position:fixed;z-index:3;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--pebble);color:var(--ink);border-radius:26px;box-shadow:0 14px 40px -14px #0007;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:1rem}
+nav [aria-current]::after{content:"";position:absolute;left:50%;bottom:10px;width:20px;height:1px;margin-left:-10px;background:currentColor}
+#toast{position:fixed;z-index:3;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:1rem}
 #toast:empty{display:none}
 body:has(.strip,.hero) main{padding-bottom:84px}
 body:has(.strip,.hero) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
 #toast span{padding-block:10px;padding-right:10px;overflow-wrap:anywhere}
 #toast button{padding-inline:10px}
 
-dialog{border:0;border-radius:18px;box-shadow:0 24px 80px -12px #0006;background:var(--bg);color:var(--ink);width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:28px 26px 26px;overflow:auto}
-dialog::backdrop{background:#0a16268c}
+/* A sheet is a page of its own, with nothing showing behind it */
+dialog{border:0;border-radius:0;background:var(--bg);color:var(--ink);width:100%;max-width:none;height:100dvh;max-height:none;margin:0;overflow:auto;
+  --in:max(var(--side,20px),calc((100vw - 480px)/2));padding:max(44px,calc(env(safe-area-inset-top) + 24px)) var(--in) calc(32px + env(safe-area-inset-bottom));align-content:start}
+@media(min-width:760px){dialog{padding-top:max(72px,14dvh)}}
+dialog::backdrop{background:var(--bg)}
 dialog form,dialog .stackup{display:grid;gap:16px}
-dialog h1{font-size:1.5rem;font-weight:400;letter-spacing:0}dialog h2{font-size:1.125rem;margin-top:8px}
+dialog h1{font-size:1.75rem;margin-bottom:6px}dialog h2{font-size:1.125rem;margin-top:8px}
 dialog p,dialog small{color:var(--soft)}
 /* Choices are plain rows, a fine line between them */
 .ways,.sets{display:grid}
@@ -230,18 +232,18 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:1.0625rem;font-weight:400}
 .check:has(small){align-items:flex-start}
 /* On and off, as a switch */
-.check input{appearance:none;order:1;margin:0 0 0 auto;width:46px;height:28px;flex:none;border-radius:14px;background:color-mix(in srgb,var(--soft) 22%,transparent);box-shadow:inset 0 0 0 1px var(--soft);cursor:pointer;transition:background var(--soften)}
-.check input::before{content:"";display:block;width:20px;height:20px;margin:4px;border-radius:50%;background:var(--soft);transition:translate var(--soften)}
-.check input:checked{background:var(--soft);box-shadow:none}.check input:checked::before{background:var(--bg);translate:18px}
+.check input{appearance:none;order:1;margin:0 0 0 auto;width:40px;height:24px;flex:none;border-radius:12px;box-shadow:inset 0 0 0 1px var(--soft);cursor:pointer;transition:background var(--soften)}
+.check input::before{content:"";display:block;width:14px;height:14px;margin:5px;border-radius:50%;background:var(--soft);transition:translate var(--soften)}
+.check input:checked{background:var(--soft);box-shadow:none}.check input:checked::before{background:var(--bg);translate:16px}
 .check input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media(forced-colors:active){.check input{appearance:auto;width:24px;height:24px;transition:none}.check input::before{content:none}}
 .google{display:inline-flex;align-items:center;gap:12px;min-height:50px;padding-inline:20px;background:#fff;color:#1f2733;box-shadow:inset 0 0 0 1px #747775}
 .google svg{width:20px;height:20px;flex:none}
 .scenes{display:grid;gap:10px}
-.scenes button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;align-items:center;text-align:start;padding:8px;border-radius:min(var(--r),16px)}
-.scenes [aria-pressed=true]{background:var(--field)}
-@media(hover:hover){.scenes button:hover{background:var(--field)}}
-.scenes .views{display:grid;overflow:hidden;border-radius:min(var(--r),9px)}.scenes img{grid-area:1/1;width:100%;height:auto;display:block}:root:not([data-light]) .views img:first-child,[data-light] .views img:last-child{visibility:hidden}
+.scenes button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:20px;align-items:center;text-align:start;padding:6px 0;border-radius:var(--r)}
+.scenes [aria-pressed=true] .views{outline:1px solid var(--ink);outline-offset:3px}
+@media(hover:hover){.scenes button:hover .views{outline:1px solid var(--soft);outline-offset:3px}}
+.scenes .views{display:grid;overflow:hidden;border-radius:var(--r)}.scenes img{grid-area:1/1;width:100%;height:auto;display:block}:root:not([data-light]) .views img:first-child,[data-light] .views img:last-child{visibility:hidden}
 .scenes small{display:block}
 
 @media(min-width:760px){
@@ -250,7 +252,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
   nav button,nav [aria-current]{color:var(--top);padding-inline:14px}nav [aria-current]::after{bottom:1px}[data-tab=map] nav button{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}}
-:is([data-scene=sea],[data-scene=peak]) :is(.ja,.hello,.length,.strip h1){text-shadow:0 1px 14px #0c2540b3,0 0 4px #0c254080}
+:is([data-scene=sea],[data-scene=peak]):not([data-light]) :is(.ja,.hello,.length,.strip h1){text-shadow:0 1px 14px #0c2540b3,0 0 4px #0c254080}
 /* Short screens: Start has to fit without scrolling, so the extras go */
 #fresh .main{scroll-margin-bottom:16px}
 /* Small phones: no room for the Japanese greeting. */
@@ -272,7 +274,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .part h2{font-size:1.125rem;margin-bottom:8px}.home .rest{justify-self:start}.home .rest{margin-top:-14px}
 .home #plan{min-height:0}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-inline:-6px}
-.week button{display:grid;justify-items:center;align-content:start;gap:3px;min-height:80px;padding:9px 0;font-weight:400;border-radius:min(var(--r),16px)}
+.week button{display:grid;justify-items:center;align-content:start;gap:3px;min-height:80px;padding:9px 0;font-weight:400;border-radius:var(--r)}
 .week small{color:var(--soft);font-size:0.9375rem}.week b{font-size:1.25rem;font-weight:400;line-height:1.3}
 .week [aria-current] :is(b,small){color:var(--ink);font-weight:500}.week b{color:var(--soft)}
 .marksof{display:grid;justify-items:center;align-content:start;gap:7px;padding-top:6px}.marksof i{width:4px;height:4px;margin-block:2px;border-radius:50%;background:var(--soft)}
@@ -280,12 +282,12 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .fold summary{min-height:52px}.fold summary>span{flex:1}.fold h2{display:inline;margin:0;color:var(--ink)}.fold .n{margin-left:8px}
 .fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold [open] small{display:none}
 .fold .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
-@media(hover:hover){.week button:hover{background:var(--field)}}
+@media(hover:hover){.week button:hover :is(b,small){color:var(--ink)}}
 .none{color:var(--soft)}.back{justify-self:start;margin-left:-8px}
 nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav button{font-size:1rem;padding-inline:0}}
 @media(max-width:759px){body:has(.map-tabs) #toast{top:calc(116px + env(safe-area-inset-top))}}
 /* Small steps: only the current one while the timer runs */
-.stepnow{font-weight:400;display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;text-align:start;font-size:1.3125rem;line-height:1.3;overflow-wrap:anywhere;border-radius:16px;background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.stepnow{font-weight:400;display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:8px 0;text-align:start;font-size:1.3125rem;line-height:1.3;overflow-wrap:anywhere}
 .stepnow::before{content:"";flex:none;width:24px;height:24px;border:1px solid;border-radius:50%}
 .stepnow small{display:block}
 @media(hover:hover){.stepnow:hover::before{background:currentColor}}
@@ -296,10 +298,8 @@ nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav
 .steps .did .tick::before{background:var(--ink);border-color:var(--ink)}.steps .did input{color:var(--soft);text-decoration:line-through}
 #stepadd{gap:0}
 .steps input{text-overflow:ellipsis}@media(max-width:420px){.steps{padding-inline:4px 0}.steps li{gap:0}dialog:has(.steps){padding-inline:16px}}
-@media(max-width:420px){.going .row{gap:6px}.going .row .main{min-width:84px;padding-inline:14px}.going .row button{padding-inline:11px}}
-@media(max-width:420px){.upnext .row{flex-wrap:nowrap;gap:8px}.upnext .main{padding-inline:22px;min-width:0}.upnext .line{padding-inline:14px}.task .row{gap:6px}}
+@media(max-width:420px){.upnext .row{flex-wrap:nowrap}}
 .upnext .row button{white-space:nowrap}
-@media(max-width:350px){.upnext .row{gap:2px}.upnext .main{padding-inline:16px}.upnext .line{padding-inline:8px}}
 /* Time's up, or a break: no box for stray thoughts, but more to choose from */
 body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 /* Long names keep to a couple of lines here; the whole of it is a tap away. */
@@ -320,7 +320,7 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 .ways small{white-space:normal}.line,.main{white-space:nowrap}
 /* A switch and its time, or a label and its menu: side by side if they fit, never squashed */
 .row.between:has(>.check){flex-wrap:wrap}.row.between>.check{flex:1 1 210px}
-@media(max-width:379px){dialog,dialog:has(.steps){padding:20px 14px 16px}dialog .main{padding-inline:16px;min-width:84px}dialog .line{padding-inline:12px}dialog .row{gap:6px}}
+@media(max-width:379px){dialog,dialog:has(.steps){padding:20px 14px 16px}}
 @media(max-width:420px){dialog label.between{flex-wrap:wrap;gap:6px 12px}}
 .ways .split{display:block}
 /* Movement (motion.js does the rest). None of it with reduced motion, or with the scene held still. */
@@ -394,13 +394,13 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 .tools{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:10px}.tools button{margin-left:-8px}
 .notify section{padding-bottom:16px;border-bottom:1px solid var(--rule)}.notify #nudgeat{width:auto;flex:none}.notify small{display:block}.notify p i{font-style:normal;font-weight:500}.notify #hours{margin-top:12px}
 .notify details{border-bottom:1px solid var(--rule);padding-bottom:4px}.notify details summary{padding:8px 0}.notify details .stackup{padding:4px 0 14px}
-.notify .off .main{min-width:0;min-height:44px;padding-inline:18px;flex:none}
+.notify .off .main{flex:none}
 #found .fold{padding-block:8px 0}#found .list:not(.fold)+.fold{padding-top:26px}.fold .tools{margin:0}
-.fold.into summary{border-radius:min(var(--r),14px);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
+.fold.into summary{border-radius:var(--r);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
 #plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;font-size:1rem;color:var(--soft)}
-/* Later on, Work on it waits for the mouse or the keyboard */
-@media(hover:hover){.later .play{opacity:0}.later:is(:hover,:focus-within) .play{opacity:1}}
-@media(hover:none){.later .play{display:none}}
+/* Work on it waits for the mouse or the keyboard. On a phone it is on the to-do's own page. */
+@media(hover:hover){.todo .play{opacity:0}.todo:is(:hover,:focus-within) .play{opacity:1}}
+@media(hover:none){.todo .play{display:none}}
 /* Tidy up (tidy.js) */
 .tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 @media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}

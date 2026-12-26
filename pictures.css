@@ -8,13 +8,12 @@
 .slot{flex:none;width:24px;display:grid;place-items:center start}.slot .pic{width:18px;height:18px}#daylist:not(:has(.pic)) .slot{display:none}
 /* Where the timer names the task, and where you choose one */
 .doing .pic{width:20px;height:20px}.doing .pic+span{flex:1}.task h1 .pic{width:.9em;height:.9em;margin-right:.45em;vertical-align:-.1em}
-.option{display:grid;grid-template-columns:30px minmax(0,1fr)}.option.new{display:flex}
-.option::before,.option .pic{grid-area:1/1;place-self:center}
-.option:has(.pic)::before{width:30px;height:30px;background:none;border:1px solid var(--ring)}.option:is(.p1,.p2,.p3):has(.pic)::before{border-width:1.5px}
 @media(max-width:379px){.doing{gap:10px}}
 /* Plan my day. Something in the calendar is an outline, with its start time: it's fixed, not picked. */
 #dp-day .pic{width:17px;height:17px}
 #dp-day .event{background:none;box-shadow:inset 0 0 0 1px var(--soft)}
 /* A clock time is longer than a length, so its picture makes way first */
 @container (min-width:5.61rem) and (max-width:7rem){#dp-day .event .pic{display:none}}
+/* The words do the work: pictures stay in Plan my day and routines only. Take this line out to have them everywhere again. */
+:is(.todo,.doing,.task h1,.option,.week,.slot) .pic,.slot{display:none}
 @media(forced-colors:active){.pic{stroke:ButtonText}.pic text{fill:ButtonText}#dp-day .pic{stroke:CanvasText}#dp-day .pic text{fill:CanvasText}}

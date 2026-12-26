@@ -31,7 +31,7 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 @media(hover:none){.do{opacity:1}}
 .do button{min-height:38px;min-width:0;padding:6px 16px;font-size:15px}
 .do button{border-radius:20px;font-weight:500}
-.do .main{background:color-mix(in srgb,var(--glow) 26%,#0a1626);color:#fff}
+.do button{text-decoration:none}.do .main{background:color-mix(in srgb,var(--glow) 26%,#0a1626);color:#fff}
 .do .line{background:#0a1626b3;color:#fff}
 .do .line:hover:enabled{background:#0a1626d9}
 /* Counting: One done stays put, and the time makes room for how many. */
