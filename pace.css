@@ -12,3 +12,5 @@
 @media(max-width:379px),(max-height:700px) and (max-width:759px){.now.going:has(.rounds){--rest:240px}.now.counting.going:has(.rounds){--rest:290px}}
 /* Time's up on a small phone, with steps still to do */
 @media(max-height:700px) and (max-width:759px){body:has(footer[hidden]) .now.going:has(.stepnow){--rest:370px}}
+/* “Still with it?” is the only question on the page: the box for stray thoughts waits, unless there's something in it. */
+body:has([data-a=still]) footer:has(#thought:placeholder-shown:not(:focus)){visibility:hidden}

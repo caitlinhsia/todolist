@@ -541,8 +541,8 @@
     s.rest = { id, at, total: mins * MIN, ...(r && { r }), ...(was && { was }) };
   }
   // was: how far along it was to begin with. Carrying on, or coming back from a break, is still the same go at it.
-  function start(s, id, mins, now, r) {
-    const was = [s.focus, s.rest].find(x => x?.id === id)?.was || P.mark(P.here(get(s, id)));
+  function start(s, id, mins, now, r, was) {
+    was ||= [s.focus, s.rest].find(x => x?.id === id)?.was || P.mark(P.here(get(s, id)));
     delete s.rest;
     if (s.focus) stop(s, now);
     first(s, id);
@@ -561,6 +561,9 @@
     if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); hush(i, now); }
     s.focus = null;
   }
+
+  // Drifted off partway: the timer ends as of when they left, so the time away is never counted as work.
+  function drift(s, left, now) { if (s.focus) stop(s, Math.min(now, Math.max(left, s.focus.since ?? 0))); }
 
   // Ready-made times, so nobody has to work one out.
   function times(i, now) {
@@ -661,7 +664,7 @@
     return { jobs, words };
   }
 
-  const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
+  const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

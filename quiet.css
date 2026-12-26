@@ -6,10 +6,10 @@
 .aside{margin-top:-6px}
 .now.going:has(.aside):not(.counting){--rest:296px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:368px}
 .now.going:has(.aside):has(.rounds):not(.counting){--rest:320px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:392px}
-@media(min-width:760px){.now.going:has(.aside):not(.counting){--rest:400px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:478px}
-  .now.going:has(.aside):has(.rounds):not(.counting){--rest:424px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:502px}}
-@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.going:has(.aside):not(.counting){--rest:266px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:332px}
-  .now.going:has(.aside):has(.rounds):not(.counting){--rest:290px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:356px}}
+@media(min-width:760px){.now.going:has(.aside):not(.counting){--rest:400px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:442px}
+  .now.going:has(.aside):has(.rounds):not(.counting){--rest:424px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:466px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.going:has(.aside):not(.counting){--rest:266px}.now.going:has(.aside):has(.stepnow,.stepdone):not(.counting){--rest:302px}
+  .now.going:has(.aside):has(.rounds):not(.counting){--rest:290px}.now.going:has(.aside):has(.rounds):has(.stepnow,.stepdone):not(.counting){--rest:326px}}
 @media(max-height:500px) and (min-width:560px){.now.going:has(.aside):not(#x){--rest:150px}}
 /* The box for a passing thought looks like a small link until it's used. */
 [data-bars=focus] #capture{justify-content:center}
@@ -19,3 +19,5 @@
 .length{display:flex;align-items:center;gap:6px;font-weight:400;border-radius:22px}.length .icon{width:18px;height:18px}
 .amounts [aria-pressed=true]{background:var(--pebble);border-radius:22px}
 .lengths{gap:4px}.lengths button{flex:1;min-width:52px;padding-inline:4px;margin:0!important}
+/* The shortest phones: a smaller dial, so the link clears the tabs */
+@media(max-height:600px) and (max-width:559px){.now.going:has(.aside){--dial:clamp(130px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px)}}
