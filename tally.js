@@ -16,6 +16,11 @@
     }
     return null;
   }
+  // Whether pressing Start should start the counting too. Things to buy or bring are one job, however many there are, and a few is no pile.
+  const ERRAND = /\b(?:buy|get|grab|order|bring|pack|pick up|book|pay|return|invite|find|print|collect)\b/i;
+  const dull = text => { const f = ERRAND.test(text) ? null : find(text); return f && f.of >= 8 ? f : null; };
+  // How many one tap counts. Stopping at the end of every page would spoil the reading, so pages go five at a time.
+  const by = i => Math.min(/\bpages\b/i.test(i.text) && i.tally.of >= 20 ? 5 : 1, i.tally.of - i.tally.n);
   // Accepts anything, and returns { of, n } or null.
   function tidy(r) {
     return r && Number.isInteger(r.of) && r.of >= 2 && r.of <= MOST ? { of: r.of, n: Number.isInteger(r.n) ? Math.min(r.of, Math.max(0, r.n)) : 0 } : null;
@@ -26,7 +31,7 @@
 
   const RISE = { sea: 'The tide comes up as you go', pond: 'The water rises as you go', peak: 'The mist rises as you go' }, offer = scene => RISE[scene];
 
-  const api = { MOST, find, tidy, step, words, offer };
+  const api = { MOST, find, dull, by, tidy, step, words, offer };
   root.Tally = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

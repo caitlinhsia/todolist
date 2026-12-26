@@ -96,6 +96,8 @@
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
         ...(daily(r.days) && { days: daily(r.days) }),
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
+        // Kept in one piece: not counted or split up by itself.
+        ...(r.whole === true && { whole: true }),
         // How many of it there are, and how many are done.
         ...(T.tidy(r.tally) && { tally: T.tidy(r.tally) }),
         // How much is enough today, and whether that was reached. Gone the next day.
@@ -236,6 +238,16 @@
     }
   }
   // With the number in its words, if it isn't being counted yet: "grade 28 worksheets".
+  // A long job starts in small pieces: a pile is counted, and a big clean or an essay begins with its first step. `steps`: ready-made ones, if there are any.
+  // Only on the first go, and never again once someone would rather have it whole. Returns 'tally', 'steps' or ''.
+  function portioned(i, steps) {
+    if (i.whole || i.tally || i.steps || i.step) return '';
+    const f = T.dull(i.text);
+    if (f) { i.tally = { of: f.of, n: 0 }; return 'tally'; }
+    if (!steps || i.spent || i.left || i.repeat) return '';
+    setSteps(i, steps.map(text => ({ text, done: false })));
+    return 'steps';
+  }
   const pile = i => { const f = !i.tally && !i.steps && !i.step && T.find(i.text); return f ? { ...i, tally: { of: f.of, n: 0 } } : i; };
   // Where the sums start from: this morning, or tomorrow for one that's put down for today.
   const since = (i, now) => { const day = dayOf(now), e = P.tidy(i.enough, day); return i.off === day ? [ymd(new Date(W.date(day).getTime() + 1.5 * DAY)), undefined] : [day, e?.kind === P.kind(i) ? e.from : undefined]; };
@@ -710,7 +722,7 @@
     return { jobs, words };
   }
 
-  const api = { spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

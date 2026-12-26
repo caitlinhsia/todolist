@@ -174,7 +174,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       const note = over ? 'Time’s up' : held ? 'Paused' : nudged || (f.r ? `Round ${f.r.k} of ${f.r.of}` : ''), today = line && `${line.did} of ${line.n} today`;
       if (i.tally) {
         const c = i.tally, full = c.n >= c.of, met = line?.met && !full;
-        return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : held ? btn('pause', 'Carry on', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', 'One done') : btn('tallyone', 'One done', 'main') + btn('pause', 'Pause'),
+        return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : held ? btn('pause', 'Carry on', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', doneWords(i)) : btn('tallyone', doneWords(i), 'main') + btn('pause', 'Pause'),
           { note, wait: !!(over || held || full || met), counting: true, count: full ? `All ${c.of} done` : met ? 'Enough for today' : today || `${c.n} of ${c.of}` });
       }
       // With small steps, the one to do now is what it says.
@@ -275,11 +275,11 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     // The few that get used are in sight. How the timer looks, sounds and counts is folded away.
     const counted = i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish');
-    const enough = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point'), upfront = f && i.tally && i.tally.n < i.tally.of;
+    const enough = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point'), upfront = f && i.tally && i.tally.n < i.tally.of, some = f && !upfront && i.steps?.some(x => !x.done);
     const extras = (upfront ? '' : enough) + counted + w('hear', SOUND, hearing())
       + (s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (upfront ? enough + w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (upfront ? enough : '') + (upfront || some ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
       <div class="sets"><details><summary><span>Timer options<small>Sound, counting and when to stop</small></span></summary><div class="ways">${extras}</div></details></div>
       ${out()}</div>`);
@@ -296,7 +296,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       </div></section>`;
   }
   function running(t) {
-    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : '', got = over ? Pace.gained(i, f.was, L.spreading(i) && line) : '';
+    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : more ? stepOne(i, 'line') : '', got = over ? Pace.gained(i, f.was, L.spreading(i) && line) : '';
     return `<section class="band now going${i.tally ? ' counting' : ''}">
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-fades data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
       <div class="task"><h1 tabindex="-1">${face(i)}${esc(i.text)}</h1>
@@ -307,10 +307,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       : over && r ? `<p>${got || `${r.of} rounds done.`}</p>
         <div class="row"><button class="main" data-a="extend">One more round</button>${one}<button class="line" data-a="stop">Stop for now</button>${act('finish', i, 'Done', 'quiet')}</div>`
       : over ? `${got ? `<p>${got}</p>` : `<p class="sofar">${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>`}
-        <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' + one : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>${more ? act('finish', i, 'Done', 'quiet') : ''}</div>`
+        <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' + one : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
       : wondering(f) ? `<p class="met" role="status">Still on it?</p>
-        <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">Fresh 5 minutes</button>${i.tally && !all ? '' : act('finish', i, 'Done', 'quiet')}</div><p>Minds wander. Starting fresh is fine.</p>`
-      : `${i.tally && !all ? '' : `<div class="row">${act('finish', i, 'Done', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
+        <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">Fresh 5 minutes</button>${more ? '' : act('finish', i, 'Done', 'quiet')}</div><p>Minds wander. Starting fresh is fine.</p>`
+      : `${i.tally && !all ? '' : `<div class="row">${more ? stepOne(i, 'main') : act('finish', i, 'Done', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, Tally.by({ ...i, tally: { ...i.tally, n: 0 } }) > 1 ? 'Undo' : 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
 
@@ -677,16 +677,20 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (!i.step && !i.steps) return '';
     if (!i.step) return `<p class="stepdone">That’s every step. Is the whole thing done?</p>`;
     const n = i.steps ? i.steps.findIndex(x => !x.done) + 1 : 1;
-    return `<button type="button" class="stepnow" id="stepnow" data-a="ticked" data-id="${esc(i.id)}"><span><span class="sr">Tick off: </span>${esc(i.step)}<small>${today(i) ? `Step ${Math.min(today(i).did + 1, today(i).n)} of ${today(i).n} today` : i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></button>`;
+    return `<div class="stepnow said"><span>${esc(i.step)}<small>${today(i) ? `Step ${Math.min(today(i).did + 1, today(i).n)} of ${today(i).n} today` : i.steps?.length > 1 ? `Step ${n} of ${i.steps.length}` : 'First step'}</small></span></div>`;
   }
+  // While there are steps, the big button is for the one in front of you. Done with all of it is under More.
+  const stepOne = (i, cls) => `<button type="button" class="${cls}" id="stepnow" data-a="ticked" data-id="${esc(i.id)}">Step done<span class="sr">: ${esc(i.step)}</span></button>`;
   /* Counting: one tap for each worksheet, and the scene grows */
   // The offer, when the words say how many. Once taken up, how many are left and one big button. tide.js draws the water behind.
   // Once time's up, One done goes in the row underneath, so there's one big button.
-  const oneDone = (i, cls) => `<button type="button" class="${cls}" id="onedone" data-a="tallyone" data-id="${esc(i.id)}">One done<span class="sr">. ${Tally.words(i.tally)}</span></button>`;
+  const doneWords = i => { const n = Tally.by(i); return n > 1 ? `${n} pages done` : 'One done'; };
+  const oneDone = (i, cls) => `<button type="button" class="${cls}" id="onedone" data-a="tallyone" data-id="${esc(i.id)}">${doneWords(i)}<span class="sr">. ${Tally.words(i.tally)}</span></button>`;
   function tallyNow(i, over = false) {
     const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
     if (!c) {
-      const f = !i.step && !i.steps && Tally.find(i.text);
+      // Start does it by itself for a proper pile, so there's nothing to offer.
+      const f = !i.step && !i.steps && !(Tally.dull(i.text) && !i.whole) && Tally.find(i.text);
       return f ? `<button type="button" class="stepnow offer" ${here ? 'data-fades ' : ''}id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene))}</small></span></button>` : '';
     }
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
@@ -943,13 +947,17 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     rang = false; tab = 'timer'; fresh = '';
     Remind.clear('i-' + id);
     if (sheet.open) sheet.close();
+    let how = '';
     change(() => {
       const i = L.get(s, id);
       if (s.focus) L.stop(s, Date.now());
       if (i.state !== 'today') L.bringUp(s, id, Date.now());
       L.start(s, id, mins, Date.now(), r, was);
+      how = L.portioned(i, Kits.long(i.text));
       i.left = '';
     });
+    // Undo keeps the timer going, and leaves the job in one piece from now on.
+    if (how === 'steps') { const back = clone(s), i = L.get(back, id); L.setSteps(i, []); i.whole = true; toast(`In ${L.get(s, id).steps.length} small steps`, back); }
     play('start');
     say(longer ? [`${mins} more minutes`] : [L.get(s, id).text, r && `Round ${r.k} of ${r.of}`, Voice.minutes(mins)]);
     // Browsers only allow this straight after a press, so not when a notification started the timer.
@@ -1175,7 +1183,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     stop: () => {
       const i = L.get(s, s.focus.id);
       Voice.quiet();
-      change(() => L.stop(s, Date.now()));
+      // Counted, or in steps, it already knows where you got to, so there's nothing to ask.
+      const known = i.tally ? Tally.words(i.tally) : i.steps?.length > 1 && count(i) ? `${count(i)} steps done` : i.steps?.length > 1 ? 'It’s all here for next time' : '';
+      change(() => L.stop(s, Date.now()), known && `Stopped. ${known}.`);
+      if (known) return;
       open(`<form id="leftoff" data-id="${esc(i.id)}"><h1>Where did you get to?</h1><label>A note for next time, if you like<input id="left" autocomplete="off" placeholder="Page one done, start on page two"></label><button class="main">OK</button></form>`);
       $('left').focus();
     },
@@ -1230,20 +1241,21 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     },
     kit: d => { const i = L.get(s, d.id), kit = Kits.find(i.text); resteps(i, kit.map(text => ({ text, done: false })), `Added. ${kit.length} steps.`); play('pick'); $('stepbox').focus(); },
     tallyask: d => tallyAsk(L.get(s, d.id)),
-    untally: d => change(() => { const i = L.get(s, d.id); delete i.tally; i.touched = Date.now(); }, 'Stopped counting'),
+    untally: d => change(() => { const i = L.get(s, d.id); delete i.tally; i.whole = true; i.touched = Date.now(); }, 'Stopped counting'),
     tallyone: d => {
       let i = L.get(s, d.id);
       if (!i?.tally || i.tally.n >= i.tally.of) return;
-      change(() => { i = L.get(s, d.id); if (i?.tally) { Tally.step(i, 1); i.touched = Date.now(); } });
+      let by = 1;
+      change(() => { i = L.get(s, d.id); if (i?.tally) { Tally.step(i, by = Tally.by(i)); i.touched = Date.now(); } });
       if (!i?.tally) return;
       const all = i.tally.n === i.tally.of, met = along(i)?.met;
       play(all || met ? 'done' : 'add');
       // Every tenth gets a little more light, and so does the last.
-      if (all || met || i.tally.n % 10 === 0) Scene.glow();
+      if (all || met || i.tally.n % 10 < by) Scene.glow();
       if (met && !all) view.querySelector('[data-a=enoughstop]')?.focus({ preventScroll: true });
       if (all) view.querySelector('.task [data-a=finish]')?.focus({ preventScroll: true });
     },
-    tallyback: d => { change(() => { const i = L.get(s, d.id); Tally.step(i, -1); i.touched = Date.now(); }); if (!view.contains(document.activeElement)) settle('#onedone'); },
+    tallyback: d => { change(() => { const i = L.get(s, d.id); Tally.step(i, -Math.max(1, Tally.by({ ...i, tally: { ...i.tally, n: 0 } }))); i.touched = Date.now(); }); if (!view.contains(document.activeElement)) settle('#onedone'); },
     ticked: d => { const was = L.get(s, d.id).step; change(() => { const i = L.get(s, d.id); if (i?.step === was) L.tickStep(i); }, `Done: ${cut(was)}`); play('add'); },
     steptick: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i), on = !list[n].done; resteps(i, list.map((x, k) => k === n ? { ...x, done: on } : x), on ? 'Ticked' : 'Unticked'); if (on) play('add'); stepBtn('steptick', n); },
     stepup: d => { const i = L.get(s, d.id), n = +d.n, list = [...L.stepsOf(i)]; [list[n - 1], list[n]] = [list[n], list[n - 1]]; resteps(i, list, `Now step ${n}`); n > 1 ? stepBtn('stepup', n - 1) : stepBtn('steptick', 0); },
