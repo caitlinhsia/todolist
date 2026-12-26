@@ -3,7 +3,7 @@ const NOW = new Date(2026, 5, 17, 15).getTime(), J = JSON.stringify;
 const full = () => L.clean({ items: [{ id: 'a', text: 'Essay', state: 'later', made: 1, est: 25, url: 'https://classroom.google.com/c/1', tally: { of: 40, n: 7 } }, { id: 'b', text: 'Milk', state: 'later', made: 2 }],
   pages: [{ id: 'p', kind: 'page', text: 'Biology', body: 'Cells' }], stickies: [{ id: 'n', text: 'Locker 4417', tab: 'home' }], shade: 'dark', keys: false }, NOW);
 // What the version from before all these does to a save.
-const older = s => { const o = JSON.parse(J(s)); for (const k of ['pages', 'stickies', 'shade', 'hum', 'loud', 'keys', 'voice', 'sets']) delete o[k]; for (const i of o.items) for (const k of ['url', 'est', 'links', 'tally']) delete i[k]; o.v = 1; return o; };
+const older = s => { const o = JSON.parse(J(s)); for (const k of ['pages', 'stickies', 'shade', 'hum', 'loud', 'keys', 'voice', 'sets', 'shown']) delete o[k]; for (const i of o.items) for (const k of ['url', 'est', 'links', 'tally']) delete i[k]; o.v = 1; return o; };
 
 test('going back a version and forward again loses nothing', () => {
   const s = full(), back = older(s);
