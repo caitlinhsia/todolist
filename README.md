@@ -4,7 +4,7 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 ## How it works
 
-1. **Empty your head.** One thought per line, no sorting. There's a box for new thoughts on every screen.
+1. **Empty your head.** Add one thought at a time and watch the list grow. No sorting. There's a box for new thoughts on every screen.
 2. **Pick up to three for today.** Or press *Pick for me*.
 3. **Do one.** Name the smallest first step, set a few minutes, and watch the red shrink.
 
@@ -35,4 +35,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js`, the screens in `app.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).
+The rules are in `logic.js`, the screens in `app.js`, the little sounds in `sounds.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The Figtree font is under the SIL Open Font License (`fonts/LICENSE`).
