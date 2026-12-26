@@ -26,7 +26,7 @@ test('says so when it has not been set up', async () => {
   assert.equal((await token(req('/api/auth/token', { method: 'POST' }))).status, 503);
 });
 test('with Google connected', async t => {
-  Object.assign(process.env, { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'shh' });
+  Object.assign(process.env, { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'shh', GOOGLE_GMAIL: 'on' });
   await t.test('plain sign-in asks only for a name and address', async () => {
     const { to, cookies, where, raw } = await signIn([]);
     assert.equal(to.searchParams.get('scope'), 'openid email profile');
@@ -43,6 +43,17 @@ test('with Google connected', async t => {
     const a = await signIn(['calendar']), b = await signIn(['gmail'], scopesFor(['calendar', 'gmail']), a.cookies);
     assert.equal(b.to.searchParams.get('login_hint'), 'a@b.c');
     assert.deepEqual(unseal(b.cookies['__Host-jt-session']).services, ['calendar', 'gmail']);
+  });
+  await t.test('Gmail stays off unless it is switched on, even for someone who had it', async () => {
+    const { cookies } = await signIn(['calendar', 'gmail']);
+    delete process.env.GOOGLE_GMAIL;
+    try {
+      assert.ok(!(await signIn(['calendar', 'gmail'])).to.searchParams.get('scope').includes('gmail'));
+      answer = () => [200, { access_token: 'short', expires_in: 3599 }];
+      const r = await token(req('/api/auth/token', { method: 'POST', cookies }));
+      assert.deepEqual((await r.json()).services, ['calendar']);
+      assert.ok(!calls.at(-1).scope.includes('gmail'));
+    } finally { process.env.GOOGLE_GMAIL = 'on'; }
   });
   await t.test('an unticked box is not treated as connected', async () => {
     const { where, cookies } = await signIn(['calendar', 'gmail'], scopesFor(['calendar']));

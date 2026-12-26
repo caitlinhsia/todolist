@@ -1,6 +1,6 @@
 // Gives the page a key that works for about an hour. The page then reads from Google directly,
 // so emails, events and assignments never pass through this server.
-import { SESSION, YEAR, client, cookie, google, readCookie, ready, reply, sameSite, scopesFor, seal } from './_google.mjs';
+import { SESSION, YEAR, client, cookie, google, known, readCookie, ready, reply, sameSite, scopesFor, seal } from './_google.mjs';
 
 export async function POST(request) {
   if (!ready()) return reply({ error: 'setup' }, 503);
@@ -15,6 +15,6 @@ export async function POST(request) {
       console.error('token failed', status, body.error);
       return reply({ error: 'google' }, 502);
     }
-    return reply({ token: body.access_token, seconds: body.expires_in, user: s.user, services: s.services }, 200, [cookie(SESSION, seal(s), YEAR)]);
+    return reply({ token: body.access_token, seconds: body.expires_in, user: s.user, services: known(s.services) }, 200, [cookie(SESSION, seal(s), YEAR)]);
   } catch (e) { console.error('token failed', e?.name); return reply({ error: 'google' }, 502); }
 }
