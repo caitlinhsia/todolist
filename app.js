@@ -451,7 +451,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
-        ${spreadOffer()}
+        ${slid() || spreadOffer()}
         ${show.length ? `<section class="part fold"><details id="also"${also ? ' open' : ''}><summary id="also-line"><span><h2>${now.length ? 'Also today' : 'Also on your list'}</h2>${now.length ? `<span class="n">${rest.length}</span>` : ''}<small>${esc(rest.slice(0, 3).map(x => cut(x.text)).join(', '))}</small></span></summary>
           <ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See everything</button>` : ''}</details></section>` : ''}
         ${!every.length ? '' : `<section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>`}</div>`;
@@ -655,6 +655,14 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   /* Something big, spread over the days it has left */
   const until = i => `${Pace.each(L.pile(i), L.perDay(i, Date.now()).n)} until ${dayText(i.due)}`;
   const spreadRow = i => L.spreading(i) && L.perDay(i, Date.now()) || L.spreadable(i, Date.now()) ? `<button type="button" data-a="spread" data-id="${esc(i.id)}">${L.spreading(i) ? 'Spread out' : 'Spread it out'}<small>${esc(until(i))}</small></button>` : '';
+  // Where a to-do went when its day had gone by. Said once, on Home, and gone tomorrow. The one at the top of the page is in plain sight already.
+  function slid() {
+    const had = JSON.stringify(s.slid), top = current(), all = s.focus || s.rest ? [] : L.slipped(s, Date.now()).filter(x => x !== top), [i, j] = all;
+    if (JSON.stringify(s.slid) !== had) saveSoon();
+    if (!i) return '';
+    const names = all.length > 2 ? `${cut(i.text)}, ${cut(j.text)} and others` : j ? `${cut(i.text)} and ${cut(j.text)}` : cut(i.text);
+    return `<section class="part spread" id="slid"><p>${esc(names)}<small>${j ? 'Still to do. They’re in Any time now.' : `${esc(dayText(i.due))}, still to do. It’s in Any time now.`}</small></p>${j ? '<button class="line" data-a="anytime">Look</button>' : `<button class="line" data-a="totoday" data-id="${esc(i.id)}" aria-label="Do it today: ${esc(i.text)}">Do it today</button>`}</section>`;
+  }
   // Offered once, on Home, on a day after it was written down. Left alone, it's gone tomorrow.
   function spreadOffer() {
     const day = L.dayOf(Date.now()), i = !s.focus && !s.rest && L.offer(s, Date.now());
@@ -1231,6 +1239,8 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     roundsedit: () => roundsForm(),
     spread: d => spreadSheet(L.get(s, d.id)),
     spreadset: d => { if (sheet.open) sheet.close(); change(() => L.spreadOut(L.get(s, d.id), +d.n || 0, Date.now()), () => { const i = L.get(s, d.id), a = along(i); return a ? `Spread out. ${Pace.portion(i, a)}.` : 'Spread out'; }); play('pick'); },
+    anytime: () => { opened.add('some'); tab = 'todo'; query = ''; welcome = ''; render(true); $('f-some')?.scrollIntoView({ block: 'center' }); $('f-some')?.focus({ preventScroll: true }); },
+    totoday: d => { change(() => L.put(s, d.id, 'today', undefined, 'date', Date.now()), 'In Today'); settle('#new'); },
     spreadno: d => { change(() => L.unspread(L.get(s, d.id), Date.now())); settle('#new'); },
     spreadoff: d => { sheet.close(); change(() => L.unspread(L.get(s, d.id), Date.now()), 'No longer spread out'); },
     enough: d => askEnough(L.get(s, d.id)),

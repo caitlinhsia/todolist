@@ -154,3 +154,12 @@ test('moving a missed repeat on doesn’t win over what was done on another devi
   s.day = L.dayOf(eve); L.rollover(s, morn); assert.equal(i.due, '2026-06-04');
   assert.deepEqual(S.combine(s, book, [other], morn).state.items.map(x => x.text), ['dishes and pans']);
 });
+
+test('a late to-do says where it went once, and again only for a new date', () => {
+  const s = make('essay', 'form', 'milk', 'big p1'), now = at(20); by(s, 'essay').due = '2026-06-12'; by(s, 'form').due = '2026-06-15'; by(s, 'big').due = '2026-06-01';
+  const said = t => L.slipped(s, t).map(i => i.text);
+  assert.deepEqual(said(now), ['form', 'essay']); assert.deepEqual(said(now + 36e5), ['form', 'essay'], 'all that day'); assert.deepEqual(said(at(21)), []);
+  assert.deepEqual(L.clean(JSON.parse(JSON.stringify(s)), at(21)).slid, s.slid); assert.ok(!('slid' in L.clean({ ...s, slid: [1, ['a'], null] }, now)));
+  by(s, 'essay').due = '2026-06-16'; assert.deepEqual(said(at(21)), ['essay']);
+  for (const i of s.items) i.state = 'done'; assert.deepEqual(said(at(22)), []); assert.ok(!('slid' in s));
+});

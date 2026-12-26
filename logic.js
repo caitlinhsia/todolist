@@ -141,6 +141,8 @@
     if (raw.shown === true) s.shown = true; // the buttons stay while a timer runs
     s.name = str(raw.name).slice(0, 40);
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
+    const slid = Array.isArray(raw.slid) ? raw.slid.filter(x => Array.isArray(x) && x.length === 3 && x.every(y => typeof y === 'string') && W.valid(x[1])).slice(0, 1000) : [];
+    if (slid.length) s.slid = slid;
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (Array.isArray(raw.gone) && raw.gone.length) s.gone = raw.gone.filter(x => typeof x === 'string').slice(-1000);
@@ -353,6 +355,13 @@
   // A date always wins: having once started something doesn't make it today's. Only what the timer is on now does.
   // Its day went by more than three days ago, so it isn't today's any more. It waits in Any time, at the top, unless it matters most or has been taken up again.
   const lapsed = (s, i, now) => !!i.due && i.due < addDays(now, -3) && !i.repeat && i.pri !== 1 && i.state !== 'today' && s.focus?.id !== i.id;
+  // Said once, on the day it's first seen to have left Today. s.slid = [[id, the date that went by, the day it was said]], on this device only.
+  function slipped(s, now) {
+    const day = dayOf(now), old = s.items.filter(i => open(i) && lapsed(s, i, now)), said = new Map((s.slid || []).map(x => [x[0], x])), fresh = i => said.get(i.id)?.[1] !== i.due;
+    const show = old.filter(i => fresh(i) || said.get(i.id)[2] === day), next = old.map(i => fresh(i) ? [i.id, i.due, day] : said.get(i.id));
+    if (next.length) s.slid = next; else delete s.slid;
+    return show.sort((a, b) => b.due.localeCompare(a.due));
+  }
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
@@ -744,7 +753,7 @@
     return { jobs, words };
   }
 
-  const api = { lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
