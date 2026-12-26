@@ -1,11 +1,15 @@
 /* Routines: one quiet line on the To do tab, and one step at a time over the scene */
 .r-line{display:flex;align-items:center;gap:8px;margin-top:14px;border-block:1px solid var(--line);padding-block:4px}
 .r-line .item{min-width:0}.r-line small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.r-line .quiet{flex:none;font-size:16px}
+.r-line .quiet,.r-line .line{flex:none;font-size:16px}
+/* The whole line opens it; the word only says so. */
+.r-line{position:relative}.r-line button.item::after{content:"";position:absolute;inset:0}
+.r-line b{flex:none;font-weight:400;font-size:16px;padding-inline:8px;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}.r-line:hover b{text-decoration-thickness:2px}
 .r-list .item{min-width:0}
-.r-off{margin-left:auto}
+.r-off{margin-left:auto}#r-form .main{min-width:88px;padding-inline:20px}#r-form .line{padding-inline:14px}
 .now.run{--rest:348px;align-content:safe center}
 .run .task{gap:16px}.going.run .task h1{font-size:clamp(28px,3.4vw,42px);font-weight:400;line-height:1.2}
+.run{user-select:none;-webkit-user-select:none}
 .run .task>p{font-size:17px}
 .run .row+.row{margin-top:-4px}
 /* The pond isn't behind this dial, so its face is dark by itself. */

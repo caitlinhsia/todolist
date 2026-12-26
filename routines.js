@@ -69,8 +69,8 @@
   // The one line on the To do tab.
   function line() {
     const s = A.s(), run = active(), r = run && find(s, run.id), names = (s.routines || []).map(x => x.text).join(', ');
-    return r ? `<div class="r-line"><button class="item" id="r-open" data-a="routine-on"><span>Carry on: ${A.esc(r.text)}</span><small>Step ${run.n + 1} of ${r.steps.length}</small></button><button class="quiet" data-a="routine-end">Not today</button></div>`
-      : `<div class="r-line"><button class="item" id="r-open" data-a="routines" aria-haspopup="dialog"><span>Routines</span><small>${A.esc(names || 'The same few steps, one at a time')}</small></button></div>`;
+    return r ? `<div class="r-line"><span class="item">${A.esc(r.text)}<small>Step ${run.n + 1} of ${r.steps.length}</small></span><button class="quiet" data-a="routine-end">Not today</button><button class="line" id="r-open" data-a="routine-on" aria-label="Carry on: ${A.esc(r.text)}">Carry on</button></div>`
+      : `<div class="r-line"><button class="item" id="r-open" data-a="routines" aria-haspopup="dialog"><span>Routines</span><small>${A.esc(names || 'The same few steps, one at a time')}</small></button><b aria-hidden="true">Open</b></div>`;
   }
 
   // One step, over the scene, in the place of the list.
