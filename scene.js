@@ -14,8 +14,8 @@ vec2 clouds(float x,float up,vec2 s,float cover,float speed){float k=1./(up+.10)
 vec3 film(vec3 c){return pow((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3(.4545));}
 `;
   const DRAW = {
-    sea: `void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,hz=mix(mix(.72,.56,wide),.70,K);
- float sx=mix(mix(.10,.17*as,wide),.0,K),r=mix(mix(.020,.040,wide),.042,K),sy=mix(hz+mix(mix(.105,.25,wide),.10,K),hz-r*1.3,P);
+    sea: `void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as),hz=mix(mix(.72,.52,wide),.62,K);
+ float sx=mix(mix(.135,.23*as,wide),.34*as,K),r=mix(mix(.018,.026,wide),.034,K),sy=mix(hz+mix(mix(.10,.23,wide),.06,K),hz-r*1.3,P);
  float low=smoothstep(.0,1.,P),dusk=smoothstep(.82,1.,P);
  vec3 zen=mix(vec3(.045,.135,.33),vec3(.030,.045,.15),low),mid=mix(vec3(.21,.40,.62),vec3(.24,.15,.30),low),hor=mix(vec3(.72,.70,.66),vec3(1.05,.33,.13),low);hor=mix(hor,vec3(.42,.13,.15),dusk);
  vec3 sun=mix(vec3(1.,.93,.78),vec3(1.,.42,.13),smoothstep(0.,.9,P)),c;
@@ -24,14 +24,14 @@ vec3 film(vec3 c){return pow((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3(.4545));
  if(q.y>hz){float h=up/(1.-hz);c=mix(haze,mid,smoothstep(.0,.42,h));c=mix(c,zen,smoothstep(.25,1.05,h));
   float glow=.030/(d*d*9.+.030)*.75+.55*exp(-d*7.)+.22*exp(-d*2.6);c+=sun*glow*mix(1.,.72,low);
   // The sun: brighter in the middle, softened by the air, flatter and dimmer as it nears the water.
-  float dd=length(s*vec2(1.,1.+.12*low)),disc=smoothstep(r*1.10,r*.90,dd);vec3 face=mix(vec3(9.,8.2,6.8),vec3(5.2,1.75,.46),smoothstep(.1,.95,P))*mix(.62,1.,sqrt(max(0.,1.-min(1.,dd*dd/(r*r)))));
+  float dd=length(s*vec2(1.,1.+.12*low)),disc=smoothstep(r*1.30,r*.72,dd);vec3 face=mix(vec3(9.,8.2,6.8),vec3(5.2,1.75,.46),smoothstep(.1,.95,P))*mix(.62,1.,sqrt(max(0.,1.-min(1.,dd*dd/(r*r)))));
   face*=mix(1.,.55+.45*smoothstep(-.6,1.,s.y/r),low);
   c=mix(c,max(face,c),disc);
   vec2 cl=clouds(x,up,s,.50,.020);vec3 lit=mix(vec3(.95,.93,.90),vec3(1.35,.50,.27),low),dark=mix(vec3(.36,.43,.53),vec3(.17,.11,.20),low);
   vec3 cc=mix(dark,lit,cl.x)+sun*exp(-d*6.)*1.1*(1.-cl.y*.6);cc=mix(cc,haze,exp(-up*9.)*.75);
   c=mix(c,cc,cl.y*mix(.78,.86,low)*(1.-disc*.55));
  // A deeper sky behind the words at the top.
-  c*=mix(1.,mix(mix(.30,.62,wide),.50,low),smoothstep(hz+(1.-hz)*mix(.30,.45,wide),hz+(1.-hz)*.80,q.y)*(1.-disc));
+  c*=mix(1.,mix(mix(.22,.30,wide),.42,low)*mix(1.,.6,K),smoothstep(hz+(1.-hz)*mix(mix(.14,.42,wide),-.05,K),hz+(1.-hz)*mix(mix(.56,.80,wide),.36,K),q.y)*(1.-disc));
  }else{float y=hz-q.y,z=.11/(y+.012);vec2 w=vec2(x*z*3.,z*3.);
   float n=F(w*vec2(1.,2.6)+vec2(T*.12,T*.35)),m=F(w*vec2(2.7,6.)-vec2(T*.22,-T*.5)),f=smoothstep(.0,.36,y),wave=n*.6+m*.4-.48;
   vec3 deep=mix(vec3(.020,.085,.165),vec3(.018,.026,.075),low),near=mix(vec3(.008,.036,.085),vec3(.008,.011,.034),low);
@@ -40,7 +40,7 @@ vec3 film(vec3 c){return pow((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3(.4545));
   float wd=r*1.2+y*.36,col=exp(-pow((x-sx)/wd,2.)),gl=smoothstep(.50,.63,m*.62+n*.38+.05*(1.-f));
   float seen=smoothstep(hz-r*1.6,hz+r*1.2,sy);c+=sun*col*(gl*2.4+.10)*mix(1.,.0,smoothstep(.06,.62,f))*mix(.16,1.,seen);
   c=mix(c,haze*.92,.60*exp(-y*75.));}
- c=film(c*.86);c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`,
+ c=film(c*.86);c=mix(c,vec3(.030,.085,.150),max((1.-smoothstep(.22,.60,q.x))*(1.-K),(1.-smoothstep(.34,.66,q.x))*L)*.84*wide);c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`,
     pond: `float ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float a=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 k=vec2(float(i),float(j)),id=g+k;float h=H(id+o),t=fract(T*.16+h*7.);vec2 c=k+(vec2(H(id+o+3.),H(id+o+7.))-.5)*.7;float d=length(f-c),r=t*1.05;a+=sin((d-r)*42.)*smoothstep(.13,0.,abs(d-r))*(1.-t)*(1.-t);}return a;}
 float pad(vec2 p,vec2 c,float r,float a){vec2 d=p-c;float l=length(d),an=atan(d.y,d.x)-a;an=mod(an+3.1416,6.2832)-3.1416;return smoothstep(.004,-.004,l-r)*smoothstep(.0,.03,abs(an)-.22*smoothstep(0.,r*.5,l));}
 // Where koi k is at time t: a slow wandering loop that stays inside the window.
@@ -75,15 +75,15 @@ void main(){vec2 p=gl_FragCoord.xy/R.y;float e=.004;vec2 q=p*1.5;
  gl_FragColor=vec4(c,1.);}`,
     // The land is a picture (img/mountain.webp): colour on top, then how far away and how high each point is, so cloud can lie between the ridges.
     peak: `uniform sampler2D M;
-void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as;
- float size=max(mix(mix(.62,.70,wide),as*.40,K),as/2.95),top=mix(mix(.665,.70,wide),.90,K);vec2 m=vec2(x/(size*2.998)+mix(.512,.507,wide),(top-q.y)/size+.018);
+void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as); // L: a long, low strip, as on a laptop
+ float size=max(mix(mix(.56,.74,wide),as*.30,K),as/2.95),top=mix(mix(.80,.74,wide),mix(.74,.84,L),K);vec2 m=vec2(abs((x-.15*as*wide*(1.-K)-.23*as*L)/(size*2.998)+mix(.512,.507,wide)),(top-q.y)/size+.018);
  float land=0.,far=1.,high=0.,soft=1.;vec3 rock=vec3(0.);if(m.y>0.){float my=min(m.y,.78);vec4 a=texture2D(M,vec2(m.x,my*.6664));rock=pow(a.rgb,vec3(2.2));vec2 lo=vec2(clamp(m.x,.002,.998)*.5,.6675+min(my,.99)*.3325);far=texture2D(M,lo).r;high=texture2D(M,lo+vec2(.5,0.)).r*3.6;land=a.a*step(far,.992);vec2 e=vec2(.0035,.0045);soft=(texture2D(M,lo+e).r+texture2D(M,lo-e).r+texture2D(M,lo+e*vec2(1,-1)).r+texture2D(M,lo-e*vec2(1,-1)).r+far)*.2;high=mix(high,(texture2D(M,lo+e+vec2(.5,0.)).r+texture2D(M,lo-e+vec2(.5,0.)).r)*1.8,.6);}
  float hz=top-size*.34,up=max(q.y-hz,0.),low=smoothstep(0.,1.,P);
- vec2 s=vec2(x-mix(mix(.155,.27*as,wide),.30*as,K),q.y-mix(mix(.640,.80,wide),.86,K));float d=length(s);
+ vec2 s=vec2(x-mix(mix(.150,.36*as,wide),mix(.36,.085,L)*as,K),q.y-mix(mix(.775,.74,wide),.60,K));float d=length(s);
  vec3 sun=mix(vec3(1.,.84,.66),vec3(1.,.72,.46),low),haze=mix(vec3(.66,.50,.48),vec3(.80,.50,.36),low),h2=vec3(.30,.40,.56);
  vec3 c=mix(haze,vec3(.34,.47,.66),smoothstep(.03,.34,up));c=mix(c,vec3(.17,.34,.60),smoothstep(.22,.72,up));
- float r=mix(.021,.028,wide);c+=sun*(.020/(d*d*10.+.020)*.45+.26*exp(-d*7.)+.07*exp(-d*2.4));
- float disc=smoothstep(r*1.12,r*.88,d);c=mix(c,vec3(8.,7.,5.6),disc);
+ float r=mix(mix(.017,.022,wide),.030,K);c+=sun*(.020/(d*d*10.+.020)*.45+.26*exp(-d*7.)+.07*exp(-d*2.4));
+ float disc=smoothstep(r*1.32,r*.70,d);c=mix(c,vec3(8.,7.,5.6),disc);
  vec2 cl=clouds(x*1.35+3.,up*.42+.20,s,mix(.445,.50,P),.030);vec3 cc=mix(vec3(.42,.46,.57),vec3(1.05,.90,.83),cl.x)+sun*exp(-d*7.)*.7;cc=mix(cc,haze,exp(-up*8.)*.6);
  c=mix(c,cc,cl.y*.86*(1.-disc*.5));
  // The land, fading into the air with distance.
@@ -99,7 +99,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   float wb=F(b*.7+T*.02)*.9,g=F(b+wb),gg=F(b+vec2(.18,.24)+wb),shape=exp(-pow((q.y-yb-(F(vec2(b.x*.6,k*7.))-.5)*size*.10)/(size*.052),2.));
   float a=smoothstep(.36+.06*P,.66+.06*P,g+.16*shape)*shape*smoothstep(dk-.02,dk+.05,mix(1.,far,land));
   c=mix(c,mix(vec3(.42,.47,.59),vec3(1.08,.93,.85),clamp(.55+(g-gg)*2.6,0.,1.)),a*.90);}
- float dl=mix(mix(.35,.22,wide),.30,K),dh=mix(mix(.52,.46,wide),.62,K);c=film(c*.80);c=mix(c,vec3(.067,.11,.188),smoothstep(dh,dl,q.y)*.965);
+ float dl=mix(mix(.52,.25,wide),mix(.36,-.1,L),K),dh=mix(mix(.70,.56,wide),mix(.66,.45,L),K);c*=mix(1.,mix(mix(.20,.28,wide),.18,K),smoothstep(mix(mix(.76,.72,wide),.52,K),mix(mix(.88,.92,wide),.74,K),q.y));c=film(c*.80);c=mix(c,vec3(.045,.080,.150),max((1.-smoothstep(.22,.60,q.x))*(1.-K),(1.-smoothstep(.34,.66,q.x))*L)*.88*wide);c=mix(c,vec3(.067,.11,.188),smoothstep(dh,dl,q.y)*.965);
  c+=(H(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}`
   };
   // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
