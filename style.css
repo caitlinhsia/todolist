@@ -313,3 +313,13 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 @media(max-width:379px){dialog,dialog:has(.steps){padding:20px 14px 16px}dialog .main{padding-inline:16px;min-width:84px}dialog .line{padding-inline:12px}dialog .row{gap:6px}}
 @media(max-width:420px){dialog label.between{flex-wrap:wrap;gap:6px 12px}}
 .ways .split{display:block}
+/* Movement (motion.js does the rest). None of it with reduced motion, or with the scene held still. */
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-still]) #sheet[open]{animation:arrive .2s cubic-bezier(.2,.7,.3,1)}
+  :root:not([data-still]) #sheet[open]::backdrop{animation:appear .2s ease-out}
+}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+@keyframes appear{from{opacity:0}}
+[data-still] .check input,[data-still] .check input::before{transition:none}
+.leaving{box-sizing:border-box;overflow:hidden}.shade{position:fixed;inset:0;z-index:5;pointer-events:none;background:#0a16268c}
+.leaving.ticked .tick::before{background:var(--ring)}

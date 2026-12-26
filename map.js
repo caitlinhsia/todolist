@@ -268,6 +268,8 @@
       return [i.state === 'done' ? null : act('Add', () => write(id)), act('Rename', () => write('', id)), act('Delete', () => del(id), 'bad'), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
     };
     const does = menu(), bar = does && h('div', { className: 'map-menu', role: 'group', 'aria-label': `For ${textOf(view.on)}` }, does);
+    // A phone has no room beside a bubble, so there the buttons take the place of the hint, below the map.
+    const docked = bar && innerWidth < 700;
 
     const tool = (d, title, fn) => { const b = h('button', { type: 'button', 'aria-label': title, title, onclick: fn }); b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return b; }, strayed = items.some(i => i.spot), any = topics.length + hubs.length;
     const tools = h('div', { className: 'map-tools' }, items.some(i => i.state === 'done' && i.parent) ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
@@ -275,7 +277,7 @@
       any ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, tool('M6 12h12', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('M6 12h12M12 6v12', 'Zoom in', () => { view.mine = true; zoom(1.25); }), tool('M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4', 'See the whole map', () => { view.mine = false; fit(true); })) : null);
     // With more than one map, their names along the top jump to each.
     const tabs = maps.length > 1 && !edit ? h('div', { className: 'map-tabs', role: 'group', 'aria-label': 'Your maps' }, maps.map(m => h('button', { type: 'button', id: `map-m-${m.id}`, 'aria-pressed': String(m.id === view.cur), onclick: () => { view.cur = m.id; view.mine = false; view.on = null; view.menu = ''; view.want = `map-m-${m.id}`; again(); } }, m.id ? m.item.text : name))) : null;
-    const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, bar, tools,
+    const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, docked ? null : bar, tools,
       any ? null : h('div', { className: 'map-empty' }, h('p', {}, 'What’s on your mind? Start with one big thing.'), h('div', {}, ['School', 'Home', 'Work'].map(t => act(t, () => { const m = o.add(t, '', 'note'); if (m) write(m.id); }, 'line')))));
 
     /* Along the bottom */
@@ -283,22 +285,36 @@
     const tray = loose.length ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, `To-dos (${loose.length})`),
       h('div', {}, loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null, loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)))) : null;
     const hint = view.wipe ? 'Tap what you want to delete.' : view.moving ? `Where should “${cut(textOf(view.moving))}” go? Pick a bubble.` : edit ? edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any ? 'Tap to edit. Drag to move.' : '';
-    const foot = h('div', { className: 'map-foot' }, hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Finished', () => { view.wipe = false; select(null); }, 'main')
+    const foot = h('div', { className: 'map-foot' }, docked ? h('div', { className: 'map-dock' }, bar) : hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Finished', () => { view.wipe = false; select(null); }, 'main')
       : [act('New topic', () => write(view.cur), 'main'), edit ? null : [any ? act('New map', () => { view.want = ''; write('', '', true); }, 'line') : null,
-        any ? act('Delete', () => { if (view.on !== null) return del(view.on); view.wipe = true; again(); }, 'line bad') : null, tray]].flat()));
+        any && !docked ? act('Delete', () => { if (view.on !== null) return del(view.on); view.wipe = true; again(); }, 'line bad') : null, tray]].flat()));
     el.replaceChildren(h('div', { className: `map${view.moving ? ' moving' : ''}${view.wipe ? ' wiping' : ''}` }, tabs || '', port, foot));
 
     /* Placing, panning and zooming */
     let press = 0, held = null, over = null, edge = 0, last = null, gap = 0, moved = false;
     const nodes = new Map([...stage.querySelectorAll('.map-node')].map(b => [b.dataset.map, b])), sizes = new Map(), isWide = () => port.clientWidth >= 700;
+    let side = '';
     const place = () => {
       stage.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
-      const p = bar && drawn?.at[view.on];
+      const p = bar && !docked && drawn?.at[view.on];
       if (!p) return;
-      // The buttons go under it, or over it when there's no room.
-      const w = bar.offsetWidth, t = bar.offsetHeight, x = (p.x + p.w / 2) * view.z + view.x - w / 2, low = (p.y + p.h) * view.z + view.y + 8, high = p.y * view.z + view.y - t - 8;
-      const y = low + t > port.clientHeight - 6 && high > 6 ? high : low;
-      bar.style.translate = `${Math.max(8, Math.min(port.clientWidth - w - 8, x))}px ${Math.max(6, Math.min(port.clientHeight - t - 6, y))}px`;
+      // The buttons go by it, wherever they hide the least: usually right under it.
+      const W = port.clientWidth, H = port.clientHeight, w = bar.offsetWidth, t = bar.offsetHeight, z = view.z;
+      const box = b => ({ x: b.x * z + view.x, y: b.y * z + view.y, w: b.w * z, h: b.h * z }), me = box(p), mid = me.x + me.w / 2;
+      const rest = Object.entries(drawn.at).filter(([id]) => id !== view.on).map(([, b]) => box(b)).filter(b => b.x < W && b.y < H && b.x + b.w > 0 && b.y + b.h > 0);
+      if (tools.offsetWidth) rest.push({ x: tools.offsetLeft, y: tools.offsetTop, w: tools.offsetWidth, h: tools.offsetHeight });
+      const hides = (x, y, b) => Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x)) * Math.max(0, Math.min(y + t, b.y + b.h) - Math.max(y, b.y)) / (b.w * b.h);
+      const near = rest.filter(b => Math.abs(b.y + b.h / 2 - me.y - me.h / 2) < 170);
+      const ys = [me.y + me.h + 8, me.y - t - 8, ...near.flatMap(b => [b.y + b.h + 8, b.y - t - 8])], xs = [mid - w / 2, me.x, me.x + me.w - w];
+      const spots = [...ys.flatMap((y, n) => xs.map((x, m) => [`${n} ${m}`, x, y])), ['right', me.x + me.w + 8, me.y + me.h / 2 - t / 2], ['left', me.x - w - 8, me.y + me.h / 2 - t / 2]].map(([k, x, y]) => {
+        x = Math.max(8, Math.min(W - w - 8, x)); y = Math.max(6, Math.min(H - t - 6, y));
+        const away = Math.max(0, y - me.y - me.h - 8, me.y - y - t - 8);
+        return { k, x, y, cost: 3 * hides(x, y, me) + rest.reduce((n, b) => n + hides(x, y, b), 0) + away / 500 };
+      });
+      // It stays on the side it's on while the map moves, unless somewhere else is clearly better.
+      const best = spots.reduce((a, b) => b.cost < a.cost - .01 ? b : a), same = spots.find(o => o.k === side), at = same && same.cost < best.cost + .3 ? same : best;
+      side = at.k;
+      bar.style.translate = `${at.x}px ${at.y}px`;
     };
     // Some of the map always stays in sight.
     const hold = () => { const m = 60, z = view.z; view.x = Math.min(port.clientWidth - m - drawn.x * z, Math.max(m - (drawn.x + drawn.w) * z, view.x)); view.y = Math.min(port.clientHeight - m - drawn.y * z, Math.max(m - (drawn.y + drawn.h) * z, view.y)); place(); };
