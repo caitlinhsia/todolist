@@ -34,10 +34,10 @@ body.mini{display:block;height:100dvh;min-height:0;overflow:hidden;color:#fff;ba
 .do .main{background:var(--glow);color:#12304c}
 .do .line{background:#0a1626b3;color:#fff}
 .do .line:hover:enabled{background:#0a1626d9}
-/* Counting: the scene is the thing to see, so the words make room and the button stays put. */
+/* Counting: One done stays put, and the time makes room for how many. */
 .counting .do{opacity:1}
 .counting .say{bottom:clamp(20px,11.5vh,44px)}
-.counting .left{display:inline-block;font-size:clamp(20px,min(8vw,13vh),44px)}
+.counting .left{display:inline-block;font-size:clamp(24px,min(12vw,18vh),64px)}
 .count{display:inline-block;margin-left:10px;font-size:clamp(14px,min(4.4vw,7vh),22px);font-weight:600}
 .counting .say h1{font-size:clamp(14px,min(4.4vw,7vh),22px);-webkit-line-clamp:1;margin-top:4px}
 .counting::after{background:linear-gradient(#0a162600 50%,#0a1626a6 72%,#0a1626d9)}

@@ -24,19 +24,20 @@
   const step = (i, by) => { i.tally = tidy({ of: i.tally.of, n: i.tally.n + by }); };
   const words = c => c.n >= c.of ? `All ${c.of} done` : c.n ? `${c.n} done, ${c.of - c.n} to go` : `${c.of} to go`;
 
-  const Herd = typeof module !== 'undefined' && module.exports ? require('./herd.js') : root.Herd;
-  const WHO = { sea: 'A lantern', pond: 'A koi', peak: 'A crane' };
-  const offer = (scene, f) => { const p = Herd.per(f.of); return `${WHO[scene]} for ${p === 1 ? 'each' : `every ${p}`} of the ${f.of} ${f.what}`; };
+  // Big numbers share: 100 worksheets are 50 marks, one for every two. The last mark waits for the very last one.
+  const per = of => Math.max(1, Math.ceil(of / 60));
+  const size = (done, of) => done >= of ? Math.ceil(of / per(of)) : Math.floor(done / per(of));
+  const offer = f => { const p = per(f.of); return `A mark for ${p === 1 ? 'each' : `every ${p}`} of the ${f.of} ${f.what}`; };
 
   // stop: a small line after this many, for enough today.
-  // The marks, in tens so they can be taken in at a glance. Bigger piles share marks the way they share koi.
+  // The marks, in tens so they can be taken in at a glance. Bigger piles share marks.
   function marks(c, stop = 0) {
-    const p = Herd.per(c.of), all = Math.ceil(c.of / p), on = Herd.size(c.n, c.of), line = stop > 0 && stop < c.of ? Math.ceil(stop / p) : 0;
+    const p = per(c.of), all = Math.ceil(c.of / p), on = size(c.n, c.of), line = stop > 0 && stop < c.of ? Math.ceil(stop / p) : 0;
     const tens = Array.from({ length: Math.ceil(all / ROW) }, (_, t) => `<span>${Array.from({ length: Math.min(ROW, all - t * ROW) }, (_, k) => `<i${t * ROW + k < on ? ' class="on"' : ''}></i>${t * ROW + k + 1 === line ? '<b></b>' : ''}`).join('')}</span>`).join('');
     return `<div class="tally" aria-hidden="true">${tens}</div>`;
   }
 
-  const api = { MOST, find, tidy, step, words, WHO, offer, marks };
+  const api = { MOST, find, tidy, step, words, per, size, offer, marks };
   root.Tally = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
