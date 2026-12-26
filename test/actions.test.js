@@ -13,7 +13,7 @@ test('routines bring their own names', () => {
   assert.deepEqual(routines.filter(n => names.includes(n)), []);
 });
 test('every button does something', () => {
-  const all = ['app.js', 'index.html', 'dayplan.js', 'lookback.js', 'welcome.js', 'float.js', 'routines.js'].map(read).join('\n');
+  const all = ['app.js', 'index.html', 'dayplan.js', 'lookback.js', 'welcome.js', 'float.js', 'routines.js', 'month.js'].map(read).join('\n');
   const used = new Set([...all.matchAll(/data-a="([\w-]+)"/g), ...all.matchAll(/\b(?:act|btn)\('([\w-]+)', ?(?:i|')/g)].map(m => m[1]));
   assert.deepEqual([...used].filter(n => ![...names, ...routines].includes(n)), []);
 });
