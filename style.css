@@ -373,3 +373,5 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 .notify section{padding-bottom:16px;border-bottom:1px solid var(--rule)}.notify #nudgeat{width:auto;flex:none}.notify small{display:block}.notify p i{font-style:normal;font-weight:600}.notify #hours{margin-top:12px}
 .notify details{border-bottom:1px solid var(--rule);padding-bottom:4px}.notify details summary{padding:8px 0}.notify details .stackup{padding:4px 0 14px}
 .notify .off{padding:14px 16px;border-radius:var(--card);background:var(--field)}.notify .off .main{min-width:0;min-height:44px;padding-inline:18px;flex:none}
+/* Tidy up (tidy.js) */
+.tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
