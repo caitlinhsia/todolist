@@ -141,7 +141,8 @@
     if (deal) return practise(p);
     return `<section class="list n-note n-is-${p.kind}"><h1 class="sr" tabindex="-1">${KINDS[p.kind][0]}</h1><div class="n-bar">${top}<span class="row"><span id="n-best">${best(p)}</span><button type="button" class="quiet" id="n-menu" data-a="note-menu" aria-haspopup="dialog">More</button></span></div>
       <label class="n-title"><span class="sr">Title</span><textarea id="n-text" data-f="text" rows="1" maxlength="${TITLE}" placeholder="Title">${A.esc(p.text)}</textarea></label>
-      ${BODY[p.kind](p, rowsOf(p))}</section>`;
+      ${BODY[p.kind](p, rowsOf(p))}
+      <button type="button" class="quiet n-del" data-a="note-drop" data-nid="${p.id}" data-kind="${p.kind}">Delete this note</button></section>`;
   }
   const way = (a, label, sub = '', k = '') => `<button type="button" data-a="${a}"${k}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
   // Everything else a note can do.
