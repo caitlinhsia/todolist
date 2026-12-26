@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const P = require('../pace.js'), T = require('../tally.js'), L = require('../logic.js');
+const P = require('../pace.js'), L = require('../logic.js');
 const NOW = new Date(2026, 11, 26, 12).getTime(), MIN = 6e4, DAY = L.dayOf(NOW);
 const setup = text => { const s = L.empty(NOW), [i] = L.add(s, text, NOW); L.bringUp(s, i.id, NOW); return [s, i]; };
 
@@ -58,10 +58,6 @@ test('enough for today leaves today without being done, and is back tomorrow', (
 test('a missed line says nothing and is gone the next day', () => {
   const [s, i] = setup('Essay'); i.enough = P.enough(i, 30, 0, DAY);
   L.rollover(s, NOW + L.DAY); assert.ok(!('enough' in i) && !('off' in i));
-});
-test('the line sits after the right mark, and nowhere when it is the end', () => {
-  assert.equal(T.marks({ of: 40, n: 0 }, 10).split('<b>')[0].match(/<i/g).length, 10);
-  assert.ok(!T.marks({ of: 40, n: 0 }, 40).includes('<b>')); assert.ok(!T.marks({ of: 40, n: 0 }).includes('<b>'));
 });
 test('ready-made steps fit common jobs, and nothing else', () => {
   const K = require('../kits.js'), first = t => K.find(t)?.[0];

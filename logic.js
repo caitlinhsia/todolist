@@ -20,7 +20,7 @@
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
   const LONGEST = 180; // minutes, for one timer
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, custom: 0, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
+  const empty = now => ({ v: 2, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, custom: 0, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
 
   const spots = r => { const out = {}; for (const k of ['w', 'n']) if (Array.isArray(r?.[k]) && r[k].length === 2 && r[k].every(x => Number.isFinite(x) && Math.abs(x) < 2e4)) out[k] = [r[k][0], r[k][1]]; return out.w || out.n ? out : null; };
 
@@ -201,6 +201,9 @@
     const was = moment(i), day = i.due;
     for (const k of ['due', 'at', 'pri', 'repeat']) if (k in set) i[k] = set[k];
     if ('repeat' in set && i.repeat && !i.due) i.due = addDays(now, 0);
+    // "Every weekday", picked on a Saturday, starts on Monday. A date picked with it is left alone.
+    const on = 'repeat' in set && !set.due && i.repeat?.unit === 'week' && i.repeat.days || [];
+    if (on.length) for (let k = 0; k < 7 && !on.includes(W.date(i.due).getDay()); k++) { const d = W.date(i.due); i.due = W.ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); }
     if (!i.due) { i.at = ''; i.repeat = null; }
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
