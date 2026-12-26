@@ -103,7 +103,7 @@
   const FIRST = ['page', 'map'];
   function choose() {
     const ways = ks => `<div class="ways n-kinds">${ks.map(k => `<button type="button" data-a="note-make" data-kind="${k}">${pic(k)}<span>${KINDS[k][0]}<small>${KINDS[k][1]}</small></span></button>`).join('')}</div>`;
-    A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1>${ways(FIRST)}<details class="n-rest"><summary><span>More layouts<small>To study, compare, or talk it through</small></span></summary>${ways(Object.keys(KINDS).filter(k => !FIRST.includes(k)))}</details><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
+    A.open(`<div class="stackup"><h1 tabindex="-1">New note</h1>${ways(FIRST)}<details class="n-rest"><summary><span>More layouts</span></summary>${ways(Object.keys(KINDS).filter(k => !FIRST.includes(k)))}</details><div class="row"><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('[data-kind]').focus();
   }
 
