@@ -16,3 +16,6 @@
 @media(max-width:379px),(max-height:700px) and (max-width:759px){.now:has(.rounds){--rest:414px}.now.going:has(.rounds){--rest:240px}.now.counting.going:has(.rounds){--rest:362px}}
 /* Time's up on a small phone, with steps still to do */
 @media(max-height:700px) and (max-width:759px){body:has(footer[hidden]) .now.going:has(.stepnow){--rest:370px}}
+/* The smallest phones: the whole row still fits, with every button wide enough to press */
+@media(max-width:389px){.mins:has(.most[aria-pressed=true]) [data-m="5"]{display:none}}
+@media(max-width:359px){.mins{gap:0;margin-inline:-14px}.mins button{padding-inline:5px;font-size:min(1rem,5vw)}}

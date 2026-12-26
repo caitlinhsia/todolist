@@ -3,6 +3,7 @@
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
   const N = typeof module !== 'undefined' && module.exports ? require('./stickies.js') : root.Stickies;
+  const Pages = typeof module !== 'undefined' && module.exports ? require('./notes.js') : root.Notes;
   const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const P = typeof module !== 'undefined' && module.exports ? require('./pace.js') : root.Pace;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
@@ -79,6 +80,8 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // The page it came from, in Classroom or Calendar. Checked again before it's shown (google.js).
+        ...(/^https:\/\/[\w.-]+\.google\.com\/\S*$/.test(r.url) && r.url.length <= 600 && { url: r.url }),
         // How long it usually takes, if that was said.
         ...(Number.isInteger(r.est) && r.est > 0 && r.est <= LONGEST && { est: r.est }),
         // How long it was given in today's plan.
@@ -140,6 +143,8 @@
     if (run) s.run = run;
     const stickies = N.tidy(raw.stickies);
     if (stickies) s.stickies = stickies;
+    const pages = Pages.tidy(raw.pages, now);
+    if (pages) s.pages = pages;
     const f = raw.focus;
     if (f && s.items.some(i => i.id === f.id && i.state === 'today') && num(f.total, 0) > 0)
       s.focus = { id: f.id, total: f.total, used: Math.max(0, num(f.used, 0)), since: Number.isFinite(f.since) ? f.since : null, ...(P.round(f.r) && { r: P.round(f.r) }) };
@@ -564,7 +569,7 @@
     const over = s.rest ? s.rest.at + s.rest.total : 0;
     if (over > now) {
       const i = get(s, s.rest.id);
-      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${s.rest.r ? `round ${s.rest.r.k}` : i.text}?` : 'Pick one thing. One is plenty.' };
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Ready for round ${s.rest.r.k}?` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.' };
       jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }

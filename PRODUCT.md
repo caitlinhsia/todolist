@@ -20,14 +20,15 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 
 ## Capabilities and Constraints
 
-- Five tabs, always visible except while a timer runs: Home, To do, Timer, Map, Done. Home is one column: the next thing, a box to add, up to three more for today, and the week.
+- Five tabs, always visible except while a timer runs: Home, To do, Timer, Notes, Done. Home is one column: the next thing, a box to add, up to three more for today, and the week.
 - To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus.
 - Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner). It can speak, for people who take things in by ear: off by default, and only with voices that work on the device.
-- Map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
+- Notes: pages in seven layouts, each described by what it's good for, never as a "learning style". One is a mind map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
+- Sticky notes on any tab, routines done one step at a time, and Tidy up for what's gone stale.
 - Greeting by time of day with the person's name.
 - Optional sign-in with a Google account; Classroom, Calendar and syncing can be connected. Gmail is built but held back (see GOOGLE.md).
-- Existing and kept: "I'm stuck", parked thoughts, notes, done history, reminders by push.
-- Task text is stored on the device. With syncing on, it is also in the person's own Google Drive.
+- Existing and kept: "I'm stuck", parked thoughts, short notes, done history, reminders by push.
+- To-dos and notes are stored on the device. With syncing on, they are also in the person's own Google Drive.
 - Static front end with small server functions on Vercel.
 
 ## Brand Commitments
