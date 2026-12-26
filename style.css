@@ -276,10 +276,10 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .week small{color:var(--soft);font-size:0.9375rem}.week b{font-size:1.25rem;font-weight:400;line-height:1.3}
 .week [aria-current] :is(b,small){color:var(--ink);font-weight:500}.week b{color:var(--soft)}
 .marksof{display:grid;justify-items:center;align-content:start;gap:7px;padding-top:6px}.marksof i{width:4px;height:4px;margin-block:2px;border-radius:50%;background:var(--soft)}
-/* The rest of today, folded into a line that says what's in it */
-.also summary{min-height:52px}.also summary>span{flex:1}.also h2{display:inline;margin:0;color:var(--ink)}.also .n{margin-left:8px}
-.also small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.also [open] small{display:none}
-.also .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
+/* Folded into a line that says what's in it: the rest of today on Home, and the later groups of a longer list */
+.fold summary{min-height:52px}.fold summary>span{flex:1}.fold h2{display:inline;margin:0;color:var(--ink)}.fold .n{margin-left:8px}
+.fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold [open] small{display:none}
+.fold .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
 @media(hover:hover){.week button:hover{background:var(--field)}}
 .none{color:var(--soft)}.back{justify-self:start;margin-left:-8px}
 nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav button{font-size:1rem;padding-inline:0}}
@@ -395,6 +395,12 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 .notify section{padding-bottom:16px;border-bottom:1px solid var(--rule)}.notify #nudgeat{width:auto;flex:none}.notify small{display:block}.notify p i{font-style:normal;font-weight:500}.notify #hours{margin-top:12px}
 .notify details{border-bottom:1px solid var(--rule);padding-bottom:4px}.notify details summary{padding:8px 0}.notify details .stackup{padding:4px 0 14px}
 .notify .off .main{min-width:0;min-height:44px;padding-inline:18px;flex:none}
+#found .fold{padding-block:8px 0}#found .list:not(.fold)+.fold{padding-top:26px}.fold .tools{margin:0}
+.fold.into summary{border-radius:min(var(--r),14px);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
+#plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;font-size:1rem;color:var(--soft)}
+/* Later on, Work on it waits for the mouse or the keyboard */
+@media(hover:hover){.later .play{opacity:0}.later:is(:hover,:focus-within) .play{opacity:1}}
+@media(hover:none){.later .play{display:none}}
 /* Tidy up (tidy.js) */
 .tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 @media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}
