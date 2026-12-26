@@ -43,6 +43,14 @@
   }
   const doNext = i => !i.step ? '' : `${i.steps?.some(x => x.done) ? 'Next' : 'First'}: ${i.step}`;
 
+  // Minutes spent on each day, for the look back: { day: ms }, the latest 60 days. Replaced, never changed in place.
+  function daily(...all) {
+    const sum = {};
+    for (const days of all) if (days && typeof days === 'object' && !Array.isArray(days)) for (const [k, ms] of Object.entries(days)) if (W.valid(k) && Number.isFinite(ms) && ms > 0) sum[k] = Math.min(DAY, (sum[k] || 0) + ms);
+    const keys = Object.keys(sum).sort().slice(-60);
+    return keys.length ? Object.fromEntries(keys.map(k => [k, sum[k]])) : null;
+  }
+
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
   function clean(raw, now) {
     if (!raw || !Array.isArray(raw.items)) return null;
@@ -72,6 +80,7 @@
         // The date a repeat was due on, when just this one was moved to another day.
         ...(W.valid(r.base) && W.valid(r.due) && (r.of || r.repeat) && { base: r.base }),
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
+        ...(daily(r.days) && { days: daily(r.days) }),
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
       });
@@ -271,6 +280,7 @@
     if (state === 'done' && i.repeat && i.due) {
       const { again, pos, ...copy } = i;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
+      delete i.days; // they stay with the finished copy
       onward(i, now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       Object.assign(i, { state: 'later', carried: false, touched: now, spent: 0, left: '' });
@@ -283,6 +293,7 @@
       if (i.base) from.base = i.base;
       if (from.remind) hush(from);
       Object.assign(from, { due: i.due, spent: from.spent + i.spent, left: from.left || i.left, touched: now });
+      if (daily(from.days, i.days)) from.days = daily(from.days, i.days);
       if (from.at && from.again) ring(from, moment(from), now);
       // Its ticks come back too, unless the steps have been changed since.
       if (i.steps && from.steps && i.steps.map(x => x.text).join('\n') === from.steps.map(x => x.text).join('\n')) setSteps(from, i.steps);
@@ -360,7 +371,7 @@
   function stop(s, now) {
     if (!s.focus) return;
     const i = get(s, s.focus.id);
-    if (i) i.spent += used(s.focus, now);
+    if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); }
     s.focus = null;
   }
 
