@@ -97,7 +97,7 @@
   function write(p) {
     const text = JSON.stringify({ ...p, book: each(p.book, L.slim) });
     try { localStorage.setItem(KEY, text); }
-    catch { localStorage.removeItem('just-this-dayold'); localStorage.setItem(KEY, text); } // the spare copy goes first
+    catch { localStorage.removeItem('just-this-dayold'); localStorage.removeItem('just-this-spare'); localStorage.setItem(KEY, text); } // the spare copies go first
   }
   const read = () => { try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.who === Auth.user()?.id) return { ...p, book: each(p.book, L.fill) }; } catch {} return { who: Auth.user()?.id, device: crypto.randomUUID(), book: {} }; };
 

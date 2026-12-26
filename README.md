@@ -25,7 +25,7 @@ And on every tab:
 | --- | --- |
 | Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
 | Starting is the hard part | *Break it down* turns a task into small steps, with ready-made ones for common jobs such as tidying a room, and the timer shows only the current one. *I'm stuck* offers a way in for each other reason. |
-| Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. The sea and the mountain are light by day and dark by evening. *Look*, in *Settings*, switches between them, holds them still, or keeps them light or dark all the time. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
+| Time is hard to feel | A round dial with the time in the middle: sixty fine marks around it fade one by one, with the time it ends underneath, for any length from 1 to 180. Behind it the sun sets, rain falls on a koi pond, or the clouds thin over the mountains. The page is light by day and dark in the evening, or always the one you choose. *Look*, in *Settings*, has that choice, switches between the scenes and holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. *Done* and *Later (10 min)* on the notification work without opening the app. |
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). While you count a pile, it has *One done*. |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into 40 small marks and one big button. The marks are still there tomorrow. |
@@ -74,6 +74,12 @@ On Android, the installed app is also in the Share menu: what you share lands in
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
 
 Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
+
+## Going back a version
+
+In Vercel, open *Deployments*, choose the last good one and pick *Instant Rollback*. It needs no new build. Phones and laptops change over the next time or two the app is opened. After fixing the problem, undo the rollback there, or new versions won't go live.
+
+Nothing is lost by going back. `keep.js` keeps a spare copy of the save (`just-this-spare`), and puts back whatever the earlier version dropped, such as notes, once the newer version is on again. Anything new added to a save has to be named in it; a test checks.
 
 Tests: `node --test`
 

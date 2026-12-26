@@ -21,7 +21,7 @@
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
 
   const LONGEST = 180; // minutes, for one timer
-  const empty = now => ({ v: 1, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, custom: 0, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
+  const empty = now => ({ v: 2, day: dayOf(now), seen: now, items: [], focus: null, mins: 15, custom: 0, sound: true, nudge: '', draft: '', follow: true, blunt: true, midway: false, auto: true, buzz: 0, every: 0, from: '09:00', to: '21:00', scene: 'sea', still: false, ambient: true, name: '', hub: '', by: 'date' });
 
   const spots = r => { const out = {}; for (const k of ['w', 'n']) if (Array.isArray(r?.[k]) && r[k].length === 2 && r[k].every(x => Number.isFinite(x) && Math.abs(x) < 2e4)) out[k] = [r[k][0], r[k][1]]; return out.w || out.n ? out : null; };
 
