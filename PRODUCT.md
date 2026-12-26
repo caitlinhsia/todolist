@@ -20,7 +20,7 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 
 ## Capabilities and Constraints
 
-- Four tabs, always visible except while a timer runs: To do, Timer, Map, Done.
+- Five tabs, always visible except while a timer runs: Home, To do, Timer, Map, Done. Home is one column: the next thing, a box to add, up to three more for today, and the week.
 - To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus.
 - Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner).
 - Map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.

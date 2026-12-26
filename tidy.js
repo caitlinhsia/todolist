@@ -51,7 +51,7 @@
   /* The sheet. A is what app.js lends. */
   const sheet = document.getElementById('sheet'), $ = id => document.getElementById(id);
   let A, ids = [], done = [], more = false, tapped = 0;
-  const line = () => offer(A.s(), Date.now()) ? '<section class="list"><div class="r-line"><button class="item" id="tidy" data-a="tidy" aria-haspopup="dialog"><span>Tidy up</span><small>A few older things, one at a time</small></button><b aria-hidden="true">Open</b></div></section>' : '';
+  const line = () => offer(A.s(), Date.now()) ? '<button class="quiet" id="tidy" data-a="tidy" aria-haspopup="dialog">Tidy up</button>' : '';
   const back = () => done.length ? '<button type="button" class="quiet" data-a="tidy-back">Back a step</button>' : '';
   const long = day => W.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
   const show = html => { A.open(`<div class="stackup" id="tidying">${html}</div>`); sheet.scrollTop = 0; sheet.querySelector('h1').focus(); };

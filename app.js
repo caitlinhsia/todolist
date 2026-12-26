@@ -301,12 +301,12 @@
       ${tray()}
       <div id="found">${listed() + hint
         + (notes.length && !query ? `<section class="list"><details ${open ? '' : 'open'}><summary>Notes (${notes.length})</summary><ul>${notes.map(i => li(i)).join('')}</ul></details></section>` : '')
-        + (query ? '' : `<section class="list tools">${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}</section>`)}</div>${query ? '' : Tidy.line()}`;
+        + (query ? '' : `<section class="list tools">${open > 1 && !s.focus ? '<button class="quiet" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? '' : '<button class="quiet" id="r-open" data-a="routines" aria-haspopup="dialog">Routines</button>'}${Tidy.line()}</section>`)}</div>`;
   }
   /* Home: the next thing, the rest of today, and the week. */
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, i = f ? L.get(s, f.id) : current();
-    const rest = (today.length ? today : every).filter(x => x !== i), show = rest.slice(0, 3);
+    const now = today.filter(x => x !== i), rest = now.length ? now : every.filter(x => x !== i), show = rest.slice(0, 3);
     const [en, ja] = greeting(), about = i && hint(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
@@ -315,7 +315,7 @@
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : '<div class="upnext"><h2>What’s on your mind?</h2><p>Add one thing below. One is enough.</p></div>'}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft ? plan(0) : ''}</div></section>
-        ${show.length ? `<section class="part"><div class="row between"><h2>${today.length ? 'Also today' : 'Also on your list'}</h2>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See all ${every.length}</button>` : ''}</div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
+        ${show.length ? `<section class="part"><div class="head"><h2>${now.length ? 'Also today' : 'Also on your list'}</h2>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo" aria-label="See all ${every.length} to-dos">See all ${every.length}</button>` : ''}</div><ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul></section>` : ''}
         <section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section></div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
@@ -759,7 +759,7 @@
     close: () => sheet.close(),
     undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
-    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
+    planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     custom: () => {
       open(`<form id="customform"><h1>How long?</h1><label>Minutes<input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${s.custom || ''}" placeholder="30"></label><p>Anything from 1 to ${L.LONGEST}.</p><div class="row"><button class="main">Set</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
       $('custommins').select();

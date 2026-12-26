@@ -253,7 +253,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 #said{position:sticky;bottom:-24px;z-index:1;padding-block:10px 24px;margin-bottom:-14px;background:var(--bg)}
 #nudgeat{flex:none;width:auto;min-width:8.2em}
 /* Home */
-.hero{min-height:min(62dvh,540px);padding:84px max(var(--side),calc((100vw - 760px)/2)) 34px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
+.hero{min-height:min(58dvh,500px);padding:84px max(var(--side),calc((100vw - 760px)/2)) 34px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
 .hello h1{font-size:clamp(1.25rem,2vw,1.5rem)}
 .upnext{max-width:620px}.upnext h2{font-size:clamp(1.8125rem,4vw,2.75rem);font-weight:400;line-height:1.18;overflow-wrap:anywhere;text-wrap:balance}.upnext p{margin-top:8px}.upnext .row{margin-top:20px}
 .hero .ja{top:88px;right:max(var(--side),calc((100vw - 760px)/2))}
@@ -337,8 +337,8 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
   nav{position:static;order:1;height:auto;min-height:58px}footer{position:static}
   dialog{max-height:calc(100dvh - 12px);padding:16px}
 }
-/* The sun sits right behind the greeting on phones, so it gets a little shade of its own */
-@media(max-width:759px){:is([data-scene=sea],[data-scene=peak]) .hero .ja{padding:14px 12px;margin:-14px -12px 0 0;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 62%,transparent) 45%,transparent)}}
+/* On phones the sun sits right behind the Japanese greeting, and the header already has some. */
+@media(max-width:759px){.hero .ja{display:none}}
 /* Text made much bigger in the browser's settings. These sizes are in em, so they only match when the text has grown. */
 @media(max-width:19.9em){
   .ja,header i{display:none}
@@ -368,10 +368,14 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 @media(forced-colors:active){input[type=range]{appearance:auto}}
 .keys{margin:0;display:grid}.keys div{display:grid;grid-template-columns:72px 1fr;align-items:center;min-height:44px}.keys div+div{border-top:1px solid var(--rule)}.keys dd{margin:0}
 kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background:var(--field);box-shadow:inset 0 0 0 1px var(--rule)}
-.part .between h2{margin:0}
+/* A heading, with where it leads on the same line */
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.head h2{margin:0}.head .quiet{margin-right:-8px;font-size:1rem;color:var(--soft)}
+/* One solid button at a time: Add waits until there's something to add. */
+#new:placeholder-shown+button{display:none}
 .tools{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:10px}.tools button{margin-left:-8px}
 .notify section{padding-bottom:16px;border-bottom:1px solid var(--rule)}.notify #nudgeat{width:auto;flex:none}.notify small{display:block}.notify p i{font-style:normal;font-weight:600}.notify #hours{margin-top:12px}
 .notify details{border-bottom:1px solid var(--rule);padding-bottom:4px}.notify details summary{padding:8px 0}.notify details .stackup{padding:4px 0 14px}
 .notify .off{padding:14px 16px;border-radius:var(--card);background:var(--field)}.notify .off .main{min-width:0;min-height:44px;padding-inline:18px;flex:none}
 /* Tidy up (tidy.js) */
 .tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+@media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}
