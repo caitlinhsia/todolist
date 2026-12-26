@@ -191,10 +191,11 @@
 
   // The list, in the order to read it. Anything from before today is simply still for today.
   const rankPri = i => i.pri || 4;
+  // A date always wins: having once started something doesn't make it today's. Only what the timer is on now does.
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.state === 'today' || (i.due && i.due <= today) ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];

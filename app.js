@@ -187,7 +187,7 @@
     const t = Date.now(), mon = L.addDays(t, (8 - new Date(t).getDay()) % 7 || 7);
     const days = [['', 'No date'], [L.addDays(t, 0), 'Today'], [L.addDays(t, 1), 'Tomorrow'], [mon, 'Next week']];
     if (v.due) { const have = days.find(d => d[0] === v.due), at = atText(v); if (!have) days.push([v.due, dayText(v.due) + (at && `, ${at}`)]); else if (at) have[1] += `, ${at}`; }
-    const said = When.repeatText(v.repeat), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).map(([k, r]) => [k, When.repeatText({ days: [], ...r })])];
+    const on = v.base || v.due, said = When.repeatText(v.repeat, on), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).map(([k, r]) => [k, When.repeatText({ days: [], ...r }, on)])];
     const rep = !said ? '' : reps.find(r => r[1] === said)?.[0] || 'keep';
     if (rep === 'keep') reps.push(['keep', said]);
     return pick('due', 'Date', id, v.due, [...days.filter((d, k) => days.findIndex(x => x[0] === d[0]) === k), ['pick', 'Pick a date…']])
@@ -204,7 +204,7 @@
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : { repeat: v ? REPEATS[v] : null };
   function about(i, g) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on this">${PLAY}</button></li>`; };
@@ -801,6 +801,16 @@
       // Emptied by accident: the old words come back. Remove is the button for removing.
       if (!el.value.trim()) el.value = list[n].text;
       else { L.setSteps(i, list.map((x, k) => k === n ? { ...x, text: el.value } : x)); i.touched = t; toast(''); save(); }
+      return;
+    }
+    // Adding "every thur" or "tmr" to the words of something already there sets it, as it does in the add box.
+    if (el.id === 'e-text' && $('e-plan')) {
+      const i = L.get(s, el.dataset.id), read = x => When.parse(x, t, { dmy, not: ['pri', 'topic'] }), was = read(el.defaultValue), p = read(el.value);
+      if (!i || !(p.repeat || p.due) || (p.due === was.due && p.at === was.at && !!p.repeat === !!was.repeat)) return;
+      L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }) }, t);
+      i.text = el.value = el.defaultValue = p.text; i.touched = t;
+      if (i.at) alarm([i]);
+      save(); $('e-at').value = i.at; $('e-plan').innerHTML = fields(i, 'e');
       return;
     }
     if (el.id === 'e-at' || el.id === 'e-topic') {

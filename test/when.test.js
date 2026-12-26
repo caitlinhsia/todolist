@@ -115,3 +115,13 @@ test('parts of the day set the day, not a time', () => {
 test('a part of the day settles am or pm', () => {
   for (const [t, at] of [['call at 8 tonight', '20:00'], ['run at 5 tomorrow morning', '05:00'], ['run tomorrow morning at 6:30', '06:30'], ['call at 8 tomorrow evening', '20:00'], ['call 9am tomorrow morning', '09:00'], ['call at 5 tomorrow', '17:00']]) assert.deepEqual([p(t).text, p(t).at], [t.split(' ')[0], at], t);
 });
+test('the many ways to say it repeats on a day', () => {
+  for (const t of ['every thur', 'every thurs', 'Every Thursday', 'each thur', 'evry thur', 'everythur', 'repeat every thur', 'repeating thur', 'repeats on thursday', 'weekly on thur', 'thursdays', 'on thursdays']) {
+    const r = due(`meet w/ caitlin ${t}`, '2026-06-04', 'meet w/ caitlin');
+    assert.deepEqual(r.repeat?.days, [4], t);
+  }
+  assert.deepEqual(p('gym mondays and fridays').repeat.days, [1, 5]);
+  assert.deepEqual(p('gym every mon/wed 6pm').repeat.days, [1, 3]);
+  assert.equal(W.repeatText(p('gym thur every week').repeat, '2026-06-04'), 'Every Thursday');
+  for (const t of ['give each friend a card', 'the everything bagel', 'weekly planner', 'repeat the dose', 'every satellite', 'watch mondays child', 'each sunflower', 'buy each 3 pens', 'everyday shoes']) assert.deepEqual([p(t).repeat, p(t).text], [null, t]);
+});

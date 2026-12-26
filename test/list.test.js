@@ -121,3 +121,10 @@ test('making room in a full day never pushes out the thing being timed', () => {
   assert.equal(by(s, 'c').state, 'today');
   assert.equal(L.inState(s, 'today').length, 3);
 });
+test('a date wins over having once been started', () => {
+  const s = make('meet thur', 'gym every fri', 'plain'), t = at(3), g = x => L.groups(s, t).find(k => k.items.includes(by(s, x))).key;
+  for (const x of ['meet', 'gym', 'plain']) L.bringUp(s, by(s, x).id, t);
+  assert.deepEqual(['meet', 'gym', 'plain'].map(g), ['tom', 'week', 'today']);
+  L.start(s, by(s, 'gym').id, 5, t); assert.equal(g('gym'), 'today', 'while the timer is on it');
+  L.stop(s, t); assert.equal(g('gym'), 'week');
+});
