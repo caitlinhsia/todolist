@@ -193,8 +193,8 @@ nav button{color:var(--soft);font-weight:400;padding-inline:4px}
 nav [aria-current]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
 #toast{position:fixed;z-index:3;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--btn);color:var(--onbtn);border-radius:min(var(--r),14px);padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:16px}
 #toast:empty{display:none}
-body:has(.strip) main{padding-bottom:84px}
-body:has(.strip) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
+body:has(.strip,.hero) main{padding-bottom:84px}
+body:has(.strip,.hero) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
 #toast span{padding-block:10px;padding-right:10px;overflow-wrap:anywhere}
 #toast button{text-decoration:underline;text-underline-offset:4px;padding-inline:10px}
 
