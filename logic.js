@@ -15,6 +15,7 @@
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   // The day turns over at 4am, so a late night doesn't wipe the plan at midnight.
   const dayOf = now => ymd(new Date(now - 4 * 36e5));
+  const tonight = now => new Date(now - 4 * 36e5).setHours(28, 0, 0, 0);
   const addDays = (now, n) => { const d = new Date(now); d.setDate(d.getDate() + n); return ymd(d); };
   let n = 0;
   const newId = now => now.toString(36) + '-' + (n++).toString(36) + Math.random().toString(36).slice(2, 6);
@@ -79,7 +80,7 @@
         repeat: W.valid(r.due) && r.state !== 'done' ? W.repeat(r.repeat, r.due) : null,
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
-        ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        ...(num(r.again, 0) > 0 && { again: r.again }), ...(num(r.late?.at, 0) > 0 && num(r.late.of, 0) > 0 && { late: { at: r.late.at, of: r.late.of } }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
         // The page it came from, in Classroom or Calendar. Checked again before it's shown (google.js).
         ...(/^https:\/\/[\w.-]+\.google\.com\/\S*$/.test(r.url) && r.url.length <= 600 && { url: r.url }),
         // How long it usually takes, if that was said.
@@ -209,19 +210,40 @@
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
     if (i.due !== day) { delete i.pos; delete i.mins; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
-    if (was && (i.remind || i.again) === was) ring(i, moment(i), now);
+    if (was && rung(i) === was) ring(i, moment(i), now);
   }
   // Sets a reminder, or just remembers it if the time has gone, so that a repeat or a new date can bring it back.
   function ring(i, at, now) { i.remind = at > now ? at : 0; delete i.again; if (at && at <= now) i.again = at; }
-  const hush = i => { if (i.remind) i.again = i.remind; i.remind = 0; };
+  // When its reminder was really for. `late` is there when "Later" on a notification put it off for a few minutes, and counts only until the reminder is changed.
+  const rung = i => (i.remind && i.late?.at === i.remind ? i.late.of : i.remind || i.again) || 0;
+  // Silences a reminder that is due by then. One that's further off still has its job to do.
+  const hush = (i, by = Infinity) => { if (i.remind && i.remind <= by) { i.again = rung(i); i.remind = 0; } };
+  // When a repeating thing's reminder rings for a given date: at its time, or as many days before as it was.
+  function ringOn(i, due) {
+    if (i.at) return moment({ due, at: i.at });
+    const r = new Date(rung(i)), early = Math.min(0, Math.round((W.date(ymd(r)) - W.date(i.base || i.due)) / DAY)), d = W.date(due);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + early, r.getHours(), r.getMinutes()).getTime();
+  }
+  // The times it rings after the one it's on now, so that leaving one unticked doesn't silence the rest: always the next, and up to a week of them.
+  function coming(i, now) {
+    const out = [];
+    let d = i.base || i.due;
+    if (W.date(d).getTime() < now - 3 * DAY) d = W.next(i.repeat, d, now - 3 * DAY);
+    else d = W.next(i.repeat, d, W.date(d).getTime() + DAY / 2);
+    for (let k = 0; k < 400 && out.length < 7; k++, d = W.next(i.repeat, d, W.date(d).getTime() + DAY / 2)) {
+      const at = ringOn(i, d);
+      if (at <= now) continue;
+      if (out.length && at > now + 15 * DAY) break;
+      out.push(at);
+    }
+    return out;
+  }
   // Moves a repeating thing to its next date, and its reminder with it: to its time, or as many days before as it was.
   function onward(i, now) {
-    const had = i.remind || i.again, was = i.base || i.due;
+    const had = rung(i), was = { ...i };
     if (i.base) { i.due = i.base; delete i.base; }
     do i.due = W.next(i.repeat, i.due, now); while (i.at && moment(i) <= now);
-    if (!had) return;
-    const r = new Date(had), early = Math.min(0, Math.round((W.date(ymd(r)) - W.date(was)) / DAY)), d = W.date(i.due);
-    ring(i, i.at ? moment(i) : new Date(d.getFullYear(), d.getMonth(), d.getDate() + early, r.getHours(), r.getMinutes()).getTime(), now);
+    if (had) ring(i, ringOn(was, i.due), now);
   }
   function moment(i) { if (!i.due || !i.at) return 0; const [y, m, d] = i.due.split('-').map(Number), [h, n] = i.at.split(':').map(Number); return new Date(y, m - 1, d, h, n).getTime(); }
 
@@ -360,7 +382,7 @@
     if (state === 'done') delete i.enough;
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
-      const { again, pos, mins, links, ...copy } = i;
+      const { again, late, pos, mins, links, ...copy } = i;
       delete i.mins;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
       delete i.days; // they stay with the finished copy
@@ -386,7 +408,9 @@
       return state === 'later' || move(s, from.id, state, now);
     }
     // Put aside: stop checking whether it was started. A time set on something not yet in today is kept.
-    if (i.follow && (state === 'note' || (state === 'later' && i.state === 'today'))) i.remind = 0;
+    // One for another day is kept too, and so are the next ones of a repeat.
+    if (i.follow && state === 'note') i.remind = 0;
+    else if (i.follow && state === 'later' && i.state === 'today') { if (i.repeat) hush(i, tonight(now)); else if (i.remind <= tonight(now)) i.remind = 0; }
     i.state = state;
     i.touched = now;
     i.doneAt = state === 'done' ? now : 0;
@@ -396,6 +420,17 @@
     if (state === 'done') { i.remind = 0; delete i.again; }
     else delete i.of;
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
+    return true;
+  }
+  // Done or Later, pressed on a notification: { key, act, at, on, to } is which one, what, when it rang, when it was pressed and the new time. False if it no longer applies.
+  function pressed(s, { key, act, at, on, to }) {
+    const i = get(s, idOf(key));
+    if (!i || i.state === 'done' || i.state === 'note') return false;
+    // Already moved on since, perhaps on another device. Doing it again would use up the next one.
+    if (rung(i) > at && (i.repeat || act === 'later')) return false;
+    if (act === 'done') return move(s, i.id, 'done', on);
+    if (act !== 'later' || !(to > on)) return false;
+    Object.assign(i, { late: { at: to, of: rung(i) || at }, remind: to, touched: on });
     return true;
   }
   // Leaves out one of a repeat, without counting it as done.
@@ -422,7 +457,7 @@
     if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { const out = today.filter(i => i.id !== s.focus?.id).at(-1); out.state = 'later'; out.carried = true; delete out.mins; }
     move(s, id, 'today', now);
     first(s, id);
-    if (!keep) hush(get(s, id));
+    if (!keep) hush(get(s, id), now + 60 * MIN);
   }
 
   // Today becomes these things, in this order: [{ id, mins }]. Dates and reminders are left as they are. Not while a timer is going.
@@ -508,7 +543,7 @@
     if (s.focus) stop(s, now);
     first(s, id);
     get(s, id).touched = now;
-    hush(get(s, id));
+    hush(get(s, id), now + Math.max(60, mins) * MIN);
     s.focus = { id, total: mins * 6e4, used: 0, since: now, ...(r && { r }) };
   }
   function pause(s, now) {
@@ -519,7 +554,7 @@
   function stop(s, now) {
     if (!s.focus) return;
     const i = get(s, s.focus.id);
-    if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); }
+    if (i) { const ms = used(s.focus, now); i.spent += ms; if (ms) i.days = daily(i.days, { [dayOf(now)]: ms }); hush(i, now); }
     s.focus = null;
   }
 
@@ -539,41 +574,78 @@
       : ['Time to start, if you’re ready.', 'Want to do just 5 minutes?', 'Last check-in. 5 minutes now, or a new time?'];
     return i.step ? `${lines[n]} ${doNext(i)}` : lines[n];
   }
-  const idOf = key => /^(?:i|f[12])-(.+)$/.exec(key)?.[1] || '';
+  const idOf = key => /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key)?.[1] || '';
 
-  // The notifications that should exist right now, and the words for each.
+  // What most things have nothing in. Left out of what's stored, which halves it, and put back by clean() and fill().
+  const PLAIN = { step: '', left: '', due: '', remind: 0, follow: false, doneAt: 0, spent: 0, carried: false, at: '', pri: 0, repeat: null, parent: '' };
+  const slim = i => { const out = {}; for (const k in i) if (!(k in PLAIN) || i[k] !== PLAIN[k] || (k === 'doneAt' && i.state === 'done')) out[k] = i[k]; return out; };
+  // In the order clean() puts them, so that sync.js can compare them quickly.
+  const fill = i => ({ id: i.id, text: i.text, step: '', left: '', state: i.state, due: '', remind: 0, follow: false, made: i.made, touched: i.touched, doneAt: 0, spent: 0, carried: false, at: '', pri: 0, repeat: null, parent: '', ...i });
+  const packed = s => ({ ...s, items: s.items.map(slim) });
+
+  // Two tabs were open and the other one saved first. base is what both began from.
+  // Whatever only one of them changed is kept from that one. Where both did, mine is the later.
+  function join(base, theirs, mine) {
+    const text = x => JSON.stringify(x), out = {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const v = text(mine[k]) === text(base[k]) ? theirs[k] : mine[k];
+      if (v !== undefined) out[k] = v;
+    }
+    // Lists of things (to-dos, notes and so on) are taken thing by thing.
+    const list = a => Array.isArray(a) && a.every(i => i?.id);
+    for (const k of Object.keys(mine)) {
+      if (!list(mine[k]) || !list(theirs[k]) || text(mine[k]) === text(base[k])) continue;
+      const was = new Map((base[k] || []).map(i => [i.id, text(i)])), now = new Map(theirs[k].map(i => [i.id, i])), have = new Set(mine[k].map(i => i.id));
+      out[k] = mine[k].flatMap(i => !was.has(i.id) || was.get(i.id) !== text(i) ? [i] : now.has(i.id) ? [now.get(i.id)] : []);
+      out[k].push(...theirs[k].filter(i => !have.has(i.id) && !was.has(i.id)));
+    }
+    return out;
+  }
+
+  // The notifications that should exist right now, and the words for each. `at` in the words lets sw.js spot one that's out of date.
   function notices(s, now, tz) {
-    const jobs = [], words = {};
-    for (const i of s.items) if (i.remind && i.state !== 'done') {
+    const jobs = [], words = {}, busy = s.focus && s.focus.since !== null ? s.focus.since + s.focus.total - s.focus.used : 0;
+    for (const i of s.items) if (i.repeat && i.due && (i.remind || i.again) && ['inbox', 'today', 'later'].includes(i.state)) coming(i, now).forEach((at, k) => {
+      const key = `n${Date.parse(ymd(new Date(at))) / DAY % 16}-${i.id}`, say = n => ({ title: i.text, body: i.follow ? checkIn(i, n, s.blunt) : i.step ? doNext(i) : i.at ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow });
+      if (at > now + 350 * DAY) return;
+      jobs.push({ key, at }); words[key] = { ...say(0), at };
+      // The check-ins of the one before have to be over first: they share a name.
+      if (!k && i.follow && !(i.remind && i.remind + FOLLOW.at(-1) * MIN >= now)) FOLLOW.forEach((mins, n) => {
+        const key = `f${n + 1}-${i.id}`, then = at + mins * MIN;
+        jobs.push({ key, at: then }); words[key] = { ...say(n + 1), at: then };
+      });
+    });
+    // Nobody needs telling to start what the timer is already on.
+    for (const i of s.items) if (i.remind && i.state !== 'done' && !(busy && s.focus.id === i.id && i.remind <= busy)) {
       const key = 'i-' + i.id;
-      words[key] = { title: i.text, body: i.follow ? checkIn(i, 0, s.blunt) : i.step ? doNext(i) : i.remind === moment(i) ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow };
+      words[key] = { title: i.text, body: i.follow ? checkIn(i, 0, s.blunt) : i.step ? doNext(i) : i.remind === moment(i) ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow, at: i.remind };
       // Ones nearly a year away are booked nearer the time: the server only looks 360 days ahead.
       if (i.remind > now + 350 * DAY) continue;
       if (i.remind > now) jobs.push({ key, at: i.remind });
       // Starting it, finishing it or picking a new time changes i.remind, which cancels these.
       if (i.follow) FOLLOW.forEach((mins, k) => {
         const key = `f${k + 1}-${i.id}`, at = i.remind + mins * MIN;
-        words[key] = { title: i.text, body: checkIn(i, k + 1, s.blunt), stay: true };
+        words[key] = { title: i.text, body: checkIn(i, k + 1, s.blunt), stay: true, at };
         if (at > now) jobs.push({ key, at });
       });
     }
     if (s.focus && s.focus.since !== null) {
-      const r = s.focus.r, up = P.next(r), end = s.focus.since + s.focus.total - s.focus.used;
-      words.timer = up ? { title: 'Time for a break', body: `Round ${r.k} of ${r.of} done.` } : { title: r ? `${r.of} rounds done` : 'Time’s up', body: get(s, s.focus.id).text };
+      const r = s.focus.r, up = P.next(r), end = busy;
+      words.timer = up ? { title: 'Time for a break', body: `Round ${r.k} of ${r.of} done.`, at: end } : { title: r ? `${r.of} rounds done` : 'Time’s up', body: get(s, s.focus.id).text, at: end };
       if (left(s.focus, now) > 0) jobs.push({ key: 'timer', at: end });
       // The break starts by itself, so its end is booked too, in case the app is closed by then.
-      if (up && end + r.rest * MIN > now) { words.rest = { title: 'Break’s over', body: `Ready for round ${up.k}?` }; jobs.push({ key: 'rest', at: end + r.rest * MIN }); }
+      if (up && end + r.rest * MIN > now) { words.rest = { title: 'Break’s over', body: `Ready for round ${up.k}?`, at: end + r.rest * MIN }; jobs.push({ key: 'rest', at: end + r.rest * MIN }); }
       if (s.midway && s.focus.total >= 10 * MIN) {
         const at = s.focus.since + s.focus.total / 2 - s.focus.used;
-        words.mid = { title: 'Still on it?', body: `${get(s, s.focus.id).text}. If you drifted off, just come back.` };
+        words.mid = { title: 'Still on it?', body: `${get(s, s.focus.id).text}. If you drifted off, just come back.`, at };
         if (at > now) jobs.push({ key: 'mid', at });
       }
     }
     const over = s.rest ? s.rest.at + s.rest.total : 0;
-    if (over > now) {
+    if (over) {
       const i = get(s, s.rest.id);
-      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Ready for round ${s.rest.r.k}?` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.' };
-      jobs.push({ key: 'rest', at: over });
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Ready for round ${s.rest.r.k}?` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.', at: over };
+      if (over > now) jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
     if (s.every) {
@@ -588,4 +660,5 @@
   const api = { usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
+  Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
 })(globalThis);
