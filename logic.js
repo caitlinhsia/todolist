@@ -126,6 +126,7 @@
     for (const k of ['from', 'to']) if (/^([01]\d|2[0-3]):[0-5]\d$/.test(raw[k])) s[k] = raw[k];
     s.scene = SCENES.includes(raw.scene) ? raw.scene : 'sea';
     s.still = !!raw.still;
+    if (['light', 'dark'].includes(raw.shade)) s.shade = raw.shade; // the look, whatever the hour
     s.ambient = raw.ambient !== false;
     // The background sound, if not the scene's own, and how loud.
     if (['rain', 'hum', 'fire'].includes(raw.hum)) s.hum = raw.hum;
