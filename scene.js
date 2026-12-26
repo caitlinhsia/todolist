@@ -145,7 +145,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   };
   // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
   const MELT = 350;
-  let night = 0, dawn = 0, light = false, dark = 0, pale = 0, melted = 0, land = null; // the mountain picture, once it has loaded
+  let night = 0, dawn = 0, light = document.documentElement.hasAttribute('data-light'), dark = 0, pale = 0, melted = 0, land = null; // the mountain picture, once it has loaded
   const waiting = new Set(), fetchLand = () => { if (land) return; land = new Image(); land.onload = () => waiting.forEach(f => f()); land.src = 'img/mountain.webp'; };
   function painter(canvas) {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, begin, onready: null };
@@ -224,14 +224,20 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   let lit = -1e9;
   const beam = () => { const g = (performance.now() - lit) / 1500; return g < 1 ? g : 0; };
   // The page is light by day and dark in the evening, or always the one that was chosen. Then the scene keeps to that too: daylight, or the moon.
-  let looked = -1e9, shade = '';
+  let looked = -1e9, shade = root.First?.shade || '';
   function lighten() {
     const on = night < .5;
     if (on !== light) { light = on; stir(); }
     if (!html.classList.contains('melt')) { dark = night; pale = on ? 1 : 0; }
     html.toggleAttribute('data-light', on); html.dataset.theme = on ? 'light' : 'dark';
     canvas.style.background = on ? LIGHT[name] : BEHIND[name];
-    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
+    edge();
+  }
+  // The phone's own bar above the app carries on from the top of the sky: on the Timer, then above a list. Light, then dark.
+  const TOP = { sea: [['#e0e6ec', '#cdddea'], ['#162a40', '#0f1e37']], peak: [['#d6dde7', '#d2dbe7'], ['#18253d', '#162441']] };
+  function edge() {
+    const sky = canvas.offsetParent && document.querySelector('.band') && TOP[name];
+    document.querySelector('meta[name=theme-color]').content = sky ? sky[light ? 0 : 1][strip] : getComputedStyle(document.body).backgroundColor;
   }
   function look(t) {
     if (t - looked < 20000) return;
@@ -284,35 +290,36 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     dirty = false;
     sleep(frozen() ? 20000 : pace - 3 - Math.min(pace - 3, performance.now() - t));
   }
-  // Keeps a scene running in another window, w. It uses that window's own frames, because the app's stop when its tab is hidden.
+  // The scene in another window, w, that sits beside other work. Nothing moves there: it's one still picture, drawn again only once the sun or moon has gone far enough to see.
   function view(el, w) {
     const { gl, draw } = painter(el);
     if (!gl) { el.remove(); return; }
-    let at = goal, prev = -99, drawn = '';
-    w.requestAnimationFrame(function step(t) {
-      if (w.closed) return;
-      w.setTimeout(() => w.requestAnimationFrame(step), frozen() ? 250 : 36);
-      if (gl.isContextLost()) return;
-      look(performance.now()); if (document.hidden) melt(t - prev); // the app's own frames stop when its tab is hidden, and evening still comes
-      at = frozen() || Math.abs(goal - at) < .0004 ? goal : at + (goal - at) * (1 - Math.exp(-Math.min(t - prev, 100) / 700));
-      prev = t;
-      const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), secs = clock(t);
-      const next = [name, W, H, secs, at, dark, dawn].join();
+    let drawn = '';
+    function step() {
+      if (w.closed || gl.isContextLost()) return;
+      look(performance.now()); if (document.hidden) { dark = night; pale = light ? 1 : 0; } // the app's own frames stop when its tab is hidden, and evening still comes
+      const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), at = Math.round(goal * 400) / 400;
+      const next = [name, W, H, at, dark, pale, dawn, land?.complete].join();
       if (!W || !H || next === drawn) return;
       drawn = next;
-      draw(name, W, H, secs, at, 0, beam(), 0); // its words are always white
-    });
+      draw(name, W, H, 40, at, 0);
+    }
+    w.setInterval(step, 1000);
+    w.addEventListener('resize', () => { drawn = ''; w.requestAnimationFrame(step); });
+    el.addEventListener('webglcontextrestored', () => { drawn = ''; });
+    w.requestAnimationFrame(step);
   }
   // Puts the picture where the page wants it: the whole band, or the round window.
   function place() {
     const band = document.querySelector('.band');
-    if (!band) return;
+    if (!band) return edge();
     const pane = band.querySelector('.pane'), at = pane?.offsetWidth ? pane : band;
     if (at !== seen) { if (seen) watch.unobserve(seen); watch.observe(seen = at); }
-    if (!canvas.offsetParent) return; // hidden: nothing to place
+    if (!canvas.offsetParent) return edge(); // hidden: nothing to place
     const a = canvas.offsetParent.getBoundingClientRect(), b = at.getBoundingClientRect(), c = canvas.style;
     c.left = `${b.left - a.left}px`; c.top = `${b.top - a.top}px`; c.width = `${b.width}px`; c.height = `${b.height}px`;
     strip = band.classList.contains('now') ? 0 : 1;
+    edge();
     stir();
   }
   // Back from the background, some phones have dropped the picture. A scene held still wouldn't draw another by itself.
@@ -340,4 +347,5 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     ready() { if (gl && !gl.isContextLost()) for (const k in DRAW) main.begin(k); },
     place, view
   };
+  if (html.dataset.scene) root.Scene.set(html.dataset.scene); // first.js has already dressed the page
 })(globalThis);

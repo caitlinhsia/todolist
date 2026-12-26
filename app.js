@@ -146,23 +146,33 @@
     if (!Float.isOpen()) return;
     const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
     const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
-    // Not beside a pile that's half counted: it would finish all of it.
-    const whole = i?.tally && i.tally.n < i.tally.of ? '' : btn('finish', 'Done');
+    // Not beside a pile that's half counted, or steps still to do: it would finish all of it.
+    const whole = i?.tally && i.tally.n < i.tally.of || i?.step && i.steps?.length > 1 ? '' : btn('finish', 'Done');
     // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
-    const show = (title, ms, btns, { note = '', wait = true, count = '' } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: f && ms !== null ? Math.min(1, 1 - ms / f.total).toFixed(4) : '0', note, btns, wait, count });
+    const show = (title, ms, btns, { note = '', wait = true, count = '', counting = false, total = f?.total } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: total && ms !== null ? Math.min(1, 1 - ms / total).toFixed(4) : '0', note, btns, wait, count, counting });
     if (f) {
       idle = { id: '', since: 0, told: false };
-      const over = L.left(f, t) <= 0, held = f.since === null, nudged = t - buzzed.at < 8000 ? 'Still on it?' : '';
-      if (i.tally && !held) {
-        const c = i.tally, full = c.n >= c.of, line = along(i), met = line?.met && !full, more = f.r ? 'One more round' : '5 more minutes';
-        return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', 'One done') : btn('tallyone', 'One done', 'main') + btn('pause', 'Pause'),
-          { note: over ? 'Time’s up' : nudged, wait: over, count: met ? 'Enough for today' : line ? Pace.words(i, line) : Tally.words(c) });
+      const over = L.left(f, t) <= 0, held = f.since === null, nudged = t - buzzed.at < 8000 ? 'Still on it?' : '', line = along(i), more = f.r ? 'One more round' : '5 more min';
+      const note = over ? 'Time’s up' : held ? 'Paused' : nudged || (f.r ? `Round ${f.r.k} of ${f.r.of}` : ''), today = line && `${line.did} of ${line.n} today`;
+      if (i.tally) {
+        const c = i.tally, full = c.n >= c.of, met = line?.met && !full;
+        return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : held ? btn('pause', 'Carry on', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', 'One done') : btn('tallyone', 'One done', 'main') + btn('pause', 'Pause'),
+          { note, wait: over || held || full || met, counting: true, count: full ? `All ${c.of} done` : met ? 'Enough for today' : today || `${c.n} of ${c.of}` });
       }
-      return show(i.text, L.left(f, t), over ? btn('finish', 'Done', 'main') + btn('extend', f.r ? 'One more round' : '5 more minutes') : btn('pause', held ? 'Carry on' : 'Pause', 'main') + whole,
-        { note: over ? 'Time’s up' : held ? 'Paused' : nudged, wait: over || held });
+      // With small steps, the one to do now is what it says.
+      const n = i.step && i.steps?.length > 1 ? i.steps.findIndex(x => !x.done) + 1 : 0;
+      return show(i.step || i.text, L.left(f, t), over ? (n ? '' : btn('finish', 'Done', 'main')) + btn('extend', more, n ? 'main' : 'line') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
+        { note, wait: over || held, count: n ? `Step ${n} of ${i.steps.length}` : '' });
     }
-    if (s.rest && restLeft(t) > 0) { idle = { id: '', since: 0, told: false }; return show('Taking a break', restLeft(t), i ? btn('start', s.rest.r ? `Start round ${s.rest.r.k}` : 'Back to it', 'main') : '', { wait: false }); }
-    if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { note: 'Add something in the app.' });
+    // A break, and what comes after it. Ten minutes on, it's an ordinary list again.
+    if (s.rest && restLeft(t) > -LATE) {
+      const ms = Math.max(0, restLeft(t)), r = s.rest.r, on = L.get(s, s.rest.id), next = on && on.state !== 'done' ? on : null, go = next && `<button class="main" data-a="start" data-id="${esc(next.id)}" data-m="">${r ? `Start round ${r.k}` : ms ? 'Back to it' : 'Start'}</button>`;
+      if (ms || next) {
+        idle = { id: '', since: 0, told: false };
+        return show(ms ? REST[Math.floor(s.rest.at / 1000) % REST.length] : next.text, ms, go || '', { note: ms ? 'Break' : 'Break’s over', wait: !ms, count: r && ms ? `Then round ${r.k} of ${r.of}` : '', total: s.rest.total });
+      }
+    }
+    if (!i) return L.suggest(s, t).length ? show('What’s next?', null, btn('pick', 'Pick for me', 'main')) : show('Nothing to do', null, '', { count: 'Add something in the app.' });
     if (idle.id !== i.id) idle = { id: i.id, since: t, told: false };
     const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
     if (late && !idle.told) { idle.told = true; if (s.sound) Sounds.play('pick'); }
