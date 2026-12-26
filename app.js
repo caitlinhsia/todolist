@@ -234,7 +234,7 @@
     const f = s.focus;
     const w = (a, label, sub, id = i.id) => `<button data-a="via" data-do="${a}" data-id="${esc(id)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
-      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', `${Tally.WHO[s.scene]} for each one done`)}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
+      ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (i.tally && i.tally.n < i.tally.of ? w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck', 'Make it easier to begin')}${w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point')}${i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish')}${w('hear', 'Background sound', hearing())}${s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : ''}
       ${f ? '' : w('edit', 'Edit', 'Words, date or priority') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : ''}</div>
       <button class="line" data-a="close">Back</button></div>`);
@@ -474,7 +474,6 @@
     } else Scene.place();
     Scene.shade(s.shade);
     Scene.still(s.still);
-    herd();
     if (!s.focus) Scene.progress(0);
   }
   // How to find a control again after the page is redrawn, so the keyboard keeps its place.
@@ -553,7 +552,7 @@
     const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
     if (!c) {
       const f = !i.step && !i.steps && Tally.find(i.text);
-      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene, f))}</small></span></button>` : '';
+      return f ? `<button type="button" class="stepnow offer" id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(f))}</small></span></button>` : '';
     }
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
     return `${Tally.marks(c, line ? i.enough.from + i.enough.n : 0)}${here ? met ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}${full ? '' : `<button type="button" class="quiet" data-a="enough" data-id="${id}">${line ? 'Change' : 'Enough for today?'}</button>`}</p>` : `<p class="sr">${Tally.words(c)}</p>`}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
@@ -585,11 +584,6 @@
       <label>Tap once for each one you finish<input id="tallybox" type="number" inputmode="numeric" min="2" max="${Tally.MOST}" required value="${Tally.find(i.text)?.of || ''}"></label>
       <div class="row"><button class="main">Count it down</button><button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
     $('tallybox').focus();
-  }
-  // What's being counted on this tab, if anything, for the scene.
-  function herd() {
-    const i = tab === 'timer' ? (s.focus ? L.get(s, s.focus.id) : s.rest ? L.get(s, s.rest.id) : current()) : tab === 'home' ? current() : s.focus && L.get(s, s.focus.id);
-    if (i?.tally) Scene.grow(i.id, i.tally.n, i.tally.of); else Scene.grow(null);
   }
   const stepList = i => L.stepsOf(i).map((x, k) => { const b = (a, label, mark, cls = '') => `<button type="button" class="${cls}" data-a="${a}" data-id="${esc(i.id)}" data-n="${k}" aria-label="${label}: ${esc(x.text)}"${a === 'steptick' ? ` aria-pressed="${x.done}"` : ''}>${mark}</button>`;
     return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<input data-n="${k}" value="${esc(x.text)}" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');
