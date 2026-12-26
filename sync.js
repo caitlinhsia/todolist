@@ -53,17 +53,18 @@
     return { state, book: note(all, state.items, now) };
   }
 
-  // Routines have a book of their own, so a version of the app from before they existed can't mistake them for to-dos.
+  // Routines, and sticky notes, each have a book of their own, so a version of the app from before they existed can't mistake them for to-dos.
   // No list at all means this device has never had any, or lost them: nothing was deleted. An empty list means they were.
-  function routines(s, book, others, now) {
-    const mine = s.routines, all = others.reduce(merge, mine ? note(book, mine, now, true) : book);
+  function aside(kind, s, book, others, now) {
+    const mine = s[kind], all = others.reduce(merge, mine ? note(book, mine, now, true) : book);
     const ids = new Set([...(mine || []).map(r => r.id), ...Object.keys(all)]), list = [...ids].filter(id => all[id]?.item).map(id => all[id].item);
     if (!mine && !list.length) return { state: s, book: all };
-    const state = L.clean({ ...s, routines: list }, now);
-    return { state, book: note(all, state.routines, now, true) };
+    const state = L.clean({ ...s, [kind]: list }, now);
+    return { state, book: note(all, state[kind], now, true) };
   }
+  const routines = (...a) => aside('routines', ...a), stickies = (...a) => aside('stickies', ...a);
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { note, merge, apply, combine, routines }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { note, merge, apply, combine, routines, stickies }; return; }
 
   const { Auth, Google } = root;
   const KEY = 'just-this-sync', FILES = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -86,13 +87,13 @@
     const books = await Promise.all(files.map(async f => { const b = await (await Google.request(`${FILES}/${f.id}`, { alt: 'media' })).json().catch(() => null); return b?.v === 1 ? b : {}; }));
     if (Auth.user()?.id !== who || !Auth.has('sync')) return false;
     // From here to setState nothing waits, so anything typed in the meantime is included.
-    const s = getState(), saw = x => JSON.stringify([x.items, x.routines]), before = saw(s), old = read(), now = Date.now();
-    const mid = combine(s, old.book, books.map(b => b.book), now), out = routines(mid.state, old.routines || {}, books.map(b => b.routines), now);
-    p = { ...p, book: mid.book, ...(Object.keys(out.book).length && { routines: out.book }) };
+    const s = getState(), saw = x => JSON.stringify([x.items, x.routines, x.stickies]), before = saw(s), old = read(), now = Date.now();
+    const mid = combine(s, old.book, books.map(b => b.book), now), set = routines(mid.state, old.routines || {}, books.map(b => b.routines), now), out = stickies(set.state, old.stickies || {}, books.map(b => b.stickies), now);
+    p = { ...p, book: mid.book, ...(Object.keys(set.book).length && { routines: set.book }), ...(Object.keys(out.book).length && { stickies: out.book }) };
     localStorage.setItem(KEY, JSON.stringify(p));
     const changed = saw(out.state) !== before;
     if (changed) setState(out.state);
-    const mine = files.findIndex(f => f.name === mineName), pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }) }), body = pack(p);
+    const mine = files.findIndex(f => f.name === mineName), pack = b => JSON.stringify({ v: 1, book: b.book, ...(b.routines && { routines: b.routines }), ...(b.stickies && { stickies: b.stickies }) }), body = pack(p);
     if (mine >= 0) {
       if (pack(books[mine]) !== body) await Google.request(`${UP}/${files[mine].id}`, { uploadType: 'media' }, { method: 'PATCH', body, headers: { 'content-type': 'application/json' } });
     } else {

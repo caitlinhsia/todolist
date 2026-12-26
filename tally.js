@@ -28,10 +28,11 @@
   const WHO = { sea: 'A lantern', pond: 'A koi', peak: 'A crane' };
   const offer = (scene, f) => { const p = Herd.per(f.of); return `${WHO[scene]} for ${p === 1 ? 'each' : `every ${p}`} of the ${f.of} ${f.what}`; };
 
+  // stop: a small line after this many, for enough today.
   // The marks, in tens so they can be taken in at a glance. Bigger piles share marks the way they share koi.
-  function marks(c) {
-    const p = Herd.per(c.of), all = Math.ceil(c.of / p), on = Herd.size(c.n, c.of);
-    const tens = Array.from({ length: Math.ceil(all / ROW) }, (_, t) => `<span>${Array.from({ length: Math.min(ROW, all - t * ROW) }, (_, k) => `<i${t * ROW + k < on ? ' class="on"' : ''}></i>`).join('')}</span>`).join('');
+  function marks(c, stop = 0) {
+    const p = Herd.per(c.of), all = Math.ceil(c.of / p), on = Herd.size(c.n, c.of), line = stop > 0 && stop < c.of ? Math.ceil(stop / p) : 0;
+    const tens = Array.from({ length: Math.ceil(all / ROW) }, (_, t) => `<span>${Array.from({ length: Math.min(ROW, all - t * ROW) }, (_, k) => `<i${t * ROW + k < on ? ' class="on"' : ''}></i>${t * ROW + k + 1 === line ? '<b></b>' : ''}`).join('')}</span>`).join('');
     return `<div class="tally" aria-hidden="true">${tens}</div>`;
   }
 

@@ -11,6 +11,7 @@ There are five tabs.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with a countdown if the step has one. Stop halfway and it waits until the end of the day.
   *Tidy up* appears under the list once three things are from earlier days, or undated and untouched for two weeks. It goes through them one at a time: today, another day, keep for whenever, or let it go.
 - **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer. *Speak out loud*, off until you turn it on in *Settings*, says what you're doing, "halfway", "time's up" and each step of a routine.
+- **Sticky notes.** A few words on paper, kept on any tab. On a wide screen they can be dragged anywhere. On a phone they wait behind the button at the top. They're put away while a timer runs.
 - **Keyboard.** On a computer, press ? to see the shortcuts.
 - **Map.** Mind maps, as many as you like. Tap a bubble to add to it, connect it to any other, or delete it, and drag it to move it. Anything can be deleted, whole maps included.
 - **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
@@ -25,6 +26,8 @@ There are five tabs.
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
 | Long, dull piles never seem to shrink | *Count them down* turns "grade 40 worksheets" into 40 small marks and one big button. The dial opens onto the scene, and each one done adds a koi, a lantern or a crane. They're still there tomorrow. |
+| Long stretches wear you out | *Rounds* are short sprints with breaks built in. The break starts by itself, but the next round waits for a tap, so wandering off never counts as work. |
+| It never feels like enough | *How much is enough today?* draws a line at 10 worksheets, a step or 20 minutes. Reaching it makes *Stop here* the big button, and the rest is there tomorrow. A line that's missed says nothing. |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
 | Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month stay on the list but stop being suggested. |
@@ -59,4 +62,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `herd.js` (where each koi, lantern or crane is), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `pace.js` (rounds, and enough for today), `herd.js` (where each koi, lantern or crane is), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
