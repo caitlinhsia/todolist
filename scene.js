@@ -134,6 +134,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   const waiting = new Set(), fetchLand = () => { if (land) return; land = new Image(); land.onload = () => waiting.forEach(f => f()); land.src = 'img/mountain.webp'; };
   function painter(canvas) {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, onready: null };
+    // A canvas with nothing drawn on it is black, or white once the phone takes its graphics back. So it stays out of sight, with a plain sky in its place, unless it holds a picture.
+    const show = on => { if (canvas.hasAttribute('data-off') === on) canvas.toggleAttribute('data-off', !on); };
+    show(false);
     function program(k) {
       if (programs[k]) return programs[k];
       const p = gl.createProgram();
@@ -142,8 +145,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
         gl.shaderSource(o, code); gl.compileShader(o); gl.attachShader(p, o);
       }
       gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('scene', k, gl.getProgramInfoLog(p));
-      return programs[k] = { p, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'W'].map(u => [u, gl.getUniformLocation(p, u)])) };
+      const ok = gl.getProgramParameter(p, gl.LINK_STATUS);
+      if (!ok && !gl.isContextLost()) console.warn('scene', k, gl.getProgramInfoLog(p));
+      return programs[k] = { p, ok, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'W'].map(u => [u, gl.getUniformLocation(p, u)])) };
     }
     function setup() {
       for (const k in programs) delete programs[k];
@@ -168,6 +172,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       const g = program(k);
+      show(!!g.ok && !gl.isContextLost());
+      if (!g.ok) return;
       gl.useProgram(g.p);
       gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K); gl.uniform1f(g.G, G);
       gl.uniform1f(g.N, night); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright ? 1 : 0);
@@ -176,7 +182,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     if (gl) {
       waiting.add(upload);
       setup();
-      canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); show(false); });
       canvas.addEventListener('webglcontextrestored', setup);
     }
     return me;
@@ -273,7 +279,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
     strip = band.classList.contains('now') ? 0 : 1;
     dirty = true;
   }
-  if (!gl) canvas.hidden = true;
+  // Back from the background, some phones have dropped the picture. A scene held still wouldn't draw another by itself.
+  for (const e of ['visibilitychange', 'pageshow']) root.addEventListener(e, () => { dirty = true; });
   // Not for looks: when something fully solid covers the bottom edge of the picture, Chrome can cut the same amount off the top instead.
   document.querySelector('footer').style.opacity = '.999';
   const watch = new ResizeObserver(place);
