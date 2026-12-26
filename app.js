@@ -125,13 +125,15 @@
   }
   const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
-  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return [...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join(''); };
+  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>`; };
+  // For screen readers, which would read the digits one by one.
+  const spoken = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return [m && `${m} minute${m === 1 ? '' : 's'}`, (n % 60 || !m) && `${n % 60} second${n % 60 === 1 ? '' : 's'}`].filter(Boolean).join(' ') + ' left'; };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
   // The dial: a countdown inside sixty fine marks. They fade one by one, clockwise from the top, as the time goes.
   const MARKS = [...Array(60)].map((_, n) => { const a = n * Math.PI / 30, at = r => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`; return `M${at(89.5)}L${at(n % 5 ? 96.5 : 98.5)}`; }).join('');
   const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}
     <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><path class="mark" d="${MARKS}"/><path class="mark lit" d="${MARKS}" mask="url(#kept)"/></svg>
-    <p class="time${long(ms)}" id="time" role="timer" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
+    <p class="time${long(ms)}" id="time" role="timer" aria-label="${spoken(ms)}" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
   const endsAt = ms => `Ends ${clock(Date.now() + ms)}`;
   const icon = d => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const SPEAKER = 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11', SILENT = 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5', DOWN = 'M6 9.500l6 6 6-6';
@@ -421,7 +423,7 @@
     drawnFor = era();
     const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
-    const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
+    const ticks = a?.matches('.todo .tick') ? [...view.querySelectorAll('.todo .tick')] : [], near = (ticks[ticks.indexOf(a) + 1] || ticks.at(-2))?.id;
     if (tab !== 'todo' && Routines.leave()) save();
     Motion.before(view);
     view.innerHTML = { home, todo, timer, map, done }[tab]();
@@ -444,7 +446,7 @@
 
   /* Sheets */
   let openedBy = '';
-  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); }
   // Never leaves the keyboard nowhere.
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   // What a to-do was before its sheet opened, for Undo.
@@ -482,7 +484,7 @@
   function breakDown(i) {
     const id = esc(i.id), here = s.focus?.id === i.id;
     open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>
-      <form id="stepadd"><label><span id="stepask">${ask(i)}</span><span class="join"><input id="stepbox" autocomplete="off" enterkeyhint="next" placeholder="${L.stepsOf(i).length ? 'Next step' : 'Open the book'}"><button class="line">Add</button></span></label></form>
+      <form id="stepadd"><label><span id="stepask">${ask(i)}</span><span class="join"><input id="stepbox" aria-labelledby="stepask" autocomplete="off" enterkeyhint="next" placeholder="${L.stepsOf(i).length ? 'Next step' : 'Open the book'}"><button class="line">Add</button></span></label></form>
       <p class="sr" id="stepsaid" role="status"></p>
       <div class="row">${s.focus ? `<button class="main" data-a="close">${here ? 'Back to it' : 'Done here'}</button>` : `<button class="main" data-a="start" data-id="${id}" data-m="5">Start 5 minutes</button><button class="quiet" data-a="close">Save for later</button>`}</div></div>`);
     $('stepbox').focus();
@@ -528,7 +530,7 @@
     const t = Date.now();
     open(`<form id="remindform" data-id="${esc(i.id)}"><h1>When should I remind you?</h1><p>${esc(i.text)}</p>
       <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
-      <label>Or pick a time<span class="join"><input id="remindat" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
+      <label>Or pick a time<span class="join"><input id="remindat" aria-label="Or pick a time" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
       <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>Again after 10 minutes, then once more at 25</small></span></label>
       <p id="said" role="status"></p>
       <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}<button type="button" class="quiet" data-a="close">Never mind</button></div></form>`);
@@ -647,7 +649,7 @@
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
     if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (tab === 'timer') render(); else toast('Break’s over'); return; }
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
   }
   function tick() {
     // Left open overnight: the new day starts by itself, unless something is going on.
@@ -666,7 +668,7 @@
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / f.total).toFixed(4)); }
   }
   function arrive() {
     const t = Date.now(), away = t - s.seen;
@@ -695,7 +697,7 @@
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); },
-    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); d.style.setProperty('--gone', gone.toFixed(4)); } });
+    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
   const actions = {
     ...Routines.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
