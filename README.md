@@ -37,7 +37,7 @@ And on every tab:
 | Distracting thoughts mid-task | *Park a thought* stays in sight, so it can be written down without leaving the timer. |
 | Drifting off partway | Coming back to a running timer after three minutes away asks *Still on it?* *Fresh 5 minutes* starts again from there. The time away isn't counted, and nothing notes that it happened. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. Something counted or in steps already knows, so it doesn't ask. |
-| Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month stay on the list but stop being suggested. |
+| Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. A missed repeat is only ever today's or the next one, never a trail of missed days (less than weekly, like the rent, it waits). Three days after its date, anything else moves to the top of *Any time*, which has no number on it. Things untouched for a month stay on the list but stop being suggested. |
 
 ## Reminders
 

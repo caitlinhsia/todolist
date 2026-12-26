@@ -13,7 +13,9 @@
   const eased = (a, b) => {
     const over = a?.state === 'today' && b.state === 'later' && b.carried === true;
     // A day's share, and whether spreading was offered, are its own doing too. What a person chooses changes `touched`.
-    const rest = ({ enough, off, spread, ...x }) => { if (over) for (const k of ['state', 'carried', 'mins', 'pos']) delete x[k]; return same([x, !!spread?.on, spread?.n || 0]); };
+    // So is moving a missed repeat on to its next day.
+    const on = !!a?.repeat && !!b.repeat && a.touched === b.touched && b.due > a.due;
+    const rest = ({ enough, off, spread, ...x }) => { if (on) for (const k of ['due', 'base', 'remind', 'again', 'late', 'state', 'carried', 'spent', 'left', 'steps', 'step', 'tally', 'pos', 'mins']) delete x[k]; if (over) for (const k of ['state', 'carried', 'mins', 'pos']) delete x[k]; return same([x, !!spread?.on, spread?.n || 0]); };
     return !!a && rest(a) === rest(b);
   };
   // Writes down what changed on this device since the last look.

@@ -351,17 +351,19 @@
   // The list, in the order to read it. Anything from before today is simply still for today.
   const rankPri = i => i.pri || 4;
   // A date always wins: having once started something doesn't make it today's. Only what the timer is on now does.
+  // Its day went by more than three days ago, so it isn't today's any more. It waits in Any time, at the top, unless it matters most or has been taken up again.
+  const lapsed = (s, i, now) => !!i.due && i.due < addDays(now, -3) && !i.repeat && i.pri !== 1 && i.state !== 'today' && s.focus?.id !== i.id;
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : lapsed(s, i, now) ? 'some' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'After this week'], ['some', 'Any time']];
     const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
     const zone = i => Math.sign(i.pos || 0);
     // What slipped from an earlier day waits under what's for today, the latest first, unless it matters most.
-    const slip = i => by === 'date' && i.due && i.due < today && i.pri !== 1 && s.focus?.id !== i.id && !(i.state === 'today' && i.mins) ? 1 : 0;
+    const slip = i => by === 'date' && i.due && i.due < today && i.pri !== 1 && s.focus?.id !== i.id && !(i.state === 'today' && i.mins) ? lapsed(s, i, now) ? -1 : 1 : 0;
     const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || slip(a) - slip(b) || (slip(a) && slip(b) ? b.due.localeCompare(a.due) || rankPri(a) - rankPri(b) : 0) || (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
     return order.map(([k, title]) => ({ key: k, title, items: all.filter(i => key(i) === k).sort(sort) })).filter(g => g.items.length || (empty && !['week', 'after', ''].includes(g.key)));
   }
@@ -529,6 +531,25 @@
   }
 
   // A new day starts clean. Unfinished things go back to Later and are offered first.
+  // A repeat that was missed is only ever about now: today's, if it falls today, or else the next one. No trail of days it didn't happen.
+  // One from the last two days still waits, and so does anything that comes round less than once a week, like the rent.
+  function moveOn(s, now) {
+    const today = dayOf(now), noon = d => W.date(d).getTime() + DAY / 2;
+    for (const i of s.items) {
+      const r = i.repeat;
+      if (!r || !open(i) || !i.due || i.due >= today || i.remind > now || s.focus?.id === i.id || !(r.unit === 'day' ? r.n <= 7 : r.unit === 'week' && r.n === 1)) continue;
+      let last = i.base || i.due, next = W.next(r, last, noon(last));
+      while (next <= today) { last = next; next = W.next(r, last, noon(last)); }
+      const recent = [last, i.due].sort().at(-1) >= addDays(now, -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : next;
+      if (due === i.due) continue;
+      const was = { ...i }, had = rung(i);
+      delete i.base; delete i.pos; delete i.mins;
+      Object.assign(i, { due, state: 'later', carried: false, spent: 0, left: '' });
+      if (had) ring(i, ringOn(was, due), now);
+      if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+      if (i.tally) i.tally = { of: i.tally.of, n: 0 };
+    }
+  }
   function rollover(s, now) {
     if (s.focus && left(s.focus, now) > 0 && s.focus.since !== null) return false;
     if (s.day === dayOf(now)) return false;
@@ -537,6 +558,7 @@
     for (const i of s.items) { delete i.enough; delete i.off; }
     // A plan is only for its own day.
     for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
+    moveOn(s, now);
     s.day = dayOf(now);
     return true;
   }
@@ -722,7 +744,7 @@
     return { jobs, words };
   }
 
-  const api = { portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

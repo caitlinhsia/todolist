@@ -44,14 +44,16 @@ test('the list groups by date, with nothing called overdue', () => {
   const s = make('old', 'low today p3', 'high today p1', 'b tmr', 'c mon', 'd june 30', 'e');
   by(s, 'old').due = '2026-05-30';
   assert.deepEqual(L.groups(s, at(3)).map(g => [g.title, g.items.map(i => i.text)]), [
-    ['Today', ['high', 'low', 'old']],
-    ['Tomorrow', ['b']], ['This week', ['c']], ['After this week', ['d']], ['Any time', ['e']]]);
+    ['Today', ['high', 'low']],
+    ['Tomorrow', ['b']], ['This week', ['c']], ['After this week', ['d']], ['Any time', ['old', 'e']]]);
   assert.deepEqual(L.groups(s, at(3), 'pri').map(g => g.title), ['High', 'Low', 'No priority']);
 });
-test('what slipped waits under today, latest first, unless it matters most', () => {
+test('what slipped waits under today for three days, then at the top of Any time, unless it matters most', () => {
   const s = make('older', 'yesterday', 'today today', 'big p1');
   by(s, 'older').due = '2026-05-20'; by(s, 'yesterday').due = L.addDays(at(3), -1); by(s, 'big').due = '2026-05-20';
-  assert.deepEqual(L.groups(s, at(3))[0].items.map(i => i.text), ['big', 'today', 'yesterday', 'older']);
+  assert.deepEqual(L.groups(s, at(3)).map(g => [g.key, g.items.map(i => i.text)]), [['today', ['big', 'today', 'yesterday']], ['some', ['older']]]);
+  const old = by(s, 'older'); old.due = L.addDays(at(3), -3); assert.equal(L.lapsed(s, old, at(3)), false); old.due = '2026-05-20';
+  L.bringUp(s, old.id, at(3)); assert.equal(L.lapsed(s, old, at(3)), false, 'taken up again, it is today’s'); old.state = 'later';
   assert.deepEqual(L.suggest(s, at(3)).map(i => i.text), ['today', 'yesterday', 'big', 'older']);
 });
 test('topics come from the words and are reused', () => {
@@ -133,4 +135,22 @@ test('a date wins over having once been started', () => {
   assert.deepEqual(['meet', 'gym', 'plain'].map(g), ['tom', 'week', 'today']);
   L.start(s, by(s, 'gym').id, 5, t); assert.equal(g('gym'), 'today', 'while the timer is on it');
   L.stop(s, t); assert.equal(g('gym'), 'week');
+});
+
+test('a missed repeat is about now: today’s if it falls today, or the next one, and never a trail of missed days', () => {
+  // 1 June 2026 is a Monday. Away until Thursday the 18th.
+  const s = make('dishes every day', 'gym every mon', 'laundry every wed', 'vocab every mon wed fri', 'rent every month', 'plants every fri p1', 'dentist'), back = at(18), due = t => by(s, t).due;
+  Object.entries({ dishes: '01', gym: '01', laundry: '03', vocab: '01', rent: '02', plants: '05' }).forEach(([t, d]) => { by(s, t).due = `2026-06-${d}`; });
+  const d = by(s, 'dishes'); L.setSteps(d, [{ text: 'cups', done: true }, { text: 'pans', done: false }]); d.left = 'the pans';
+  s.day = L.dayOf(at(1)); const touched = d.touched; L.rollover(s, back);
+  assert.equal(due('dishes'), '2026-06-18'); assert.equal(due('gym'), '2026-06-22'); assert.equal(due('laundry'), '2026-06-17', 'yesterday’s still waits');
+  assert.equal(due('vocab'), '2026-06-17'); assert.ok(due('rent') === '2026-06-02', 'the rent is never skipped'); assert.equal(due('plants'), '2026-06-12', 'nor what matters most');
+  assert.deepEqual([d.step, d.left, d.touched], ['cups', '', touched]);
+  assert.equal(L.groups(s, back).find(g => g.key === 'today').items.some(i => i.text === 'gym'), false);
+});
+test('moving a missed repeat on doesn’t win over what was done on another device', () => {
+  const S = require('../sync.js'), eve = at(1, 20), morn = at(4), s = make('dishes every day'), i = s.items[0]; i.due = L.dayOf(eve);
+  const book = S.note({}, s.items, eve), other = JSON.parse(JSON.stringify(book)), there = other[i.id]; there.at = eve + 36e5; there.item.text = 'dishes and pans'; there.item.touched = eve + 36e5;
+  s.day = L.dayOf(eve); L.rollover(s, morn); assert.equal(i.due, '2026-06-04');
+  assert.deepEqual(S.combine(s, book, [other], morn).state.items.map(x => x.text), ['dishes and pans']);
 });

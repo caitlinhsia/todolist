@@ -370,7 +370,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
     const folds = k > 0 && !short && g.items.length, find = !k && !seeking && g.items.length && L.groups(s, Date.now()).reduce((n, x) => n + x.items.length, 0) > 5;
     const rows = `<ul role="list">${items.map(i => todoRow(i, g.key, !k)).join('')}</ul>${few ? `<button class="quiet rest" data-a="unfold" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}`;
-    if (folds) return `<section class="list fold" data-group="${esc(g.key)}">${fold(g.key, g.title, g.items.length, g.items.map(i => i.text), rows)}</section>`;
+    if (folds) return `<section class="list fold" data-group="${esc(g.key)}">${fold(g.key, g.title, g.key === 'some' ? 0 : g.items.length, g.items.map(i => i.text), rows)}</section>`;
     return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)}${k || few ? ` <span class="n">${g.items.length}</span>` : ''}${find ? `<button class="quiet" id="seek" data-a="seek">${s.by === 'date' ? 'Find or sort' : BY.find(b => b[0] === s.by)[1]}</button>` : ''}</h2>${rows}</section>`;
   };
   /* Moving things around: by dragging (arrange.js), with Alt and the arrow keys, or from the edit sheet */
@@ -452,8 +452,8 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${spreadOffer()}
-        ${show.length ? `<section class="part fold"><details id="also"${also ? ' open' : ''}><summary id="also-line"><span><h2>${now.length ? 'Also today' : 'Also on your list'}</h2><span class="n">${rest.length}</span><small>${esc(rest.slice(0, 3).map(x => cut(x.text)).join(', '))}</small></span></summary>
-          <ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See all ${every.length} to-dos</button>` : ''}</details></section>` : ''}
+        ${show.length ? `<section class="part fold"><details id="also"${also ? ' open' : ''}><summary id="also-line"><span><h2>${now.length ? 'Also today' : 'Also on your list'}</h2>${now.length ? `<span class="n">${rest.length}</span>` : ''}<small>${esc(rest.slice(0, 3).map(x => cut(x.text)).join(', '))}</small></span></summary>
+          <ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See everything</button>` : ''}</details></section>` : ''}
         ${!every.length ? '' : `<section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>`}</div>`;
   }
   // What falls on a day, counting the days a repeat will come round to.
@@ -465,7 +465,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     return d === day;
   };
   const dot = () => '<i></i>';
-  const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && (i.due < day || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
+  const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && ((i.due < day && !L.lapsed(s, i, t)) || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
   // The next seven days. Tapping one shows it, and adds to it.
   function week(t) {
     return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(n => {
