@@ -125,6 +125,7 @@
     for (const k of ['from', 'to']) if (/^([01]\d|2[0-3]):[0-5]\d$/.test(raw[k])) s[k] = raw[k];
     s.scene = SCENES.includes(raw.scene) ? raw.scene : 'sea';
     s.still = !!raw.still;
+    if (['light', 'dark'].includes(raw.shade)) s.shade = raw.shade; // the look, whatever the hour
     s.ambient = raw.ambient !== false;
     // The background sound, if not the scene's own, and how loud.
     if (['rain', 'hum', 'fire'].includes(raw.hum)) s.hum = raw.hum;
@@ -568,7 +569,7 @@
     const over = s.rest ? s.rest.at + s.rest.total : 0;
     if (over > now) {
       const i = get(s, s.rest.id);
-      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${s.rest.r ? `round ${s.rest.r.k}` : i.text}?` : 'Pick one thing. One is plenty.' };
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Ready for round ${s.rest.r.k}?` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.' };
       jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
