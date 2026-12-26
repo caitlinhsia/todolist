@@ -46,3 +46,15 @@ test('the server functions and other sites are left alone', async () => {
   assert.equal(await w.ask('api/key'), null);
   assert.equal(await w.ask('', { url: 'https://other.test/x.js' }), null);
 });
+test('a share is answered here, with its words after the #, and nothing is sent', async () => {
+  const w = worker(version(1)), sent = []; await w.open();
+  w.site = f => { sent.push(f); throw Error('offline'); };
+  const form = o => ({ method: 'POST', mode: 'navigate', formData: async () => { const f = new FormData(); for (const k in o) f.set(k, o[k]); return f; } });
+  const odd = '<b>50% & more</b> #1 ?x=y\n😀 ' + 'é'.repeat(3000), r = await w.ask('share', form({ 'share-title': 'Cake', 'share-text': odd }));
+  const to = new URL(r.headers.get('location')), got = new URLSearchParams(to.hash.slice(1));
+  assert.deepEqual([r.status, to.origin + to.pathname, to.search], [303, AT, '']);
+  assert.equal(got.get('share-title'), 'Cake'); assert.equal(got.get('share-text'), [...odd].slice(0, 2000).join('')); assert.equal(got.get('share-url'), '');
+  assert.match((await w.ask('share', { method: 'POST', formData: async () => { throw Error(); } })).headers.get('location'), /#add=$/);
+  for (const [url, more] of [['api/share', {}], ['', {}], ['share/x', {}], ['', { url: 'https://other.test/share' }]]) assert.equal(await w.ask(url, { ...form({}), ...more }), null);
+  assert.deepEqual(sent, []);
+});
