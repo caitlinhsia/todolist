@@ -14,3 +14,5 @@
 .amounts button{min-width:64px}
 @media(min-width:760px){.now.going:has(.rounds){--rest:374px}.now.counting.going:has(.rounds){--rest:462px}}
 @media(max-width:379px),(max-height:700px) and (max-width:759px){.now:has(.rounds){--rest:414px}.now.going:has(.rounds){--rest:240px}.now.counting.going:has(.rounds){--rest:362px}}
+/* Time's up on a small phone, with steps still to do */
+@media(max-height:700px) and (max-width:759px){body:has(footer[hidden]) .now.going:has(.stepnow){--rest:370px}}

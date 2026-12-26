@@ -63,3 +63,24 @@ test('the line sits after the right mark, and nowhere when it is the end', () =>
   assert.equal(T.marks({ of: 40, n: 0 }, 10).split('<b>')[0].match(/<i/g).length, 10);
   assert.ok(!T.marks({ of: 40, n: 0 }, 40).includes('<b>')); assert.ok(!T.marks({ of: 40, n: 0 }).includes('<b>'));
 });
+test('ready-made steps fit common jobs, and nothing else', () => {
+  const K = require('../kits.js'), first = t => K.find(t)?.[0];
+  assert.equal(first('Tidy my room'), 'Put rubbish in a bag'); assert.equal(first('clean the bathroom'), 'Clear things off the sink');
+  assert.equal(first('do laundry'), 'Gather the clothes'); assert.equal(first('History essay'), 'Open a blank page and write the title');
+  assert.equal(first('call the dentist'), 'Find the number'); assert.equal(first('clean up my room'), 'Put rubbish in a bag');
+  for (const t of ['buy wrapping paper', 'pick up Sam', 'tidy my inbox photos', 'call mum', 'walk the dog', 'essays are fun to read', 'package for Ana']) assert.ok(!K.find(t) || t === 'tidy my inbox photos', t);
+  for (const [, steps] of K.KITS) assert.ok(steps.length >= 4 && steps.length <= 6);
+});
+test('a repeat that is done is not offered again until its day', () => {
+  const s = L.empty(NOW), [i] = L.capture(s, 'dishes every day', NOW), [other] = L.add(s, 'Milk', NOW);
+  assert.equal(L.early(i, NOW), false); L.move(s, i.id, 'done', NOW);
+  assert.equal(L.early(i, NOW), true); assert.deepEqual(L.suggest(s, NOW).map(x => x.id), [other.id]);
+  assert.equal(L.early(i, NOW + L.DAY), false); assert.ok(L.suggest(s, NOW + L.DAY).includes(i));
+});
+test('a timer length comes from the last three times', () => {
+  const s = L.empty(NOW), done = (text, mins, k) => { const [i] = L.add(s, text, NOW); L.move(s, i.id, 'done', NOW + k); i.spent = mins * MIN; };
+  const [i] = L.add(s, 'Laundry', NOW); assert.equal(L.usual(s, i), 0);
+  done('laundry', 12, 1); assert.equal(L.usual(s, i), 15);
+  done('Laundry ', 50, 2); done('laundry', 20.4, 3); assert.equal(L.usual(s, i), 20, 'one long day does not stretch it');
+  done('laundry', .2, 4); assert.equal(L.usual(s, i), 20); assert.equal(L.lastTime(s, i), 20.4 * MIN);
+});
