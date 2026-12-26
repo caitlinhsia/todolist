@@ -269,10 +269,10 @@
     };
     const does = menu(), bar = does && h('div', { className: 'map-menu', role: 'group', 'aria-label': `For ${textOf(view.on)}` }, does);
 
-    const tool = (label, title, fn) => h('button', { type: 'button', 'aria-label': title, onclick: fn }, label), strayed = items.some(i => i.spot), any = topics.length + hubs.length;
+    const tool = (d, title, fn) => { const b = h('button', { type: 'button', 'aria-label': title, title, onclick: fn }); b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return b; }, strayed = items.some(i => i.spot), any = topics.length + hubs.length;
     const tools = h('div', { className: 'map-tools' }, items.some(i => i.state === 'done' && i.parent) ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
       strayed ? h('button', { type: 'button', id: 'map-tidy', className: 'quiet', onclick: () => { view.mine = false; o.change(s => s.items.forEach(i => { delete i.spot; }), 'Tidied up'); } }, 'Tidy up') : null,
-      any ? [tool('−', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('+', 'Zoom in', () => { view.mine = true; zoom(1.25); }), h('button', { type: 'button', className: 'quiet', onclick: () => { view.mine = false; fit(true); } }, 'Fit')] : null);
+      any ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, tool('M6 12h12', 'Zoom out', () => { view.mine = true; zoom(1 / 1.25); }), tool('M6 12h12M12 6v12', 'Zoom in', () => { view.mine = true; zoom(1.25); }), tool('M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4', 'See the whole map', () => { view.mine = false; fit(true); })) : null);
     // With more than one map, their names along the top jump to each.
     const tabs = maps.length > 1 && !edit ? h('div', { className: 'map-tabs', role: 'group', 'aria-label': 'Your maps' }, maps.map(m => h('button', { type: 'button', id: `map-m-${m.id}`, 'aria-pressed': String(m.id === view.cur), onclick: () => { view.cur = m.id; view.mine = false; view.on = null; view.menu = ''; view.want = `map-m-${m.id}`; again(); } }, m.id ? m.item.text : name))) : null;
     const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, bar, tools,
@@ -285,7 +285,7 @@
     const hint = view.wipe ? 'Tap what you want to delete.' : view.moving ? `Where should “${cut(textOf(view.moving))}” go? Pick a bubble.` : edit ? edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any ? 'Tap to edit. Drag to move.' : '';
     const foot = h('div', { className: 'map-foot' }, hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Finished', () => { view.wipe = false; select(null); }, 'main')
       : [act('New topic', () => write(view.cur), 'main'), edit ? null : [any ? act('New map', () => { view.want = ''; write('', '', true); }, 'line') : null,
-        any ? act('Delete', () => { if (view.on !== null) return del(view.on); view.wipe = true; again(); }, 'line') : null, tray]].flat()));
+        any ? act('Delete', () => { if (view.on !== null) return del(view.on); view.wipe = true; again(); }, 'line bad') : null, tray]].flat()));
     el.replaceChildren(h('div', { className: `map${view.moving ? ' moving' : ''}${view.wipe ? ' wiping' : ''}` }, tabs || '', port, foot));
 
     /* Placing, panning and zooming */
