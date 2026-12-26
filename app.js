@@ -54,7 +54,9 @@
     if (i.due === L.addDays(now, 0)) return 'Due today';
     if (i.due === L.addDays(now, 1)) return 'Due tomorrow';
     const o = i.due > L.addDays(now, 0) && i.due < L.addDays(now, 7) ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' };
-    return (i.due < L.addDays(now, 0) ? 'Was due ' : 'Due ') + date.toLocaleDateString([], o);
+    // Said plainly, not as something missed.
+    if (i.due < L.addDays(now, 0)) return `From ${i.due === L.addDays(now, -1) ? 'yesterday' : date.toLocaleDateString([], i.due > L.addDays(now, -7) ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
+    return 'Due ' + date.toLocaleDateString([], o);
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   function whenText(t) {
@@ -136,7 +138,11 @@
   const PRESETS = [5, 10, 15, 25, 45];
   const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
   // The Timer tab, on one screen: how long, what you're doing (picked from the list, or new), and Start.
+  // What's half typed on the Timer survives a reload.
   let fresh = '';
+  try { fresh = sessionStorage.getItem('just-this-fresh') || ''; } catch {}
+  const keepFresh = () => { try { sessionStorage.setItem('just-this-fresh', fresh); } catch {} };
+  addEventListener('pagehide', keepFresh); document.addEventListener('visibilitychange', keepFresh);
   const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today')[0] || list()[0];
   // How long to give something: what today's plan says, or the usual.
   const setLen = m => { s.mins = m; const i = current(); if (i?.mins) i.mins = m; };
@@ -202,7 +208,7 @@
 
   /* To do */
   const PRI = ['No priority', 'High', 'Medium', 'Low'];
-  const dayText = due => { const x = dueText({ due }).replace(/^(Was due|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
+  const dayText = due => { const x = dueText({ due }).replace(/^(From|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
   const atText = i => { const m = L.moment(i); return m ? clock(m) : ''; };
   // The words show what's chosen (or the menu's name), and the real menu lies over them, so a pill is only as wide as it needs to be.
   const menu = (label, words, attrs, now, opts, set = words !== label) => `<label class="pill${set ? ' set' : ''}"><span class="sr">${label}</span><span aria-hidden="true">${esc(words)}</span><select ${attrs}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -238,7 +244,7 @@
   const FEW = 5, whole = new Set(['today', 'tom']);
   const group = g => {
     const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
-    return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span></h2><ul role="list">${items.map(i => todoRow(i, g.key)).join('')}</ul>${few ? `<button class="quiet rest" data-a="rest" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}</section>`;
+    return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span></h2><ul role="list">${items.map(i => todoRow(i, g.key)).join('')}</ul>${few ? `<button class="quiet rest" data-a="unfold" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}</section>`;
   };
   /* Moving things around: by dragging (arrange.js), with Alt and the arrow keys, or from the edit sheet */
   const groupOf = id => { const g = L.groups(s, Date.now(), s.by).find(g => g.items.some(i => i.id === id)); return g && { ...g, at: g.items.findIndex(i => i.id === id) }; };
@@ -405,14 +411,20 @@
     Scene.still(s.still);
     if (!s.focus) Scene.progress(0);
   }
+  // How to find a control again after the page is redrawn, so the keyboard keeps its place.
+  const spot = e => e?.id ? `#${CSS.escape(e.id)}` : e?.dataset?.a ? ['a', 'id', 'm', 'day', 'k', 'to'].map(k => e.dataset[k] === undefined ? '' : `[data-${k}="${CSS.escape(e.dataset[k])}"]`).join('') : '';
+  // What the page was drawn for. It goes out of date when it's left open.
+  const era = () => `${L.addDays(Date.now(), 0)} ${L.dayOf(Date.now())} ${greeting()[0]}`;
+  let drawnFor = '';
   function render(focusTop) {
     if (drag.busy()) return drag.cancel(); // it draws again once let go
-    const a = document.activeElement, id = a?.id, sel = a?.selectionStart, inView = view.contains(a);
+    drawnFor = era();
+    const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const row = a?.matches('.todo .tick') ? a.closest('li') : null, near = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('.tick')?.id;
     if (tab !== 'todo' && Routines.leave()) save();
     view.innerHTML = { home, todo, timer, map, done }[tab]();
-    const back = inView && ((id && $(id)) || (near && $(near)));
+    const back = inView && ((same && view.querySelector(same)) || (near && $(near)));
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -429,8 +441,15 @@
   }
 
   /* Sheets */
-  function open(html) { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+  let openedBy = '';
+  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+  // Never leaves the keyboard nowhere.
+  function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
+  // What a to-do was before its sheet opened, for Undo.
+  let before = null;
+  const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent]);
   function edit(i) {
+    if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // What's folded away still says what's in it.
     const kept = [topic, i.remind && remindText(i)].filter(Boolean).join(' · ') || 'Time, topic, reminder';
@@ -629,6 +648,8 @@
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); $('dial').style.setProperty('--gone', Math.min(1, 1 - ms / s.rest.total).toFixed(4)); }
   }
   function tick() {
+    // Left open overnight: the new day starts by itself, unless something is going on.
+    if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
     Routines.tick();
     ambient();
     paintFloat();
@@ -679,7 +700,7 @@
     settings, scenes, choose,
     day: d => daySheet(d.day),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
-    rest: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
+    unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
     scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
@@ -703,7 +724,7 @@
     },
     wave: d => { Google.hide(d.key); render(); },
     close: () => sheet.close(),
-    undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); } },
+    undo: () => { if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     mins: d => change(() => setLen(+d.m)),
     planday: () => DayPlan.open({ items: list(), picked: L.inState(s, 'today'), mins: s.mins, open, sheet, clock, done: picks => { change(() => L.planDay(s, picks, Date.now()), 'Planned. Start whenever you like.'); play('pick'); scrollTo(0, 0); } }),
     custom: () => {
@@ -968,7 +989,9 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
-    sheet.innerHTML = ''; render(); } }); // it may have been reopened already
+    sheet.innerHTML = ''; render(); settle(openedBy);
+    const b = before, now = b && L.get(s, b.id); before = null;
+    if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`Changed: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY) { s = load() || s; toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.

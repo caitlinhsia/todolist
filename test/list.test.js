@@ -48,6 +48,12 @@ test('the list groups by date, with nothing called overdue', () => {
     ['Tomorrow', ['b']], ['This week', ['c']], ['After this week', ['d']], ['Any time', ['e']]]);
   assert.deepEqual(L.groups(s, at(3), 'pri').map(g => g.title), ['High', 'Low', 'No priority']);
 });
+test('what slipped waits under today, latest first, unless it matters most', () => {
+  const s = make('older', 'yesterday', 'today today', 'big p1');
+  by(s, 'older').due = '2026-05-20'; by(s, 'yesterday').due = L.addDays(at(3), -1); by(s, 'big').due = '2026-05-20';
+  assert.deepEqual(L.groups(s, at(3))[0].items.map(i => i.text), ['big', 'today', 'yesterday', 'older']);
+  assert.deepEqual(L.suggest(s, at(3)).map(i => i.text), ['today', 'yesterday', 'big', 'older']);
+});
 test('topics come from the words and are reused', () => {
   const s = make('essay #School', 'maths #school', 'milk');
   assert.deepEqual(L.topics(s).map(i => i.text), ['School']);
