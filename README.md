@@ -94,6 +94,8 @@ On Vercel's free plan, only the version just before the current one can be chose
 
 Nothing is lost by going back. `keep.js` keeps a spare copy of the save (`just-this-spare`), and puts back whatever the earlier version dropped, such as notes, once the newer version is on again. Anything new added to a save has to be named in it; a test checks.
 
+When the app's icon changes, raise the `?v=` on it in `manifest.webmanifest` too. Installed copies may only look for a new icon when its address changes. An iPhone keeps the old one until the app is added to the Home Screen again.
+
 Tests: `node --test`
 
 `test/screens.test.mjs` opens every page and menu in a browser and fails on any error. Add new ones to its list.
