@@ -67,6 +67,8 @@
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
+        // How long it was given in today's plan.
+        ...(r.state === 'today' && Number.isInteger(r.mins) && r.mins > 0 && r.mins <= LONGEST && { mins: r.mins }),
         // Moved by hand: below 0 sits above everything sorted automatically, over 0 below it.
         ...(num(r.pos, 0) !== 0 && { pos: r.pos }),
         // The date a repeat was due on, when just this one was moved to another day.
@@ -152,7 +154,7 @@
     if (!i.due) { i.at = ''; i.repeat = null; }
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
-    if (i.due !== day) delete i.pos; // a place among one day's things means nothing on another
+    if (i.due !== day) { delete i.pos; delete i.mins; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
     if (was && (i.remind || i.again) === was) ring(i, moment(i), now);
   }
@@ -195,7 +197,7 @@
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => s.focus?.id === i.id || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'Coming up'], ['some', 'Any time']];
@@ -231,7 +233,7 @@
         plan(i, { due }, now);
         // Only this one moves. The rest of a repeat stays on its own days.
         if (repeat) { i.repeat = repeat; if (base !== due) i.base = base; }
-        if (key !== 'today' && i.state === 'today') i.state = 'later';
+        if (key !== 'today') { if (i.state === 'today') i.state = 'later'; delete i.mins; }
         i.carried = false;
       }
       i.touched = now;
@@ -269,7 +271,8 @@
     if (s.focus?.id === id && state !== 'today') stop(s, now);
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
-      const { again, pos, ...copy } = i;
+      const { again, pos, mins, ...copy } = i;
+      delete i.mins;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
       onward(i, now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
@@ -296,6 +299,7 @@
     i.doneAt = state === 'done' ? now : 0;
     i.carried = false;
     if (state === 'done' || state === 'note') delete i.pos;
+    if (state !== 'today') delete i.mins;
     if (state === 'done') { i.remind = 0; delete i.again; }
     else delete i.of;
     if (state === 'today') { s.items.splice(s.items.indexOf(i), 1); s.items.push(i); }
@@ -311,10 +315,24 @@
   // Makes something the one thing now, even when today is full.
   function bringUp(s, id, now, keep = false) {
     const today = inState(s, 'today');
-    if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { const out = today.filter(i => i.id !== s.focus?.id).at(-1); out.state = 'later'; out.carried = true; }
+    if (get(s, id).state !== 'today' && today.length >= MAX_TODAY) { const out = today.filter(i => i.id !== s.focus?.id).at(-1); out.state = 'later'; out.carried = true; delete out.mins; }
     move(s, id, 'today', now);
     first(s, id);
     if (!keep) hush(get(s, id));
+  }
+
+  // Today becomes these things, in this order: [{ id, mins }]. Dates and reminders are left as they are. Not while a timer is going.
+  function planDay(s, picks, now) {
+    const all = [...new Map(picks.map(p => [p.id, p])).values()].filter(p => ['inbox', 'today', 'later'].includes(get(s, p.id)?.state)).slice(0, MAX_TODAY);
+    if (s.focus || !all.length) return false;
+    for (const i of inState(s, 'today')) if (!all.some(p => p.id === i.id)) { i.state = 'later'; if (i.mins) { delete i.mins; delete i.pos; } }
+    for (const p of all) { const i = get(s, p.id); Object.assign(i, { state: 'today', carried: false, mins: p.mins, touched: now }); delete i.pos; }
+    for (const p of [...all].reverse()) {
+      first(s, p.id);
+      const i = get(s, p.id);
+      seat(groups(s, now).find(g => g.key === 'today').items.filter(x => x !== i), 0, i);
+    }
+    return true;
   }
 
   // A new day starts clean. Unfinished things go back to Later and are offered first.
@@ -322,7 +340,8 @@
     if (s.focus && left(s.focus, now) > 0 && s.focus.since !== null) return false;
     if (s.day === dayOf(now)) return false;
     if (s.focus) stop(s, now);
-    for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; }
+    // A plan is only for its own day.
+    for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
     s.day = dayOf(now);
     return true;
   }
@@ -417,7 +436,7 @@
     return { jobs, words };
   }
 
-  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { LONGEST, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

@@ -69,7 +69,7 @@ body:has(footer[hidden]){--foot:0px}
 @property --gone{syntax:"<number>";inherits:true;initial-value:0}
 .clock{display:grid;gap:14px;justify-items:center}
 .dial{width:var(--dial);aspect-ratio:1;position:relative;display:grid;place-items:center;container-type:size;isolation:isolate;transition:--gone 1s linear}
-.dial::before{content:"";position:absolute;inset:-9%;z-index:-2;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 66%,transparent) 58%,color-mix(in srgb,var(--bg) 44%,transparent) 84%,transparent)}
+.dial::before{content:"";pointer-events:none;position:absolute;inset:-9%;z-index:-2;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 66%,transparent) 58%,color-mix(in srgb,var(--bg) 44%,transparent) 84%,transparent)}
 .marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .marks circle{fill:none;transform:rotate(-90deg);transform-origin:100px 100px}
 .mark{fill:none;stroke:var(--track);stroke-width:1.7;stroke-linecap:round}.lit{stroke:var(--ring)}
