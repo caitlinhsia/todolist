@@ -40,6 +40,8 @@ To-dos can be put in any order: `arrange.js` works out where something was dropp
 
 `remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.
 
+`sw.js` keeps one complete copy of the app and opens the newest version if it arrives within 2.5 seconds, or the saved copy if not. A new file only needs to be named in `index.html`. Fonts, pictures and icons also need to be in its `FILES` list to work offline.
+
 ## Run it
 
 Open `index.html` in a browser. There is nothing to build. Reminders need the hosted version. To install it on a phone or use it offline, host the folder on any static host over https.
