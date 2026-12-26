@@ -1,4 +1,4 @@
-// Notes: pages to keep, in a few layouts. Mind maps are shownAs here too, but they live among the to-dos (map.js).
+// Notes: pages to keep, in a few layouts. Mind maps are listed here too, but they live among the to-dos (map.js).
 // Kept as s.pages = [{ id, kind, text, made, touched, a?, sum?, rows?, cols? }]. text is the title, rows are [{ q?, a?, b?, c? }].
 (root => {
   const str = x => typeof x === 'string' ? x : '', num = (x, d) => Number.isFinite(x) ? x : d;
