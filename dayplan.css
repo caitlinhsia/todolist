@@ -16,3 +16,5 @@
 [data-still] #dp-day div{transition:none}@media(prefers-reduced-motion:reduce){#dp-day div{transition:none}}
 @media(forced-colors:active){#dp-day div{border:1px solid CanvasText}}
 @media(max-height:480px){#dp-day{display:none}}
+/* Large text: the length goes under the name, and the page does the scrolling */
+@media(max-width:19.9em){#dp-list{max-height:none}#dp-list li{flex-wrap:wrap}#dp-list [data-pick]{flex:1 1 100%}#dp-list i{width:1.6rem;height:1.6rem}#dp-list select{margin-left:calc(1.6rem + 20px)}}

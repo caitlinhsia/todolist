@@ -391,3 +391,6 @@ kbd{font:inherit;font-size:.9375rem;padding:3px 9px;border-radius:7px;background
 @media(min-width:760px) and (max-width:899px){header i{display:none}}
 .notify .between{flex-wrap:wrap}.notify .between>:first-child{flex:1 1 9em}
 @media(max-width:19.9em){header .mark{display:none}.notify #nudgeat{width:100%;flex:1 1 100%}}
+/* With more room, the task's name wraps beside the pond instead of running under it. */
+@media(min-width:760px){[data-scene=pond] .hero .upnext{max-width:calc(100% - min(34vw,320px,56dvh - 90px) - 28px)}}
+@media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}

@@ -1,6 +1,6 @@
 // A small picture for a to-do, chosen from its own words, so a list can be scanned without reading. Nothing to pick: no match, no picture.
 (root => {
-  // First match wins, so the particular ones come before the general ones. Whole words.
+  // Whole words, each in one place only.
   const WORDS = {
     phone: 'call calling phone facetime voicemail',
     pill: 'pill pills medicine medication meds prescription pharmacy vitamins vitamin',
@@ -63,17 +63,11 @@
   };
   const by = new Map();
   for (const [k, words] of Object.entries(WORDS)) for (const w of words.split(' ')) if (!by.has(w)) by.set(w, k);
-  const order = Object.keys(WORDS);
-  // The name of the picture for some words, or ''.
+  // The name of the picture for some words, or ''. The first word that has one wins, because to-dos start with what you do.
   function pictureOf(text) {
-    let best = -1, first = true;
-    // “Book a haircut” isn't reading.
-    for (const w of String(text).toLowerCase().replace(/['’]s?\b/g, '').match(/[\p{L}-]+/gu) || []) {
-      const k = by.has(w) && !(first && w === 'book') ? order.indexOf(by.get(w)) : -1;
-      first = false;
-      if (k >= 0 && (best < 0 || k < best)) best = k;
-    }
-    return best < 0 ? '' : order[best];
+    const words = String(text).toLowerCase().replace(/['’]s?\b/g, '').match(/[\p{L}-]+/gu) || [];
+    if (words[0] === 'book') words.shift(); // “Book a haircut” isn't reading
+    return by.get(words.find(w => by.has(w))) || '';
   }
   const draw = text => { const k = pictureOf(text); return k ? `<svg class="pic" viewBox="0 0 24 24" aria-hidden="true">${DRAW[k]}</svg>` : ''; };
   if (typeof module !== 'undefined' && module.exports) module.exports = { pictureOf, draw, WORDS, DRAW };
