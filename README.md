@@ -10,7 +10,8 @@ There are five tabs.
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus. The list is grouped by date, priority or topic, and can be dragged into any order. Tap something to edit it, the circle to finish it, or the arrow to work on it.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with a countdown if the step has one. Stop halfway and it waits until the end of the day.
   *Tidy up* appears under the list once three things are from earlier days, or undated and untouched for two weeks. It goes through them one at a time: today, another day, keep for whenever, or let it go.
-- **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back.
+- **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer.
+- **Keyboard.** On a computer, press ? to see the shortcuts.
 - **Map.** Mind maps, as many as you like. Tap a bubble to add, rename or delete, and drag it to move it.
 - **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
 

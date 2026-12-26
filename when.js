@@ -33,8 +33,8 @@
 
   // `not` lists kinds to leave in the words: date, repeat, pri, topic.
   function parse(raw, now, { not = [], dmy = false } = {}) {
-    const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '' };
-    let t = ` ${raw} `, d = null;
+    const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
+    let t = ` ${raw} `, d = null, sameDay = null;
     // Tries a pattern as a whole word; fn returns false when it isn't what it looked like.
     const take = (src, fn, last) => {
       const m = new RegExp(`(?<=\\s)(?:${src})(?=[\\s,.;!?]*${last ? '$' : '(?:\\s|$)'})`, 'i').exec(t);
@@ -59,11 +59,21 @@
         || take(`every\\s+(other\\s+|2nd\\s+)?(${list})`, m => set(m[1] ? 2 : 1, 'week', [...new Set(m[2].match(new RegExp(DAY, 'gi')).map(dayNo))].sort()))
         || take(`(?:repeat(?:s|ing)?|recurring|weekly)\\s+(?:on\\s+)?(${list})`, onDays, true)
         || take(`(?:on\\s+)?((?:sun|mon|tues|wednes|thurs|fri|satur)days(?:\\s*(?:,|&|\\+|/|and)\\s*(?:sun|mon|tues|wednes|thurs|fri|satur)days)*)${OFTEN}`, onDays)
+        // "gym mon wed fri" with no "every". Two days side by side ("fri sat") could be just one weekend, so they don't count.
+        || take(`(?:on\\s+)?(${DAY}(?:(?:\\s*[,/&+]\\s*|\\s+)${DAY})+|${DAY}(?:\\s*,\\s*${DAY})+,?\\s+and\\s+${DAY})${OFTEN}`, m => { const k = [...new Set(m[1].match(new RegExp(DAY, 'gi')).map(dayNo))]; return k.length < 2 || (k.length === 2 && [1, 6].includes(Math.abs(k[0] - k[1]))) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : onDays(m); })
         || take('every\\s+(other|\\d{1,2})\\s+(day|week|month|year)s?', m => { const n = m[1].toLowerCase() === 'other' ? 2 : +m[1]; if (!n) return false; set(n, m[2].toLowerCase()); })
         || take('every\\s+(week|month|year)', m => set(1, m[1].toLowerCase()))
         || take('every\\s+(\\d{1,2})(?:st|nd|rd|th)', m => { d = dayOfMonth(today, +m[1]); if (!d) return false; set(1, 'month'); })
         || take(`(daily|weekly|monthly|yearly)${OFTEN}`, m => set(1, { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[m[1].toLowerCase()]));
     }
+    // How long it takes: "read for 20 min", "essay 1.5 hours". Up to three hours, like the timer.
+    const HOURS = '(hours?|hrs?|h|minutes?|mins?|m)', length = (n, u) => {
+      const v = Math.round((/half/i.test(n) ? .5 : /^an?$/i.test(n) ? 1 : +n) * (/^h/i.test(u) ? 60 : 1));
+      if (!(v > 0 && v <= 180)) return false;
+      out.long = v;
+    };
+    const lasts = !not.includes('long');
+    if (lasts) take(`for\\s+(half\\s+an|an?|\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => length(m[1], m[2]));
     if (!not.includes('date')) {
       let bare = false, part = ''; // a time with no am or pm, and a part of the day that settles which
       const clock = (h, m, half) => {
@@ -74,18 +84,26 @@
         if (h > 23 || m > 59) return false;
         out.at = `${pad(h)}:${pad(m)}`;
       };
+      // "in 2 hours". Not "run 5k in 30 min", where it's how long and not when.
+      const soon = () => take('in\\s+(half\\s+an|an?|\\d{1,3})\\s*(hours?|hrs?|h|minutes?|mins?|m)', m => {
+        if (/\d/.test(t.slice(0, m.index))) return false;
+        const n = /half/i.test(m[1]) ? .5 : +m[1] || 1, w = new Date(now + n * (/^h/i.test(m[2]) ? 36e5 : 6e4));
+        out.at = `${pad(w.getHours())}:${pad(w.getMinutes())}`; d = date(ymd(w));
+      }, true);
       const bareAt = () => take('at\\s+(\\d{1,2})', m => clock(m[1]), true);
       // "5pm-6pm" and "5-6pm": the start, with the words left as they are.
       const span = /(?<=\s)(\d{1,2})(?::(\d\d))?\s*(?:([ap])\.?m\.?)?\s*[-–]\s*(\d{1,2})(?::\d\d)?\s*([ap])\.?m\b/i.exec(t);
       if (span) clock(span[1], span[2], span[3] || (+span[1] % 12 > +span[4] % 12 && /p/i.test(span[5]) ? 'a' : span[5]));
-      else take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
+      else soon() || take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
         || take('(?:at|by)\\s+([01]\\d|2[0-3]):(\\d\\d)', m => { out.at = `${m[1]}:${m[2]}`; })
         || take('(?:due\\s+)?(?:at|by)\\s+(\\d{1,2}):(\\d\\d)', m => clock(m[1], m[2]))
         || bareAt()
         || take('at\\s+noon', () => { out.at = '12:00'; });
       const is = x => { if (!x) return false; d = x; };
+      let named = false; // a plain weekday
+      const day = n => { named = true; return is(coming(today, n)); };
       // Short names that are more likely something else: "in the sun", "dr sun", "SAT prep".
-      const short = m => (m[1] === 'SAT' && raw !== raw.toUpperCase()) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : is(coming(today, dayNo(m[1])));
+      const short = m => (m[1] === 'SAT' && raw !== raw.toUpperCase()) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : day(dayNo(m[1]));
       const dayPart = (src, days) => {
         const fn = m => { part = m[1].toLowerCase(); return is(plus(today, days)); }, words = `${src}\\s+(?:in\\s+the\\s+)?(morning|afternoon|evening|night)`;
         return take(words, fn, true) || take(words, m => m.index > 1 ? false : fn(m));
@@ -105,6 +123,10 @@
         || take(`${lead}next\\s+weekend`, () => is(plus(monday(today), 5)))
         || take(`${lead}next\\s+month`, () => is(new Date(today.getFullYear(), today.getMonth() + 1, 1)))
         || take('(?:(?:on|by|over)\\s+)?this\\s+weekend|(?:on|by|over|at)\\s+the\\s+weekend', () => is(today.getDay() % 6 ? coming(today, 6) : today))
+        || take('(?:(?:due|by|at|before)\\s+){0,2}(?:(?:the\\s+)?end\\s+of\\s+(?:the\\s+|this\\s+)?(day|week|month)|(eod|eow|eom))', m => {
+          const u = (m[1] || { d: 'day', w: 'week', m: 'month' }[m[2][2].toLowerCase()]).toLowerCase();
+          return is(u === 'day' ? today : u === 'month' ? new Date(today.getFullYear(), today.getMonth() + 1, 0) : today.getDay() === 5 ? today : coming(today, 5));
+        }, true)
         || take('in\\s+(an?|\\d{1,3})\\s+(day|week|month)s?', m => {
           const n = +m[1] || 1, u = m[2].toLowerCase();
           is(u === 'month' ? new Date(today.getFullYear(), today.getMonth() + n, Math.min(today.getDate(), lastOf(today.getFullYear(), today.getMonth() + n))) : plus(today, n * (u === 'week' ? 7 : 1)));
@@ -114,16 +136,21 @@
         || take('(?:due|by|on)\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
         || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d))?`, m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3])); }, true)
         // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".
-        || take(`${lead}((?:sun|mon|tues|wednes|thurs|fri|satur)day|tues?|thu(?:rs?)?)`, m => is(coming(today, dayNo(m[1]))))
+        || take(`${lead}((?:sun|mon|tues|wednes|thurs|fri|satur)day|tues?|thu(?:rs?)?)`, m => day(dayNo(m[1])))
         || take('(?:due|by|on|this)\\s+(mon|weds?|fri|sat)', short)
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
       if (!out.at) bareAt(); // "at 5 tomorrow": the 5 is at the end now the day has gone
+      if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };
       if (bare && part && out.at) { const [h, m] = out.at.split(':'); out.at = `${pad(h % 12 + (part === 'morning' ? 0 : 12))}:${m}`; } // "at 8 tonight"
     }
+    // With no "for", only at the end, and not where it's part of something else ("every 20 min", "run 5k in 30 min").
+    if (lasts && !out.long) take(`~?(\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => /\b(?:in|every|each|after|before|last|next|first|than|within|under|over|to|by|at|of|the)\s*$/i.test(t.slice(0, m.index)) ? false : length(m[1], m[2]), true);
+    // "party sat 7:30pm", typed on a Saturday afternoon, is tonight.
+    if (d && out.at && !out.repeat && sameDay) d = sameDay(d);
     const text = t.replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
     // Only a date and nothing else: it was the thing itself.
-    if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '' };
+    if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     out.text = text;
     if (out.repeat) out.repeat = repeat(out.repeat, d ? ymd(d) : '');
     if (out.repeat && !d) {

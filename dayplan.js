@@ -20,7 +20,8 @@
   // o: { items: in list order, picked: what's in today already, mins: the usual length, open(html), sheet, clock(t), done(picks) }
   function open(o) {
     const usual = near(o.mins);
-    let picks = o.picked.slice(0, MOST).map(i => ({ id: i.id, mins: i.mins ? near(i.mins) : usual })), all = o.items.length <= FEW + 1;
+    const lasts = id => o.items.find(i => i.id === id)?.est;
+    let picks = o.picked.slice(0, MOST).map(i => ({ id: i.id, mins: i.mins || i.est || usual })), all = o.items.length <= FEW + 1;
     const said = () => {
       if (!picks.length) return 'Nothing picked yet.';
       const { at, late } = finish(picks, Date.now());
@@ -36,7 +37,7 @@
       const show = all ? o.items : o.items.filter((i, k) => k < FEW || picks.some(p => p.id === i.id));
       ul.innerHTML = show.map(i => {
         const n = picks.findIndex(p => p.id === i.id), p = picks[n];
-        return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"${full && n < 0 ? ' disabled' : ''}><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span></button>${p ? `<select id="dl-${esc(i.id)}" data-long="${esc(i.id)}" aria-label="How long: ${esc(i.text)}">${LENGTHS.map(m => `<option value="${m}"${m === p.mins ? ' selected' : ''}>${long(m)}</option>`).join('')}</select>` : ''}</li>`;
+        return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"${full && n < 0 ? ' disabled' : ''}><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span></button>${p ? `<select id="dl-${esc(i.id)}" data-long="${esc(i.id)}" aria-label="How long: ${esc(i.text)}">${[...new Set([...LENGTHS, p.mins])].sort((a, b) => a - b).map(m => `<option value="${m}"${m === p.mins ? ' selected' : ''}>${long(m)}</option>`).join('')}</select>` : ''}</li>`;
       }).join('') + (all ? '' : `<li><button type="button" class="quiet" id="dp-all">Show all ${o.items.length}</button></li>`);
       form.querySelector('#dp-go').disabled = !picks.length;
       say();
@@ -46,7 +47,7 @@
     form.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (b?.id === 'dp-all') { all = true; draw(); ul.querySelectorAll('[data-pick]')[FEW]?.focus(); }
-      else if (b?.dataset.pick) { picks = toggle(picks, b.dataset.pick, usual); draw(); }
+      else if (b?.dataset.pick) { picks = toggle(picks, b.dataset.pick, lasts(b.dataset.pick) || usual); draw(); }
     });
     form.addEventListener('change', e => { const p = picks.find(p => p.id === e.target.dataset.long); if (p) { p.mins = +e.target.value; say(); } });
     form.addEventListener('submit', e => { e.preventDefault(); if (!picks.length) return; o.sheet.close(); o.done(picks); });

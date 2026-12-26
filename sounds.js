@@ -62,10 +62,37 @@
         a += (w - a) * k; b += (a - b) * k; d += (b - d) * .022;
         return (b - d) * (.3 + gust);
       });
+    } },
+    // Steady rain on a roof: an even wash, with drops close by.
+    rain: { secs: 26, loud: .02, make(out, len, c, noise) {
+      let a = 0, b = 0, d = 0, drop = 0, near = 0;
+      noise((w, i) => {
+        a += (w - a) * .42; b += (a - b) * .5; d += (b - d) * .035;
+        if (Math.random() < 9e-4) drop = random(.4, 1.5);
+        drop *= .985; near += (w * drop - near) * .3;
+        return (b - d) * (.9 + .1 * Math.sin(TAU * 3 * i / len + c)) + near * .8;
+      });
+    } },
+    // One low, even hum, like being inside a plane. Good at covering up voices.
+    hum: { secs: 22, loud: .034, make(out, len, c, noise) {
+      let a = 0, b = 0, d = 0;
+      noise(w => { a += (w - a) * .02; b += (a - b) * .09; d += (b - d) * .004; return b - d; });
+    } },
+    // A small fire: a low, slow flutter with crackles.
+    fire: { secs: 28, loud: .016, make(out, len, c, noise) {
+      let a = 0, b = 0, d = 0, snap = 0, tone = 0;
+      noise((w, i) => {
+        const p = TAU * i / len, lick = .6 + .25 * Math.sin(7 * p + c) + .15 * Math.sin(17 * p + 2);
+        a += (w - a) * .035; b += (a - b) * .12; d += (b - d) * .006;
+        if (Math.random() < 1.6e-4) snap = random(.05, .3) * (Math.random() < .12 ? 2 : 1);
+        snap *= .972; tone += (w * snap - tone) * .38;
+        return (b - d) * lick * 2.2 + tone * .55;
+      });
     } }
   };
-  function build(name) {
-    const { secs, loud, make } = scenes[name], len = secs * RATE, buf = ctx.createBuffer(2, len, RATE), out = [buf.getChannelData(0), buf.getChannelData(1)];
+  // The sound itself, and how much to turn it up or down so that all of them are about as loud.
+  function make(name) {
+    const { secs, loud, make } = scenes[name], len = secs * RATE, out = [new Float32Array(len), new Float32Array(len)];
     if (name === 'pond') make(out, len);
     else for (const c of [0, 1]) make(out, len, c, step => {
       const lap = RATE * 2, over = new Float32Array(lap);
@@ -75,15 +102,26 @@
     });
     let sum = 0;
     for (const o of out) for (const v of o) sum += v * v;
-    const from = ctx.createBufferSource(), gain = ctx.createGain();
+    return { out, level: loud / Math.sqrt(sum / len / 2) };
+  }
+  function build(name) {
+    const { out, level } = make(name), buf = ctx.createBuffer(2, out[0].length, RATE), from = ctx.createBufferSource(), gain = ctx.createGain();
+    out.forEach((o, c) => buf.copyToChannel(o, c));
     from.buffer = buf; from.loop = true;
     gain.gain.value = 0;
     from.connect(gain).connect(ctx.destination);
     from.start();
-    return { gain: gain.gain, level: loud / Math.sqrt(sum / len / 2) };
+    return { gain: gain.gain, level };
   }
   const built = {};
-  let playing = '';
+  let playing = '', turned = 1;
+  // From 1, barely there, to 10. The middle is as loud as it always was.
+  const strength = n => 2 ** ((n - 5) / 2);
+  function volume(n) {
+    if (turned === strength(n)) return;
+    turned = strength(n);
+    if (playing) built[playing].gain.setTargetAtTime(built[playing].level * turned, ctx.currentTime, .08);
+  }
   // Fades from one scene's sound to another's, or to silence with ''.
   function ambient(name) {
     if (name === playing || (name && ctx?.state !== 'running')) return;
@@ -91,9 +129,10 @@
       if (name) built[name] ||= build(name);
       const t = ctx.currentTime;
       if (playing) built[playing].gain.setTargetAtTime(0, t, .4);
-      if (name) built[name].gain.setTargetAtTime(built[name].level, t, 1);
+      if (name) built[name].gain.setTargetAtTime(built[name].level * turned, t, 1);
       playing = name;
     } catch {}
   }
-  root.Sounds = { ambient, wake, play: name => { try { if (ctx) sounds[name](); } catch {} } };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { make, strength, names: Object.keys(scenes) }; return; }
+  root.Sounds = { ambient, volume, wake, play: name => { try { if (ctx) sounds[name](); } catch {} } };
 })(globalThis);

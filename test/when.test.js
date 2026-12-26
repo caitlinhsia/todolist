@@ -125,3 +125,31 @@ test('the many ways to say it repeats on a day', () => {
   assert.equal(W.repeatText(p('gym thur every week').repeat, '2026-06-04'), 'Every Thursday');
   for (const t of ['give each friend a card', 'the everything bagel', 'weekly planner', 'repeat the dose', 'every satellite', 'watch mondays child', 'each sunflower', 'buy each 3 pens', 'everyday shoes']) assert.deepEqual([p(t).repeat, p(t).text], [null, t]);
 });
+test('more ways people say when', () => {
+  const now = new Date(2026, 11, 26, 14).getTime(), p = x => { const { text, due, at, repeat } = W.parse(x, now); return [text, due, at, repeat ? repeat.days.join('') || repeat.unit : '']; };
+  assert.deepEqual(p('call mum in 2 hours'), ['call mum', '2026-12-26', '16:00', '']);
+  assert.deepEqual(p('check oven in half an hour'), ['check oven', '2026-12-26', '14:30', '']);
+  assert.deepEqual(p('text sam in 11 hours'), ['text sam', '2026-12-27', '01:00', '']);
+  assert.deepEqual(p('run 5k in 30 min'), ['run 5k in 30 min', '', '', '']);
+  assert.deepEqual(p('gym mon wed fri'), ['gym', '2026-12-28', '', '135']);
+  assert.deepEqual(p('practice tue thu 4pm'), ['practice', '2026-12-29', '16:00', '24']);
+  assert.deepEqual(p('swim mon, wed, and fri'), ['swim', '2026-12-28', '', '135']);
+  assert.equal(p('trip fri and sat')[3], '');
+  assert.equal(p('movie fri sat')[3], '');
+  assert.deepEqual(p('pay bill end of month'), ['pay bill', '2026-12-31', '', '']);
+  assert.deepEqual(p('report by the end of the week'), ['report', '2027-01-01', '', '']);
+  assert.deepEqual(p('email her eod'), ['email her', '2026-12-26', '', '']);
+  assert.deepEqual(p('party sat 7:30pm'), ['party', '2026-12-26', '19:30', '']);
+  assert.deepEqual(p('brunch sat 10am'), ['brunch', '2027-01-02', '10:00', '']);
+  assert.deepEqual(p('write the end of the story'), ['write the end of the story', '', '', '']);
+});
+test('how long something takes', () => {
+  const now = new Date(2026, 11, 26, 14).getTime(), p = (x, o) => { const { text, long, due, at } = W.parse(x, now, o); return [text, long, due, at]; };
+  assert.deepEqual(p('read for 20 min'), ['read', 20, '', '']);
+  assert.deepEqual(p('essay 1.5 hours tmr'), ['essay', 90, '2026-12-27', '']);
+  assert.deepEqual(p('piano 45m'), ['piano', 45, '', '']);
+  assert.deepEqual(p('meet sam at 5 for an hour'), ['meet sam', 60, '2026-12-26', '17:00']);
+  assert.deepEqual(p('call mum in 20 min')[1], 0);
+  for (const x of ['run 5k in 30 min', 'drink water every 20 min', 'watch the first 10 min', 'drive for 9 hours', '20 min', 'buy 5 m rope']) assert.deepEqual(p(x).slice(0, 2), [x, 0]);
+  assert.deepEqual(p('read for 20 min', { not: ['long'] }), ['read for 20 min', 0, '', '']);
+});
