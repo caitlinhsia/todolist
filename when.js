@@ -33,7 +33,7 @@
 
   // `not` lists kinds to leave in the words: date, repeat, pri, topic.
   function parse(raw, now, { not = [], dmy = false } = {}) {
-    const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '' };
+    const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     let t = ` ${raw} `, d = null, sameDay = null;
     // Tries a pattern as a whole word; fn returns false when it isn't what it looked like.
     const take = (src, fn, last) => {
@@ -66,6 +66,14 @@
         || take('every\\s+(\\d{1,2})(?:st|nd|rd|th)', m => { d = dayOfMonth(today, +m[1]); if (!d) return false; set(1, 'month'); })
         || take(`(daily|weekly|monthly|yearly)${OFTEN}`, m => set(1, { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[m[1].toLowerCase()]));
     }
+    // How long it takes: "read for 20 min", "essay 1.5 hours". Up to three hours, like the timer.
+    const HOURS = '(hours?|hrs?|h|minutes?|mins?|m)', length = (n, u) => {
+      const v = Math.round((/half/i.test(n) ? .5 : /^an?$/i.test(n) ? 1 : +n) * (/^h/i.test(u) ? 60 : 1));
+      if (!(v > 0 && v <= 180)) return false;
+      out.long = v;
+    };
+    const lasts = !not.includes('long');
+    if (lasts) take(`for\\s+(half\\s+an|an?|\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => length(m[1], m[2]));
     if (!not.includes('date')) {
       let bare = false, part = ''; // a time with no am or pm, and a part of the day that settles which
       const clock = (h, m, half) => {
@@ -136,11 +144,13 @@
       if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };
       if (bare && part && out.at) { const [h, m] = out.at.split(':'); out.at = `${pad(h % 12 + (part === 'morning' ? 0 : 12))}:${m}`; } // "at 8 tonight"
     }
+    // With no "for", only at the end, and not where it's part of something else ("every 20 min", "run 5k in 30 min").
+    if (lasts && !out.long) take(`~?(\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => /\b(?:in|every|each|after|before|last|next|first|than|within|under|over|to|by|at|of|the)\s*$/i.test(t.slice(0, m.index)) ? false : length(m[1], m[2]), true);
     // "party sat 7:30pm", typed on a Saturday afternoon, is tonight.
     if (d && out.at && !out.repeat && sameDay) d = sameDay(d);
     const text = t.replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
     // Only a date and nothing else: it was the thing itself.
-    if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '' };
+    if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     out.text = text;
     if (out.repeat) out.repeat = repeat(out.repeat, d ? ymd(d) : '');
     if (out.repeat && !d) {

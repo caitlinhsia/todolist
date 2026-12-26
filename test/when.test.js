@@ -143,3 +143,13 @@ test('more ways people say when', () => {
   assert.deepEqual(p('brunch sat 10am'), ['brunch', '2027-01-02', '10:00', '']);
   assert.deepEqual(p('write the end of the story'), ['write the end of the story', '', '', '']);
 });
+test('how long something takes', () => {
+  const now = new Date(2026, 11, 26, 14).getTime(), p = (x, o) => { const { text, long, due, at } = W.parse(x, now, o); return [text, long, due, at]; };
+  assert.deepEqual(p('read for 20 min'), ['read', 20, '', '']);
+  assert.deepEqual(p('essay 1.5 hours tmr'), ['essay', 90, '2026-12-27', '']);
+  assert.deepEqual(p('piano 45m'), ['piano', 45, '', '']);
+  assert.deepEqual(p('meet sam at 5 for an hour'), ['meet sam', 60, '2026-12-26', '17:00']);
+  assert.deepEqual(p('call mum in 20 min')[1], 0);
+  for (const x of ['run 5k in 30 min', 'drink water every 20 min', 'watch the first 10 min', 'drive for 9 hours', '20 min', 'buy 5 m rope']) assert.deepEqual(p(x).slice(0, 2), [x, 0]);
+  assert.deepEqual(p('read for 20 min', { not: ['long'] }), ['read for 20 min', 0, '', '']);
+});
