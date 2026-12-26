@@ -40,7 +40,7 @@ const SHEETS = [
   ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
   ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]], ['New note', ['note-new']],
   ['Note menu', ['note-open', { nid: 'p1', kind: 'page' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
-  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop']]
+  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Switching', ['start', { id: 'a' }], ['choose']], ['A note after stopping', ['start', { id: 'a' }], ['stop'], ['leftoff', { id: 'a' }]]
 ];
 const KINDS = ['page', 'map', 'cornell', 'cards', 'compare', 'steps', 'explain'];
 
