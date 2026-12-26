@@ -14,7 +14,10 @@
       const old = book[i.id];
       if (!old || same(old.item) !== same(i)) out[i.id] = { at: Math.max(now, (old?.at || 0) + 1), item: { ...i } };
     }
-    for (const id in book) if (book[id].item && !here.has(id)) out[id] = { at: Math.max(now, book[id].at + 1), item: null };
+    // If everything known has vanished at once, the save was lost, not cleared by hand. Bringing things back is the safer mistake.
+    const known = Object.keys(book).filter(id => book[id].item);
+    if (known.length > 1 && !known.some(id => here.has(id))) return out;
+    for (const id of known) if (!here.has(id)) out[id] = { at: Math.max(now, book[id].at + 1), item: null };
     return out;
   }
   // The latest change to each thing wins. The order of merging makes no difference.

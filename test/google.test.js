@@ -52,3 +52,16 @@ test('sync: junk from a damaged file is ignored', () => {
   go(a, at(1), { book: { bad: { at: 'soon', item: {} }, 'a b': { at: 1, item: null }, z: { at: 9, item: { id: 'other', text: 't' } } } }, { book: null });
   assert.deepEqual(texts(a), ['x']);
 });
+test('sync: a lost save brings the list back instead of deleting it everywhere', () => {
+  for (const typed of ['', 'typed since']) {
+    const a = device(), b = device(); L.add(a.s, 'one\ntwo', at(1)); go(a, at(1)); go(b, at(1), a);
+    a.s = L.empty(at(1)); if (typed) L.add(a.s, typed, at(1)); // the list is gone, the sync record is not
+    go(a, at(1, 11)); go(b, at(1, 12), a);
+    assert.deepEqual(texts(a), ['one', 'two', typed].filter(Boolean).sort()); assert.deepEqual(texts(b), texts(a));
+  }
+});
+test('sync: letting go of the only thing still counts', () => {
+  const a = device(), b = device(); L.add(a.s, 'one', at(1)); go(a, at(1)); go(b, at(1), a);
+  a.s.items = []; go(a, at(1, 11)); go(b, at(1, 12), a);
+  assert.deepEqual(texts(b), []);
+});

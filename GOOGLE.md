@@ -16,7 +16,9 @@ The browser reads from Google directly. The server only swaps sign-in keys and h
 
 In Google Cloud: create a project; enable the Classroom, Calendar, Gmail and Drive APIs; set up the consent screen as External and add each person as a test user; create an OAuth client of type *Web application* with the redirect address `https://tw2dolist.vercel.app/api/auth/callback`.
 
-In Vercel: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as environment variables, then redeploy. Changing the secret signs everyone out. Never commit it.
+In Vercel: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as environment variables, then redeploy. While the consent screen's publishing status is *Testing*, Google ends each sign-in that has any service connected after 7 days. `Auth.expired()` turns true, and `Auth.signIn()` reconnects the same services. Moving it to *In production* lifts that limit, but Google may require its review first.
+
+Changing the secret signs everyone out. Never commit it.
 
 ## Wiring it in
 
@@ -28,3 +30,5 @@ Load `auth.js`, `google.js`, `sync.js` in that order, after `logic.js` and befor
 - `Google.feed()` is `{ classroom: [], calendar: [], gmail: [] }`, saved from last time. `await Google.refresh()` updates it and returns problems, such as `{ classroom: 'blocked' }`.
 - Entries are `{ key, from, title, about, at, allDay, due, link }`. Escape them like any other text. To add one: `const t = Google.toThought(e); L.add(s, t.text, now)[0].due = t.due; Google.hide(e.key)`.
 - `Sync.run(() => s, next => { s = next; save(); render(); })` on opening, on return to the app, and shortly after each save. Clear the undo state when it changes something, and don't redraw while someone is typing.
+
+If two or more synced things all vanish between syncs, that is treated as a lost save and they come back.
