@@ -63,6 +63,12 @@ On Android, the installed app is also in the Share menu: what you share lands in
 
 Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it.
 
+## Going back a version
+
+In Vercel, open *Deployments*, choose the last good one and pick *Instant Rollback*. It needs no new build. Phones and laptops change over the next time or two the app is opened. After fixing the problem, undo the rollback there, or new versions won't go live.
+
+Nothing is lost by going back. `keep.js` keeps a spare copy of the save (`just-this-spare`), and puts back whatever the earlier version dropped, such as notes, once the newer version is on again. Anything new added to a save has to be named in it; a test checks.
+
 Tests: `node --test`
 
 The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `month.js` (the month view), `notes.js` (the Notes tab), `map.js` (mind maps), `welcome.js` (the first look), `float.js` (the mini player), `tally.js` (counting down a pile), `pace.js` (rounds, and enough for today), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
