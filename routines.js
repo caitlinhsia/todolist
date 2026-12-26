@@ -51,15 +51,17 @@
   const resume = (s, now) => { s.run = { ...s.run, since: now }; };
   const left = (s, now) => { const m = find(s, s.run.id).steps[s.run.n].mins; return m ? Math.max(0, m * MIN - used(s.run, now)) : null; };
 
-  const pure = { read, write, tidy, under, find, save, remove, start, go, used, pause, resume, left };
+  // Ready to add. The words are chosen so that every step finds a picture.
+  const EXAMPLES = [
+    ['Morning', 'Drink some water\nWash face and brush teeth 5 min\nGet dressed 5 min\nEat something 15 min\nBag, keys, phone'],
+    ['Homework', 'Put my phone in another room\nGet water\nOpen the book for what’s due first\nDo the easiest homework 10 min\nWrite down where to start next'],
+    ['Before bed', 'Plug in my phone\nPut out tomorrow’s clothes\nPack my bag 5 min\nBrush teeth 3 min\nLights out']
+  ];
+
+  const pure = { EXAMPLES, read, write, tidy, under, find, save, remove, start, go, used, pause, resume, left };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The pages. A is what app.js lends: its state, and its own ways of drawing and saving. */
-  const EXAMPLES = [
-    ['Morning', 'Drink some water\nWash face and brush teeth 5 min\nGet dressed 5 min\nEat something 15 min\nBag, keys, phone'],
-    ['Start homework', 'Put my phone in another room\nGet water\nOpen what’s due first\nDo the easiest bit 10 min\nWrite down where to start next'],
-    ['Before bed', 'Plug in my phone\nPut out tomorrow’s clothes\nPack my bag 5 min\nBrush teeth 3 min\nLights out']
-  ];
   const sheet = document.getElementById('sheet'), $ = id => document.getElementById(id);
   let A, showing = false, ended = '', rung = '', tapped = 0;
   const half = root.Voice.halfway();
@@ -67,10 +69,16 @@
   const active = () => under(A.s().run, A.s().routines, today());
   const count = r => `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`;
 
+  // How far along, without reading: what's behind you is filled in, and where you are is ringed. Each step keeps its picture, or
+  // its number if it has none. Long routines get plain bars, and so does the To do tab. Skipped steps look the same as done ones.
+  const bars = (r, n) => `<span class="r-bars" aria-hidden="true">${r.steps.map((x, k) => `<i${k < n ? ' class="did"' : k === n ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  const path = (r, n) => r.steps.length > 8 ? bars(r, n) : `<ol class="r-path" aria-hidden="true">${r.steps.map((x, k) => `<li${k < n ? ' class="did"' : k === n ? ' class="on"' : ''}>${root.Pictures.draw(x.text) || k + 1}</li>`).join('')}</ol>`;
+  const pics = steps => `<span class="r-pics" aria-hidden="true">${steps.slice(0, 8).map(x => root.Pictures.draw(x.text)).join('')}</span>`;
+
   // The one line on the To do tab.
   function line() {
     const s = A.s(), run = active(), r = run && find(s, run.id), names = (s.routines || []).map(x => x.text).join(', ');
-    return r ? `<div class="r-line"><span class="item">${A.esc(r.text)}<small>Step ${run.n + 1} of ${r.steps.length}</small></span><button class="quiet" data-a="routine-end">Not today</button><button class="line" id="r-open" data-a="routine-on" aria-label="Carry on: ${A.esc(r.text)}">Carry on</button></div>`
+    return r ? `<div class="r-line"><span class="item">${A.esc(r.text)}<small>Step ${run.n + 1} of ${r.steps.length}</small>${bars(r, run.n)}</span><button class="quiet" data-a="routine-end">Not today</button><button class="line" id="r-open" data-a="routine-on" aria-label="Carry on: ${A.esc(r.text)}">Carry on</button></div>`
       : `<div class="r-line"><button class="item" id="r-open" data-a="routines" aria-haspopup="dialog"><span>Routines</span><small>${A.esc(names || 'The same few steps, one at a time')}</small></button><b aria-hidden="true">Open</b></div>`;
   }
 
@@ -85,7 +93,7 @@
     const r = find(s, run.id), x = r.steps[run.n], ms = left({ ...s, run }, Date.now());
     return `<section class="band now going run${ms === null ? '' : ' timed'}">
       ${ms === null ? POND : `<div class="clock">${A.dial(ms, 1 - ms / (x.mins * MIN), face(ms))}</div>`}
-      <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p><h1 tabindex="-1">${A.esc(x.text)}</h1>
+      <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p>${path(r, run.n)}<h1 tabindex="-1">${root.Pictures.draw(x.text)}${A.esc(x.text)}</h1>
         <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button><button class="line" data-a="routine-next">Skip</button></div>
         <div class="row">${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
   }
@@ -119,13 +127,13 @@
   function all() {
     const mine = A.s().routines || [], names = new Set(mine.map(r => r.text)), more = EXAMPLES.map((x, k) => [...x, k]).filter(x => !names.has(x[0]));
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Routines</h1>
-      ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small></span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>`
+      ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small>${pics(r.steps)}</span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>`
         : '<p>For things you do the same way each time. You see one step at a time, so there’s nothing to remember.</p>'}
-      ${more.length ? `<div><h2>${mine.length ? 'More ideas' : 'Start from one of these'}</h2><ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></span><button type="button" class="quiet" data-a="routine-edit" data-k="${k}" aria-label="Use ${name}">Use this</button></li>`).join('')}</ul></div>` : ''}
+      ${more.length ? `<div><h2>${mine.length ? 'More ideas' : 'Add one of these, and change it any time'}</h2><ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small>${pics(read(EXAMPLES[k][1]))}</span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul></div>` : ''}
       <div class="row between"><button type="button" class="line" data-a="routine-edit">Make my own</button><button type="button" class="quiet" data-a="close">Back</button></div></div>`);
   }
   function edit(d) {
-    const r = d.rid && find(A.s(), d.rid), [name, steps] = r ? [r.text, write(r.steps)] : EXAMPLES[d.k] || ['', ''];
+    const r = d.rid && find(A.s(), d.rid), [name, steps] = r ? [r.text, write(r.steps)] : ['', ''];
     A.open(`<form id="r-form" data-rid="${r ? r.id : ''}"><h1 tabindex="-1">${r ? 'Edit routine' : 'New routine'}</h1>
       <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" required autocomplete="off" placeholder="After school"></label>
       <label>Steps, one on each line<textarea id="r-steps" rows="7" required placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
@@ -160,6 +168,15 @@
   const actions = {
     routines: all,
     'routine-edit': edit,
+    // One tap, and it's there to start or edit. A double tap doesn't press whatever moves into its place.
+    'routine-add': d => {
+      const x = EXAMPLES[d.k], now = Date.now();
+      if (!x || now - tapped < 400) return;
+      tapped = now;
+      const r = { id: root.Logic.newId(now), text: x[0], steps: read(x[1]) };
+      A.change(s => save(s, r)); A.play('add');
+      all(); $(`r-go-${r.id}`)?.focus();
+    },
     'routine-drop': d => { const r = find(A.s(), d.rid); $('r-form')?.removeAttribute('id'); sheet.close(); if (r) A.change(s => remove(s, r.id), `Deleted: ${r.text}`); },
     'routine-start': d => { if (find(A.s(), d.rid)) { show(s => start(s, d.rid, today(), Date.now())); A.play('pick'); } else all(); },
     'routine-on': () => show(s => { if (active()) resume(s, Date.now()); }),

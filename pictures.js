@@ -13,9 +13,9 @@
     paw: 'dog dogs cat cats vet pet pets hamster rabbit litter',
     plant: 'garden plant plants weed weeds mow lawn flowers',
     dumbbell: 'gym workout exercise run running jog swim swimming yoga stretch football soccer basketball tennis practice training',
-    shirt: 'laundry washing clothes iron ironing uniform shirt fold dry-cleaning',
+    shirt: 'laundry washing clothes iron ironing uniform shirt fold dry-cleaning dressed pyjamas pajamas shoes socks',
     basket: 'groceries grocery shop shopping buy supermarket',
-    pot: 'cook cooking dinner lunch breakfast meal recipe bake baking food',
+    pot: 'cook cooking dinner lunch breakfast meal recipe bake baking food eat snack',
     broom: 'clean cleaning tidy hoover vacuum sweep mop dust dishes bins bin trash rubbish recycling declutter',
     bag: 'pack packing backpack bag suitcase luggage',
     coin: 'pay bill bills rent money bank budget tax taxes invoice refund insurance',
@@ -29,7 +29,10 @@
     cap: 'study revise revision exam test quiz class school college uni university lecture project presentation',
     people: 'meet meeting friend friends party visit interview mum mom dad grandma grandad family',
     screen: 'computer laptop website online code coding backup upload download password research',
-    bed: 'sleep bed nap bedtime'
+    bed: 'sleep bed nap bedtime',
+    glass: 'drink glass tea coffee',
+    drop: 'wash shower bath',
+    lamp: 'lights lamp bulb'
   };
   const DRAW = {
     phone: '<path d="M6 4h3l1.500 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2L20 15v3a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2z"/>',
@@ -59,7 +62,10 @@
     cap: '<path d="M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500V16c3 2.500 8 2.500 11 0v-4.500"/>',
     people: '<circle cx="9" cy="8.500" r="3"/><path d="M3.500 19a5.500 5.500 0 0 1 11 0M15.500 6a3 3 0 0 1 0 5.500M17 14a5.500 5.500 0 0 1 3.500 5"/>',
     screen: '<path d="M5 5.500h14v10H5zM3 19h18"/>',
-    bed: '<path d="M18.500 14A7.500 7.500 0 1 1 10 5.500a6 6 0 0 0 8.500 8.500z"/>'
+    bed: '<path d="M18.500 14A7.500 7.500 0 1 1 10 5.500a6 6 0 0 0 8.500 8.500z"/>',
+    glass: '<path d="M6.500 4.500h11L16 19.500H8zM7.300 11c2-1.200 3.200 1 5 0s2.600-.8 4.400 0"/>',
+    drop: '<path d="M12 4c3.500 4.200 5.500 7 5.500 9.800a5.500 5.500 0 0 1-11 0C6.500 11 8.500 8.200 12 4zM9.500 14a2.700 2.700 0 0 0 2.500 2.700"/>',
+    lamp: '<path d="M9 16.500c0-2-2.500-3.200-2.500-6.500a5.500 5.500 0 0 1 11 0c0 3.300-2.500 4.500-2.500 6.500zM10 20h4"/>'
   };
   const by = new Map();
   for (const [k, words] of Object.entries(WORDS)) for (const w of words.split(' ')) if (!by.has(w)) by.set(w, k);
@@ -67,6 +73,7 @@
   function pictureOf(text) {
     const words = String(text).toLowerCase().replace(/['’]s?\b/g, '').match(/[\p{L}-]+/gu) || [];
     if (words[0] === 'book') words.shift(); // “Book a haircut” isn't reading
+    if (words.length < 4 && words.at(-1) === 'water') return 'glass'; // “Get water”, but not “Water the plants”
     return by.get(words.find(w => by.has(w))) || '';
   }
   // The first of these words to have a picture gives it: a to-do's own, then its topic's. With a topic but no picture, the
