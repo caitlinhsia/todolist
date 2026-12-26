@@ -27,6 +27,7 @@
   function paint(html, minutes) {
     if (!win) return;
     const body = win.document.body;
+    win.document.documentElement.dataset.scene = document.documentElement.dataset.scene;
     if (html !== shown) {
       const had = win.document.activeElement?.dataset?.a;
       body.innerHTML = shown = html;

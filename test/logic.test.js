@@ -126,3 +126,12 @@ test('putting a thing aside stops its check-ins, but sorting a new thought keeps
   L.move(s, a.id, 'later', t); L.move(s, b.id, 'note', t); L.move(s, c.id, 'later', t);
   assert.deepEqual([a, b, c].map(i => i.remind), [0, 0, t + 5000]);
 });
+
+test('scene, stillness and name survive a reload, and nonsense falls back', () => {
+  const s = L.empty(Date.now());
+  Object.assign(s, { scene: 'peak', still: true, name: 'Hana' });
+  const kept = L.clean(JSON.parse(JSON.stringify(s)), Date.now());
+  assert.deepEqual([kept.scene, kept.still, kept.name], ['peak', true, 'Hana']);
+  const odd = L.clean({ ...s, scene: '<b>', name: 7, still: undefined }, Date.now());
+  assert.deepEqual([odd.scene, odd.still, odd.name], ['sea', false, '']);
+});
