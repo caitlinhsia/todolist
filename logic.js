@@ -88,11 +88,18 @@
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
         ...(daily(r.days) && { days: daily(r.days) }),
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
-        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) })
+        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
+        ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
     }
     for (const i of s.items) if (i.steps) setSteps(i, i.steps);
     untangle(s);
+    // Connections go to something that exists, never to the thing itself, and never twice between the same two.
+    const pairs = new Set();
+    for (const i of s.items) if (i.links) setLinks(i, i.links.filter(l => {
+      const pair = l && [i.id, l.to].sort().join(' ');
+      return l && typeof l.to === 'string' && l.to !== i.id && (!l.to || ids.has(l.to)) && !pairs.has(pair) && pairs.add(pair);
+    }).map(l => { const text = str(l.text).replace(/\s+/g, ' ').trim().slice(0, 40); return { to: l.to, ...(text && { text }) }; }));
     s.day = str(raw.day) || s.day;
     s.seen = num(raw.seen, now);
     s.mins = Math.min(LONGEST, Math.max(1, Math.round(num(raw.mins, 15))));
@@ -117,6 +124,7 @@
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
+    if (Array.isArray(raw.gone) && raw.gone.length) s.gone = raw.gone.filter(x => typeof x === 'string').slice(-1000);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
     // Routines, and the one under way today. Only there when used.
     const routines = R.tidy(raw.routines), run = routines && R.under(raw.run, routines, dayOf(now));
@@ -217,7 +225,38 @@
     if (s.focus?.id === id) s.focus = null;
     for (const c of s.items) if (c.parent === id) c.parent = i.parent;
     s.items = s.items.filter(x => x !== i);
+    unlink(s, id);
+    // Remembered, so that sync.js can tell deleting everything from losing the save.
+    s.gone = [...(s.gone || []), id].slice(-1000);
   }
+  // Extra lines on the map, on top of the tree: i.links = [{ to, text? }]. to is another thing, or '' for the first map's middle.
+  // Kept on one end only. Each pair has one at most, whichever way round it was made.
+  const linkOf = (s, a, b) => { for (const [x, y] of [[a, b], [b, a]]) { const k = x && get(s, x)?.links?.find(l => l.to === y); if (k) return { from: x, link: k }; } return null; };
+  function link(s, a, b) {
+    if (a === b || linkOf(s, a, b)) return false;
+    const [from, to] = a ? [a, b] : [b, a], i = get(s, from);
+    if (!i || (to && !get(s, to))) return false;
+    i.links = [...(i.links || []), { to }];
+    return true;
+  }
+  const setLinks = (i, links) => { if (links.length) i.links = links; else delete i.links; };
+  function relabel(s, a, b, text) { const k = linkOf(s, a, b), t = String(text).replace(/\s+/g, ' ').trim().slice(0, 40); if (k) setLinks(get(s, k.from), get(s, k.from).links.map(l => l.to === k.link.to ? { to: l.to, ...(t && { text: t }) } : l)); }
+  // One connection, or every one a thing has.
+  function unlink(s, a, b) { for (const i of s.items) if (i.links) setLinks(i, i.links.filter(l => b === undefined ? i.id !== a && l.to !== a : !((i.id === a && l.to === b) || (i.id === b && l.to === a)))); }
+  // What's on a map, without its middle. The first map's middle is ''; the others are notes marked `hub`.
+  function onMap(s, id) {
+    const kids = new Map(), out = new Set();
+    for (const i of s.items) kids.set(i.parent, [...(kids.get(i.parent) || []), i]);
+    const walk = i => { if (out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(walk); };
+    for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && (i.state === 'note' || i.onmap || kids.has(i.id)))) walk(i);
+    return [...out];
+  }
+  // Off the map, but not deleted.
+  const offMap = i => { i.parent = ''; delete i.spot; delete i.onmap; };
+  // Deletes these. Finished ones only leave the map, so Done keeps them, and to-dos do the same unless they're to go too.
+  function clear(s, list, todos = true) { for (const i of list) if (i.state === 'done' || (i.state !== 'note' && !todos)) offMap(i); else remove(s, i.id); }
+  // A whole map, its middle and its name included.
+  function wipe(s, id, todos = true) { clear(s, onMap(s, id), todos); if (id) remove(s, id); else { s.hub = ''; unlink(s, ''); } }
 
   // The list, in the order to read it. Anything from before today is simply still for today.
   const rankPri = i => i.pri || 4;
@@ -301,7 +340,7 @@
     if (s.focus?.id === id && state !== 'today') stop(s, now);
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
-      const { again, pos, mins, ...copy } = i;
+      const { again, pos, mins, links, ...copy } = i;
       delete i.mins;
       s.items.push({ ...copy, id: newId(now), state: 'done', repeat: null, remind: 0, of: i.id, follow: false, carried: false, doneAt: now, touched: now });
       delete i.days; // they stay with the finished copy
@@ -492,7 +531,7 @@
     return { jobs, words };
   }
 
-  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
+  const api = { rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, used, left, start, pause, stop };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(globalThis);

@@ -29,7 +29,9 @@
   function decide(s, id, what, now) {
     const i = L.get(s, id);
     if (!i || (what === 'skip') > !!i.repeat || (what === 'whenever' && i.repeat)) return null;
-    const was = { item: structuredClone(i), at: s.items.indexOf(i), kids: s.items.filter(x => x.parent === id).map(x => x.id) };
+    const was = { item: structuredClone(i), at: s.items.indexOf(i), kids: s.items.filter(x => x.parent === id).map(x => x.id),
+      // Connections from other things, which go when it does.
+      links: s.items.flatMap(x => (x.links || []).some(l => l.to === id) ? [[x.id, structuredClone(x.links)]] : []) };
     if (what === 'go') L.remove(s, id);
     else if (what === 'skip') L.skip(s, id, now);
     else reday(i, what === 'today' ? L.addDays(now, 0) : what === 'whenever' ? '' : what, now);
@@ -39,6 +41,8 @@
     const k = s.items.findIndex(i => i.id === was.item.id);
     s.items.splice(k < 0 ? was.at : k, k < 0 ? 0 : 1, structuredClone(was.item));
     for (const i of s.items) if (was.kids.includes(i.id)) i.parent = was.item.id;
+    for (const [id, links] of was.links) { const i = L.get(s, id); if (i) i.links = structuredClone(links); }
+    if (s.gone) { s.gone = s.gone.filter(id => id !== was.item.id); if (!s.gone.length) delete s.gone; }
   }
   // Tomorrow, the weekend and next week, soonest first, without saying the same day twice.
   function days(now) {
