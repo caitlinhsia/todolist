@@ -1,6 +1,6 @@
 // Called by QStash when a reminder is due. Passes it on to the person's browser.
 import { Receiver } from '@upstash/qstash';
-import { HOP, book, cleanSub, endChain, json, nextTime, push, qstash, ready } from './_push.mjs';
+import { HOP, LIFE, book, cleanSub, endChain, json, nextTime, push, qstash, ready } from './_push.mjs';
 
 export async function POST(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
@@ -10,7 +10,7 @@ export async function POST(request) {
       .verify({ signature: request.headers.get('upstash-signature') || '', body });
   } catch { return json({ error: 'signature' }, 401); }
 
-  const { sub: raw, key, schedule, once, chain, plan, at, until } = JSON.parse(body), sub = cleanSub(raw);
+  const { sub: raw, key, schedule, once, chain, plan, at, until, born = Date.now() } = JSON.parse(body), sub = cleanSub(raw);
   if (!sub) return json({ skipped: true });
   if (until && at < until) { // not its time yet: pass it along
     let next = at;
@@ -22,7 +22,7 @@ export async function POST(request) {
     // Book the next one first. If that fails, QStash tries this again, and the matching id stops it being booked twice.
     let next = at;
     do next = nextTime(plan, next); while (next <= Date.now());
-    try { await book(request, { sub, key, chain, plan }, next); }
+    try { if (next - born < LIFE) await book(request, { sub, key, chain, plan, born }, next); }
     catch (e) { console.error('next reminder failed', e?.status, e?.message); return json({ error: 'scheduler' }, 502); }
     // From here always answer 200: a later retry would start a second chain.
     let code;

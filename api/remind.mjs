@@ -1,6 +1,6 @@
 // Schedules and cancels pushes. Holds no task text: only a time, a random key and a push address.
 import { randomUUID } from 'node:crypto';
-import { HOP, book, cleanPlan, cleanSub, endChain, json, nextTime, push, qstash, ready } from './_push.mjs';
+import { HOP, book, busy, cleanPlan, cleanSub, endChain, foreign, json, nextTime, push, qstash, ready } from './_push.mjs';
 
 const DAY = 864e5;
 
@@ -8,8 +8,12 @@ async function read(request) {
   try { const t = await request.text(); return t.length < 4000 ? JSON.parse(t) : null; } catch { return null; }
 }
 
+const refuse = request => foreign(request) ? json({ error: 'origin' }, 403) : busy(request) ? json({ error: 'busy' }, 429) : null;
+
 export async function POST(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
+  const no = refuse(request);
+  if (no) return no;
   const b = await read(request), sub = cleanSub(b?.sub), now = Date.now();
   if (!sub || !/^(daily|work|timer|mid|rest|test|testnow|(i|f[12]|n\d{1,2})-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
   // The test in Settings: straight to the device, without the scheduler, saying what the push service answered.
@@ -25,7 +29,7 @@ export async function POST(request) {
       if (!plan) return json({ error: 'bad request' }, 400);
       // `after` is when a running timer ends: nobody needs telling to work while they are working.
       const after = Number.isFinite(b.after) && b.after < now + DAY ? Math.max(now, b.after) : now;
-      await book(request, { sub, key: b.key, chain, plan }, nextTime(plan, after));
+      await book(request, { sub, key: b.key, chain, plan, born: now }, nextTime(plan, after));
       return json({ id });
     }
     if (!Number.isFinite(b.at) || b.at < now - 6e4 || b.at > now + 360 * DAY) return json({ error: 'bad request' }, 400);
@@ -41,6 +45,8 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
+  const no = refuse(request);
+  if (no) return no;
   const m = /^([msc]):([\w-]{8,200})$/.exec((await read(request))?.id);
   if (!m) return json({ error: 'bad request' }, 400);
   try {

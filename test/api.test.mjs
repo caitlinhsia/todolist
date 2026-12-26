@@ -113,6 +113,23 @@ test('with QStash connected', async t => {
     assert.equal(JSON.parse(calls.at(-1).body).at, after + 36e5);
     for (const odd of [{ every: 1 }, { from: '9' }, { tz: 'X * *' }]) assert.equal((await POST(req('POST', { ...plan, ...odd }))).status, 400);
   });
+  await t.test('other sites are refused, and so is far too much from one place', async () => {
+    const body = { key: 'i-a', at: Date.now() + 1e5, sub }, from = (origin, ip) => ({ ...(origin && { origin }), ...(ip && { 'x-real-ip': ip }) }), n = calls.length;
+    assert.equal((await POST(req('POST', body, from('https://evil.test')))).status, 403);
+    assert.equal((await DELETE(req('DELETE', { id: 'c:jt-12345678' }, from('null')))).status, 403);
+    assert.equal(calls.length, n);
+    assert.equal((await POST(req('POST', body, from('https://app.test')))).status, 200);
+    let last; for (let k = 0; k < 601; k++) last = (await POST(req('POST', {}, from('', '1.2.3.4')))).status;
+    assert.equal(last, 429); assert.equal((await POST(req('POST', body, from('', '5.6.7.8')))).status, 200);
+  });
+  await t.test('a repeating one ends by itself months after the app was last opened', async () => {
+    const at = Math.floor(Date.now() / 6e4) * 6e4, m = { sub, key: 'work', chain: 'jt-87654321', plan: { every: 30, from: '00:00', to: '23:59', tz: 'UTC' }, at };
+    const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = Math.floor(Date.now() / 1000);
+    const go = async m => { const body = JSON.stringify(m), n = calls.length, head = `${b({ alg: 'HS256', typ: 'JWT' })}.${b({ iss: 'Upstash', sub: 'https://app.test/api/send', exp: now + 300, nbf: now - 5, iat: now, body: createHash('sha256').update(body).digest('base64url') })}`;
+      await send(req('POST', body, { 'upstash-signature': `${head}.${createHmac('sha256', 'sig_a').update(head).digest('base64url')}` })); return calls.slice(n).filter(c => c.method === 'POST').map(c => JSON.parse(c.body)); };
+    const [next] = await go({ ...m, born: at - 5 * 864e5 }); assert.equal(next.born, at - 5 * 864e5);
+    assert.deepEqual(await go({ ...m, born: at - 91 * 864e5 }), []);
+  });
   await t.test('cancel', async () => {
     assert.equal((await DELETE(req('DELETE', { id: 'm:msg_12345678' }))).status, 200);
     assert.equal(calls.at(-1).method, 'DELETE');

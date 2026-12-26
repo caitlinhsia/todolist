@@ -48,6 +48,8 @@ To-dos can be put in any order: `arrange.js` works out where something was dropp
 
 `remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.
 
+The page may only connect to its own site and Google's APIs: the list is in the `Content-Security-Policy` line in `index.html`, so a new service has to be added there. The reminder server refuses calls from other websites. A repeating reminder ends by itself if the app isn't opened for 90 days.
+
 How reminders are kept from getting lost or doubled:
 
 - `remind.js` writes down each booking, under a name it picks itself, before asking the server. If the answer is lost, it can still cancel or ask again.

@@ -952,6 +952,7 @@
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Now a note'),
     task: d => send(d.id, 'later', 'Now a to-do'),
+    lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),
     drop: d => {

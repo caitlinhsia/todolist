@@ -4,6 +4,19 @@ import { sendNotification } from 'web-push';
 
 export const ready = () => !!(process.env.QSTASH_TOKEN && process.env.QSTASH_CURRENT_SIGNING_KEY);
 export const qstash = () => new Client({ token: process.env.QSTASH_TOKEN });
+// Pages on other sites have no business here. A browser always says where a request comes from.
+export const foreign = request => { const from = request.headers.get('origin'); return !!from && from !== site(request).origin && from !== new URL(request.url).origin; };
+// So that one place can't use up everyone's share of the scheduler. Counted only in this copy of the function, so it slows abuse down rather than ruling it out.
+const SPELL = 6e5, MOST = 600, seen = new Map();
+export function busy(request, now = Date.now()) {
+  const who = request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0].trim();
+  if (!who) return false;
+  if (seen.size > 5000) for (const [k, x] of seen) if (now - x.at > SPELL) seen.delete(k);
+  if (seen.size > 20000) seen.clear();
+  const x = seen.get(who);
+  if (!x || now - x.at > SPELL) { seen.set(who, { at: now, n: 1 }); return false; }
+  return ++x.n > MOST;
+}
 export const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 // This site's own address. Always https: push services refuse a plain http contact address, and http here only redirects.
@@ -46,6 +59,8 @@ export function nextTime(p, t) {
   const at = t + p.every * MIN, m = minute(at), a = clock(p.from), b = clock(p.to);
   return (a <= b ? m >= a && m <= b : m >= a || m <= b) ? at : until(at, a);
 }
+// A repeating reminder ends by itself after this long without the app being opened. Opening it books them afresh (remind.js).
+export const LIFE = 90 * 864e5;
 // The longest a single message waits.
 export const HOP = 6 * 864e5;
 export const book = (request, msg, at) => qstash().publishJSON({
