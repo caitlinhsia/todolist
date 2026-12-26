@@ -66,3 +66,11 @@ test('what is stored about each to-do is spelled out, so an older version doesn�
   const big = { ...p, book: S.note({}, Array.from({ length: 5000 }, (_, k) => ({ ...i, id: `k${k}` })), 1) };
   assert.ok(S.keepable(big).length < 1e6);
 });
+test('“enough for today” running out overnight doesn’t undo what was finished on another device', () => {
+  const S = require('../sync.js'), eve = new Date(2026, 5, 17, 20).getTime(), morn = eve + 12 * 36e5;
+  const s = L.empty(eve), [x, y] = L.add(s, 'essay\nmilk', eve); L.enough(s, x.id, eve); y.enough = { day: L.dayOf(eve), kind: 'mins', n: 20, from: 0 };
+  const book = S.note({}, s.items, eve), other = JSON.parse(JSON.stringify(book));
+  for (const id of [x.id, y.id]) { const { off, enough, ...item } = other[id].item; other[id] = { at: eve + 36e5, item: { ...item, state: 'done', doneAt: eve + 36e5 } }; }
+  L.rollover(s, morn);
+  assert.deepEqual(S.combine(s, book, [other], morn).state.items.map(i => i.state), ['done', 'done']);
+});
