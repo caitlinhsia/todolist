@@ -87,7 +87,7 @@ body:has(footer[hidden]){--foot:0px}
 :root,[data-scene=sea]{--ring:#fbf1e0;--track:#ffffff3d}[data-scene=peak]{--ring:#fbe6df;--track:#ffffff3d}[data-scene=pond]{--ring:light-dark(#2f5a3c,#c6d6be);--track:light-dark(#1d2d2a3d,#e7ede433)}
 .time{font-size:27cqi;font-weight:300;line-height:1;white-space:nowrap;letter-spacing:-.02em;translate:0 -6%}.time.long{font-size:23cqi}
 .time i{display:inline-block;width:.56em;text-align:center;font-style:normal}.time b{display:inline-block;width:.28em;text-align:center;font-weight:300}
-.ends{position:absolute;top:66%;font-size:1rem}
+.ends{position:absolute;top:66%}
 .hush{position:absolute;top:75%;width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
 .pane{display:none}
@@ -99,7 +99,7 @@ body:has(footer[hidden]){--foot:0px}
 .task h1{font-size:1.125rem;font-weight:400;letter-spacing:0;line-height:1.35}.going .task h1{font-size:clamp(1.3125rem,2vw,1.625rem)}
 .task p{text-wrap:pretty}
 /* What you're doing, picked from the list */
-.doing{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;text-align:start;font-size:1.25rem;line-height:1.35;overflow-wrap:anywhere;font-weight:400;border-bottom:1px solid color-mix(in srgb,currentColor 55%,transparent)}
+.doing{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;text-align:start;font-size:1.125rem;line-height:1.35;overflow-wrap:anywhere;font-weight:400;border-bottom:1px solid color-mix(in srgb,currentColor 55%,transparent)}
 .doing small{display:block;opacity:.94}
 @media(hover:hover){.doing:hover{border-color:currentColor}}
 .now ::placeholder{color:inherit;opacity:.92}
@@ -125,7 +125,7 @@ body:has(footer[hidden]){--foot:0px}
 :is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) calc(60% - 45%*var(--night,0)),transparent),color-mix(in srgb,var(--bg) calc(40% - 32%*var(--night,0)),transparent) 48px,color-mix(in srgb,var(--bg) calc(6% - 6%*var(--night,0)),transparent) 34%,color-mix(in srgb,var(--bg) calc(56% - 28%*var(--night,0)),transparent) 62%,var(--bg) 98%)}
 .strip{min-height:clamp(168px,25dvh,230px);padding:62px max(var(--side),calc((100vw - 760px)/2)) 20px;display:flex;align-items:flex-end}
 .strip>div:last-child{position:relative;max-width:640px}
-.strip p{margin-top:4px}
+.strip p{margin-top:4px}.strip>div:last-child:not(:has(p)){padding-bottom:calc(1.647rem + 4px)}
 [data-scene=pond] .strip .pane{position:absolute;right:max(var(--side),calc((100vw - 760px)/2));top:62px;width:min(30vw,clamp(96px,16dvh,140px));aspect-ratio:1;border-radius:50%;box-shadow:inset 0 8px 22px #0b1f1d80,0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
 [data-scene=pond] .strip>div:last-child{padding-right:min(34vw,170px)}
 
@@ -147,7 +147,7 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 .adder{display:flex;gap:8px}.adder button{flex:none;padding-inline:8px 0}.adder input{min-height:52px;font-size:1.125rem}
 #fresh{margin-bottom:10px}
 .pills{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center}
-#plan{margin-top:10px;min-height:44px}#plan [type=search]{flex:1;width:auto;min-height:0;height:44px;padding-block:6px;border-color:transparent}#plan [type=search]:focus{border-color:var(--ink)}.pills p{color:var(--soft);font-size:1rem}.pills i{color:var(--ink);font-style:normal}
+#plan{margin-top:10px;min-height:44px}#plan [type=search]{flex:1;width:auto;min-height:0;height:44px;padding-block:6px;border-color:transparent}#plan [type=search]:focus{border-color:var(--ink)}.pills p{color:var(--soft)}.pills i{color:var(--ink);font-style:normal}
 .pill{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;color:var(--soft);font-weight:400}
 .pill::after{content:"";flex:none;width:6px;height:6px;margin-top:-4px;border:solid;border-width:0 1px 1px 0;rotate:45deg}
 .pill.set{color:var(--ink)}
@@ -234,12 +234,13 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 #said:empty{display:none}#said{color:var(--ink);font-weight:500}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:1.0625rem;font-weight:400}
 .check:has(small){align-items:flex-start}
-/* On and off, as a switch */
-.check input{appearance:none;order:1;margin:0 0 0 auto;width:40px;height:24px;flex:none;border-radius:12px;box-shadow:inset 0 0 0 1px var(--soft);cursor:pointer;transition:background var(--soften)}
-.check input::before{content:"";display:block;width:14px;height:14px;margin:5px;border-radius:50%;background:var(--soft);transition:translate var(--soften)}
-.check input:checked{background:var(--soft);box-shadow:none}.check input:checked::before{background:var(--bg);translate:16px}
+/* On and off: a dot on a line. Hollow on the left is off, solid on the right is on. */
+.check input{appearance:none;order:1;margin:0 0 0 auto;width:36px;height:24px;flex:none;cursor:pointer}
+.check [type=checkbox]{padding:0;border:0;border-radius:0;background:linear-gradient(var(--soft),var(--soft)) center/100% 1px no-repeat}
+.check input::before{content:"";display:block;width:14px;height:14px;margin:5px 0;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1px var(--soft);transition:translate var(--soften)}
+.check input:checked::before{background:var(--ink);box-shadow:none;translate:22px}
 .check input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-@media(forced-colors:active){.check input{appearance:auto;width:24px;height:24px;transition:none}.check input::before{content:none}}
+@media(forced-colors:active){.check input{appearance:auto;width:24px;height:24px;background:none!important}.check input::before{content:none}}
 .google{display:inline-flex;align-items:center;gap:12px;min-height:50px;padding-inline:20px;background:#fff;color:#1f2733;box-shadow:inset 0 0 0 1px #747775}
 .google svg{width:20px;height:20px;flex:none}
 .scenes{display:grid;gap:10px}
@@ -268,7 +269,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 /* Home */
 .hero{min-height:min(58dvh,500px);padding:84px max(var(--side),calc((100vw - 760px)/2)) 34px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
 .hello h1{font-size:clamp(1.25rem,2vw,1.5rem);font-weight:400;letter-spacing:0}
-.upnext{max-width:620px}.upnext h2{font-size:clamp(1.8125rem,4vw,2.625rem);font-weight:300;letter-spacing:-.01em;line-height:1.24;overflow-wrap:anywhere;text-wrap:balance}.upnext p{margin-top:8px}.upnext .row{margin-top:20px}
+.upnext{max-width:620px}.upnext h2{font-size:clamp(1.75rem,3.4vw,2.5rem);font-weight:300;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}.upnext p{margin-top:8px}.upnext .row{margin-top:20px}
 .hero .ja{top:88px;right:max(var(--side),calc((100vw - 760px)/2))}
 [data-scene=pond] .hero .ja{display:none}
 [data-scene=pond] .hero .pane{position:absolute;z-index:-1;right:max(var(--side),calc((100vw - 760px)/2));top:72px;width:min(34vw,320px,calc(56dvh - 90px));aspect-ratio:1}
@@ -380,7 +381,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 /* The background sound: one of a few, and a volume */
 .picks{border:0;margin:0;padding:0}.picks legend{padding:0 0 4px;color:var(--soft)}
 .picks .check+.check{border-top:1px solid var(--rule)}.picks .check{min-height:50px}
-.picks .check input{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}
+.picks .check input{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--soft);display:grid;place-items:center}
 .picks .check input::before{width:10px;height:10px;margin:0;opacity:0}.picks .check input:checked::before{opacity:1;translate:none}
 input[type=range]{appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:color-mix(in srgb,var(--soft) 45%,transparent)}
@@ -392,7 +393,7 @@ input[type=range]:disabled{opacity:.4;cursor:default}
 .keys{margin:0;display:grid}.keys div{display:grid;grid-template-columns:72px 1fr;align-items:center;min-height:44px}.keys div+div{border-top:1px solid var(--rule)}.keys dd{margin:0}
 kbd{font:inherit;font-weight:500}
 /* A heading, with where it leads on the same line */
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.head h2{margin:0}.head .quiet{margin-right:-8px;font-size:1rem;color:var(--soft)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.head h2{margin:0}.head .quiet{margin-right:-8px;color:var(--soft)}
 /* One solid button at a time: Add waits until there's something to add. */
 #new:placeholder-shown+button{display:none}
 .tools{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:10px}.tools button{margin-left:-8px}
@@ -401,7 +402,7 @@ kbd{font:inherit;font-weight:500}
 .notify .off .main{flex:none}
 #found .fold{padding-block:8px 0}#found .list:not(.fold)+.fold{padding-top:26px}.fold .tools{margin:0}
 .fold.into summary{border-radius:var(--r);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
-#plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;font-size:1rem;color:var(--soft)}
+#plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;color:var(--soft)}
 /* Work on it waits for the mouse or the keyboard. On a phone, Start is on the to-do's own page. */
 @media(hover:hover){.todo .play{opacity:0}.todo:is(:hover,:focus-within) .play{opacity:1}}
 @media(hover:none){.todo .play{display:none}}
@@ -428,3 +429,13 @@ kbd{font:inherit;font-weight:500}
 .todo .clip{-webkit-line-clamp:3}
 /* A title is given the focus so it is read out. It can’t be pressed, so it needs no ring. */
 h1[tabindex="-1"]:focus-visible{outline:0}
+/* On a laptop or a wider screen, what belongs to a heading sits by it instead of across the page. */
+@media(min-width:760px){
+  .fold summary::after{display:none}.fold summary h2{position:relative}
+  .fold summary h2::before{content:"";position:absolute;left:-24px;top:.45em;width:8px;height:8px;border:solid var(--soft);border-width:0 1px 1px 0;rotate:-45deg}
+  .fold [open]>summary h2::before{rotate:45deg}
+  .list h2 #seek{margin-left:12px}.home .head{justify-content:flex-start;gap:20px}
+  #found .fold:has([open]){padding-bottom:18px}
+}
+/* A tall window has more of the scene, and less blank page under a short list. */
+@media(min-width:760px) and (min-height:900px){.strip{min-height:min(30dvh,380px)}}
