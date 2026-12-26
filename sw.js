@@ -1,6 +1,6 @@
 // Newest version when online, last saved version when not.
-const CACHE = 'just-this-9';
-const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'float.js', 'app.js', 'manifest.webmanifest', 'fonts/sea-400.woff2', 'fonts/sea-600.woff2', 'fonts/sea-ja.woff2', 'fonts/pond-400.woff2', 'fonts/pond-600.woff2', 'fonts/pond-ja.woff2', 'fonts/peak-400.woff2', 'fonts/peak-700.woff2', 'fonts/peak-ja.woff2', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'just-this-10';
+const FILES = ['./', 'index.html', 'style.css', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'float.js', 'app.js', 'manifest.webmanifest', 'fonts/sea-400.woff2', 'fonts/sea-600.woff2', 'fonts/sea-ja.woff2', 'fonts/pond-400.woff2', 'fonts/pond-600.woff2', 'fonts/pond-ja.woff2', 'fonts/peak-400.woff2', 'fonts/peak-700.woff2', 'fonts/peak-ja.woff2', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('just-this-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

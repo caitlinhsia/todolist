@@ -1,0 +1,146 @@
+// Reads dates, times, repeats, priorities and topics out of ordinary typing: "math hw next tue 5pm p1 #school".
+// No page code in here, so it can be tested with `node --test`.
+(root => {
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const date = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const DAY = '(?:sun(?:day)?|mon(?:day)?|tues?(?:day)?|wed(?:s|nesday)?|thu(?:rs?|rsday)?|fri(?:day)?|sat(?:urday)?)s?';
+  const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  const LEAD = '(?:(?:due|by|on|this|for)\\s+){0,2}', NTH = '(\\d{1,2})(?:st|nd|rd|th)?';
+  const dayNo = w => DAYS.indexOf(w.slice(0, 3).toLowerCase()), monthNo = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
+  // The next such weekday after today.
+  const coming = (today, n) => plus(today, ((n - today.getDay() + 6) % 7) + 1);
+  const monday = today => coming(today, 1);
+  const lastOf = (y, m) => new Date(y, m + 1, 0).getDate();
+  // The next time this day of this month comes round, or null if there's no such day.
+  function onDay(today, m, d, y) {
+    for (let k = 0; k < 9; k++) {
+      const x = new Date(y ?? today.getFullYear() + k, m, d);
+      if (x.getMonth() === m && x.getDate() === d && (y !== undefined || x >= today)) return x;
+      if (y !== undefined) return null;
+    }
+    return null;
+  }
+  function dayOfMonth(today, d) {
+    for (let k = 0; k < 13; k++) { const x = new Date(today.getFullYear(), today.getMonth() + k, d); if (x.getDate() === d && x >= today) return x; }
+    return null;
+  }
+
+  // `not` lists kinds to leave in the words: date, repeat, pri, topic.
+  function parse(raw, now, { not = [], dmy = false } = {}) {
+    const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '' };
+    let t = ` ${raw} `, d = null;
+    // Tries a pattern as a whole word; fn returns false when it isn't what it looked like.
+    const take = (src, fn, last) => {
+      const m = new RegExp(`(?<=\\s)${src}(?=[\\s,.;!?]*${last ? '$' : '(?:\\s|$)'})`, 'i').exec(t);
+      if (!m || fn(m) === false) return false;
+      t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length);
+      return true;
+    };
+    if (!not.includes('pri')) take('(?:p|!)([1-4])', m => { out.pri = +m[1] % 4; });
+    if (!not.includes('topic')) take('#([A-Za-z0-9\\u00c0-\\uffff][A-Za-z0-9\\u00c0-\\uffff_-]{0,39})', m => { out.topic = m[1].replace(/_/g, ' '); });
+    if (!not.includes('repeat')) {
+      const set = (n, unit, days = []) => { out.repeat = { n, unit, days }; };
+      const list = `${DAY}(?:(?:\\s*(?:,|&|\\+|and)\\s*|\\s+)${DAY})*`;
+      take('every\\s*day|everyday', () => set(1, 'day'))
+        || take('(?:every\\s+weekdays?|weekdays)', () => set(1, 'week', [1, 2, 3, 4, 5]))
+        || take('every\\s+weekend', () => set(1, 'week', [0, 6]))
+        || take(`every\\s+(other\\s+|2nd\\s+)?(${list})`, m => set(m[1] ? 2 : 1, 'week', [...new Set(m[2].match(new RegExp(DAY, 'gi')).map(dayNo))].sort()))
+        || take('every\\s+(other|\\d{1,2})\\s+(day|week|month|year)s?', m => { const n = m[1].toLowerCase() === 'other' ? 2 : +m[1]; if (!n) return false; set(n, m[2].toLowerCase()); })
+        || take('every\\s+(week|month|year)', m => set(1, m[1].toLowerCase()))
+        || take('every\\s+(\\d{1,2})(?:st|nd|rd|th)', m => { d = dayOfMonth(today, +m[1]); if (!d) return false; set(1, 'month'); })
+        || take('(daily|weekly|monthly|yearly)', m => set(1, { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[m[1].toLowerCase()]), true);
+    }
+    if (!not.includes('date')) {
+      const clock = (h, m, half) => {
+        h = +h; m = +(m || 0);
+        if (half) { if (h < 1 || h > 12) return false; h = h % 12 + (/p/i.test(half) ? 12 : 0); }
+        else if (h >= 1 && h <= 7) h += 12; // "at 5" is hardly ever 5 in the morning
+        if (h > 23 || m > 59) return false;
+        out.at = `${pad(h)}:${pad(m)}`;
+      };
+      take('(?:(?:at|by)\\s+|@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
+        || take('(?:at|by)\\s+([01]\\d|2[0-3]):(\\d\\d)', m => { out.at = `${m[1]}:${m[2]}`; })
+        || take('at\\s+(\\d{1,2})(?::(\\d\\d))?', m => clock(m[1], m[2]), true)
+        || take('at\\s+noon', () => { out.at = '12:00'; });
+      const is = x => { if (!x) return false; d = x; };
+      const lead = d ? null : LEAD;
+      if (lead) take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))
+        || take(`${lead}(?:today|tdy)`, () => is(today))
+        || take(`${lead}tod`, () => is(today), true)
+        || take('tonight', () => is(today))
+        || take('(?:the\\s+)?day\\s+after\\s+tomorrow', () => is(plus(today, 2)))
+        || take(`${lead}(?:tomorrow|tommorow|tommorrow|tomorow|tmrw?|tmmrw?|tmw|2morrow)`, () => is(plus(today, 1)))
+        || take(`${lead}next\\s+(${DAY})`, m => is(plus(monday(today), (dayNo(m[1]) + 6) % 7)))
+        || take(`${lead}next\\s+week(?!end)`, () => is(monday(today)))
+        || take(`${lead}next\\s+weekend`, () => is(plus(monday(today), 5)))
+        || take(`${lead}next\\s+month`, () => is(new Date(today.getFullYear(), today.getMonth() + 1, 1)))
+        || take('(?:on\\s+|by\\s+)?(?:this|the)\\s+weekend', () => is(today.getDay() % 6 ? coming(today, 6) : today))
+        || take('in\\s+(an?|\\d{1,3})\\s+(day|week|month)s?', m => {
+          const n = +m[1] || 1, u = m[2].toLowerCase();
+          is(u === 'month' ? new Date(today.getFullYear(), today.getMonth() + n, Math.min(today.getDate(), lastOf(today.getFullYear(), today.getMonth() + n))) : plus(today, n * (u === 'week' ? 7 : 1)));
+        })
+        || take(`${lead}(${MONTH})\\.?\\s+${NTH}(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[1]), +m[2], m[3] && +m[3])))
+        || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
+        || take('(?:due|by|on)\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])))
+        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d))?`, m => { const [mo, da] = dmy ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3])); }, true)
+        // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".
+        || take(`${lead}((?:sun|mon|tues|wednes|thurs|fri|satur)day|tues?|thu(?:rs?)?)`, m => is(coming(today, dayNo(m[1]))))
+        || take('(?:due|by|on|this)\\s+(sun|mon|weds?|fri|sat)', m => is(coming(today, dayNo(m[1]))))
+        || take('(sun|mon|weds?|fri|sat)', m => is(coming(today, dayNo(m[1]))), true);
+    }
+    const text = t.replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
+    // Only a date and nothing else: it was the thing itself.
+    if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '' };
+    out.text = text;
+    if (out.repeat) out.repeat = repeat(out.repeat, d ? ymd(d) : '');
+    if (out.repeat && !d) d = firstOf(out.repeat, today);
+    if (out.at && !d) { const [h, m] = out.at.split(':'); d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) > now ? today : plus(today, 1); }
+    if (d) out.due = ymd(d);
+    return out;
+  }
+
+  const firstOf = (r, today) => { let d = today; if (r.unit === 'week' && r.days.length) while (!r.days.includes(d.getDay())) d = plus(d, 1); return d; };
+  // A safe repeat, or null. `on` remembers the 31st through shorter months.
+  function repeat(r, due) {
+    if (!r || !['day', 'week', 'month', 'year'].includes(r.unit)) return null;
+    const n = Number.isInteger(r.n) && r.n > 0 && r.n < 100 ? r.n : 1;
+    const days = r.unit === 'week' && Array.isArray(r.days) ? [...new Set(r.days.filter(d => Number.isInteger(d) && d >= 0 && d < 7))].sort() : [];
+    const on = ['month', 'year'].includes(r.unit) ? (Number.isInteger(r.on) && r.on > 0 && r.on < 32 ? r.on : due ? date(due).getDate() : 0) : 0;
+    return { n, unit: r.unit, days, on };
+  }
+  // The next date after both the last one and today, so missed ones never pile up.
+  function next(r, due, now) {
+    const today = ymd(new Date(now)), start = date(due || today);
+    let d = start;
+    for (let k = 1; k < 20000; k++) {
+      if (r.unit === 'day') d = plus(start, k * r.n);
+      else if (r.unit === 'week' && !r.days.length) d = plus(start, 7 * k * r.n);
+      else if (r.unit === 'week') {
+        d = plus(start, k);
+        const weeks = Math.round((plus(d, -((d.getDay() + 6) % 7)) - plus(start, -((start.getDay() + 6) % 7))) / 6048e5);
+        if (!r.days.includes(d.getDay()) || weeks % r.n) continue;
+      } else {
+        const m = start.getMonth() + k * r.n * (r.unit === 'year' ? 12 : 1), y = start.getFullYear();
+        d = new Date(y, m, Math.min(r.on || start.getDate(), lastOf(y, m)));
+      }
+      if (ymd(d) > today) return ymd(d);
+    }
+    return ymd(plus(date(today), 1));
+  }
+  const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function repeatText(r) {
+    if (!r) return '';
+    const k = r.days.join('');
+    if (r.unit === 'week' && r.n === 1 && k === '12345') return 'Every weekday';
+    if (r.unit === 'week' && r.n === 1 && k === '06') return 'Every weekend';
+    if (r.unit === 'week' && r.days.length) return `Every ${r.n === 2 ? 'other ' : r.n > 2 ? `${r.n} weeks on ` : ''}${r.days.length === 1 ? NAMES[r.days[0]] : r.days.map(d => NAMES[d].slice(0, 3)).join(', ')}`;
+    return r.n === 1 ? `Every ${r.unit}` : r.n === 2 ? `Every other ${r.unit}` : `Every ${r.n} ${r.unit}s`;
+  }
+
+  const api = { parse, repeat, next, repeatText, ymd };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.When = api;
+})(globalThis);

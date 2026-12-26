@@ -1,0 +1,83 @@
+const test = require('node:test'), assert = require('node:assert');
+const W = require('../when.js');
+const now = new Date(2026, 5, 3, 10).getTime(); // Wednesday 3 June 2026
+const p = (t, o) => W.parse(t, now, o);
+const due = (t, d, text) => { const r = p(t); assert.equal(r.due, d, t); if (text !== undefined) assert.equal(r.text, text, t); return r; };
+
+test('everyday words for days', () => {
+  for (const w of ['today', 'tod', 'Today', 'tonight']) due(`math hw ${w}`, '2026-06-03', 'math hw');
+  for (const w of ['tomorrow', 'tmr', 'TMR', 'tmrw', 'tommorow']) due(`math hw ${w}`, '2026-06-04', 'math hw');
+  for (const w of ['thur', 'thurs', 'thu', 'thursday', 'on thursday', 'by thu', 'due thursday']) due(`math hw ${w}`, '2026-06-04', 'math hw');
+  due('tmr call mum', '2026-06-04', 'call mum');
+  due('gym wednesday', '2026-06-10', 'gym');
+  due('gym sat', '2026-06-06', 'gym');
+});
+test('next, this and in', () => {
+  due('dentist next tuesday', '2026-06-09', 'dentist');
+  due('dentist next fri', '2026-06-12');
+  due('dentist next week', '2026-06-08');
+  due('dentist next month', '2026-07-01');
+  due('clean this weekend', '2026-06-06', 'clean');
+  due('pay in 3 days', '2026-06-06', 'pay');
+  due('pay in 2 weeks', '2026-06-17');
+  due('pay in a month', '2026-07-03');
+  due('trip day after tomorrow', '2026-06-05', 'trip');
+});
+test('written dates, always the next one', () => {
+  due('exam june 12', '2026-06-12', 'exam');
+  due('exam 12 June', '2026-06-12', 'exam');
+  due('exam jan 5', '2027-01-05');
+  due('exam 6/20', '2026-06-20');
+  assert.equal(p('exam 5/7', { dmy: true }).due, '2026-07-05');
+  due('rent on the 1st', '2026-07-01', 'rent');
+  due('exam 2026-09-01', '2026-09-01');
+  due('party feb 30', '', 'party feb 30');
+});
+test('times', () => {
+  const r = due('call mum tmr 5pm', '2026-06-04', 'call mum');
+  assert.equal(r.at, '17:00');
+  assert.equal(p('call at 5').at, '17:00');
+  assert.equal(p('call 9:30 am').due, '2026-06-04', '9:30 has gone today');
+  assert.equal(p('call 11am').due, '2026-06-03');
+  assert.equal(p('call by 18:15').at, '18:15');
+});
+test('ordinary words are left alone', () => {
+  for (const t of ['call tom', 'buy sun cream', 'the cat sat down', 'read may be fun', 'add 1/2 cup flour', 'march with band', 'watch the daily show', 'p5 code', 'read chapter 5', 'today']) {
+    const r = p(t);
+    assert.deepEqual([r.text, r.due, r.pri, r.repeat], [t, '', 0, null], t);
+  }
+  assert.deepEqual([p('SAT prep on sat', { not: ['date'] }).text, p('SAT prep on sat', { not: ['date'] }).due], ['SAT prep on sat', '']);
+});
+test('priority and topic', () => {
+  const r = p('essay p1 #school tmr');
+  assert.deepEqual([r.text, r.pri, r.topic, r.due], ['essay', 1, 'school', '2026-06-04']);
+  assert.equal(p('essay p4').pri, 0);
+  assert.equal(p('essay #my_room').topic, 'my room');
+});
+test('repeats', () => {
+  const r = (t, text, d) => { const x = p(t); assert.equal(W.repeatText(x.repeat), text, t); assert.equal(x.due, d, t); return x; };
+  assert.equal(r('water plants every day', 'Every day', '2026-06-03').text, 'water plants');
+  assert.equal(r('gym every tue and thu', 'Every Tue, Thu', '2026-06-04').text, 'gym');
+  r('gym every tuesday', 'Every Tuesday', '2026-06-09');
+  r('school every weekday', 'Every weekday', '2026-06-03');
+  r('bins every other week', 'Every other week', '2026-06-03');
+  r('nails every 3 weeks', 'Every 3 weeks', '2026-06-03');
+  r('rent every 1st', 'Every month', '2026-07-01');
+  r('vitamins daily', 'Every day', '2026-06-03');
+  assert.equal(p('gym every tue 6pm').at, '18:00');
+});
+test('the next time skips what was missed', () => {
+  const R = t => p('x ' + t).repeat;
+  assert.equal(W.next(R('every day'), '2026-05-20', now), '2026-06-04');
+  assert.equal(W.next(R('every tue and thu'), '2026-06-02', now), '2026-06-04');
+  assert.equal(W.next(R('every other week'), '2026-06-03', now), '2026-06-17');
+  assert.equal(W.next(R('every other tuesday'), '2026-06-09', now), '2026-06-23');
+  const m = W.repeat({ n: 1, unit: 'month' }, '2027-01-31'), jan = new Date(2027, 0, 31, 9).getTime();
+  const feb = W.next(m, '2027-01-31', jan);
+  assert.equal(feb, '2027-02-28');
+  assert.equal(W.next(m, feb, new Date(2027, 1, 28, 9).getTime()), '2027-03-31');
+});
+test('a damaged repeat is refused or repaired', () => {
+  assert.equal(W.repeat({ unit: 'hour' }), null);
+  assert.deepEqual(W.repeat({ n: -2, unit: 'week', days: [9, 1, 1, 'x'] }), { n: 1, unit: 'week', days: [1], on: 0 });
+});
