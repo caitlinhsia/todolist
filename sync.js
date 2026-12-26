@@ -8,16 +8,16 @@
   const validId = id => /^[\w-]{1,60}$/.test(id) && id !== '__proto__';
 
   // Writes down what changed on this device since the last look.
-  function note(book, items, now, sure) {
+  function note(book, items, now, sure, gone = []) {
     const out = { ...book }, here = new Set();
     for (const i of items) {
       here.add(i.id);
       const old = book[i.id];
       if (!old || same(old.item) !== same(i)) out[i.id] = { at: Math.max(now, (old?.at || 0) + 1), item: { ...i } };
     }
-    // If everything known has vanished at once, the save was lost, not cleared by hand. Bringing things back is the safer mistake.
+    // If everything known has vanished at once, and wasn't all deleted by hand, the save was lost. Bringing things back is the safer mistake.
     const known = Object.keys(book).filter(id => book[id].item);
-    if (!sure && known.length > 1 && !known.some(id => here.has(id))) return out;
+    if (!sure && known.length > 1 && !known.some(id => here.has(id)) && !known.every(id => gone.includes(id))) return out;
     for (const id of known) if (!here.has(id)) out[id] = { at: Math.max(now, book[id].at + 1), item: null };
     return out;
   }
@@ -49,7 +49,7 @@
   }
   // One round: mine, plus everyone else's.
   function combine(s, book, others, now) {
-    const all = others.reduce(merge, note(book, s.items, now)), state = apply(s, all, now);
+    const all = others.reduce(merge, note(book, s.items, now, false, s.gone)), state = apply(s, all, now);
     return { state, book: note(all, state.items, now) };
   }
 
