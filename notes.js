@@ -70,7 +70,7 @@
   /* The list */
   function maps() {
     const s = A.s(), short = A.alone();
-    return root.MindMap.maps(s.items, s.hub).map(m => { const on = L().onMap(s, m.id), own = m.id && L().get(s, m.id); return { id: m.id, kind: 'map', name: m.name || 'New map', about: `${m.n} ${m.n === 1 ? 'thing' : 'things'}`, touched: Math.max(0, own?.touched || 0, ...on.map(i => i.touched || 0)), topics: on.filter(i => i.state === 'note' && !short(i)).map(i => i.text) }; });
+    return root.MindMap.maps(s.items, s.hub).map(m => { const on = L().onMap(s, m.id), own = m.id && L().get(s, m.id); return { id: m.id, kind: 'map', name: m.name || 'New map', about: m.n ? `${m.n} ${m.n === 1 ? 'thing' : 'things'}` : 'Nothing on it yet', touched: Math.max(0, own?.touched || 0, ...on.map(i => i.touched || 0)), topics: on.filter(i => i.state === 'note' && !short(i)).map(i => i.text) }; });
   }
   function entries() {
     const s = all().map(p => ({ id: p.id, kind: p.kind, name: title(p), about: lines(p).filter(x => x !== title(p)).slice(0, 4).join('\n'), touched: p.touched, p }));

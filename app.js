@@ -1,5 +1,5 @@
 // On a poor connection some of the files may not arrive. Running without them could mistake a good list for a broken one, so nothing starts: it opens again by itself once, then offers a button.
-if (!['Arrange', 'Auth', 'DayPlan', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 'LookBack', 'MindMap', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Tidy', 'Voice', 'Welcome', 'When'].every(n => globalThis[n])) {
+if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 'LookBack', 'MindMap', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Tidy', 'Voice', 'Welcome', 'When'].every(n => globalThis[n])) {
   const AGAIN = 'just-this-again';
   let last = Infinity;
   try { last = +sessionStorage.getItem(AGAIN) || 0; sessionStorage.setItem(AGAIN, Date.now()); } catch {}
@@ -119,7 +119,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
   // How far along the small steps are, or just the first one.
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
-  const stepText = i => i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${count(i)} steps · ${L.doNext(i)}` : 'All steps done';
+  const stepText = i => i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${i.steps.length > 1 ? `${count(i)} steps · ` : ''}${L.doNext(i)}` : 'All steps done';
   const hint = i => [remindText(i), dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   // How long it's had, or how long it took last time. For Home and the Timer.
@@ -500,11 +500,11 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 
   /* Done */
   const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, row: i => li({ ...i, due: '', remind: 0, left: '', step: '', steps: undefined }, `<small>${spentText(i.spent)}</small>${act('again', i, 'Put back', 'quiet')}`) });
 
+  let scene = '';
   function look() {
     Scene.shade(s.shade); // first, so the app opens in the right one
-    if (document.documentElement.dataset.scene !== s.scene) {
-      Scene.set(s.scene);
-    } else Scene.place();
+    if (scene !== s.scene) Scene.set(scene = s.scene);
+    else Scene.place();
     Scene.still(s.still);
     if (!s.focus) Scene.progress(0);
   }
@@ -566,7 +566,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between"><span>${esc(remindText(i) || 'No reminder')}</span><button type="button" class="line" data-a="remind" data-id="${id}">${i.remind ? 'Change' : 'Remind me'}</button></div>
         <div class="row between" id="e-place">${place(i)}</div>
-        <div>${act('note', i, 'Make it a note', 'quiet')}</div></div></details>`}
+        <div class="row">${act('note', i, 'Make it a note', 'quiet')}</div></div></details>`}
       <div class="row"><button class="main">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : act('take-up', i, 'Work on it')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:line|quiet)" data-a)/g, '<button type="button" '));
   }
   /* Small steps */

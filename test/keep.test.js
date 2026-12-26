@@ -34,7 +34,7 @@ test('every new thing on a save is known to keep.js', () => {
 });
 test('nothing starts, or saves, unless every file arrived', () => {
   const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
-  const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), makes = files.flatMap(f => [...read(f).matchAll(/\broot\.([A-Z]\w+) = /g)].map(m => m[1])).sort();
+  const files = [...read('index.html').matchAll(/<script (?:defer )?src="([^"]+)"/g)].map(m => m[1]), makes = files.flatMap(f => [...read(f).matchAll(/\broot\.([A-Z]\w+) = /g)].map(m => m[1])).sort();
   assert.ok(files.length > 25);
   assert.deepEqual([.../^if \(!\[(.*?)\]\.every/m.exec(read('app.js'))[1].matchAll(/'(\w+)'/g)].map(m => m[1]), makes);
   // Without one of its parts, logic.js would find every save unreadable.
