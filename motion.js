@@ -4,6 +4,7 @@
   const html = document.documentElement, sheet = document.getElementById('sheet'), less = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => less.matches || html.hasAttribute('data-still') || document.hidden;
   const OUT = 'cubic-bezier(.2,.7,.3,1)', ROWS = '.todo[data-id],[data-group]>h2';
+  const shown = view => [...view.querySelectorAll(ROWS)].filter(e => e.checkVisibility?.() ?? true); // not the ones folded away
   const nameOf = e => e.dataset.id || `= ${e.parentElement.dataset.group}`, isRow = e => !!e.dataset.id;
   let key = '', was = null, page = null;
   const fresh = new Map(); // when each new row began to appear
@@ -46,7 +47,7 @@
       was = null;
       if (calm()) return;
       const dial = view.querySelector('.dial'), a = document.activeElement;
-      was = { dial: dial?.getBoundingClientRect(), ticked: a?.matches('.todo .tick') ? a.closest('li').dataset.id : '', rows: new Map([...view.querySelectorAll(ROWS)].map(e => [nameOf(e), { e, r: e.getBoundingClientRect() }])) };
+      was = { dial: dial?.getBoundingClientRect(), ticked: a?.matches('.todo .tick') ? a.closest('li').dataset.id : '', rows: new Map(shown(view).map(e => [nameOf(e), { e, r: e.getBoundingClientRect() }])) };
     },
     after(view, tab, phase = '') {
       const old = key, next = `${tab} ${phase}`, t = performance.now(), before = was;
@@ -67,7 +68,7 @@
         return;
       }
       page = null;
-      const rows = [...view.querySelectorAll(ROWS)], names = rows.map(nameOf), here = new Set(names);
+      const rows = shown(view), names = rows.map(nameOf), here = new Set(names);
       const added = rows.filter(e => isRow(e) && !before.rows.has(nameOf(e))), gone = [...before.rows].filter(([n, x]) => isRow(x.e) && !here.has(n));
       const stayed = names.filter(n => before.rows.has(n)), order = [...before.rows.keys()].filter(n => here.has(n));
       for (const [n, at] of fresh) if (t - at > 220) fresh.delete(n);
