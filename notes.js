@@ -3,16 +3,16 @@
 (root => {
   const str = x => typeof x === 'string' ? x : '', num = (x, d) => Number.isFinite(x) ? x : d;
   const cap = (x, n) => str(x).slice(0, n).replace(/[\ud800-\udbff]$/, '');
-  const CELLS = ['q', 'a', 'b', 'c'], THINGS = ['First thing', 'Second thing', 'Third thing'], TITLE = 120, LONG = 40000, CELL = 4000, ROWS = 400, MOST = 60;
+  const CELLS = ['q', 'a', 'b', 'c'], THINGS = ['First thing', 'Second thing', 'Third thing'], TITLE = 120, LONG = 40000, CELL = 4000, ROWS = 400;
   // What each layout is good for, not who it's for.
   const KINDS = {
     page: ['Blank page', 'Just write. The quickest.'],
     map: ['Mind map', 'For ideas that branch off each other.'],
-    cornell: ['Questions and notes', 'For a class or a chapter. Hide the notes and test yourself.'],
-    cards: ['Flashcards', 'For words, dates and facts. Go through them one at a time.'],
-    compare: ['Compare', 'See two or three things side by side.'],
-    steps: ['Steps', 'What happens in order. Then see if you know what comes next.'],
-    explain: ['Talk it through', 'Say it out loud, like to a friend. Then hear it back.']
+    cornell: ['Questions and notes', 'For a class. Then test yourself.'],
+    cards: ['Flashcards', 'For words, dates and facts.'],
+    compare: ['Compare', 'Two or three things, side by side.'],
+    steps: ['Steps', 'What happens, in order.'],
+    explain: ['Talk it through', 'Say it out loud, then hear it back.']
   };
   const rowed = k => ['cornell', 'cards', 'compare', 'steps'].includes(k);
   const words = p => [p.text, p.a, p.sum, ...(p.cols || []), ...(p.rows || []).flatMap(r => CELLS.map(c => r[c]))].filter(x => x && x.trim());
@@ -56,22 +56,31 @@
   const thoughts = all => all.flatMap(l => all.length > 1 && l.length <= 60 ? [l] : l.split(/(?<=[.!?;])(?<!\b(?:e\.g|i\.e|dr|mr|mrs|ms|st|vs)\.)\s+/i).flatMap(x => all.length > 1 && x.length <= 60 ? [x] : pause(x)).map(ends)).filter(Boolean);
   // "Food: milk, eggs" is a name, then what's listed under it.
   const listed = x => { const [, name, rest] = /^([^:]{2,40}):\s+(.+)$/.exec(x) || [], parts = name ? pause(rest).map(ends).filter(Boolean) : []; return parts.length > 1 ? [name, ...parts] : null; };
-  // [{ text, kids }]. What's set in under a line, or listed after a colon, hangs from it.
+  // [{ text, kids }]. What's set in under a line, or listed after a colon, hangs from it. In the other layouts, what's written beside something does.
+  // Every word is kept, however long. Something said twice in one place is there once.
   function branches(p) {
-    const main = { cornell: 'q', cards: 'q', compare: 'q', steps: 'a' }[p.kind], out = [], seen = new Set([title(p)]), top = { text: title(p), kids: out };
-    const add = (to, x) => { const text = short(x.replace(/\s+/g, ' ').trim(), 60); if (!text) return null; if (text === title(p)) return top; if (seen.has(text) || seen.size > MOST) return null; seen.add(text); const b = { text, kids: [] }; to.push(b); return b; };
-    if (main) { (p.rows || []).forEach(r => add(out, str(r[main]))); return out; }
-    const own = [p.a, p.sum].flatMap(x => str(x).split('\n')), few = lines(p).length;
+    const main = { cornell: 'q', cards: 'q', compare: 'q', steps: 'a' }[p.kind], out = [], top = { text: title(p), kids: out };
+    const add = (to, x) => { const text = x.replace(/\s+/g, ' ').trim(); if (!text) return null; if (to === out && text === top.text) return top; let b = to.find(b => b.text === text); if (!b) to.push(b = { text, kids: [] }); return b; };
+    const apart = x => thoughts(str(x).split('\n').flatMap(l => lines({ a: l })));
+    if (main) {
+      for (const r of p.rows || []) {
+        const beside = p.kind === 'compare' ? (p.cols || []).map((c, j) => { const x = str(r['abc'[j]]).replace(/\s+/g, ' ').trim(); return x && `${c.trim() || THINGS[j]}: ${x}`; }).filter(Boolean) : apart(r[main === 'q' ? 'a' : 'q']);
+        const b = add(out, str(r[main]));
+        beside.forEach(x => add(b ? b.kids : out, x));
+      }
+      apart(p.sum).forEach(x => add(out, x));
+      return out;
+    }
+    const few = lines(p).length;
     let head = null, open = false;
-    for (const l of own) {
-      const [x] = lines({ a: l }), under = /^(?:\s{2,}|\t|\s*[-*•–]\s)/.test(l);
+    for (const l of [p.a, p.sum].flatMap(x => str(x).split('\n'))) {
+      const [x] = lines({ a: l });
       if (!x) { open = false; continue; }
-      const deep = head && (/^(?:\s{2,}|\t)/.test(l) || (open && under)), list = !deep && listed(x);
-      if (list) { const [name, ...parts] = list, b = add(out, name); if (b) parts.forEach(y => add(b.kids, y)); head = null; continue; }
+      const set = /^(?:\s{2,}|\t)/.test(l), deep = head && (set || (open && /^\s*[-*•–]\s/.test(l))), list = !deep && listed(x);
+      if (list) { const [name, ...parts] = list, b = add(out, name); parts.forEach(y => add(b.kids, y)); head = null; continue; }
       if (deep) { add(head.kids, ends(x) || x); continue; }
       open = /:$/.test(x);
-      const bits = few > 1 && x.length <= 60 ? [x.replace(/:$/, '')] : thoughts([x]);
-      head = bits.map(y => add(out, y)).filter(Boolean).at(-1) || null;
+      head = (few > 1 && x.length <= 60 ? [x.replace(/:$/, '')] : thoughts([x])).map(y => add(out, y)).at(-1) || null;
     }
     return out;
   }
@@ -88,11 +97,11 @@
 
   /* The page. A is what app.js lends. */
   const $ = id => document.getElementById(id), view = $('view'), sheet = $('sheet'), L = () => root.Logic;
-  let A, cur = '', draft = null, map = null, find = '', covered = false, shown = new Set(), timed = new Set(), deal = null, reading = 0;
+  let A, cur = '', draft = null, map = null, source = '', find = '', covered = false, shown = new Set(), timed = new Set(), deal = null, reading = 0;
   const all = () => A.s().pages || [], page = () => all().find(p => p.id === cur) || (draft?.id === cur ? draft : null);
   const day = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? 'Today' : d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }); };
   const hush = () => { if (reading) { clearInterval(reading); reading = 0; root.Voice.quiet(); } };
-  const shut = () => { hush(); cur = ''; draft = map = deal = null; covered = false; shown.clear(); timed.clear(); };
+  const shut = () => { hush(); cur = ''; draft = map = deal = null; source = ''; covered = false; shown.clear(); timed.clear(); };
 
   // A small drawing of each layout.
   const D = {
@@ -145,7 +154,7 @@
       const all = told(p), upto = Math.min(all.length, shown.size + 1);
       return `<ol class="n-rows n-steps">${all.slice(0, upto).map(k => step(p, rows[k], k, rows.length)).join('')}</ol>${upto < all.length ? `<button type="button" class="n-cover" id="n-next" data-a="note-next">What comes next? Say it, then look</button>` : '<p id="n-next" tabindex="-1">That’s every step.</p>'}`;
     },
-    explain: p => area('a', 'Say it out loud first, like to a friend who’s never heard of it. Then write what you said.', p.a, { say: 1, rows: 7, cls: 'n-paper', ph: 'So basically…' }) + area('sum', 'Where did I get stuck?', p.sum, { say: 1, ph: 'That’s the part to look up again' })
+    explain: p => area('a', 'Say it out loud, like to a friend. Then write what you said.', p.a, { say: 1, rows: 7, cls: 'n-paper', ph: 'So basically…' }) + area('sum', 'Where did I get stuck?', p.sum, { say: 1, ph: 'That’s the part to look up again' })
   };
   const told = p => (p.rows || []).map((r, k) => str(r.a).trim() ? k : -1).filter(k => k >= 0);
   const rowsOf = p => p.rows?.length ? p.rows : [{}];
@@ -172,8 +181,8 @@
   function menu() {
     const p = page(), some = lines(p).length;
     A.open(`<div class="stackup"><h1 tabindex="-1">${A.esc(short(title(p), 60))}</h1><div class="ways">
-      ${some ? way('note-lines', 'Make a to-do', 'From a line in it') : ''}${some && root.Voice.supported() && p.kind !== 'explain' ? way('note-read', 'Read it to me', 'With a voice that stays on this device') : ''}
-      ${points(p).length > 1 ? way('note-map', 'Make a map', 'Its main points become the branches') : ''}${p.kind === 'compare' && (p.cols || []).length < 3 ? way('note-third', 'Compare a third thing') : ''}
+      ${some ? way('note-lines', 'Make a to-do', 'From a line in it') : ''}${some && root.Voice.supported() && p.kind !== 'explain' ? way('note-read', 'Read it to me') : ''}
+      ${points(p).length > 1 ? way('note-map', 'Make a map', 'Your note stays too') : ''}${p.kind === 'compare' && (p.cols || []).length < 3 ? way('note-third', 'Compare a third thing') : ''}
       ${way('note-drop', 'Delete this note', '', ` data-nid="${p.id}" data-kind="${p.kind}"`)}</div><button type="button" class="quiet back" data-a="close">Close</button></div>`);
     sheet.querySelector('h1').focus();
   }
@@ -189,21 +198,22 @@
       const id = cur, end = () => { if (cur !== id) return; clearInterval(reading); reading = 0; paint(); };
       let still = 0;
       reading = setInterval(() => { still = speechSynthesis.speaking || speechSynthesis.pending ? 0 : still + 1; if (still > 3) end(); }, 500);
-      root.Voice.test(aloud(page())).then(ok => { if (!ok) { end(); A.toast('This browser has no voice that keeps your words on this device.'); } else if (!reading || cur !== id) root.Voice.quiet(); });
+      root.Voice.test(aloud(page())).then(ok => { if (!ok) { end(); A.toast('This browser has no private voice.'); } else if (!reading || cur !== id) root.Voice.quiet(); });
     }
     paint();
   }
   const paint = () => { const e = $('n-best'), p = page(), had = e?.contains(document.activeElement); if (!e || !p) return; e.innerHTML = best(p); if (had) $('n-go')?.focus({ preventScroll: true }); };
   // The note stays as it is. The map is new, with the note's title in the middle.
   function mapped() {
-    const p = page(), from = branches(p), now = Date.now(); let hub;
+    // Each is a moment after the one before, which keeps them in the order they were written.
+    const p = page(), from = branches(p); let hub, now = Date.now();
     if (sheet.open) sheet.close();
     A.change(s => {
-      const note = (text, parent) => { const [i] = L().add(s, text, now); if (i) { i.state = 'note'; i.parent = parent; } return i; };
+      const note = (text, parent) => { const [i] = L().add(s, text, now++); if (i) { i.state = 'note'; i.parent = parent; } return i; };
       hub = note(title(p), ''); if (!hub) return;
       hub.hub = true; from.forEach(b => { const i = note(b.text, hub.id); if (i) b.kids.forEach(k => note(k.text, i.id)); });
     }, 'Made a map');
-    if (hub) openMap(hub.id);
+    if (hub) { openMap(hub.id); source = p.id; }
   }
   // Flashcards, one at a time. "Again" puts a card at the back of the pile.
   function practise(p) {
@@ -214,6 +224,8 @@
       <div class="row">${deal.up ? '<button type="button" class="main" data-a="note-knew">Got it</button><button type="button" class="line" data-a="note-again">Again later</button>' : '<button type="button" class="main" id="n-turn" data-a="note-turn">Show the answer</button>'}</div></section>`;
   }
   function screen() {
+    // The map made from a note has gone, most likely undone: back to the note.
+    if (source && !L().get(A.s(), map)) { const id = source; shut(); cur = id; }
     if (map !== null) return `<div class="n-bar n-over">${top}</div><h1 class="sr" tabindex="-1">Mind map</h1><div id="map"></div>`;
     const p = cur && page();
     if (!p) { shut(); return list(); }
@@ -313,7 +325,7 @@
     'note-turn': () => { deal.up = true; to('n-answer'); hear('a'); },
     'note-knew': () => { deal.left.shift(); deal.up = false; start(); hear('q'); }, 'note-again': () => { deal.left.push(deal.left.shift()); deal.up = false; start(); hear('q'); },
     'note-stop': () => { deal = null; to('n-go'); },
-    'note-todo': d => { const x = picks(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; A.todo(x.slice(0, 200)); b.textContent = 'Added'; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', 'Added'); }
+    'note-todo': d => { const x = picks(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; A.todo(x); b.textContent = 'Added'; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', 'Added'); }
   };
   root.Notes = { ...pure, actions, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
 })(globalThis);

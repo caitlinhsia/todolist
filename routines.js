@@ -134,7 +134,7 @@
     A.open(`<form id="r-form" data-rid="${r ? r.id : ''}"><h1 tabindex="-1">${r ? 'Edit routine' : 'New routine'}</h1>
       <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" required autocomplete="off" placeholder="After school"></label>
       <label>Steps, one on each line<textarea id="r-steps" rows="7" required placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
-      <p>End a line with a time, like “5 min”, to get a countdown.</p>
+      <p>Add a time, like “5 min”, for a countdown.</p>
       <div class="row"><button class="main">Save</button><button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="quiet r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
     $(name ? 'r-steps' : 'r-name').focus();
     sheet.scrollTop = 0;

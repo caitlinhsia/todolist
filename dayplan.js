@@ -71,7 +71,7 @@
     function draw() {
       const at = document.activeElement?.id, part = id => form.querySelector(id);
       part('h1').textContent = timing ? 'How long for each?' : 'Plan my day';
-      part('#dp-how').textContent = timing ? 'A guess is fine.' : 'Pick up to three, in the order you’ll do them.';
+      part('#dp-how').textContent = timing ? 'A guess is fine.' : 'Pick up to three, in order.';
       part('#dp-go').textContent = timing ? 'Use this plan' : 'Next';
       part('#dp-back').hidden = day.hidden = line.hidden = !timing;
       part('#dp-no').hidden = timing;

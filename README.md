@@ -51,6 +51,8 @@ They can be about a single to-do (with follow-ups if it isn't started), the end 
 
 To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due).
 
+With *Speak out loud* on, in *Sound and voice*, a to-do is also read back when you add, open or finish it. You can say a to-do with the keyboard's microphone, too: "remind me to call the dentist on Monday at half past two" is understood. On an iPhone or iPad the app follows the text size set there (`first.js`).
+
 `voice.js` speaks with the browser's own voices, and only ones marked as on the device, because the others send the words to a server. The background sound drops to a quarter while it talks. Phones stop it when they're locked, so notifications stay as they are.
 
 `remind.js` asks `api/remind` to schedule a push, QStash calls `api/send` at that time, and `sw.js` shows the notification. The server gets a time, a random key and the browser's push address. The words stay on the device.

@@ -39,11 +39,11 @@ test('notes reach the other device, with edits and deletes, and leave the rest a
   assert.ok(!('pages' in Sync.pages(L.empty(NOW), {}, [undefined, {}], NOW).state));
 });
 test('a mind map starts from the main points of a note', () => {
-  assert.deepEqual(N.points({ kind: 'steps', text: 'Law', rows: [{ a: 'Write it', q: 'May' }, {}, { a: 'Vote' }, { a: 'Vote' }] }), ['Write it', 'Vote']);
-  assert.deepEqual(N.points(p), ['dog', 'cat']);
+  assert.deepEqual(N.points({ kind: 'steps', text: 'Law', rows: [{ a: 'Write it', q: 'May' }, {}, { a: 'Vote' }, { a: 'Vote' }] }), ['Write it', 'May', 'Vote']);
+  assert.deepEqual(N.points(p), ['dog', 'perro', 'cat']);
   assert.deepEqual(N.points({ kind: 'page', text: '', a: '- Osmosis\n- Water moves' }), ['Water moves'], 'the first line is already the middle');
   const many = N.points({ kind: 'page', text: 'T', a: Array.from({ length: 40 }, (_, k) => `${k} ${'word '.repeat(30)}`).join('\n') });
-  assert.equal(many.length, 40, 'nothing is left behind'); assert.ok(many.every(x => x.length <= 61));
+  assert.equal(many.length, 40, 'nothing is left behind');
 });
 test('a messy thought is taken apart where it pauses, and what belongs together stays together', () => {
   const run = { kind: 'page', text: '', a: 'trip to grandma’s, need to book the train, and maybe bring the book. call Dr. Lee at 3.30! what about the cat?' };
@@ -54,6 +54,31 @@ test('a messy thought is taken apart where it pauses, and what belongs together 
   assert.deepEqual(N.branches({ kind: 'page', text: '', a: 'Trip:\n- train\n- cat' }).map(x => x.text), ['train', 'cat']);
   assert.deepEqual(N.branches({ kind: 'page', text: '', a: 'Food: milk, eggs\nring the vet' }).map(x => x.text), ['milk', 'eggs', 'ring the vet']);
   assert.deepEqual(N.branches({ kind: 'page', text: '', a: '' }), []);
+});
+test('no word of a note is lost on the way to a map', () => {
+  const long = 'and '.repeat(40) + 'so on', said = b => b.flatMap(x => [x.text, ...x.kids.map(k => k.text)]).join(' ');
+  for (const p of [
+    { kind: 'page', text: 'T', a: `${long}. ${'word '.repeat(90)}last\n${Array.from({ length: 150 }, (_, k) => `line${k}`).join('\n')}` },
+    { kind: 'cards', text: 'T', rows: [{ q: 'Is it?', a: 'Yes' }, { q: 'Is that?', a: 'Yes' }, { a: 'Only an answer' }] },
+    { kind: 'cornell', text: 'T', rows: [{ q: 'Why', a: 'One\nTwo' }], sum: 'In short' },
+    { kind: 'compare', text: 'T', cols: ['Cat', ''], rows: [{ q: 'Size', a: 'Small', b: 'Big' }], sum: 'Cats win' },
+    { kind: 'steps', text: 'T', rows: [{ a: 'Mix', q: 'At noon' }] },
+    { kind: 'explain', text: 'T', a: 'It pulls.', sum: 'Why, though?' }
+  ]) {
+    const got = said(N.branches(p)), want = [p.a, p.sum, ...(p.cols || []), ...(p.rows || []).flatMap(r => [r.q, r.a, r.b])].join(' ').match(/[\w?]+/g).filter(w => w !== 'undefined');
+    for (const w of new Set(want)) assert.ok(got.includes(w), `${p.kind}: ${w}`);
+  }
+  assert.deepEqual(N.branches({ kind: 'cards', text: 'T', rows: [{ q: 'Is it?', a: 'Yes' }, { q: 'Is that?', a: 'Yes' }] }).map(b => b.kids.length), [1, 1], 'the same answer twice is still two answers');
+});
+test('a map made from a note reaches the other device whole, in order, and so does taking it back', () => {
+  const s = L.empty(NOW), note = { id: 'n', kind: 'page', text: 'Trip', a: `Food: milk, eggs\n${'long '.repeat(100)}end`, made: NOW, touched: NOW }; N.put(s, note); L.add(s, 'Call mum', NOW - 1);
+  let at = NOW; const add = (text, parent) => { const [i] = L.add(s, text, at++); i.state = 'note'; i.parent = parent; return i; };
+  const hub = add('Trip', ''); hub.hub = true; for (const b of N.branches(note)) { const i = add(b.text, hub.id); b.kids.forEach(k => add(k.text, i.id)); }
+  const one = Sync.combine(s, {}, [], at), there = Sync.combine(L.empty(NOW), {}, [one.book], at + 1), of = x => x.items.map(i => [i.id, i.text, i.parent, !!i.hub, i.state, i.made]).sort((a, b) => a[5] - b[5]);
+  assert.deepEqual(of(there.state), of(s)); assert.deepEqual(of(there.state).map(i => i[1]).slice(1, 5), ['Trip', 'Food', 'milk', 'eggs']);
+  assert.deepEqual(of(L.clean(JSON.parse(JSON.stringify(s)), at)), of(s));
+  const back = { ...one.state, items: one.state.items.filter(i => i.text === 'Call mum') }, two = Sync.combine(back, one.book, [there.book], at + 2), gone = Sync.combine(there.state, there.book, [two.book], at + 3);
+  assert.deepEqual(gone.state.items.map(i => i.text), ['Call mum']); assert.equal(s.pages[0].a, note.a);
 });
 test('a note is read out whole, in pieces the voice can take', () => {
   const V = require('../voice.js'), long = Array.from({ length: 60 }, (_, k) => `word${k}`).join(' ');

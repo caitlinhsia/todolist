@@ -484,7 +484,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       ${from ? `<button type="button" class="quiet back" data-a="month" data-day="${day}">Back</button>` : out()}</form>`);
   }
   const touch = matchMedia('(pointer:coarse)').matches;
-  const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>', MIC = 'You can talk instead of typing. Tap the microphone on your keyboard.';
+  const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>', MIC = touch ? 'Or say it: tap the microphone on your keyboard.' : `Or say it: in any box, press ${/Mac/.test(navigator.platform) ? 'the microphone key' : 'Windows and H'}.`;
   const where = { note: 'Note', done: 'Done' };
   // One search for both tabs. The tab it's used on comes first. A map's topics are found with the map.
   function found(q = query, notesFirst = false) {
@@ -526,7 +526,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function account() {
     const u = Auth.user();
     if (!u && !Auth.available()) return '';
-    if (!u) return `<p>See Classroom work and calendar events here, and keep the same list on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
+    if (!u) return `<p>Classroom work, your calendar, and the same list on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
     return `${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
       <div class="row"><button class="quiet" data-a="signout">Sign out</button><span id="google" role="status"></span></div>`;
   }
@@ -545,7 +545,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     shareTimer = setTimeout(() => {
       shareTimer = 0;
       if (sheet.open) return share(5000);
-      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { if (r === 'soon') share(16e3); }, e => { if (e?.name === 'QuotaExceededError' && !cramped) { cramped = true; toast('This browser is out of room, so syncing has paused. Copy a backup from Settings.'); } });
+      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { if (r === 'soon') share(16e3); }, e => { if (e?.name === 'QuotaExceededError' && !cramped) { cramped = true; toast('Out of room, so syncing is paused. Copy a backup from Settings.'); } });
     }, wait);
   }
 
@@ -775,8 +775,8 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}<button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
   }
   const why = {
-    install: 'On iPhone and iPad, reminders only work from the Home Screen. In Safari, tap Share, then Add to Home Screen, and open Just This from there.',
-    blocked: 'Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.',
+    install: 'Reminders need Just This on your Home Screen. In Safari, tap Share, then Add to Home Screen, and open it from there.',
+    blocked: 'Notifications are blocked. Allow them in your browser or phone settings.',
     unsupported: 'This browser can’t show notifications. Try Chrome, Edge, Firefox or Safari.',
     setup: 'Reminders aren’t set up on this site yet.',
     offline: 'You’re offline. Try again when you’re connected.',
@@ -852,7 +852,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const rest = `<div class="sets">${group('name', 'Your name', esc(s.name || 'Not set'), `
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>`)}
       ${group('timer', 'Timer', '', `
-      <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs, until you tap or move</small></span></label>
+      <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs</small></span></label>
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', google)}
       ${group('backup', 'Your data', '', `
@@ -860,7 +860,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}
-      ${group('help', 'Help', '', `${touch ? `<p>${MIC}</p>` : ''}
+      ${group('help', 'Help', '', `<p>${MIC}</p>
       <div class="row"><button class="quiet" data-a="tour">Show me around again</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>`)}</div>`;
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Settings</h1>
       <div class="ways">${way('scenes', 'Look', `${Scene.names[s.scene][0]}. ${shaded()}`)}${way('hear', SOUND, hearing())}${way('notify', 'Notifications', notices())}</div>
@@ -876,7 +876,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   const notices = () => !Remind.isOn() ? 'Off' : [s.nudge && `Daily at ${hour(s.nudge)}`, s.every && EVERY.find(e => e[0] === s.every)[1].toLowerCase().replace(/^e/, 'E')].filter(Boolean).join(' · ') || 'Only for to-dos with a time';
   function notify() {
     open(`<div class="stackup notify"><h1 tabindex="-1" autofocus>Notifications</h1>
-      ${Remind.isOn() ? '' : '<div class="row between off"><span>Off on this device<small>Nothing below arrives until you turn them on</small></span><button class="main" data-a="noticeson">Turn on</button></div>'}
+      ${Remind.isOn() ? '' : '<div class="row between off"><span>Off on this device<small>Turn on to get any of these</small></span><button class="main" data-a="noticeson">Turn on</button></div>'}
       <section><div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}><span>Once a day<small>A reminder to pick one thing</small></span></label>
       <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}" ${s.nudge ? '' : 'hidden'}></div></section>
       <section><label class="between"><span>Through the day<small>A reminder to start something</small></span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -900,7 +900,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       <fieldset class="picks"><legend>While a timer runs</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
       <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}><span>Sound effects<small>When you finish something, or time’s up</small></span></label>
-      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>` : ''}
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>To-dos when you add, open or finish them, timers and routines.${touch ? ' A locked or silent phone may stay quiet.' : ''}</small></span></label>` : ''}
       <p id="said" role="status"></p>
       ${out(from)}</div>`);
     ambient();
@@ -1033,6 +1033,8 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       return made.length > 1 ? `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? `<button data-a="remind" data-id="${esc(i.id)}" data-at="${L.moment(i)}">Remind me</button>` : ''];
     });
     play('add');
+    // Heard back, so what was said or typed can be checked without reading it.
+    say(made.length > 1 ? [`Added ${made.length} things`] : [`Added: ${made[0]?.text}`, made[0]?.due && whenDay(made[0])], true);
     $('new')?.focus({ preventScroll: true });
   }
   // Several thoughts at once, one on each line. What's typed is kept until it's added, even if this is closed by accident.
@@ -1168,6 +1170,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       if (timed) Voice.quiet();
       change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
       play('done');
+      say([`Done: ${i.text}`], true);
       Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);
     },
@@ -1181,7 +1184,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       sheet.close();
       change(() => L.remove(s, d.id), 'Deleted');
     },
-    edit: d => edit(L.get(s, d.id)),
+    edit: d => { const i = L.get(s, d.id); edit(i); say([i.text, dueText(i), i.state !== 'done' && !i.tally && L.doNext(i)]); },
     stuck: d => stuck(L.get(s, d.id)),
     split: d => {
       // Something just typed on the Timer is what's meant, so it goes on the list first.
@@ -1241,9 +1244,9 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       sync(); // the sign-up is new, so reminders already set need to move to it
       const yes = b => b ? 'yes' : 'no';
       said.textContent = (!r.shown ? 'This browser wouldn’t show a notification. Check that they’re allowed in its settings.'
-        : r.direct && r.scheduled ? 'All three tests arrived. Didn’t see them? Turn off Do Not Disturb or Focus, and allow notifications for your browser in your device’s settings.'
+        : r.direct && r.scheduled ? 'All three arrived. Didn’t see them? Turn off Do Not Disturb or Focus, and allow notifications in your device’s settings.'
         : r.direct ? 'Notifications reach this device, but the timed test didn’t arrive. Try again in a minute.'
-        : r.sent ? 'The test was sent but didn’t arrive. A VPN, or school or work wifi, may be blocking it.'
+        : r.sent ? 'Sent, but it didn’t arrive. A VPN, or school or work wifi, may be blocking it.'
         : 'The test couldn’t be sent. Try again in a minute.')
         + ` (For fixing problems: shown ${yes(r.shown)}, direct ${yes(r.direct)}, code ${r.code}, queued ${yes(r.queued)}, scheduled ${yes(r.scheduled)})`;
     }),
@@ -1314,7 +1317,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
         Voice.test(['I’ll read things out like this']).then(ok => {
           if (ok) return;
           delete s.voice; save();
-          if ($('voice')) { $('voice').checked = false; $('said').textContent = 'This browser has no voice that keeps your words on this device, so I’ve left speaking off.'; $('said').scrollIntoView({ block: 'nearest' }); }
+          if ($('voice')) { $('voice').checked = false; $('said').textContent = 'This browser has no private voice, so speaking stays off.'; $('said').scrollIntoView({ block: 'nearest' }); }
         });
       }
     }
