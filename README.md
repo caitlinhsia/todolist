@@ -6,12 +6,12 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 There are five tabs.
 
-- **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus that appear. The list is grouped by date, priority or topic. Tap something to change it, the circle to finish it, or the arrow to work on it.
+- **Home.** The next thing with a Start button, what else is on today, your week (tap a day to see it or add to it), and your map. *Plan my day* picks up to three things and says when they'd be done.
+- **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus. The list is grouped by date, priority or topic, and can be dragged into any order. Tap something to edit it, the circle to finish it, or the arrow to work on it.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with a countdown if the step has one. Stop halfway and it waits until the end of the day.
-- **Timer.** Pick something from your list or write a new one, press Start and watch the countdown. The bars disappear until you pause or finish. When time's up you can finish, carry on, or take a short break that calls you back.
-- **Home.** The next thing with a Start button, the rest of today, your week (tap a day to see it or add to it), and your map.
-- **Map.** Mind maps, as many as you like, side by side or overlapping. Tap a bubble to add, rename or delete, and drag it to move it.
-- **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the minutes focused. No streaks, and an empty day is just quiet. Anything can be put back.
+- **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back.
+- **Map.** Mind maps, as many as you like. Tap a bubble to add, rename or delete, and drag it to move it.
+- **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
 
 ## Choices worth keeping
 
@@ -24,13 +24,13 @@ There are five tabs.
 | Out of sight, out of mind | The *Mini player* stays on top of other apps with the scene, the time and the task. It opens when you press Start (Chrome and Edge on a computer). |
 | Distracting thoughts mid-task | Park them in the box without leaving the timer. |
 | Forgetting where you were | Stopping asks where you got to and shows it next time. |
-| Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month fold away. |
+| Dropping the app after a bad week | No streaks and no overdue pile. Each day starts clean, with leftovers offered first. Things untouched for a month stay on the list but stop being suggested. |
 
 ## Reminders
 
 A reminder reaches you when the app is closed. Repeating ones (daily, and *Remind me to work*) are a chain of single QStash messages, each booking the next, because the free plan allows only 10 schedules.
 
-There are five kinds: work reminders every so often between chosen hours, on a single thought (with follow-ups if it isn't started), when a timer ends, an optional check halfway through a timer, and an optional daily one. The last two are in *Settings*, along with how blunt the check-ins are. On iPhone and iPad the app has to be on the Home Screen first.
+They can be about a single to-do (with follow-ups if it isn't started), the end of a timer or a break, halfway through a timer, work every so often between chosen hours, or once a day. The last three are in *Settings*, along with how blunt they are. On iPhone and iPad the app has to be on the Home Screen first.
 
 **Set up once:** in Vercel, add **Upstash QStash** from the Marketplace, connect it to this project, and redeploy. That provides `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Nothing else is needed.
 
@@ -48,4 +48,4 @@ Data is saved in the browser on that device. *Settings* can copy a backup and re
 
 Tests: `node --test`
 
-The rules are in `logic.js`, the screens in `app.js`, the small window in `float.js`, the little sounds in `sounds.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.
+The rules are in `logic.js` and the main screens in `app.js`. Each extra has its own file: `routines.js`, `dayplan.js`, `lookback.js` (the Done tab), `map.js`, `welcome.js` (the first look), `float.js` (the mini player), `sounds.js` and `sync.js`. The Impeccable design skill is in `.claude/skills` (Apache 2.0). The scenes are drawn in `scene.js`. The fonts (Shippori Mincho, Klee One, Kaisei Opti) are under the SIL Open Font License (`fonts/LICENSE`). Google sign-in is optional; `GOOGLE.md` has its set-up.

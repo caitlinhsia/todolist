@@ -31,7 +31,7 @@
     if (n) return { title: `${n} finished in the last 7 days`, say: { before: 'Including ', text: last.text, after: '. It all counts.' } };
     if (minutes(ms)) return { title: `${minutes(ms)} focused in the last 7 days`, say: 'Starting counts, even when it isn’t finished yet.' };
     if (s.items.some(i => i.state === 'done')) return { title: 'A quiet week', say: 'Nothing to catch up on. What you finished before is still here.' };
-    return { title: 'Finished things collect here', say: 'For the days it feels like you got nothing done.' };
+    return { title: 'Finished things collect here', say: 'Finish one thing and it shows up here.' };
   }
   const pure = { week, minutes, held, words };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
