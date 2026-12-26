@@ -47,19 +47,12 @@ vec4 koi(vec2 p,float k,float A,float soft){vec2 o=at(k,T,A),h=normalize(at(k,T+
  float a=max(body,max(tail*.72,fin*.62)*(1.-body));return vec4(mix(c,white,.45*max(tail,fin)*(1.-body)),a);}
 void main(){vec2 p=gl_FragCoord.xy/R.y;float e=.004;vec2 q=p*1.5;
  float a=ring(q,2.1,0.)+ring(q+4.,3.3,9.),b=ring(q+vec2(e,0),2.1,0.)+ring(q+4.+vec2(e,0),3.3,9.),c2=ring(q+vec2(0,e),2.1,0.)+ring(q+4.+vec2(0,e),3.3,9.);
- vec2 n=vec2(b-a,c2-a)*.5;float A=R.x/R.y;vec2 g=p-vec2(A*.5,.80);float gd=length(g*vec2(.62,1.));n+=normalize(g+1e-4)*sin(gd*62.-T*4.2)*.035*exp(-gd*6.)*step(p.y,.84);float sway=F(p*2.+T*.04);
+ vec2 n=vec2(b-a,c2-a)*.5;float A=R.x/R.y;float sway=F(p*2.+T*.04);
  float sky=smoothstep(.3,.75,F(p*vec2(1.6,2.4)+n*.6+sway*.4+vec2(0,T*.02)));
  vec3 c=mix(vec3(.07,.21,.21),vec3(.36,.56,.53),sky*.8);c=mix(c,vec3(.72,.84,.79),smoothstep(.62,.9,F(p*vec2(3.,1.2)+n+7.))*.4);
  for(int i=0;i<6;i++){float k=float(i);vec2 r=p+n*.10;c*=1.-.42*koi(r+vec2(-.014,.026),k,A,5.).a;vec4 f=koi(r,k,A,1.);c=mix(c,mix(f.rgb,vec3(.12,.34,.33),.13),f.a);}
  c+=vec3(.75,.9,.86)*(n.x+n.y)*1.5;
- // The waterfall: a sheet of water over a dark stone lip, and foam where it lands.
- float fx=(p.x-A*.5)/.20,wob=F(vec2(p.x*9.,T*.5))-.5,sheet=smoothstep(1.,.86,abs(fx)+wob*.16)*smoothstep(.795,.825,p.y+wob*.03);
- float run=F(vec2(p.x*46.,p.y*5.+T*2.1)),run2=F(vec2(p.x*95.,p.y*8.+T*3.1));
- c=mix(c,mix(vec3(.20,.42,.42),vec3(.90,.97,.95),smoothstep(.30,.72,run*.65+run2*.35)),sheet*.92);
- float foam=smoothstep(.055,.0,abs(p.y-.805+wob*.02))*smoothstep(1.18,.7,abs(fx))*smoothstep(.34,.62,F(vec2(p.x*30.+T*.5,p.y*34.+T*1.6)));
- c=mix(c,vec3(.95,.99,.97),foam*.9);
- float lip=.955+.02*(V(vec2(p.x*11.,2.))-.5);vec3 stone=mix(vec3(.10,.13,.13),vec3(.30,.34,.32),F(p*vec2(13.,22.)));c=mix(c,stone,smoothstep(lip,lip+.008,p.y)*(1.-sheet*.25));
- for(int i=0;i<7;i++){float k=float(i);vec2 o=vec2(A*(.10+.84*H(vec2(k,1.7))),.09+.60*H(vec2(k,5.1)));o+=.006*vec2(sin(T*.3+k),cos(T*.24+k*2.));float r=.05+.055*H(vec2(k,9.));
+ for(int i=0;i<7;i++){float k=float(i);vec2 o=vec2(A*(.10+.84*H(vec2(k,1.7))),.10+.80*H(vec2(k,5.1)));o+=.006*vec2(sin(T*.3+k),cos(T*.24+k*2.));float r=.05+.055*H(vec2(k,9.));
   c*=1.-.35*pad(p,o+vec2(.008,-.012),r,k*2.);vec2 d=p-o;float vein=smoothstep(.12,0.,abs(fract((atan(d.y,d.x))*1.75)-.5))*smoothstep(0.,r,length(d));
   c=mix(c,mix(vec3(.24,.42,.25),vec3(.46,.62,.33),length(d)/r*.6+.4*H(vec2(k,2.)))+vein*.06,pad(p,o,r,k*2.));}
  gl_FragColor=vec4(c,1.);}`,

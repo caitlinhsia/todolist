@@ -139,7 +139,7 @@
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
       ${f ? w('stop', 'Stop for now', 'It’ll ask where you got to') + w('stuck', 'I’m stuck') : w('finish', 'It’s already done') + w('edit', 'Change it', 'Wording, first step or date') + w('remind', i.remind ? 'Change the reminder' : 'Remind me later', remindText(i))}
       ${Float.supported() ? w('float', Float.isOpen() ? 'Close the small window' : 'Keep it in view', Float.isOpen() ? '' : 'A small window that stays on top') : ''}
-      ${f && s.scene === 'pond' ? w('water', s.water ? 'Mute the waterfall' : 'Turn the waterfall on') : ''}</div>
+      ${f ? w('ambient', `${s.ambient ? 'Mute' : 'Play'} the ${NOISE[s.scene]}`) : ''}</div>
       ${rest.length || room ? `<h2>Do something else instead</h2><div class="ways">${rest.map(x => w('first', x.text, hint(x), x.id)).join('')}${room ? w('choose', 'Pick another for today') : ''}</div>` : ''}
       <button class="line" data-a="close">Back</button></div>`);
   }
@@ -147,7 +147,7 @@
     if (dumping || !open.length) {
       const here = dumped.map(id => L.get(s, id)).filter(Boolean).reverse();
       return `${strip(here.length ? 'What else?' : 'What’s on your mind?', here.length ? 'Keep going until your head feels quieter.' : s.items.length ? 'Tasks, worries, ideas, anything. One at a time.' : 'Get it all out of your head here. Then pick one thing, and do just that.')}
-        <section class="list dump"><form id="dump"><label class="sr" for="dumpbox">One thought</label><input id="dumpbox" value="${esc(s.draft)}" placeholder="${here.length ? 'And another…' : 'Like: email my teacher'}" autocomplete="off" enterkeyhint="done"><button class="${here.length ? 'line' : 'main'}">Add</button></form>
+        <section class="list dump"><form id="dump"><label class="sr" for="dumpbox">One thought</label><input id="dumpbox" value="${esc(s.draft)}" placeholder="${here.length ? 'And another…' : 'Clean my room…'}" autocomplete="off" enterkeyhint="done"><button class="${here.length ? 'line' : 'main'}">Add</button></form>
         ${here.length ? `<h2>${here.length} out of your head</h2><ul>${here.map(i => `<li><span class="item">${esc(i.text)}</span>${act('drop', i, 'Remove', 'quiet')}</li>`).join('')}</ul>
         <button class="main" data-a="dumped">That’s everything, what’s next?</button>` : ''}
         ${s.items.length || Auth.user() || !Auth.available() ? '' : `<div class="offer"><button class="google" data-a="signin">${G}Continue with Google</button><p>Optional. It can bring in your Classroom assignments and calendar.</p></div>`}</section>`;
@@ -395,7 +395,7 @@
   function scenes() {
     open(`<div class="stackup"><h1>Choose a scene</h1><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><canvas width="480" height="280" data-k="${k}" aria-hidden="true"></canvas><span>${label}<small>${about}</small></span></button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Hold the scene still<small>If moving things pull you away</small></span></label>
-      <label class="check"><input type="checkbox" id="water" ${s.water ? 'checked' : ''}><span>Waterfall sound in the koi pond<small>Plays while the timer runs</small></span></label>
+      <label class="check"><input type="checkbox" id="ambient" ${s.ambient ? 'checked' : ''}><span>Scene sounds<small>Waves, raindrops or a breeze while the timer runs</small></span></label>
       <button class="main" data-a="close">Close</button></div>`);
     sheet.querySelectorAll('canvas').forEach(c => Scene.thumb(c, c.dataset.k));
   }
@@ -416,11 +416,12 @@
     play('start');
     scrollTo(0, 0);
   }
-  // The koi pond's waterfall runs with the timer, and while choosing a scene.
-  const flows = () => s.water && s.scene === 'pond' && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector('.scenes')));
-  const water = () => Sounds.water(flows());
+  // Each scene's sound runs with the timer, and while choosing a scene.
+  const audible = () => s.ambient && !!((s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) > 0) || (sheet.open && sheet.querySelector('.scenes')));
+  const ambient = () => Sounds.ambient(audible() ? s.scene : '');
+  const NOISE = { sea: 'waves', pond: 'rain', peak: 'breeze' };
   function tick() {
-    water();
+    ambient();
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     const f = s.focus, t = Date.now();
@@ -456,8 +457,8 @@
   const actions = {
     go: d => { tab = d.to; choosing = timing = false; endDump(); query = ''; skipped = 0; render(true); scrollTo(0, 0); },
     settings, scenes,
-    scene: d => { toast(''); s.scene = d.k; save(); look(); water(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
-    water: () => { s.water = !s.water; save(); render(); },
+    scene: d => { toast(''); s.scene = d.k; save(); look(); ambient(); sheet.querySelectorAll('[data-a=scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k)); },
+    ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
     link: d => Auth.connect(d.k),
     unlink: async d => {
@@ -577,12 +578,12 @@
     else if (e.target === sheet) sheet.close();
   };
   // Sound needs a tap first, including after a reload in the middle of a timer.
-  document.addEventListener('pointerup', () => { if (s.water && s.scene === 'pond') { Sounds.wake(); setTimeout(water, 150); } });
+  document.addEventListener('pointerup', () => { if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); } });
   document.addEventListener('click', tap);
   document.addEventListener('input', e => {
     const el = e.target, d = el.dataset, i = d.id && L.get(s, d.id);
     if (el.id === 'name') s.name = el.value;
-    else if (el.id === 'water') { s.water = el.checked; water(); }
+    else if (el.id === 'ambient') { s.ambient = el.checked; ambient(); }
     else if (el.id === 'still') { s.still = el.checked; Scene.still(s.still); }
     else if (d.f && i) { if (d.f !== 'text' || el.value.trim()) i[d.f] = el.value; i.touched = Date.now(); }
     else if (el.id === 'dumpbox') s.draft = el.value;
@@ -647,7 +648,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && syncTimer) sync(); });
   addEventListener('online', sync);
   setInterval(tick, 1000);
-  sheet.addEventListener('close', () => water());
+  sheet.addEventListener('close', () => ambient());
 
   s = load() || L.empty(Date.now());
   // Drafts from the old many-line box become separate thoughts.
