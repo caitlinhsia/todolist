@@ -185,14 +185,14 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, land);
       me.onready?.();
     }
-    function draw(k, w, h, t, p, K, G = 0, grow = false, bright = light) {
+    function draw(k, w, h, t, p, K, G = 0, grow = false, big = 1, bright = light) {
       if (k === 'peak') fetchLand();
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       const g = program(k);
       gl.useProgram(g.p);
       gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K); gl.uniform1f(g.G, G);
-      const living = grow && Herd.at(k, t, w / h, K, frozen());
+      const living = grow && Herd.at(k, t, w / h, K, frozen(), big);
       gl.uniform1f(g.Q, living ? living.n : -1);
       if (living?.n) { gl.uniform1f(g.Z, living.size); gl.uniform4fv(g.C, living.spots); } gl.uniform1f(g.N, night); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -274,13 +274,14 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
       if (w.closed) return;
       w.requestAnimationFrame(step);
       if (t - prev < 39 || gl.isContextLost()) return;
+      look(performance.now()); // the app's own frames stop when its tab is hidden, and evening still comes
       at = frozen() || Math.abs(goal - at) < .0004 ? goal : at + (goal - at) * (1 - Math.exp(-Math.min(t - prev, 100) / 700));
       prev = t;
       const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), secs = clock(t);
-      const next = [name, W, H, secs, at, Herd.key()].join();
+      const next = [name, W, H, secs, at, night, dawn, Herd.key()].join();
       if (!W || !H || next === drawn) return;
       drawn = next;
-      draw(name, W, H, secs, at, 0, beam(), true, false); // its words are always white
+      draw(name, W, H, secs, at, 0, beam(), true, Math.min(2, Math.max(1, 420 / el.clientHeight)), false); // its words are always white
     });
   }
   // Puts the picture where the page wants it: the whole band, or the round window.

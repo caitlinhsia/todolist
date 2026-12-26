@@ -570,7 +570,7 @@
     const over = s.rest ? s.rest.at + s.rest.total : 0;
     if (over > now) {
       const i = get(s, s.rest.id);
-      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? `Ready for ${s.rest.r ? `round ${s.rest.r.k}` : i.text}?` : 'Pick one thing. One is plenty.' };
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Ready for round ${s.rest.r.k}?` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.' };
       jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
