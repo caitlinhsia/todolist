@@ -2,6 +2,7 @@
 (root => {
   const W = typeof module !== 'undefined' && module.exports ? require('./when.js') : root.When;
   const R = typeof module !== 'undefined' && module.exports ? require('./routines.js') : root.Routines;
+  const T = typeof module !== 'undefined' && module.exports ? require('./tally.js') : root.Tally;
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
   const FOLLOW = [10, 25];
@@ -88,6 +89,8 @@
         // The map: put there by hand, and dragged this far from its parent (wide and narrow screens apart).
         ...(daily(r.days) && { days: daily(r.days) }),
         ...(tidy(r.steps).length && { steps: tidy(r.steps) }),
+        // How many of it there are, and how many are done.
+        ...(T.tidy(r.tally) && { tally: T.tidy(r.tally) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
@@ -363,6 +366,7 @@
       delete i.days; // they stay with the finished copy
       onward(i, now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+      if (i.tally) i.tally = { of: i.tally.of, n: 0 };
       Object.assign(i, { state: 'later', carried: false, touched: now, spent: 0, left: '' });
       return true;
     }
@@ -377,6 +381,7 @@
       if (from.at && from.again) ring(from, moment(from), now);
       // Its ticks come back too, unless the steps have been changed since.
       if (i.steps && from.steps && i.steps.map(x => x.text).join('\n') === from.steps.map(x => x.text).join('\n')) setSteps(from, i.steps);
+      if (i.tally && from.tally?.of === i.tally.of) from.tally = i.tally;
       remove(s, id);
       return state === 'later' || move(s, from.id, state, now);
     }
@@ -401,6 +406,7 @@
     if (!i?.repeat || !i.due) return false;
     onward(i, now);
     if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+    if (i.tally) i.tally = { of: i.tally.of, n: 0 };
     delete i.pos; delete i.mins;
     Object.assign(i, { state: 'later', carried: false, touched: now, left: '' });
     return true;
