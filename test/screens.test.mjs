@@ -40,7 +40,7 @@ const SHEETS = [
   ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
   ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]], ['New note', ['note-new']],
   ['Note menu', ['note-open', { nid: 'p1', kind: 'page' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
-  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop']]
+  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop'], ['leftoff', { id: 'a' }, 'if nothing is open']]
 ];
 const KINDS = ['page', 'map', 'cornell', 'cards', 'compare', 'steps', 'explain'];
 
@@ -62,7 +62,7 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     for (const [name, ...presses] of SHEETS) {
       at = name;
       await fresh();
-      for (const x of presses) await press(...x);
+      for (const [a, d, only] of presses) if (!only || !await p.locator('#sheet[open]').count()) await press(a, d);
       const words = await p.evaluate(() => { const d = document.querySelector('#sheet[open]'); d?.querySelectorAll('details').forEach(x => { x.open = true; }); return d?.textContent.trim() || ''; });
       if (!words) wrong.push(`${name}: nothing opened`);
       if (/\bundefined\b|\bNaN\b|\[object/.test(words)) wrong.push(`${name}: says ${words.match(/.{0,20}(undefined|NaN|\[object).{0,10}/)[0]}`);
@@ -70,7 +70,11 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'Plan my day, the times'; await fresh(); await press('planday'); await p.click('#dayplan .main'); await p.click('#dayplan .main');
     at = 'Tidy, another day'; await fresh(); await press('tidy'); await p.waitForTimeout(450); await press('tidy-days'); if (!/day/i.test(await p.textContent('#tidying h1'))) wrong.push(`${at}: didn't open`);
     at = 'A reminder that was tapped'; await p.goto(`${url}?r=i-a`); if (!await p.locator('#sheet[open] [data-a=setremind]').count()) wrong.push(`${at}: nothing opened`);
-    at = 'The first look'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
+    at = 'Someone new'; const cx2 = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await cx2.newPage(); q.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    await q.goto(url); await q.waitForSelector('#view > *');
+    if (await q.evaluate(() => !!document.querySelector('dialog[open]') || document.activeElement.id !== 'new')) wrong.push(`${at}: can't type straight away`);
+    await q.keyboard.type('math homework'); await q.keyboard.press('Enter'); await q.click('.upnext .main'); if (!await q.locator('.going').count()) wrong.push(`${at}: couldn't start`);
+    at = 'The look around'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
     for (const k of KINDS) { at = `A new note, ${k}`; await fresh(); await p.click('nav [data-to=notes]'); await press('note-new'); await p.evaluate(k => document.querySelector(`#sheet [data-kind=${k}]`).click(), k); await p.waitForTimeout(50); if (await p.evaluate(() => document.body.dataset.tab) !== 'map') wrong.push(`${at}: didn't open`); }
     for (const t of ['home', 'todo', 'timer', 'notes', 'done']) { at = `The ${t} tab`; await fresh(); await p.click(`nav [data-to=${t}]`); if (!await p.locator('#view h1').count()) wrong.push(`${at}: empty`); }
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
