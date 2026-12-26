@@ -4,15 +4,18 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 ## How it works
 
-1. **Empty your head.** Add one thought at a time and watch the list grow. No sorting. There's a box for new thoughts on every screen.
-2. **Pick up to three for today.** Or press *Pick for me*.
-3. **Do one.** Press Start and watch the scene change. The bars disappear until you pause or finish.
+There are four tabs.
+
+- **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus that appear. The list is grouped by date, priority or topic. Tap something to change it, the circle to finish it, or the arrow to work on it.
+- **Timer.** Pick something or write a new one, press Start and watch the scene change. The bars disappear until you pause or finish.
+- **Map.** A mind map of topics and the things under them. It lays itself out.
+- **Done.** What you've finished.
 
 ## Choices worth keeping
 
 | Problem | What the app does |
 | --- | --- |
-| Long lists are overwhelming | *Now* shows one task large, with one main button. The rest is behind *More*. Today holds three at most. |
+| Long lists are overwhelming | The *Timer* shows one task large, with one main button. The rest is behind *More*. In the list, long groups show their first few, and the edit sheet shows only the basics until you open *More*. |
 | Starting is the hard part | *I'm stuck* offers a way in for each reason, starting with the smallest first step. |
 | Time is hard to feel | The scene shows it passing: the sun sets, a paper screen slides across the koi pond, or the clouds thin over the mountains. *Settings* switches between them or holds them still. Each has a quiet sound (waves, raindrops, a breeze) that plays with the timer and can be muted. |
 | One reminder is easy to swipe away | It checks in again 10 and 25 minutes later, until the thing is started. Then it stops. |
