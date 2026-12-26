@@ -106,3 +106,12 @@ test('finishing after midnight does not skip a day', () => {
   assert.equal(W.next(r, '2026-06-03', new Date(2026, 5, 4, 1).getTime()), '2026-06-04');
   assert.equal(W.next(r, '2026-06-03', new Date(2026, 5, 4, 5).getTime()), '2026-06-05');
 });
+
+test('parts of the day set the day, not a time', () => {
+  for (const [t, text, d] of [['call mum tomorrow morning', 'call mum', '2026-06-04'], ['tmr evening call mum', 'call mum', '2026-06-04'], ['call mum tomorrow afternoon!', 'call mum!', '2026-06-04'], ['call mum tonight', 'call mum', '2026-06-03'], ['call mum this evening', 'call mum', '2026-06-03'],
+    ['book tomorrow evening class', 'book evening class', '2026-06-04'], ['good morning song', 'good morning song', ''], ['learn this morning song', 'learn this morning song', ''], ['tomorrow morning', 'tomorrow morning', '']])
+    assert.deepEqual([p(t).text, p(t).due, p(t).at], [text, d, ''], t);
+});
+test('a part of the day settles am or pm', () => {
+  for (const [t, at] of [['call at 8 tonight', '20:00'], ['run at 5 tomorrow morning', '05:00'], ['run tomorrow morning at 6:30', '06:30'], ['call at 8 tomorrow evening', '20:00'], ['call 9am tomorrow morning', '09:00'], ['call at 5 tomorrow', '17:00']]) assert.deepEqual([p(t).text, p(t).at], [t.split(' ')[0], at], t);
+});

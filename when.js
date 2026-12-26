@@ -59,8 +59,10 @@
         || take(`(daily|weekly|monthly|yearly)${OFTEN}`, m => set(1, { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[m[1].toLowerCase()]));
     }
     if (!not.includes('date')) {
+      let bare = false, part = ''; // a time with no am or pm, and a part of the day that settles which
       const clock = (h, m, half) => {
         h = +h; m = +(m || 0);
+        bare = !half && h > 0 && h < 12;
         if (half) { if (h < 1 || h > 12) return false; h = h % 12 + (/p/i.test(half) ? 12 : 0); }
         else if (h >= 1 && h <= 7) h += 12; // "at 5" is hardly ever 5 in the morning
         if (h > 23 || m > 59) return false;
@@ -78,11 +80,18 @@
       const is = x => { if (!x) return false; d = x; };
       // Short names that are more likely something else: "in the sun", "dr sun", "SAT prep".
       const short = m => (m[1] === 'SAT' && raw !== raw.toUpperCase()) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : is(coming(today, dayNo(m[1])));
+      const dayPart = (src, days) => {
+        const fn = m => { part = m[1].toLowerCase(); return is(plus(today, days)); }, words = `${src}\\s+(?:in\\s+the\\s+)?(morning|afternoon|evening|night)`;
+        return take(words, fn, true) || take(words, m => m.index > 1 ? false : fn(m));
+      };
       const lead = d ? null : LEAD, by = '(?:(?:due|by|for)\\s+){0,2}'; // not "this" or "on": "finish this today"
       if (lead) take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))
-        || take(`${by}(?:today|tdy)`, () => is(today))
+        || take(`${by}(?:today|tdy)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, () => is(today))
         || take(`${by}tod`, () => is(today), true)
-        || take('tonight', () => is(today))
+        || take('tonight', () => { part = 'night'; return is(today); })
+        // The part of the day goes too, but not from the middle: in "book tomorrow evening class" it may belong to the class.
+        || dayPart(`${by}(?:tomorrow|tommorow|tommorrow|tomorow|tmrw?|tmmrw?|tmw|2morrow)`, 1)
+        || dayPart('(?:this|today)', 0)
         || take('(?:the\\s+)?day\\s+after\\s+tomorrow', () => is(plus(today, 2)))
         || take(`${by}(?:tomorrow|tommorow|tommorrow|tomorow|tmrw?|tmmrw?|tmw|2morrow)`, () => is(plus(today, 1)))
         || take(`${lead}next\\s+(${DAY})`, m => is(plus(monday(today), (dayNo(m[1]) + 6) % 7)))
@@ -104,6 +113,7 @@
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
       if (!out.at) bareAt(); // "at 5 tomorrow": the 5 is at the end now the day has gone
+      if (bare && part && out.at) { const [h, m] = out.at.split(':'); out.at = `${pad(h % 12 + (part === 'morning' ? 0 : 12))}:${m}`; } // "at 8 tonight"
     }
     const text = t.replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
     // Only a date and nothing else: it was the thing itself.
