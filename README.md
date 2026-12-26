@@ -65,7 +65,7 @@ How reminders are kept from getting lost or doubled:
 - A repeat left unticked still reminds on its next dates, up to a week of them ahead (`coming()` in `logic.js`).
 - Repeating and far-off ones are booked afresh every three days when the app is opened, in case one was dropped on the way.
 
-`sw.js` keeps one complete copy of the app and opens the newest version if it arrives within 2.5 seconds, or the saved copy if not. A new file only needs to be named in `index.html`. Fonts, pictures and icons also need to be in its `FILES` list to work offline.
+`sw.js` keeps one complete copy of the app and opens the newest version if it arrives within 2.5 seconds, or the saved copy if not. A new file only needs to be named in `index.html`, with `defer`, so that all of them are fetched at once. Only `first.js` holds up the page: it sets the colours before anything is drawn. If a file doesn't arrive, `app.js` starts nothing and saves nothing, and opens again. Fonts, pictures and icons also need to be in its `FILES` list to work offline.
 
 ## Run it
 
@@ -81,7 +81,14 @@ Data is saved in the browser on that device. *Settings* can copy a backup of eve
 
 ## Going back a version
 
-In Vercel, open *Deployments*, choose the last good one and pick *Instant Rollback*. It needs no new build. Phones and laptops change over the next time or two the app is opened. After fixing the problem, undo the rollback there, or new versions won't go live.
+If something breaks after new work goes live:
+
+1. In Vercel, open the project and choose *Deployments*. Find the last good one. (Before the big update of December 2026, that is the one from commit `9803561`.)
+2. Press its ⋯ menu, choose *Instant Rollback*, and confirm. It takes effect straight away, with nothing to build.
+3. On each phone and computer, open the app, close it, and open it again. The second time it's the old version.
+4. Once the problem is fixed, press *Manage* on the current deployment to undo the rollback. Until then, new versions don't go live by themselves.
+
+On Vercel's free plan, only the version just before the current one can be chosen. If something else has gone live since, revert the merge on `main` in GitHub instead (open the pull request and press *Revert*), and merge that.
 
 Nothing is lost by going back. `keep.js` keeps a spare copy of the save (`just-this-spare`), and puts back whatever the earlier version dropped, such as notes, once the newer version is on again. Anything new added to a save has to be named in it; a test checks.
 
