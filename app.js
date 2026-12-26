@@ -522,6 +522,7 @@
     open(`<div class="stackup"><h1>Settings</h1>
       <div class="row between"><span>Scene<small>${Scene.names[s.scene][0]}</small></span><button class="line" data-a="scenes" aria-label="Change scene">Change</button></div>
       <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>
+      ${Welcome.row()}
       ${group('remind', 'Reminders', 'Daily, for work, and how blunt they are', `
       <div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}>Remind me every day</label>
       <label class="sr" for="nudgeat">Time of the daily reminder</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}"></div>
@@ -913,4 +914,5 @@
   navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); });
   const asked = new URLSearchParams(location.search), from = asked.get('r');
   if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
+  Welcome.greet();
 }
