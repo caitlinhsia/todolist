@@ -221,7 +221,8 @@
 
   /* To do */
   const PRI = ['No priority', 'High', 'Medium', 'Low'];
-  const dayText = due => { const x = dueText({ due }).replace(/^(From|Due) /, ''); return x[0].toUpperCase() + x.slice(1); };
+  // A day that's gone keeps its “From”, so last Wednesday can't be read as the next one.
+  const dayText = due => { const x = dueText({ due }).replace(/^Due /, ''); return x[0].toUpperCase() + x.slice(1); };
   const atText = i => { const m = L.moment(i); return m ? clock(m) : ''; };
   // The words show what's chosen (or the menu's name), and the real menu lies over them, so a pill is only as wide as it needs to be.
   const menu = (label, words, attrs, now, opts, set = words !== label) => `<label class="pill${set ? ' set' : ''}"><span class="sr">${label}</span><span aria-hidden="true">${esc(words)}</span><select ${attrs}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -453,6 +454,7 @@
     document.title = 'Just This';
     look();
     tick();
+    Stickies.draw();
     Motion.after(view, tab, tab !== 'timer' ? '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
   }
 
@@ -756,6 +758,7 @@
     // Left open overnight: the new day starts by itself, unless something is going on.
     if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
     Routines.tick();
+    Stickies.quiet();
     ambient();
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
@@ -807,16 +810,18 @@
     play('add');
     $('new')?.focus({ preventScroll: true });
   }
-  const whenDay = i => { const d = dayText(i.due); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
+  const whenDay = i => { const d = dayText(i.due).replace(/^From /, ''); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
 
   /* Actions */
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
+  Stickies.use({ s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
+    todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); },
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
   let ticked = { id: '', at: 0 };
   const actions = {
-    ...Routines.actions, ...Tidy.actions,
+    ...Routines.actions, ...Tidy.actions, ...Stickies.actions,
     go: d => { if (Routines.leave()) save(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes, choose, hear, keys, notify,
     day: d => daySheet(d.day, d.from),
