@@ -214,13 +214,15 @@ dialog p,dialog small{color:var(--soft)}
 .ways button{text-align:start;padding:13px 40px 13px 16px;border-radius:0;position:relative;outline-offset:-3px}
 .ways button::after{content:"";position:absolute;right:20px;top:calc(50% - 4px);width:8px;height:8px;border:solid var(--soft);border-width:1.5px 1.5px 0 0;rotate:45deg}
 .ways button+button,.sets details+details{border-top:1px solid var(--rule)}
-.sets summary{outline-offset:-3px}.sets .stackup{padding:4px 16px 18px}.sets :is(input:not([type=checkbox]),textarea,select){background:var(--bg)}
+.sets summary{outline-offset:-3px}.sets .stackup{padding:4px 16px 18px}.sets :is(input:not([type=checkbox]),textarea,select){background-color:var(--bg)}
 .edit details{border-radius:var(--card);background:var(--field)}.edit details .stackup{padding:4px 16px 16px}.edit details input{background:var(--bg)}
 .ways small,.check small,.between small{display:block}
 .split{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}
 .join{display:flex;gap:8px}.join button{flex:none}
 #nudgeat{width:auto}
-select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:min(var(--r),14px);padding:8px 12px;background:var(--field);flex:none;max-width:60%}
+select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:min(var(--r),14px);padding:8px 34px 8px 12px;background-color:var(--field);flex:none;max-width:60%;text-overflow:ellipsis;
+  /* The arrow is drawn here, because Safari paints its own grey box under the text otherwise. */
+  -webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,#0000 50%,var(--soft) 50%),linear-gradient(-45deg,#0000 50%,var(--soft) 50%);background-size:5px 5px;background-position:right 17px center,right 12px center;background-repeat:no-repeat}
 label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-weight:400}
 #said:empty{display:none}#said{color:var(--ink);font-weight:600}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:1.0625rem;font-weight:400}
@@ -333,7 +335,7 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
   nav button[aria-current]:not(:focus-visible){outline:0}
   :focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}
   .tick::before{border-color:ButtonText!important}.did .tick::before{background:Highlight!important;forced-color-adjust:none}
-  dialog{border:2px solid CanvasText}.land,.dots i{background:Highlight;forced-color-adjust:none}
+  select{appearance:auto;background-image:none}dialog{border:2px solid CanvasText}.land,.dots i{background:Highlight;forced-color-adjust:none}
 }
 /* Very little height, as when zoomed right in: the tabs wait at the end instead of taking up the screen */
 @media(max-height:340px) and (max-width:759px){
