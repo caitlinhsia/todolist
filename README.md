@@ -6,13 +6,13 @@ A to-do list for people with inattentive ADHD. It shows you one thing at a time.
 
 There are five tabs.
 
-- **Home.** The next thing with a Start button, a box to add, the rest of today folded into one line (tap to open it), and your week. Each day shows up to three small pictures of what's on it, and a dot if there's more. Tap a day to see it or add to it, or *Month* for the whole month. *Plan my day* picks up to three things and says when they'd be done.
+- **Home.** The next thing with a Start button, a box to add, the rest of today folded into one line (tap to open it), and your week. Each day shows up to three small pictures of what's on it, and a dot if there's more. Tap a day to see it or add to it, or *Month* for the whole month. *Plan my day* asks which three things, then how long each will take, and says when they'd be done.
 - **To do.** Type one thing at a time. Dates, times, priorities and repeats can go in the same line (*math homework tmr*, *gym every tue*, *essay fri 3pm p1*) or be picked from the menus. Today is open, and on a longer list each later group is one line that says what's in it: tap to open it. *Find or sort* looks through the list, or groups it by date, priority or topic. Anything can be dragged into any order, and holding it over a closed group opens it. Tap something to edit it, the circle to finish it, or the arrow to work on it. Priority, repeat, *Move up* and *Delete* are under *More* when you edit.
   *Routines* are short lists done the same way each time (*Morning*, *Before bed*). They show one step at a time, with its picture, a row showing how far along you are, and a countdown if the step has one. *Morning*, *Homework* and *Before bed* can be added in one tap and changed later. Stop halfway and it waits until the end of the day.
   *Tidy up* appears under the list once three things are from earlier days, or undated and untouched for two weeks. It goes through them one at a time: today, another day, keep for whenever, or let it go.
 - **Timer.** Pick something from your list or type something new, press Start and watch the countdown. When time's up you can finish, carry on, or take a short break that calls you back. Choose rain, a low hum, a fire or the scene's own sound behind it. Something typed as "read for 20 min" gets a 20-minute timer. *Speak out loud*, off until you turn it on in *Settings*, says what you're doing, "halfway", "time's up" and each step of a routine.
 - **Notes.** Pages to keep, in a few layouts: a blank page, a mind map, questions and notes (cover the notes to test yourself), flashcards, compare, steps, and explain it simply. Everything saves as you type, and any line can become a to-do. *Find*, here or on *To do*, looks through notes and to-dos together. In a mind map, tap a bubble to add, rename or delete, and drag it to move it.
-- **Done.** What you've finished, with a small picture of the last seven days: a dot for each thing, a bar for the time focused. Anything can be put back.
+- **Done.** What you've finished, by day, with its picture. *The last 7 days* opens to a dot for each thing and a bar for the time focused, showing only days that had something in them. There are no totals. Tap anything to put it back.
 
 And on every tab:
 
@@ -73,6 +73,8 @@ Open `index.html` in a browser. There is nothing to build. Reminders need the ho
 On Android, the installed app is also in the Share menu: what you share lands in the add box. `sw.js` answers the share on the phone and passes the words on after the `#`, so they stay off the server. If the browser has thrown `sw.js` away, it sends the share to the site before the app gets a say. Nothing there reads it, and the add box opens empty.
 
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
+
+Buttons keep to one name for one thing. *Close* leaves a sheet, *Back* goes to the sheet before, and *Cancel* drops what was picked; they're always last and plain. *Stop for now* keeps your place. *Put back* takes something out of Done. A screen has one solid button at most.
 
 Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
 
