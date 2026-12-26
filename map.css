@@ -78,3 +78,5 @@
 /* What's under More */
 .map-tray>div{align-items:center}.map-tray p{flex:1 0 100%;margin:6px 0 0;text-align:start;color:var(--soft);font-size:1rem}.map-tray .map-zoom{background:var(--bg)}
 .map-tray .map-zoom button{min-width:44px;min-height:44px}
+/* The narrowest phones: the four buttons stay on one line */
+@media(max-width:359px){.map-dock .map-menu button{padding-inline:6px;min-width:0}}

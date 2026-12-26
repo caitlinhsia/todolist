@@ -43,7 +43,17 @@ test('a mind map starts from the main points of a note', () => {
   assert.deepEqual(N.points(p), ['dog', 'cat']);
   assert.deepEqual(N.points({ kind: 'page', text: '', a: '- Osmosis\n- Water moves' }), ['Water moves'], 'the first line is already the middle');
   const many = N.points({ kind: 'page', text: 'T', a: Array.from({ length: 40 }, (_, k) => `${k} ${'word '.repeat(30)}`).join('\n') });
-  assert.equal(many.length, 12); assert.ok(many.every(x => x.length <= 61));
+  assert.equal(many.length, 40, 'nothing is left behind'); assert.ok(many.every(x => x.length <= 61));
+});
+test('a messy thought is taken apart where it pauses, and what belongs together stays together', () => {
+  const run = { kind: 'page', text: '', a: 'trip to grandma’s, need to book the train, and maybe bring the book. call Dr. Lee at 3.30! what about the cat?' };
+  assert.equal(N.title(run), 'trip to grandma’s'); assert.deepEqual(N.points(run), ['need to book the train', 'maybe bring the book', 'call Dr. Lee at 3.30!', 'what about the cat?']);
+  const b = a => N.branches({ kind: 'page', text: 'T', a }).map(x => [x.text, ...x.kids.map(k => k.text)]);
+  assert.deepEqual(b('Food: milk, eggs and bread, tea\nPack\n  socks\n  charger\nThings for Maya:\n- card\n- book\n\n- alone'), [['Food', 'milk', 'eggs and bread', 'tea'], ['Pack', 'socks', 'charger'], ['Things for Maya', 'card', 'book'], ['alone']]);
+  assert.deepEqual(b('Milk, eggs\nTea'), [['Milk, eggs'], ['Tea']], 'short lines are left as they are');
+  assert.deepEqual(N.branches({ kind: 'page', text: '', a: 'Trip:\n- train\n- cat' }).map(x => x.text), ['train', 'cat']);
+  assert.deepEqual(N.branches({ kind: 'page', text: '', a: 'Food: milk, eggs\nring the vet' }).map(x => x.text), ['milk', 'eggs', 'ring the vet']);
+  assert.deepEqual(N.branches({ kind: 'page', text: '', a: '' }), []);
 });
 test('a note is read out whole, in pieces the voice can take', () => {
   const V = require('../voice.js'), long = Array.from({ length: 60 }, (_, k) => `word${k}`).join(' ');

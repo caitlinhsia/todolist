@@ -83,7 +83,7 @@ test('a tab left open on the live version doesn’t take notes away', { skip: !r
     await q.goto(w.at); await settled(q);
     assert.deepEqual([await version(p), await version(q)], ['live', 'new']);
     const add = async (x, text) => { await x.locator('nav [data-to=todo]').click(); await x.fill('#new', text); await x.locator('#add button').click(); };
-    await q.locator('nav [data-to=notes]').click(); await q.locator('#n-new').click(); await q.locator('dialog [data-kind=page]').click();
+    await q.locator('nav [data-to=notes]').click(); await q.locator('#n-new').click();
     await q.fill('#n-text', 'Biology'); await q.fill('#n-a', 'Cells have walls'); await q.waitForTimeout(500);
     assert.equal((await saved(q)).pages.length, 1);
     await add(p, 'From the live tab'); await p.waitForTimeout(500);
