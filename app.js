@@ -222,7 +222,7 @@
   }
   function account() {
     const u = Auth.user();
-    if (!u && !Auth.available()) return '';
+    if (!Auth.available()) return '';
     if (!u) return `<h2>Google</h2><p>Optional. It can bring in Classroom assignments and calendar events, and keep your list the same on every device.</p><div class="row"><button class="google" data-a="signin">${G}Continue with Google</button></div>`;
     return `<h2>Google</h2><p>Signed in as ${esc(u.email)}</p>
       ${Auth.expired() ? `<div class="row"><button class="google" data-a="signin">${G}Sign in again</button></div>` : Auth.offered.map(k => `<div class="row between"><span>${SERVICES[k][0]}<small>${SERVICES[k][1]}</small></span><button class="line" data-a="${Auth.has(k) ? 'unlink' : 'link'}" data-k="${k}" aria-label="${Auth.has(k) ? 'Disconnect' : 'Connect'} ${SERVICES[k][0]}">${Auth.has(k) ? 'Disconnect' : 'Connect'}</button></div>`).join('')}
@@ -534,9 +534,16 @@
     noremind: d => { sheet.close(); change(() => L.get(s, d.id).remind = 0, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
     testpush: () => withNotices(async said => {
-      said.textContent = 'Sending…';
-      await Remind.test();
-      said.textContent = 'It’ll arrive in about 10 seconds. Close the app to see it.';
+      said.textContent = 'Getting ready…';
+      const r = await Remind.test(t => said.textContent = t);
+      sync(); // the sign-up is new, so reminders already set need to move to it
+      const yes = b => b ? 'yes' : 'no';
+      said.textContent = (!r.shown ? 'This browser refused to show a notification.'
+        : r.direct && r.scheduled ? 'All three tests reached this device. If you didn’t see them pop up, the device is hiding them. Turn off Do Not Disturb or Focus, and allow notifications for your browser in the system settings.'
+        : r.direct ? 'The server can reach this device, but the scheduled test didn’t arrive.'
+        : r.sent ? 'The server sent it, but it never reached this browser. A VPN, a school or work network, or a browser setting may be blocking it.'
+        : 'The notification service turned the test away.')
+        + ` (Shown ${yes(r.shown)}, direct ${yes(r.direct)}, code ${r.code}, queued ${yes(r.queued)}, scheduled ${yes(r.scheduled)})`;
     }),
     copy: async () => {
       const text = JSON.stringify(s);

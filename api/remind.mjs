@@ -1,6 +1,6 @@
 // Schedules and cancels pushes. Holds no task text: only a time, a random key and a push address.
 import { randomUUID } from 'node:crypto';
-import { cleanSub, json, qstash, ready, site } from './_push.mjs';
+import { cleanSub, json, push, qstash, ready, site } from './_push.mjs';
 
 const DAY = 864e5;
 const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return /^[\w+\-/]{1,50}$/.test(tz); } catch { return false; } };
@@ -12,7 +12,12 @@ async function read(request) {
 export async function POST(request) {
   if (!ready()) return json({ error: 'setup' }, 503);
   const b = await read(request), sub = cleanSub(b?.sub), now = Date.now();
-  if (!sub || !/^(daily|timer|mid|test|(i|f[12])-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
+  if (!sub || !/^(daily|timer|mid|test|testnow|(i|f[12])-[\w-]{1,60})$/.test(b.key)) return json({ error: 'bad request' }, 400);
+  // The test in Settings: straight to the device, without the scheduler, saying what the push service answered.
+  if (b.key === 'testnow') {
+    try { return json({ sent: (await push(sub, b.key, request)).statusCode }); }
+    catch (e) { console.error('test push failed', e?.statusCode, e?.message); return json({ failed: e?.statusCode || 0 }); }
+  }
   const to = new URL('/api/send', site(request)).href;
   const schedule = async (cron, extra) => {
     const scheduleId = `jt-${randomUUID()}`;

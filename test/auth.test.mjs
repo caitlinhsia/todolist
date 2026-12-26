@@ -26,6 +26,10 @@ test('says so when it has not been set up', async () => {
   assert.deepEqual(await setUp().json(), { ready: false });
   assert.equal((await token(req('/api/auth/token', { method: 'POST' }))).status, 503);
 });
+test('tells the page whether Google is set up', async () => {
+  const { GET } = await import('../api/auth/token.mjs');
+  assert.deepEqual(await GET().json(), { ready: false });
+});
 test('with Google connected', async t => {
   Object.assign(process.env, { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'shh', GOOGLE_GMAIL: 'on' });
   await t.test('plain sign-in asks only for a name and address', async () => {
