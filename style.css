@@ -40,11 +40,14 @@ button,input,textarea{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:var(--r);padding:8px 16px;background:none;font-weight:500;cursor:pointer;touch-action:manipulation;transition:background-color var(--soften),color var(--soften),opacity var(--soften)}
 button:active:enabled{opacity:.62}
 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-/* The one thing to do is larger, on a line of the accent colour. Everything beside it is only words. */
-.main{color:inherit;min-height:48px;min-width:44px;padding-inline:0;text-decoration:underline var(--accent) 2px;text-underline-offset:9px}
+/* The one thing to do is on a line of the accent colour. Everything beside it is only words. */
+.main{color:inherit;min-height:48px;min-width:44px;padding-inline:0;text-decoration:underline var(--accent) 2px;text-underline-offset:.42em}
 .line{padding-inline:12px;font-weight:400}
 .stackup>.main{justify-self:start}
 .quiet{padding-inline:8px;font-weight:400}
+/* A hairline under the words says they can be pressed. Those at the very top, and in the map's own bar, are known by their place. */
+:is(.line,.quiet,#toast button):not(header *,.map-menu *,.map-tools *,.back){text-decoration:underline 1px color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:.42em;text-decoration-skip-ink:none}
+@media(hover:hover){:is(.line,.quiet,#toast button):hover:enabled{text-decoration-color:currentColor}}
 /* Words line up with the edge and with each other, and are kept apart by space alone. */
 .row>:is(.line,.quiet,.main){padding-inline:0;min-width:44px;margin-inline:0;text-align:start}
 .row:not(.between){gap:4px 26px}.row.between>:is(.line,.quiet):last-child{text-align:end}
@@ -60,7 +63,7 @@ small{font-size:0.9375rem;font-weight:400}
 h1:focus-visible{outline:0}
 ::selection{background:var(--btn);color:var(--onbtn)}
 button:disabled,input:disabled{opacity:.55;cursor:default}
-@media(hover:hover){.main:hover:enabled{text-decoration-thickness:4px}:is(.line,.quiet,.ways button):hover:enabled{text-decoration:underline 1px;text-underline-offset:7px}}
+@media(hover:hover){.main:hover:enabled{text-decoration-thickness:4px}.ways button:hover:enabled{text-decoration:underline 1px;text-underline-offset:.42em}}
 
 /* The one thing, over the scene */
 .band{color:var(--over)}
@@ -215,7 +218,7 @@ dialog h1{font-size:1.75rem;margin-bottom:6px}dialog h2{font-size:1.125rem;margi
 dialog p,dialog small{color:var(--soft)}
 /* Choices are plain rows, a fine line between them */
 .ways,.sets{display:grid}
-.ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}
+.ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}.ways button:focus-visible{z-index:1;outline-offset:5px;border-radius:6px}
 .ways button::after{content:"";position:absolute;right:7px;top:calc(50% - 4px);width:7px;height:7px;border:solid var(--soft);border-width:1px 1px 0 0;rotate:45deg}
 .ways button+button,.sets details+details{border-top:1px solid var(--rule)}
 .sets summary{outline-offset:-3px}.sets .stackup{padding:4px 0 18px}
@@ -341,11 +344,12 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
-  .main,.line,.google,.doing,.stepnow,.ways,.sets,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
+  .main,.line,.google,.doing,.stepnow,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
   .main{border-width:2px}
   .hush{background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
-  nav button[aria-current]:not(:focus-visible){outline:0}
+  nav button[aria-current]:not(:focus-visible){outline:0}nav [aria-current]::after{background:CanvasText;forced-color-adjust:none}
+  :is(.ways button+button,.sets details+details){border-top-color:CanvasText}
   :focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}
   .tick::before{border-color:ButtonText!important}.did .tick::before{background:Highlight!important;forced-color-adjust:none}
   select{appearance:auto;background-image:none;padding-right:12px}dialog{border:2px solid CanvasText}.land,.dots i{background:Highlight;forced-color-adjust:none}

@@ -329,3 +329,16 @@ test('a repeat on certain days starts on one of them, unless a date was picked',
   L.plan(b, { repeat: week, due: '2026-12-27' }, now); assert.equal(b.due, '2026-12-27');
   L.plan(c, { repeat: week }, now); assert.equal(c.due, '2026-12-29');
 });
+test('time on a timer counts for the day it was spent on, even if the app is next opened the day after', () => {
+  const night = new Date(2026, 5, 17, 22).getTime(), morning = night + 11 * 36e5, day = L.dayOf(night);
+  for (const paused of [false, true]) {
+    const s = L.empty(night), [i] = L.add(s, 'essay', night); L.move(s, i.id, 'today', night); L.start(s, i.id, 25, night);
+    if (paused) L.pause(s, night + 25 * 6e4);
+    assert.ok(L.rollover(s, morning));
+    assert.deepEqual(L.get(s, i.id).days, { [day]: 25 * 6e4 }); assert.equal(s.focus, null);
+  }
+});
+test('a break nobody came back from is over by the next day', () => {
+  const night = new Date(2026, 5, 17, 22).getTime(), s = L.empty(night); s.rest = { id: '', at: night, total: 3e5 };
+  L.rollover(s, night + 11 * 36e5); assert.equal(s.rest, undefined);
+});

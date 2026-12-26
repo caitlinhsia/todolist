@@ -37,10 +37,15 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   function catchUp() {
     const raw = stored(KEY);
     if (raw === last) return false;
-    const theirs = raw && parse(raw), from = JSON.parse(base);
+    // A tab still running an earlier version leaves out what it doesn't know, such as notes. That's not the same as deleting it.
+    const theirs = raw && parse(Keep.mend(raw, base) || raw), from = JSON.parse(base);
     last = raw;
     if (!theirs || !from) return false;
-    s = L.clean(L.join(from, L.packed(theirs), L.packed(s)), Date.now());
+    const onto = x => L.clean(L.join(from, L.packed(theirs), L.packed(x)), Date.now());
+    s = onto(s);
+    // Undo takes back what was done here, and nothing of theirs.
+    if (undoTo) undoTo = onto(undoTo);
+    if (before) before.was = onto(before.was);
     base = JSON.stringify(L.packed(theirs));
     return true;
   }
@@ -1193,9 +1198,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     tallyask: d => tallyAsk(L.get(s, d.id)),
     untally: d => change(() => { const i = L.get(s, d.id); delete i.tally; i.touched = Date.now(); }, 'Stopped counting'),
     tallyone: d => {
-      const i = L.get(s, d.id);
+      let i = L.get(s, d.id);
       if (!i?.tally || i.tally.n >= i.tally.of) return;
-      change(() => { Tally.step(i, 1); i.touched = Date.now(); });
+      change(() => { i = L.get(s, d.id); if (i?.tally) { Tally.step(i, 1); i.touched = Date.now(); } });
+      if (!i?.tally) return;
       const all = i.tally.n === i.tally.of, met = along(i)?.met;
       play(all || met ? 'done' : 'add');
       // Every tenth gets a little more light, and so does the last.
@@ -1204,7 +1210,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       if (all) view.querySelector('.task [data-a=finish]')?.focus({ preventScroll: true });
     },
     tallyback: d => { change(() => { const i = L.get(s, d.id); Tally.step(i, -1); i.touched = Date.now(); }); if (!view.contains(document.activeElement)) settle('#onedone'); },
-    ticked: d => { const i = L.get(s, d.id), was = i.step; change(() => L.tickStep(i), `Done: ${cut(was)}`); play('add'); },
+    ticked: d => { const was = L.get(s, d.id).step; change(() => { const i = L.get(s, d.id); if (i?.step === was) L.tickStep(i); }, `Done: ${cut(was)}`); play('add'); },
     steptick: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i), on = !list[n].done; resteps(i, list.map((x, k) => k === n ? { ...x, done: on } : x), on ? 'Ticked' : 'Not done'); if (on) play('add'); stepBtn('steptick', n); },
     stepup: d => { const i = L.get(s, d.id), n = +d.n, list = [...L.stepsOf(i)]; [list[n - 1], list[n]] = [list[n], list[n - 1]]; resteps(i, list, `Now step ${n}`); n > 1 ? stepBtn('stepup', n - 1) : stepBtn('steptick', 0); },
     stepoff: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i); resteps(i, list.filter((x, k) => k !== n), 'Removed'); stepBtn('stepoff', Math.min(n, list.length - 2)); },
