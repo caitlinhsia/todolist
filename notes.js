@@ -60,7 +60,7 @@
     cornell: 'M24 8v44M4 52h56M9 18h9M9 32h9M30 18h24M30 26h19M30 34h24M30 42h16M10 61h40', cards: 'M10 22h36v26H10zM17 15h37v27M18 32h20M18 39h12',
     compare: 'M32 8v56M10 17h15M39 17h15M10 29h15M39 29h15M10 38h11M39 38h13M10 47h14M39 47h9', steps: 'M16 18v36M16 18h.1M16 36h.1M16 54h.1M25 18h27M25 36h21M25 54h25', explain: 'M10 14h38v22H26l-8 8v-8h-8zM17 22h24M17 29h16M12 56h34'
   };
-  const pic = k => `<svg class="n-pic" viewBox="0 0 64 72" aria-hidden="true"><path class="n-sheet" d="M4 2h56v56l-12 12H4z"/><path class="n-fold" d="M60 58H48v12z"/><path d="${D[k]}"/></svg>`;
+  const pic = k => `<svg class="n-pic" viewBox="0 0 64 72" aria-hidden="true"><rect class="n-sheet" x="4" y="2" width="56" height="68" rx="6"/><path d="${D[k]}"/></svg>`;
 
   /* The list */
   function maps() {
