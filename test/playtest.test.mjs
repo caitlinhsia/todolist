@@ -192,3 +192,10 @@ test('a finished routine is in Done, Upcoming goes to the seventh day, and a pla
     await t.to('done'); assert.match(await p.textContent('#found'), /Homework/);
   });
 });
+
+test('with rounds on, a plan counts a whole set for each to-do', opts, () => app({ items: some(2), sets: { on: true, of: 4, mins: 25, rest: 5 } }, async t => {
+  const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'planday'; document.body.append(b); b.click(); b.remove(); });
+  const long = async () => { await p.click('#dp-long'); return p.locator('#sheet select[data-long]').evaluateAll(e => e.map(x => x.value)); }, plan = () => p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'planday'; document.body.append(b); b.click(); b.remove(); });
+  assert.deepEqual(await long(), ['115', '115']); await p.click('#dp-go');
+  assert.deepEqual((await t.saved()).items.map(i => i.mins), [15, 15], 'the usual length, for when rounds are off'); await plan(); assert.deepEqual(await long(), ['115', '115']);
+}));

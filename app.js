@@ -143,7 +143,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const hint = i => [remindText(i), past(i) ? `Was ${atText(i)}` : dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   // How long it's had, or how long it took last time. For Home and the Timer.
-  const sofar = i => { const n = L.spentOn(s, i, Date.now()), last = n < 6e4 && L.lastTime(s, i); return n >= 6e4 ? `${LookBack.minutes(n)} so far` : last ? `Last time it took ${LookBack.minutes(last)}` : ''; };
+  const sofar = i => { const n = L.spentOn(s, i, Date.now()), last = n < 6e4 && L.lastTime(s, i); return n >= 6e4 ? `${LookBack.minutes(n)} so\u00a0far` : last ? `Last time it took ${LookBack.minutes(last)}` : ''; };
   const facts = i => [hint(i), sofar(i)].filter(Boolean).join(' · ');
 
   /* Pieces */
@@ -1275,7 +1275,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
-    planday: () => DayPlan.open({ items: list(), picked: planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3), mins: rounds() ? rounds().of * (rounds().mins + rounds().rest) - rounds().rest : s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }),
+    // With rounds on, each to-do is a whole set of them. What's kept is the usual length, for when rounds are off again.
+    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }); },
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();

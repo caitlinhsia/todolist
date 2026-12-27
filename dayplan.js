@@ -43,12 +43,12 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const long = m => m === 60 ? '1 hour' : `${m} min`;
   const DATE = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500h15v13h-15zM4.500 10.500h15M8.500 4v4M15.500 4v4"/></svg>';
-  // o: { items: in list order, picked: what's in today already, mins: the usual length, events: from the calendar, face(item): its picture, open(html), sheet, clock(t), done(picks) }
+  // o: { items: in list order, picked: what's in today already, mins: the usual length, exact: not to be rounded, events: from the calendar, face(item): its picture, open(html), sheet, clock(t), done(picks) }
   function open(o) {
-    const usual = near(o.mins);
-    const lasts = id => o.items.find(i => i.id === id)?.est;
+    const usual = o.exact ? Math.min(180, o.mins) : near(o.mins); // with rounds on, one to-do is a whole set of them
+    const lasts = id => !o.exact && o.items.find(i => i.id === id)?.est;
     let timing = false; // first what, then how long
-    let picks = o.picked.slice(0, MOST).map(i => ({ id: i.id, mins: i.mins || i.est || usual })), all = o.items.length <= FEW + 1;
+    let picks = o.picked.slice(0, MOST).map(i => ({ id: i.id, mins: i.mins || (!o.exact && i.est) || usual })), all = o.items.length <= FEW + 1;
     const said = () => {
       const now = Date.now(), { at, late } = finish(picks, now, o.events), met = lay(picks, now, o.events).parts.filter(p => p.event).map(p => p.event);
       const name = e => `${esc(e.title.length > 40 ? `${e.title.slice(0, 38).trim()}…` : e.title)} at ${esc(o.clock(e.at))}`;

@@ -294,6 +294,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
       const lit = document.querySelector('#view .glint')?.getBoundingClientRect(), home = band.matches('.hero'), tall = Math.min(a.height, innerHeight * 1.5);
       const hz = Math.max(70, words.getBoundingClientRect().top - a.top - (home ? 34 : 16));
       far = { wide: a.width, hz, y: hz * (name === 'peak' && hz > 150 ? .42 : hz < 150 ? .68 : .62), r: Math.max(15, Math.min(25, hz * .12)), x: lit?.width ? lit.left + lit.width / 2 - a.left : a.width - parseFloat(getComputedStyle(band).paddingRight) - (home ? 48 : 32), foot: tall, band: b.height };
+      // On a small screen, or with large letters, it's clear of the word above it, even if that puts it on the horizon.
+      const above = document.getElementById('settings'), type = above && parseFloat(getComputedStyle(above).fontSize), box = type && above.getBoundingClientRect();
+      if (box) far.y = Math.max(far.y, Math.min(hz, (box.top + box.bottom) / 2 + scrollY + type * .6 + far.r + 2));
       c.left = c.top = '0'; c.width = `${a.width}px`; c.height = `${tall}px`;
     } else { c.left = `${b.left - a.left}px`; c.top = `${b.top - a.top}px`; c.width = `${b.width}px`; c.height = `${b.height}px`; far = full(b.width, b.height);
       // On the Timer the sun or moon goes down inside the ring, over the time, with the horizon between them.
@@ -315,7 +318,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
   document.fonts?.ready.then(place);
 
   root.Scene = {
-    names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily leaves, with a little rain'], peak: ['Mountain', 'The mist clears as you work'] },
+    names: { sea: ['Sea', 'The sun or moon sets as time passes. A longer light is a longer to-do.'], pond: ['Koi pond', 'Koi and lily leaves, with a little rain'], peak: ['Mountain', 'The mist clears as you work'] },
     set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); if (going) return ask(); requestAnimationFrame(() => setTimeout(rise)); setTimeout(rise, 500); },
     // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
     shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },
