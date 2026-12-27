@@ -24,12 +24,12 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 - To do: dates, times, priorities, repeats and topics, typed in plain words or picked from menus. Only the first group is open on a longer list. Common things (repeat, *Remind me*, *Delete*, *Plan my day*, *Routines*) are at most three taps from Home; what's used less is under *More*, which always says what's in it.
 - A pile or a set of steps due in a few days can be spread over them. Each day shows only its share, and missed days are absorbed without a word.
 - While a timer runs, only the dial, the task, its main button and *Park a thought* stay in sight; the rest fades until it's wanted.
-- Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner). It can speak, for people who take things in by ear: off by default, and only with voices that work on the device.
+- Timer: a focus timer over a moving scene the person picks: Sea, Pond or Mountain (chosen by the owner). It can speak, for people who take things in by ear, and reads a to-do back when it's added, opened or finished: off by default, and only with voices that work on the device.
 - Plan my day: pick up to three things, then how long each takes. One step on each screen.
 - Done: what was finished, by day. No totals, and nothing about days without anything.
 - Settings: Look, Sound and voice, and Notifications in sight, each saying how it is now. The rest is under More.
-- Notes: pages in seven layouts, each described by what it's good for, never as a "learning style". One is a mind map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
-- Sticky notes on any tab, routines done one step at a time, and Tidy up for what's gone stale.
+- Notes: a new one is a blank page straight away, never a choice first. A messy run of words can become a map in one press, or to-dos in two. Pages come in seven layouts, each described by what it's good for, never as a "learning style". One is a mind map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
+- Sticky notes on any tab, routines done one step at a time and offered on Home around their usual time, and Tidy up for what's gone stale.
 - Greeting by time of day with the person's name.
 - Optional sign-in with a Google account; Classroom, Calendar and syncing can be connected. Gmail is built but held back (see GOOGLE.md).
 - Existing and kept: "I'm stuck", parked thoughts, short notes, done history, reminders by push.

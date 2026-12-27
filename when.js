@@ -33,8 +33,41 @@
     return null;
   }
 
+  // Talking to the phone writes some times out as words: "at half past four", "in two days", "January fifth". Only those are turned into numbers.
+  const ONES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const NTHS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth'];
+  const COUNT = `(?:(?:${TENS.join('|')})(?:[ -](?:${ONES.slice(0, 9).join('|')}))?|${[...ONES].reverse().join('|')})`, HOUR = `(?:${ONES.slice(0, 12).reverse().join('|')})`, ORDINAL = `(?:(?:twenty|thirty)[ -](?:${NTHS.slice(0, 9).join('|')})|twentieth|thirtieth|${[...NTHS].reverse().join('|')})`;
+  const count = w => w.toLowerCase().split(/[ -]/).reduce((n, x) => n + (ONES.indexOf(x) + 1 || (TENS.indexOf(x) + 2) * 10), 0);
+  const nth = w => { const [a, b] = w.toLowerCase().split(/[ -]/); return b ? (TENS.indexOf(a) + 2) * 10 + NTHS.indexOf(b) + 1 : { twentieth: 20, thirtieth: 30 }[a] || NTHS.indexOf(a) + 1; };
+  const swap = (t, src, fn) => t.replace(new RegExp(`(?<![\\w'’-])${src}(?![\\w'’-])`, 'gi'), fn);
+  function heard(raw) {
+    const to12 = h => (h + 11) % 12 + 1, hour = w => /\d/.test(w) ? +w : count(w), THEN = `(?=[\\s,.;!?]*(?:$|(?:on|every|next|this|in the|today|tonight|tomorrow|${DAY}|${MONTH})(?:\\s|$)))`;
+    let t = raw;
+    t = swap(t, `(?:at\\s+|by\\s+)?(half|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => { const half = /half/i.test(a); return half && /to/i.test(way) ? m : `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:45` : `${hour(h)}:${half ? 30 : 15}`}`; });
+    t = swap(t, `(?:at|by)\\s+(five|ten|twenty(?:[ -]five)?)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:${60 - count(a)}` : `${hour(h)}:${pad(count(a))}`}`);
+    const MINS = '(?:[ -](fifteen|thirty|forty[ -]five|ten|twenty|fifty))?', time = (h, m) => `${count(h)}${m ? `:${pad(count(m))}` : ''}`;
+    t = swap(t, `(${HOUR})${MINS}\\s+([ap])\\.?\\s?m(?!\\s+(?:i|not|the)\\b)`, (_, h, m, x) => `${time(h, m)} ${x}m`);
+    t = swap(t, `(?:at\\s+|by\\s+)?(${HOUR}|1[0-2]|[1-9])\\s+o[’']?clock`, (_, h) => `at ${hour(h)}`);
+    t = swap(t, `(?<!\\blook\\s|\\blooking\\s|\\bgood\\s)at\\s+(${HOUR})${MINS}${THEN}`, (_, h, m) => `at ${time(h, m)}`);
+    t = swap(t, `(${COUNT})\\s+(minutes?|mins?|hours?)`, (_, n, u) => `${count(n)} ${u}`);
+    t = swap(t, `in\\s+(${COUNT})\\s+(days|weeks|months)`, (_, n, u) => `in ${count(n)} ${u}`);
+    t = swap(t, `(${MONTH})\\s+(?:the\\s+)?(${ORDINAL})`, (w, m, n) => m === 'may' ? w : `${m} ${nth(n)}`);
+    t = swap(t, `(?:the\\s+)?(${ORDINAL})\\s+of\\s+(${MONTH})`, (_, n, m) => `${nth(n)} ${m}`);
+    return swap(t, `(on|by|due)\\s+the\\s+(${ORDINAL})(?=[\\s,.;!?]*$)`, (_, a, n) => `${a} the ${nth(n)}th`);
+  }
+  // "Remind me to" and "add … to my list" are said to the phone. They aren't part of the thing itself.
+  const told = raw => { const m = /^\s*(?:please\s+)?(?:remind me to\s+(\S.*?)|add\s+(\S.*?)\s+to (?:my|the) (?:to[- ]?do )?list)[\s.]*$/i.exec(raw), x = m && (m[1] || m[2]); return x ? raw.trim()[0] === raw.trim()[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x : raw; };
+  function parse(raw, now, opts) {
+    const own = told(raw), as = heard(own), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long]);
+    let r = plain;
+    // The words are only changed where that found something.
+    if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain)) r = x; }
+    // A full stop left behind by what was taken out.
+    return r.text !== own.trim() && /[^.]\.\s*$/.test(own) ? { ...r, text: r.text.replace(/([^.])\.$/, '$1') } : r;
+  }
+
   // `not` lists kinds to leave in the words: date, repeat, pri, topic.
-  function parse(raw, now, { not = [], dmy = false } = {}) {
+  function read(raw, now, { not = [], dmy = false } = {}) {
     if (UNSURE.test(` ${raw}`)) not = [...not, 'date', 'repeat'];
     const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     let t = ` ${raw} `, d = null, sameDay = null;
@@ -78,6 +111,9 @@
     const lasts = !not.includes('long');
     if (lasts) take(`for\\s+(half\\s+an|an?|\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => length(m[1], m[2]));
     if (!not.includes('date')) {
+      // Right beside a time, a short name is a day wherever it is: "essay fri 3pm about bees".
+      const TIME = '(?:at\\s+|@\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
+      if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
       let bare = false, part = ''; // a time with no am or pm, and a part of the day that settles which
       const clock = (h, m, half) => {
         h = +h; m = +(m || 0);
@@ -136,7 +172,7 @@
         })
         || take(`${lead}(${MONTH})\\.?\\s+${NTH}(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[1]), +m[2], m[3] && +m[3])))
         || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
-        || take('(?:due|by|on)\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
+        || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
         || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d))?`, m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3])); }, true)
         // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".
         || take(`${lead}((?:sun|mon|tues|wednes|thurs|fri|satur)day|tues?|thu(?:rs?)?)`, m => day(dayNo(m[1])))

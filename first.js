@@ -13,6 +13,15 @@
   try { raw = localStorage.getItem('just-this') || ''; } catch {}
   const d = new Date(), { scene, light } = opening(raw, d.getHours() + d.getMinutes() / 60), html = document.documentElement;
   html.dataset.scene = scene; html.dataset.theme = light ? 'light' : 'dark'; html.toggleAttribute('data-light', light);
+  // On an iPhone or iPad, a larger text size chosen in its settings is used here too. Other browsers do this by themselves.
+  const size = () => {
+    if (!root.CSS?.supports?.('font', '-apple-system-body') || !matchMedia('(hover:none)').matches) return;
+    html.style.font = '-apple-system-body';
+    const by = parseFloat(getComputedStyle(html).fontSize) / 17;
+    html.style.font = '';
+    html.style.fontSize = by > 1 ? `${Math.round(Math.min(by, 1.5) * 100)}%` : '';
+  };
+  size(); addEventListener('pageshow', size); document.addEventListener('visibilitychange', () => { if (!document.hidden) size(); });
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim();
   root.Daylight = { sky };
   // The tabs show before the app has loaded. A press on a button before it's ready is held, then goes ahead.

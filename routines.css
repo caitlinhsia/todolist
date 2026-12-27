@@ -21,3 +21,6 @@
 .now.run{--rest:370px}@media(min-height:501px){body:has(footer[hidden]) .now.run{--rest:414px}}
 @media(max-height:620px){.run .task{gap:10px}}
 @media(forced-colors:active){.r-bars i{border:1px solid CanvasText}.r-bars .did{background:CanvasText;forced-color-adjust:none}}
+.r-list button.item{min-height:52px}.home .r-line{margin:0}
+/* Too much for one day: the way to pick a few, in sight */
+.few{justify-self:start;margin:6px 0 0;padding-inline:0}

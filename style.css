@@ -241,8 +241,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .check input:checked::before{background:var(--ink);box-shadow:none;translate:22px}
 .check input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media(forced-colors:active){.check input{appearance:auto;width:24px;height:24px;background:none!important}.check input::before{content:none}}
-.google{display:inline-flex;align-items:center;gap:12px;min-height:50px;padding-inline:20px;background:#fff;color:#1f2733;box-shadow:inset 0 0 0 1px #747775}
-.google svg{width:20px;height:20px;flex:none}
+.ranout p{color:var(--soft);font-size:1rem}#f-google~ul small{display:block;white-space:normal}#f-google~ul .quiet{margin:0}#f-google~.rest{margin-right:20px}.fold h3{margin:18px 0 0;font-size:1rem;font-weight:400;color:var(--soft)}
 .scenes{display:grid;gap:10px}
 .scenes button{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:20px;align-items:center;text-align:start;padding:6px 0;border-radius:var(--r)}
 .scenes [aria-pressed=true] .views{outline:1px solid var(--ink);outline-offset:3px}
@@ -346,7 +345,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
-  .main,.line,.google,.doing,.stepnow,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
+  .main,.line,.doing,.stepnow,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
   .main{border-width:2px}
   .hush{background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
@@ -442,3 +441,5 @@ h1[tabindex="-1"]:focus-visible{outline:0}
 @media(min-width:760px) and (min-height:900px){.strip{min-height:min(30dvh,380px)}}
 /* How many are for today hangs off its tab, so the tabs keep their places as it changes. */
 @media(min-width:760px){nav button{position:relative}#count{position:absolute}}
+/* Text made larger to match an iPhone's own setting (first.js): the top line and the tabs only grow as far as they fit */
+@media(max-width:600px){html[style*=font-size] :is(header b,header button){font-size:min(1em,max(17px,4.2vw))}html[style*=font-size] nav button{font-size:min(1rem,max(16px,4.1vw))}}

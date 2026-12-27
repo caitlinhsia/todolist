@@ -162,9 +162,9 @@
     return { d: out.map(([x, y], k) => `${k ? 'L' : 'M'}${n(x)} ${n(y)}`).join(''), x: n(at[0]), y: n(at[1]) };
   }
   // A small wordless picture of the maps, for the home page. Safe as markup: only numbers go in.
-  function sketch(items) {
+  function sketch(items, wide = true) {
     const { topics, hubs } = tree(items), maps = [...(topics.length || !hubs.length ? [{ id: '', kids: topics }] : []), ...hubs.map(m => ({ ...m, id: m.item.id }))];
-    const by = new Map(items.map(i => [i.id, i])), core = new Set(maps.map(m => m.id)), d = sheet(maps, id => core.has(id) ? { w: 112, h: 92 } : { w: Math.min(200, 40 + by.get(id).text.length * 8), h: 44 }), col = new Map();
+    const by = new Map(items.map(i => [i.id, i])), core = new Set(maps.map(m => m.id)), d = sheet(maps, id => core.has(id) ? { w: 112, h: 92 } : { w: Math.min(200, 40 + by.get(id).text.length * 8), h: 44 }, { wide }), col = new Map();
     for (const m of maps) for (const n of m.kids) { const walk = k => { col.set(k.item.id, n.colour); k.kids.forEach(walk); }; walk(n); }
     const r = Math.round;
     return `<svg class="sketch" viewBox="${r(d.x - 10)} ${r(d.y - 10)} ${r(d.w + 20)} ${r(d.h + 20)}" aria-hidden="true">${d.lines.map(l => `<path class="map-c${col.get(l.id)}${l.fill ? ' thick' : ''}" transform="translate(${r(l.dx)} ${r(l.dy)})" d="${l.d}"/>`).join('')}${Object.entries(d.at).map(([id, b]) => core.has(id) ? `<ellipse cx="${r(b.x + b.w / 2)}" cy="${r(b.y + b.h / 2)}" rx="46" ry="36"/>` : `<rect class="map-c${col.get(id)}" x="${r(b.x)}" y="${r(b.y + (core.has(by.get(id).parent) ? 8 : 40))}" width="${r(b.w)}" height="${core.has(by.get(id).parent) ? 28 : 4}" rx="${core.has(by.get(id).parent) ? 9 : 2}"/>`).join('')}</svg>`;
@@ -283,6 +283,8 @@
     const part = t => { view.tie = null; view.want = `map-n-${t.from}`; change(s => o.logic.unlink(s, t.a, t.b), 'Deleted the connection'); };
     const label = t => { view.edit = { tie: t.key, text: t.text }; view.want = 'map-type'; again(); };
     const joined = id => { const to = ties.filter(t => t.a === id || t.b === id).map(t => textOf(t.a === id ? t.b : t.a) + (t.text ? ` (${t.text})` : '')); return to.length ? h('span', { className: 'sr' }, `, connected to ${to.join(' and ')}`) : null; };
+    // It keeps its place on the map.
+    const task = id => { view.menu = ''; view.want = `map-n-${id}`; change(s => { o.task(id); const x = s.items.find(x => x.id === id); if (!x.parent) x.onmap = true; }, `Now a to-do: ${cut(textOf(id))}`); };
     const isOn = id => o.logic.onMap({ items }, id).filter(i => i.state !== 'done');
     const wipe = (id, todos) => {
       const left = maps.find(m => m.id !== id);
@@ -344,10 +346,10 @@
         return [todos ? h('p', {}, `${todos === 1 ? 'One thing' : `${todos} things`} under it ${todos === 1 ? 'is' : 'are'} on your to-do list.`) : null, act(`Delete all ${below(id).length + 1}`, () => erase(id, true), 'bad'), act('Delete only this', () => erase(id), 'bad'), cancel];
       }
       if (isHub(id)) return [act('Add', () => write(id)), act('Connect', () => connect(id)), act('Rename', () => write('', id || null)), act('Delete this map', () => del(id, true), 'bad')];
-      if (view.menu === 'more') return [act('Rename', () => write('', id)), isTask(i) ? act('Done', () => { view.on = null; view.menu = ''; o.finish(id); }) : null, n.kids.length ? act(view.closed.has(id) ? 'Show what’s under it' : 'Hide what’s under it', () => { view.menu = ''; fold(id); }) : null,
+      if (view.menu === 'more') return [i.state === 'note' ? act('Connect', () => connect(id)) : null, act('Rename', () => write('', id)), isTask(i) ? act('Done', () => { view.on = null; view.menu = ''; o.finish(id); }) : null, n.kids.length ? act(view.closed.has(id) ? 'Show what’s under it' : 'Hide what’s under it', () => { view.menu = ''; fold(id); }) : null,
         act('Move', () => { view.moving = id; view.on = null; view.menu = ''; view.want = 'map-n-'; again(); }), act('Edit', () => o.open(id)),
         i.state !== 'note' && !n.kids.length ? act('Take off the map', () => { view.on = null; view.menu = ''; change(s => { const x = s.items.find(x => x.id === id); x.parent = ''; delete x.spot; delete x.onmap; }, 'Off the map. It’s still in To do'); }) : null, act('Back', () => select(id))];
-      return [i.state === 'done' ? null : act('Add', () => write(id)), act('Connect', () => connect(id)), act('Delete', () => del(id), 'bad'), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
+      return [i.state === 'done' ? null : act('Add', () => write(id)), i.state === 'note' ? act('Make it a to-do', () => task(id)) : act('Connect', () => connect(id)), act('Delete', () => del(id), 'bad'), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
     };
     const does = menu(), bar = does && h('div', { className: 'map-menu', role: 'group', 'aria-label': `For ${view.tie ? 'this connection' : textOf(view.on)}` }, does);
     // A phone has no room beside a bubble, so there the buttons take the place of the hint, below the map.

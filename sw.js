@@ -120,15 +120,19 @@ async function nudge({ key = '', chain = '', at = 0 }, pushed) {
   if (old) return self.registration.showNotification('Just This', { body: /^(f[12]-|mid$)/.test(key) ? 'Already on it? Carry on.' : 'Already dealt with. Nothing to do.', tag: 'old', silent: true, icon: 'icons/icon-192.png', data: { key } });
   words ||= { title: 'Just This', body: key === 'work' ? 'Got 5 minutes for one thing?' : key === 'rest' ? 'Break’s over.' : 'You asked for a reminder.' };
   // Already being asked to start something? Then this one arrives without a sound.
-  const quiet = twice || stray || (key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-')));
-  // Android and most computers show only the first two, and iPhones none. So when it checks in again by itself anyway, Done goes before Later.
-  const again = about && ['f1', 'f2'].some(f => all?.[`${f}-${about[1]}`]?.at > (at || Date.now()));
+  // The same goes for one just after another, one more nudge while the last is still unanswered, and a timer or a passing nudge that turns up late.
+  const now = Date.now(), late = !!at && now - at > 10 * MIN, showing = test ? [] : await self.registration.getNotifications(), nudging = /^(work|daily)$/.test(key);
+  const quiet = twice || stray || (late && /^(work|timer|mid|rest)$/.test(key)) || (nudging && (showing.some(n => n.tag.startsWith('i-') || (key === 'work' && n.tag === 'work')) || Object.entries(seen).some(([k, t]) => /^(i|f[12]|n\d+)-/.test(k) && t > now - 10 * MIN)));
+  // One about a real to-do takes the place of a general nudge.
+  if (about) for (const n of showing) if (/^(work|daily)$/.test(n.tag)) n.close();
+  const said = about && late ? `This was for ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Still want to do it?${words.then ? ` ${words.then}` : ''}` : words.body;
   const start = { action: 'start', title: 'Start 5 min' }, done = { action: 'done', title: 'Done' }, later = { action: 'later', title: 'Later (10 min)' };
   await self.registration.showNotification(words.title, {
     // Check-ins about the same thing replace each other instead of piling up.
-    body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key, at },
+    body: said, ...(at && { timestamp: at }), tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key, at },
     requireInteraction: !!words.stay,
-    actions: about ? again ? [start, done, later] : [start, later, done] : key === 'work' && words.start ? [start] : []
+    // Android and most computers show only the first two, and iPhones none.
+    actions: about ? [start, later, done] : key === 'work' && words.start ? [start] : []
   });
 }
 self.addEventListener('push', e => { let sent = {}; try { sent = e.data.json(); } catch {} e.waitUntil(nudge(sent, true)); });
@@ -149,20 +153,29 @@ async function catchUp() {
 self.addEventListener('sync', e => { if (e.tag === 'remind') e.waitUntil(navigator.locks ? navigator.locks.request('just-this-push', catchUp) : catchUp()); });
 // From remind.js, for one that couldn't be sent off in time while the app was open.
 self.addEventListener('message', e => { if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); });
+// What one says about its own to-do only.
+const bare = w => { const { next, then, alone, ...own } = w || {}; return { ...own, ...alone }; };
 // Done or Later, pressed on the notification. The list can't be reached from here, so what was pressed is left for the app, and the reminders are put right straight away.
 async function press(key, act, at) {
   const box = await caches.open('reminders'), file = async n => { try { return await (await box.match(n)).json(); } catch { return null; } };
   const id = ABOUT.exec(key)[1], on = Date.now(), all = await file('words') || {}, ids = await file('ids') || {}, say = all[key] || all[`i-${id}`];
   const old = ['i', 'f1', 'f2'].map(k => `${k}-${id}`), was = old.map(k => all[k]), book = [], cancel = [];
-  if (act === 'later') for (const [k, mins] of [[0, 10], ...(say?.stay ? [[1, 20], [2, 35]] : [])]) book.push({ key: old[k], at: on + mins * MIN, id: `sw-${crypto.randomUUID()}` });
+  if (act === 'later') for (const [k, mins] of [[0, 10], ...(say?.stay ? [[1, 25]] : [])]) book.push({ key: old[k], at: on + mins * MIN, id: `sw-${crypto.randomUUID()}` });
+  const to = book[0]?.at || 0, words = Object.fromEntries(book.map((j, k) => [j.key, { title: 'Just This', body: 'You asked for a reminder.', ...bare(say), ...bare(was[k]), at: j.at }]));
+  // A check-in that also spoke for others: they're booked again without this one.
+  for (const k of old) {
+    const { key: other, ...rest } = all[k]?.next || {};
+    if (!other || !(rest.at > on) || all[k].at > (at || on) + 26 * MIN) continue;
+    book.push({ key: other, at: rest.at, id: `sw-${crypto.randomUUID()}` }); words[other] = rest;
+  }
   // Written down first, in case the browser stops this halfway.
-  await box.put(`press-${on}-${id}`, new Response(JSON.stringify({ key, act, at: at || on, on, to: book[0]?.at || 0, book })));
+  await box.put(`press-${on}-${id}`, new Response(JSON.stringify({ key, act, at: at || on, on, to, book })));
   for (const k of old) {
     if (all[k]?.at > (at || on) + 26 * MIN) continue; // a check-in for its next date
     if (ids[k]) cancel.push(ids[k]);
     delete all[k]; delete ids[k];
   }
-  book.forEach((j, k) => { all[j.key] = { title: 'Just This', body: 'You asked for a reminder.', ...say, ...was[k], at: j.at }; ids[j.key] = `c:jt-${j.id}`; });
+  book.forEach(j => { all[j.key] = words[j.key]; ids[j.key] = `c:jt-${j.id}`; });
   await Promise.all([box.put('words', new Response(JSON.stringify(all))), box.put('ids', new Response(JSON.stringify(ids)))]);
   for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ pressed: true });
   const ask = async (method, body) => { const r = await fetch('api/remind', { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout?.(15000) }); if (!r.ok) throw Error(r.status); };
@@ -178,7 +191,7 @@ async function press(key, act, at) {
       await self.registration.sync.register('remind');
     } catch {
       // Saying so beats a reminder that quietly never comes.
-      await self.registration.showNotification(say?.title || 'Just This', { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${id}`, icon: 'icons/icon-192.png', data: { key, at } });
+      await self.registration.showNotification(words[left[0].key].title, { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${ABOUT.exec(left[0].key)[1]}`, icon: 'icons/icon-192.png', data: { key: left[0].key, at } });
     }
   }
   await gone;

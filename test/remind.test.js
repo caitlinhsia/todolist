@@ -99,3 +99,12 @@ test('what a notification button booked is taken over, not booked twice', async 
   await r.sync([{ key: 'i-a', at }], {});
   assert.deepEqual([...d.booked.keys()], ['c:jt-' + id]);
 });
+
+test('one that speaks for several is shared under a name older versions leave alone', async () => {
+  const L = require('../logic.js'), S = require('../sync.js'), [d, r] = await ready(), jobs = [{ key: 'i-a', at: d.now + 6e5 }, { key: 'i-b', at: d.now + 9e5 }];
+  await r.sync(jobs, { 'i-a': { title: 'A', next: { key: 'i-c' } }, 'i-b': { title: 'B' } }); assert.deepEqual(Object.keys(r.rings()).sort(), ['+i-a', 'i-b']); assert.equal(L.idOf('+i-a'), '');
+  await r.sync(jobs, { 'i-a': { title: 'A' }, 'i-b': { title: 'B' } }); assert.deepEqual(Object.keys(r.rings()).sort(), ['i-a', 'i-b']);
+  const s = L.empty(d.now), [a, c] = L.add(s, 'a\nc', d.now - 1e6), at = d.now + 6e5; a.remind = c.remind = at; L.move(s, a.id, 'done', d.now - 1e6);
+  const book = S.note({}, s.items, d.now - 1e6), cut = rings => S.needless(s, book, [{ rings }], [], d.now).cut, one = { id: 'c:jt-a', at };
+  assert.deepEqual(cut({ ['+i-' + a.id]: one }), []); c.remind = 0; assert.deepEqual(cut({ ['+i-' + a.id]: one }), ['c:jt-a'], 'nobody else needs it');
+});

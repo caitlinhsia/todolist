@@ -32,3 +32,26 @@ test('a count is kept, checked, and starts again with a repeat', () => {
   L.move(s, copy.id, 'later', NOW);
   assert.equal(L.get(s, i.id).tally.n, 40);
 });
+test('a long job starts in pieces by itself, and only when it is one', () => {
+  const L = require('../logic.js'), T = require('../tally.js'), K = require('../kits.js'), now = new Date(2026, 5, 1, 10).getTime();
+  const go = (text, more) => { const s = L.empty(now), [i] = L.add(s, text, now); Object.assign(i, more); return [L.portioned(i, K.long(i.text)), i, s]; };
+  assert.equal(go('grade 40 worksheets')[0], 'tally'); assert.equal(go('read 60 pages')[0], 'tally');
+  for (const t of ['buy 12 eggs', 'answer 3 questions', 'do the dishes', 'call the dentist', 'Reply to Sam', 'clean my desk']) assert.equal(go(t)[0], '', t);
+  const [how, room, s] = go('clean my whole room'); assert.equal(how, 'steps'); assert.equal(room.step, room.steps[0].text);
+  // Not one that's under way, comes round again, or is wanted whole. That's remembered.
+  for (const more of [{ spent: 6e4 }, { left: 'the desk' }, { repeat: { n: 1, unit: 'week' } }, { whole: true }]) assert.equal(go('clean my whole room', more)[0], '');
+  assert.equal(go('grade 40 worksheets', { whole: true })[0], '');
+  room.whole = true; assert.equal(L.clean(s, now).items[0].whole, true); room.whole = 'x'; assert.ok(!('whole' in L.clean(s, now).items[0]));
+  // Pages go five at a time, and never past the end.
+  assert.deepEqual([['read 60 pages', 60, 0], ['read 62 pages', 62, 60], ['read 12 pages', 12, 0], ['grade 40 worksheets', 40, 0]].map(([text, of, n]) => T.by({ text, tally: { of, n } })), [5, 2, 1, 1]);
+});
+
+test('Undo takes off just what the last tap put on, the last few pages included', () => {
+  const T = require('../tally.js'), i = { text: 'read 62 pages', tally: { of: 62, n: 55 } }, tap = () => T.step(i, T.by(i)), undo = () => T.step(i, -T.back(i));
+  tap(); tap(); assert.equal(i.tally.n, 62); undo(); assert.equal(i.tally.n, 60); undo(); assert.equal(i.tally.n, 55);
+});
+test('only writing one brings up the steps for writing, and only a room those for a room', () => {
+  const K = require('../kits.js');
+  for (const t of ['Report lost card to bank', 'Report the broken heater', 'Sign report card', 'Tidy up the budget', 'Submit essay', 'print the lab report']) assert.equal(K.long(t), null, t);
+  for (const t of ['history essay', 'write the essay', 'book report', 'finish lab report', 'write my paper', 'tidy up', 'clean my room', 'clean up the house', 'weekly report']) assert.ok(K.long(t), t);
+});

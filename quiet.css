@@ -21,3 +21,4 @@
 .lengths{gap:4px}.lengths button{flex:1;min-width:52px;padding-inline:4px;margin:0!important}
 /* The shortest phones: a smaller dial, so the link clears the tabs */
 @media(max-height:600px) and (max-width:559px){.now.going:has(.aside){--dial:clamp(130px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px)}}
+#options .rest{justify-self:start;align-self:flex-start;margin-left:0}

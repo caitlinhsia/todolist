@@ -27,8 +27,11 @@
   // The nearest of the lengths on offer.
   const near = mins => LENGTHS.reduce((a, b) => Math.abs(b - mins) < Math.abs(a - mins) ? b : a);
   function toggle(picks, id, mins) {
+    // A fourth takes the third one's place. Tapped again, it gives it back.
+    const out = picks[MOST - 1];
+    if (out?.id === id && out.out) return [...picks.slice(0, MOST - 1), out.out];
     if (picks.some(p => p.id === id)) return picks.filter(p => p.id !== id);
-    return picks.length < MOST ? [...picks, { id, mins }] : picks;
+    return [...picks.slice(0, MOST - 1), { id, mins, ...(out && { out: { id: out.id, mins: out.mins } }) }];
   }
   // The day as shapes: how much of the bar each thing gets, out of 100. Nothing is too thin to see its number.
   function shapes(picks, least = Math.min(9, 60 / picks.length)) {
@@ -53,7 +56,7 @@
     };
     o.open(`<form id="dayplan" class="stackup"><h1 tabindex="-1" autofocus>Plan my day</h1><p id="dp-how"></p>
       <ul id="dp-list"></ul><div id="dp-day" aria-hidden="true"></div><p id="dp-said" role="status"></p>
-      <div class="row"><button class="main" id="dp-go"></button><button type="button" class="quiet" id="dp-back">Back</button><button type="button" class="quiet" id="dp-no" data-a="close">Cancel</button></div></form>`);
+      <div class="row"><button class="main" id="dp-go">Use this plan</button><button type="button" class="line" id="dp-long">Change times</button><button type="button" class="quiet" id="dp-back">Back</button><button type="button" class="quiet" id="dp-no" data-a="close">Cancel</button></div></form>`);
     const form = document.getElementById('dayplan'), ul = form.querySelector('ul'), line = form.querySelector('#dp-said'), day = form.querySelector('#dp-day');
     // Each shape keeps its own element, so it grows and shrinks instead of being swapped.
     function shape() {
@@ -71,9 +74,9 @@
     function draw() {
       const at = document.activeElement?.id, part = id => form.querySelector(id);
       part('h1').textContent = timing ? 'How long for each?' : 'Plan my day';
-      part('#dp-how').textContent = timing ? 'A guess is fine.' : 'Pick up to three, in the order you’ll do them.';
-      part('#dp-go').textContent = timing ? 'Use this plan' : 'Next';
-      part('#dp-back').hidden = day.hidden = line.hidden = !timing;
+      part('#dp-how').textContent = timing ? 'A guess is fine.' : picks.length < MOST ? 'Pick up to three, in order.' : o.items.length > MOST ? 'Three is plenty. Tap another to swap it in.' : 'Three is plenty.';
+      part('#dp-back').hidden = day.hidden = !timing;
+      line.hidden = !picks.length; part('#dp-long').hidden = timing || !picks.length;
       part('#dp-no').hidden = timing;
       part('#dp-go').disabled = !picks.length;
       if (timing) {
@@ -81,27 +84,27 @@
         say(); shape();
         return;
       }
-      const full = picks.length === MOST;
       // What's picked is never folded away.
       const show = all ? o.items : o.items.filter((i, k) => k < FEW || picks.some(p => p.id === i.id));
       ul.innerHTML = show.map(i => {
         const n = picks.findIndex(p => p.id === i.id);
-        return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"${full && n < 0 ? ' disabled' : ''}><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span>${o.face(i)}</button></li>`;
+        return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span>${o.face(i)}</button></li>`;
       }).join('') + (all ? '' : `<li><button type="button" class="quiet" id="dp-all">Show all ${o.items.length}</button></li>`);
+      if (picks.length) say();
       if (at) document.getElementById(at)?.focus({ preventScroll: true });
     }
     const say = () => { const x = said(); if (line.dataset.x !== x) { line.dataset.x = x; line.innerHTML = x; } };
     const turn = on => { timing = on; draw(); o.sheet.scrollTop = 0; form.querySelector('h1').focus(); };
     form.addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (b?.id === 'dp-back') turn(false);
+      if (b?.id === 'dp-back') turn(false); else if (b?.id === 'dp-long') turn(true);
       else if (b?.id === 'dp-all') { all = true; draw(); ul.querySelectorAll('[data-pick]')[FEW]?.focus(); }
       else if (b?.dataset.pick) { picks = toggle(picks, b.dataset.pick, lasts(b.dataset.pick) || usual); draw(); }
     });
     form.addEventListener('change', e => { const p = picks.find(p => p.id === e.target.dataset.long); if (p) { p.mins = +e.target.value; say(); shape(); } });
-    form.addEventListener('submit', e => { e.preventDefault(); if (!picks.length) return; if (!timing) return turn(true); o.sheet.close(); o.done(picks); });
+    form.addEventListener('submit', e => { e.preventDefault(); if (!picks.length) return; o.sheet.close(); o.done(picks); });
     // The time keeps moving while someone decides.
-    const clock = setInterval(() => form.isConnected ? timing && (say(), shape()) : clearInterval(clock), 5000);
+    const clock = setInterval(() => form.isConnected ? picks.length && (say(), timing && shape()) : clearInterval(clock), 5000);
     draw();
   }
   root.DayPlan = { open };

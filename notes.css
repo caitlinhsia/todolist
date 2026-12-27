@@ -10,7 +10,11 @@
 .n-many .n-about{-webkit-line-clamp:1}.n-many .n-open b{-webkit-line-clamp:2}
 .n-open small{line-height:1.35;color:var(--soft)}
 @media(hover:hover){.n-open:hover b{text-decoration:underline 1px;text-underline-offset:5px}}
-/* Choosing a layout */
+/* A map is known by its shape */
+.n-open:has(.n-art){grid-template-columns:minmax(0,1fr) 96px;column-gap:16px}.n-open:has(.n-art)>*{grid-column:1}.n-open>.n-art{grid-area:1/2/4/3;width:96px;height:60px;align-self:center}
+.n-art .sketch path{stroke-width:5}.n-art .sketch ellipse{fill:var(--soft)}
+/* Something else instead of a blank page, until something's written */
+.n-note:not(.n-fresh) .n-else,.n-fresh :is(#n-best,.n-del){display:none}.n-note.n-fresh .n-paper textarea{min-height:128px}#n-best{display:flex;gap:4px}
 .n-rest .ways{border-top:1px solid var(--rule)}
 .n-hits small{display:block}
 .n-kinds button{display:flex;gap:14px;align-items:center;padding-block:10px}
@@ -59,4 +63,6 @@
 /* On a wide page, lines of writing stay short enough to find the next one. */
 @media(min-width:760px){.n-note .n-paper textarea{padding-right:max(18px,calc(100% - 78ch))}}
 /* In plain sight, after everything else */
-.n-del{justify-self:start;margin:32px 0 0;padding-inline:0;color:var(--soft)}
+.n-del{margin:32px 0 0}.n-del button{color:var(--soft);padding-inline:0}
+/* What was just done is said below the top line of a note, so it never covers what's pressed next */
+@media(max-width:759px){body:has(.n-note .n-bar) #toast{top:calc(118px + env(safe-area-inset-top))}}

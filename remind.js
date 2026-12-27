@@ -92,7 +92,8 @@
     p.gone = p.gone.filter(g => !g.until || g.until > now).slice(-300);
     // Soonest first. What's new goes before what's cancelled: sw.js can tell when an old one turns up.
     const needed = jobs.filter(j => (!p.jobs[j.key] || p.jobs[j.key].open) && !(j.at <= now)).sort((a, b) => (a.at || 0) - (b.at || 0));
-    keep();
+    const count = () => { for (const [k, j] of Object.entries(p.jobs)) if (words[k]?.next) j.many = true; else delete j.many; };
+    count(); keep();
     let trouble;
     if (needed.length) {
       try {
@@ -100,7 +101,7 @@
         p.endpoint = sub.endpoint;
         // Written down before asking, so an answer that never comes back can't leave one nobody knows about.
         for (const j of needed) p.jobs[j.key] ||= { sig: sig(j), id: `c:jt-${crypto.randomUUID()}`, on: now, open: true };
-        keep();
+        count(); keep();
       } catch (e) { trouble = e; }
     }
     await cache.put('ids', Response.json(Object.fromEntries(Object.entries(p.jobs).map(([k, j]) => [k, j.id]))));
@@ -121,7 +122,8 @@
     try { await (await navigator.serviceWorker.ready).sync?.register('remind'); } catch {}
   }
   /* For sync.js, so that something finished on one device stops ringing on the others. The names of bookings are shared, never through our server. */
-  const rings = () => Object.fromEntries(Object.entries(read().jobs).filter(([k, j]) => /^(i|f[12]|n\d+)-/.test(k) && !j.open).map(([k, j]) => [k, { id: j.id, at: Number(j.sig) }]));
+  // One that speaks for several has a + in front. Versions that don't know about those leave it alone.
+  const rings = () => Object.fromEntries(Object.entries(read().jobs).filter(([k, j]) => /^(i|f[12]|n\d+)-/.test(k) && !j.open).map(([k, j]) => [j.many ? `+${k}` : k, { id: j.id, at: Number(j.sig) }]));
   // Cancels bookings of another device. Returns those that worked.
   async function cut(ids) { const done = []; await each(ids, async id => { await call('DELETE', { id }); done.push(id); }); return done; }
   // Another device cancelled these. Any that are wanted after all are booked again.

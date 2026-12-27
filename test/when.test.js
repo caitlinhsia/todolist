@@ -166,3 +166,28 @@ test('nothing is lost or left half said', () => {
   for (const x of ['stretch daily for 10 min', 'stretch daily 10 min']) { const r = W.parse(x, now); assert.deepEqual([r.text, r.repeat?.unit, r.long], ['stretch', 'day', 10]); }
   assert.equal(W.parse('sort the daily 5 news', now).repeat, null);
 });
+test('said to a phone rather than typed', () => {
+  const now = new Date(2026, 11, 26, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at, r.long]; };
+  assert.deepEqual(p('Call mum tomorrow at three.'), ['Call mum', '2026-12-27', '15:00', 0]);
+  assert.deepEqual(p('Pick up my prescription at half past four'), ['Pick up my prescription', '2026-12-26', '16:30', 0]);
+  assert.deepEqual(p('meet Sam at quarter to one tomorrow'), ['meet Sam', '2026-12-27', '12:45', 0]);
+  assert.deepEqual(p('Dentist on January fifth at ten thirty a.m.'), ['Dentist', '2027-01-05', '10:30', 0]);
+  assert.deepEqual(p('trip on the twenty first of March'), ['trip', '2027-03-21', '', 0]);
+  assert.deepEqual(p('essay due on the third'), ['essay', '2027-01-03', '', 0]);
+  assert.deepEqual(p('Homework in two days'), ['Homework', '2026-12-28', '', 0]);
+  assert.deepEqual(p('Read for twenty five minutes'), ['Read', '', '', 25]);
+  assert.deepEqual(p('Remind me to call the dentist on Monday at 9 a.m.'), ['Call the dentist', '2026-12-28', '09:00', 0]);
+  assert.deepEqual(p('Add buy milk to my list'), ['Buy milk', '', '', 0]);
+  // Numbers that aren't times stay as they were written.
+  for (const x of ['read chapter three', 'Buy two tickets', 'the first of many', 'I may first call Sam', 'the one am i forgetting', 'give the ten to twelve pupils a book', 'Buy milk.']) assert.deepEqual(p(x), [x, '', '', 0]);
+  assert.equal(p('Set up one on one with Lee at two thirty tomorrow')[0], 'Set up one on one with Lee');
+  assert.equal(W.parse('call at three tomorrow', now, { not: ['date'] }).text, 'call at three tomorrow');
+});
+test('a short day beside a time counts, wherever it is', () => {
+  const now = new Date(2026, 11, 28, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at]; };
+  assert.deepEqual(p('Essay fri 3pm about bees'), ['Essay about bees', '2027-01-01', '15:00']);
+  assert.deepEqual(p('Essay 3pm fri about bees'), ['Essay about bees', '2027-01-01', '15:00']);
+  assert.deepEqual(p('wed at 3:30pm dentist'), ['dentist', '2026-12-30', '15:30']);
+  assert.equal(p('see mon ami 3pm')[0], 'see mon ami'); assert.equal(p('sit in the sun 3pm')[0], 'sit in the sun'); assert.equal(p('SAT 3pm room 4')[0], 'SAT room 4');
+  assert.equal(W.parse('call fri 3pm', now, { not: ['date'] }).text, 'call fri 3pm');
+});
