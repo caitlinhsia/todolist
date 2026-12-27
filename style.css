@@ -32,6 +32,8 @@ header,main{position:relative;z-index:1}
 header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:max(8px,env(safe-area-inset-top)) var(--side) 0;color:var(--top)}
 [data-scene]:not([data-light]) header{text-shadow:0 1px 10px #0c2540b3}
 header b{font-weight:500;white-space:nowrap}header b{display:flex;align-items:center;gap:.5em}header .mark{width:1.3em;height:1.25em;fill:currentColor;stroke:none;flex:none}header b i{font-style:normal;font-weight:400;font-size:.86em;letter-spacing:.14em;margin-left:.3em}header button{margin-right:-8px}
+/* The name is the way home. */
+header .logo{display:flex;align-items:center;gap:.5em;margin:0;padding:0;white-space:nowrap}
 main{flex:1}
 .list{padding-inline:max(var(--side),calc((100vw - 760px)/2))}
 

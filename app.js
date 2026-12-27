@@ -8,7 +8,7 @@ function incomplete() {
   if (Date.now() - last > 6e4) setTimeout(() => location.reload(), 800);
   else document.getElementById('view').innerHTML = '<section class="band"><h1>This didn’t open properly</h1><p>Part of it didn’t arrive. Your list is safe.</p><div class="row"><button class="main" id="again">Try again</button></div></section>', document.getElementById('again').onclick = () => location.reload();
 }
-if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', 'Logic', 'LookBack', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Voice', 'Welcome', 'When'])) { incomplete(); throw Error('Part of the app is missing'); }
+if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'Keep', 'Logic', 'LookBack', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Voice', 'Welcome', 'When'])) { incomplete(); throw Error('Part of the app is missing'); }
 {
   const L = Logic, KEY = 'just-this', $ = id => document.getElementById(id);
   const view = $('view'), sheet = $('sheet'), toastBox = $('toast'), box = $('thought');
@@ -372,7 +372,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const dmy = !/^en-US$|^en$/i.test(navigator.language);
   // What the words in the add box would become, with anything chosen by hand on top.
   function draft() {
-    const x = L.empty(0), [i] = L.capture(x, s.draft.split('\n')[0], Date.now(), chosen, { dmy });
+    const x = L.empty(0), [i] = L.capture(x, s.draft.split('\n')[0], Date.now(), chosen, { dmy, keep: Ink.plain() });
     return i || { due: '', at: '', pri: 0, repeat: null, ...chosen };
   }
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? REPEATS[v] : null };
@@ -467,7 +467,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     short ??= open <= 6;
     const hint = open > 1 && !s.moved && !query ? `<p class="hint">${matchMedia('(hover:hover)').matches ? 'Drag' : 'Hold and drag'} to put things in your own order</p>` : '';
     return `${strip('To do', welcome || (!open ? cleared() ? 'All done for now.' : 'Add one thing.' : planned().length ? `${planned().length} planned for today` : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing for today.'))}
-      <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
+      <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
         <div class="pills" id="plan">${plan(open)}</div>${query ? '' : underway()}${crowded() && !query && !seeking && !s.draft ? '<button class="line few" data-a="planday">Plan my day</button>' : ''}${query || !Routines.on() ? '' : Routines.line()}</section>
       <div id="found">${listed() + hint
         + (query ? '' : tray() + tools(open))}</div>`;
@@ -496,7 +496,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       ${back ? midway(i) : i ? `<div class="upnext">${named(i)}<div class="under">${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : '<p></p>'}${lit(i)}</div>
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
-        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
+        <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${aside()}
         ${every.length < 2 && !every.some(x => x.due) ? '' : `<section class="part"><div class="due" role="group" aria-label="What to show">${[['now', 'Today'], ['soon', 'Upcoming']].map(([k, name]) => `<button id="due-${k}" data-a="due" data-k="${k}" aria-pressed="${(k === 'soon') === soon}">${name}</button>`).join('')}</div>
           <div id="due-list">${soon ? upcoming(all, t) : forToday(now, every.filter(x => x !== i && !x.due))}</div></section>`}</div>`;
@@ -672,6 +672,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     Tide.draw(view.querySelector('.now'), tab === 'timer' && !s.rest && (s.focus ? L.get(s, s.focus.id) : current()));
     tick();
     Stickies.draw();
+    Ink.paint();
     calmDown();
     mark();
     Motion.after(view, tab, tab === 'notes' ? Notes.inside() ? 'page' : 'list' : tab !== 'timer' ? view.querySelector('.run') ? `run${s.run?.n}` : '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
@@ -1017,7 +1018,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <fieldset class="picks"><legend>While a timer runs</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
       <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}><span>Sound effects</span></label>
-      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>To-dos, timers and routines.${touch ? ' A locked or silent phone may stay quiet.' : ''}</small></span></label>` : ''}
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>As well as the chimes. To-dos, timers and routines.${touch ? ' A locked or silent phone may stay quiet.' : ''}${Voice.flat() ? ' The voice here sounds a little robotic. A Premium one, downloaded in this device’s accessibility settings, may sound better.' : ''}</small></span></label>` : ''}
       <p id="said" role="status"></p>
       ${out(from)}</div>`);
     ambient();
@@ -1129,7 +1130,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const now = L.get(s, f.id), line = now?.enough && along(now), el = $('enoughline');
     if (line?.met && line.n && Pace.kind(now) === 'mins' && !view.querySelector('.met') && tab === 'timer') { play('done'); render(); return; }
     if (line && el && el.textContent !== Pace.words(now, line)) el.textContent = Pace.words(now, line);
-    if (half(`${f.id} ${f.total}`, f.total - ms, f.total)) say(['Halfway']);
+    if (half(`${f.id} ${f.total}`, f.total - ms, f.total)) { if (s.sound) Sounds.play('half'); say(['Halfway'], true); }
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
@@ -1173,7 +1174,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   function put(text) {
     if (!text.trim()) return;
     let made = [];
-    change(() => { made = L.capture(s, text, Date.now(), chosen, { dmy }); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
+    change(() => { made = L.capture(s, text, Date.now(), chosen, { dmy, keep: Ink.plain() }); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
       const [i] = made, timed = made.length === 1 && L.moment(i) > Date.now() && !i.remind;
       return made.length > 1 ? `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? `<button data-a="remind" data-id="${esc(i.id)}" data-at="${L.moment(i)}">Remind me</button>` : ''];
     });
@@ -1212,6 +1213,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   const typeFirst = () => { $('freshbox')?.focus(); toast('Type what you’re doing first'); };
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
+  Ink.use(() => ({ dmy, not: L.cleared(chosen) }));
   Stickies.use({ half: typed, s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   // An Undo still on offer keeps whatever has been written in a note since.
@@ -1501,7 +1503,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     else if (el.id === 'voice') {
       if (!el.checked) { delete s.voice; Voice.quiet(); }
       else {
-        s.voice = true;
+        s.voice = 'on';
         Voice.test(['This is how it sounds']).then(ok => {
           if (ok) return;
           delete s.voice; save();
@@ -1585,7 +1587,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (el.value === 'keep') return;
     if (i) { L.plan(i, chose(name, el.value), t); i.touched = t; save(); showTime(i); }
     else Object.assign(chosen, chose(name, el.value));
-    if (i) replan(i); else at.innerHTML = fields(draft(), 'n');
+    if (i) replan(i); else { at.innerHTML = fields(draft(), 'n'); Ink.paint(); }
     (at.querySelector(`select[data-p=${name}]`))?.focus();
   });
   document.addEventListener('submit', e => {
@@ -1684,9 +1686,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   function jot() {
     const here = [box, $('new')].find(e => e?.checkVisibility?.() ?? e?.offsetParent);
     if (here) return here.focus();
-    open(`<form id="jot"><h1>What’s on your mind?</h1><label class="sr" for="jotbox">Add something to do</label><span class="join"><input id="jotbox" autocomplete="off" enterkeyhint="done" placeholder="Add something…" value="${esc(s.draft)}"><button class="main">Add</button></span>
+    open(`<form id="jot"><h1>What’s on your mind?</h1><label class="sr" for="jotbox">Add something to do</label><span class="join"><span class="ink" aria-hidden="true"></span><input id="jotbox" autocomplete="off" enterkeyhint="done" placeholder="Add something…" value="${esc(s.draft)}"><button class="main">Add</button></span>
       ${out()}</form>`);
-    const e = $('jotbox'); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
+    const e = $('jotbox'); Ink.paint(e); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
   }
   // Up and down go through what's next on Home, folded lines and to-dos. Past either end, the page scrolls as usual.
   const stops = () => [...view.querySelectorAll('.upnext .main, .fold summary, .todo .item, .coming .item')].filter(e => e.checkVisibility?.() ?? true);

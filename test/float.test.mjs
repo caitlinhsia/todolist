@@ -52,6 +52,7 @@ test('the mini player shows the step to do now, and keeps up with the app', { sk
     await p.click('#stepnow'); await says('Read it'); assert.equal(await w.textContent('.count'), 'Step 3 of 3');
     await w.click('[data-a=ticked]'); await says('Essay'); assert.equal(await w.textContent('.count'), 'All steps done');
     // Taken away without a word, as when another copy of the app opens its own.
-    await w.close(); assert.equal(await p.evaluate(() => Float.isOpen()), false); assert.deepEqual(wrong, []);
+    await w.close(); await p.waitForFunction(() => !Float.isOpen(), null, { timeout: 2000 }); // the browser takes a moment to say so
+    assert.deepEqual(wrong, []);
   } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
 });

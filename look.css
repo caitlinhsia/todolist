@@ -70,3 +70,9 @@ dialog:has(.recap){position:fixed}dialog .sea{position:absolute;left:0;top:0;wid
 [data-scene] .dial::before{inset:26% 4% 12%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 46%,transparent) 35%,transparent)}
 [data-scene=peak] .dial::before{inset:24% 6% 14%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 74%,transparent) 45%,transparent)}
 [data-scene=pond] *{--accent:light-dark(#2f5a3c,#c6d6be)}
+/* Words that were understood as they're typed (ink.js): a slightly darker square behind each. The copy that holds them is never seen, and takes up no room. */
+#add,#jot .join{isolation:isolate}#jot .join{position:relative}
+.ink{position:absolute;z-index:-1;display:flex;align-items:center;overflow:hidden;white-space:pre;color:transparent;pointer-events:none;user-select:none}
+#add .ink{padding-left:33px;font-size:1.125rem}.ink span{flex:none}
+.ink mark{color:inherit;background:var(--square);box-shadow:0 0 0 1.5px var(--square);padding-block:1px;border-radius:2px;--square:light-dark(color-mix(in srgb,var(--ink) 14%,transparent),#00000070)}
+@media(forced-colors:active){.ink mark{outline:1px solid CanvasText;outline-offset:2px}}

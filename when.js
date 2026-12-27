@@ -57,7 +57,38 @@
   }
   // "Remind me to" and "add … to my list" are said to the phone. They aren't part of the thing itself.
   const told = raw => { const m = /^\s*(?:please\s+)?(?:remind me to\s+(\S.*?)|add\s+(\S.*?)\s+to (?:my|the) (?:to[- ]?do )?list)[\s.]*$/i.exec(raw), x = m && (m[1] || m[2]); return x ? raw.trim()[0] === raw.trim()[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x : raw; };
-  function parse(raw, now, opts) {
+  // Words someone has asked to be left as they are (`keep`) go through as one mark each, which means nothing here, and come back at the end.
+  const asWord = w => new RegExp(`(?<!\\S)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[\\s,.;!?]*(?:\\s|$))`, 'g');
+  function parse(raw, now, opts = {}) {
+    const keep = [...new Set(opts.keep || [])].filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!keep.length) return understand(raw, now, opts);
+    const mark = k => `\ue000${'\ue001'.repeat(k + 1)}\ue000`, r = understand(keep.reduce((t, w, k) => t.replace(asWord(w), () => mark(k)), raw), now, opts);
+    return { ...r, text: keep.reduce((t, w, k) => t.replaceAll(mark(k), () => w), r.text) };
+  }
+  // Where the words that were understood are, as [from, to] pairs, for showing them while they're typed. These are the ones parse() takes out.
+  function spans(raw, now, opts) {
+    const r = parse(raw, now, opts);
+    if (!r.due && !r.pri && !r.topic && !r.long && !r.repeat) return [];
+    const own = told(raw), start = Math.max(0, raw.toLowerCase().indexOf(own.trim().toLowerCase())), end = start + own.trim().length;
+    const cut = t => [...t.matchAll(/\S+/g)].map(m => { const w = m[0].replace(/[,.;!?]+$/, ''); return { from: m.index, to: m.index + w.length, w: w.toLowerCase(), stop: w !== m[0] }; });
+    // "every morning" puts "in the morning" on the end, which wasn't typed.
+    const added = / (?:in the (?:morning|afternoon|evening)|at night)(?=[.!?]*$)/i.exec(r.text)?.[0], text = added && !raw.toLowerCase().includes(added.trim().toLowerCase()) ? r.text.replace(added, '') : r.text;
+    const a = cut(raw).filter(x => x.from >= start && x.from < end), b = cut(text), most = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+    for (let i = a.length; i--;) for (let j = b.length; j--;) most[i][j] = a[i].w === b[j].w ? 1 + most[i + 1][j + 1] : Math.max(most[i + 1][j], most[i][j + 1]);
+    const out = [];
+    let last = null;
+    for (let i = 0, j = 0; i < a.length; i++) {
+      while (j < b.length && a[i].w !== b[j].w && most[i][j + 1] === most[i][j]) j++;
+      if (j < b.length && a[i].w === b[j].w) { j++; last = null; continue; }
+      const { from, to, w, stop } = a[i];
+      if (!/[\p{L}\p{N}]/u.test(w)) { last = null; continue; }
+      const alone = /^(?:[p!][1-4]|#.+)$/.test(w); // a priority or a topic is its own thing
+      if (last && !alone) last[1] = to; else out.push(last = [from, to]);
+      if (alone || stop) last = null;
+    }
+    return out;
+  }
+  function understand(raw, now, opts) {
     const own = told(raw), as = heard(own), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long]);
     let r = plain;
     // The words are only changed where that found something.
@@ -179,6 +210,7 @@
         || take(`${by}(?:today|tdy)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, () => is(today))
         || take('(?:due|from)\\s+yesterday', () => is(plus(today, -1)))
         || take(`${by}tod`, () => is(today), true)
+        || take('tod', m => m.index > 1 || /^T/.test(m[0]) ? false : is(today)) // "tod call mum", but not a person called Tod
         || take('tonight', () => { part = 'night'; return is(today); })
         // The part of the day goes too, but not from the middle: in "book tomorrow evening class" it may belong to the class.
         || dayPart(`${by}(?:tomorrow|tommorow|tommorrow|tomorow|tmrw?|tmmrw?|tmw|2morrow)`, 1)
@@ -287,7 +319,7 @@
   // A real date, not just something shaped like one.
   const valid = s => /^\d{4}-\d\d-\d\d$/.test(s) && ymd(date(s)) === s;
 
-  const api = { valid, date, parse, repeat, next, repeatText, ymd };
+  const api = { valid, date, parse, spans, asWord, repeat, next, repeatText, ymd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.When = api;
 })(globalThis);
