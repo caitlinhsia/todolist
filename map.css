@@ -26,10 +26,11 @@
 .map-node.m-word{overflow-wrap:break-word;min-width:min-content}
 .map-node.top{padding:9px 18px;border:0;border-radius:var(--r);background:var(--tint);color:var(--ink);font-weight:500}
 /* A few words explaining a topic: beside it where there's room, or under it, with a small tail back to it */
-.map-about{position:absolute;width:max-content;max-width:min(220px,44vw);min-height:0;padding:7px 11px;text-align:start;font-size:.875rem;font-weight:400;line-height:1.4;overflow-wrap:break-word;color:var(--ink);background:var(--bg);border:1px solid var(--twig);border-radius:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+.map .map-about{margin:0}.map-about{position:absolute;width:max-content;max-width:min(220px,44vw);min-height:0;padding:7px 11px;text-align:start;font-size:.875rem;font-weight:400;line-height:1.4;overflow-wrap:break-word;color:var(--ink);background:var(--bg);border:1px solid var(--twig);border-radius:var(--r);touch-action:none;user-select:none;-webkit-user-select:none}
 .map-about::before{content:"";position:absolute;width:8px;height:8px;background:inherit;border:solid var(--twig);border-width:0 0 1px 1px}
 .map-about.side::before{left:-5px;top:calc(50% - 4px);rotate:45deg}.map-about.side.left::before{left:auto;right:-5px;rotate:225deg}
 .map-about.under::before{left:16px;top:-5px;rotate:135deg}.map-about.under.left::before{left:auto;right:16px}
+.map-about.under.above::before{top:auto;bottom:-5px;rotate:-45deg}
 .map-about span{display:block}.map-about.under:not(.all) span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .map-about textarea,.map-about textarea:focus{display:block;min-height:0;max-width:min(196px,40vw);padding:0;border:0;outline:0;resize:none;overflow:hidden;background:none;box-shadow:none;font:inherit;color:inherit}
 .map-about.typing{border-color:var(--ink);user-select:auto;-webkit-user-select:auto}.map-about.lifted{pointer-events:none;opacity:.85}

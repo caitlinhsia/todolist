@@ -47,6 +47,8 @@
   function layout(topics, size, { wide = true, closed = new Set(), hub: core = '', gx = 44, gy = 12 } = {}) {
     const at = {}, lines = [], c = size(core), hub = at[core] = { x: -c.w / 2, y: -c.h / 2, ...c, dir: 1 }, mid = b => [b.x + b.w / 2, b.y + b.h / 2];
     const ww = b => b.mw ?? b.w, hh = b => b.mh ?? b.h, ty = b => b.y + (b.dy || 0), core2 = b => [b.dir > 0 ? b.x + ww(b) / 2 : b.x + b.w - ww(b) / 2, ty(b) + hh(b) / 2], end = b => b.dir > 0 ? b.x + ww(b) : b.x + b.w - ww(b);
+    // Above the middle a detail goes over its topic, so the line up to it stays clear.
+    const over = (b, up) => { if (up && b.inset !== undefined) Object.assign(b, { over: true, dy: b.h - b.mh }); return b; };
     const shown = n => closed.has(n.item.id) ? [] : n.kids, spot = n => n.item.spot?.[wide ? 'w' : 'n'], auto = n => shown(n).filter(k => !spot(k)), set = n => shown(n).filter(spot);
     const id = n => n.item.id, sum = (a, gap) => a.reduce((t, k) => t + k + gap, -gap);
     // A thin line from the middle.
@@ -60,8 +62,10 @@
     const twig = (n, from, top) => {
       const b = at[id(n)], d = b.dir, x2 = d > 0 ? b.x : b.x + b.w, y2 = ty(b) + hh(b) - 1;
       if (wide || spot(n)) {
-        const x1 = end(from), y1 = top ? ty(from) + hh(from) / 2 : ty(from) + hh(from) - 1, k = Math.max(14, Math.abs(x2 - x1) * .55) * d;
-        lines.push({ id: id(n), d: `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` });
+        const x1 = end(from), y1 = top ? ty(from) + hh(from) / 2 : ty(from) + hh(from) - 1;
+        // Past a detail first, then out to what hangs from it.
+        const x0 = d > 0 ? Math.max(x1, Math.min(x2 - 14, from.x + from.w)) : Math.min(x1, Math.max(x2 + 14, from.x)), kk = Math.max(14, Math.abs(x2 - x0) * .55) * d;
+        lines.push({ id: id(n), d: `M${x1} ${y1}${x0 === x1 ? '' : `L${x0} ${y1}`}C${x0 + kk} ${y1} ${x2 - kk} ${y2} ${x2} ${y2}` });
       } else {
         const x1 = (d > 0 ? from.x : from.x + from.w) + d * (top ? 16 : 1), y1 = top ? ty(from) + hh(from) / 2 : ty(from) + hh(from) - 1;
         lines.push({ id: id(n), d: `M${x1} ${y1}C${x1} ${y2} ${x1} ${y2} ${x2} ${y2}` });
@@ -92,6 +96,7 @@
     const put = (k, from, top) => {
       const s = size(id(k)), [px, py] = mid(from), [dx, dy] = spot(k);
       at[id(k)] = { x: px + dx - s.w / 2, y: py + dy - s.h / 2, ...s, dir: dx < 0 ? -1 : 1 };
+      if (top) over(at[id(k)], dy < 0);
       top ? branch(k, ...core2(at[id(k)])) : twig(k, from, from.top);
       grow(k, dy < 0 ? -1 : 1, top);
     };
@@ -108,7 +113,7 @@
           // The nearer the top or bottom, the closer in it can come, so the branches fan out all round.
           const s = size(id(n)), cy = y + n.tall / 2, t = all ? Math.min(1, Math.abs(cy) / (all / 2 + 30)) : 0, clear = Math.max(y, -(y + n.tall)) > c.h / 2 + 16;
           const x = (clear ? 34 : c.w / 2 + 46) + 64 * Math.sqrt(1 - t * t);
-          at[id(n)] = { x: dir > 0 ? x : -x - s.w, y: cy - s.h / 2, ...s, dir };
+          at[id(n)] = { x: dir > 0 ? x : -x - s.w, y: cy - s.h / 2, ...s, dir }; over(at[id(n)], cy < 0);
           branch(n, ...core2(at[id(n)]));
           beside(n, true);
           y += n.tall + gy * 3;
@@ -119,7 +124,7 @@
       const ends = [[1, -1], [-1, 1], [-1, -1], [1, 1]].map(([dir, way]) => ({ dir, way, y: way * (c.h / 2 + 26) }));
       for (const n of free) {
         const e = ends[n.slot] || ends.reduce((a, b) => Math.abs(b.y) < Math.abs(a.y) ? b : a), s = size(id(n));
-        const b = at[id(n)] = { x: e.dir > 0 ? 14 : -14 - s.w, y: e.way > 0 ? e.y : e.y - s.h, ...s, dir: e.dir };
+        const b = at[id(n)] = { x: e.dir > 0 ? 14 : -14 - s.w, y: e.way > 0 ? e.y : e.y - s.h, ...s, dir: e.dir }; over(b, e.way < 0);
         branch(n, ...core2(b));
         e.y = along(n, e.way > 0 ? b.y + b.h : b.y, e.way, true) + e.way * gy * 2.5;
       }
@@ -451,7 +456,7 @@
       }
       for (const [id, p] of Object.entries(drawn.at)) { const b = nodes.get(id), a = abouts.get(id), left = p.dir < 0, set = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; e.classList.toggle('left', left); };
         set(b, left && a ? p.x + p.w - p.mw : p.x, p.y + (p.dy || 0));
-        if (a) { const w = a.offsetWidth; p.inset === undefined ? set(a, left ? p.x : p.x + p.w - w, p.y + (p.h - a.offsetHeight) / 2) : set(a, left ? p.x + p.w - p.inset - w : p.x + p.inset, p.y + p.mh + 5); }
+        if (a) { const w = a.offsetWidth; p.inset === undefined ? set(a, left ? p.x : p.x + p.w - w, p.y + (p.h - a.offsetHeight) / 2) : set(a, left ? p.x + p.w - p.inset - w : p.x + p.inset, p.over ? p.y : p.y + p.mh + 5); a.classList.toggle('above', !!p.over); }
       }
       lines.replaceChildren(...drawn.lines.map(l => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', l.d); p.setAttribute('transform', `translate(${l.dx} ${l.dy})`); p.setAttribute('class', `${nodes.get(l.id).closest('li').className}${l.fill ? ' thick' : ''}`); return p; }));
       drawn.ties = {};
