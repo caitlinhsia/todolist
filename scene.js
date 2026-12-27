@@ -109,7 +109,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
   let night = 0, dawn = 0, light = document.documentElement.hasAttribute('data-light'), dark = 0, pale = 0, melted = 0, land = null; // the mountain picture, once it has loaded
   const waiting = new Set(), fetchLand = () => { if (land) return; land = new Image(); land.onload = () => waiting.forEach(f => f()); land.src = 'img/mountain.webp'; };
   function painter(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }), programs = {}, me = { gl, draw, begin, onready: null };
+    // The picture is kept after it's shown: held still, it's drawn once, and Safari can come back for it to paint the page again.
+    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true }), programs = {}, me = { gl, draw, begin, onready: null };
     // A canvas with nothing drawn on it is black, or white once the phone takes its graphics back. So it stays out of sight, with a plain sky in its place, unless it holds a picture.
     const show = on => { if (canvas.hasAttribute('data-off') === on) canvas.toggleAttribute('data-off', !on); };
     show(false);
