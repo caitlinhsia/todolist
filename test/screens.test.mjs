@@ -40,7 +40,7 @@ const SHEETS = [
   ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
   ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]], ['New note', ['note-new']],
   ['Note menu', ['note-open', { nid: 'p1', kind: 'page' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
-  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Switching', ['start', { id: 'a' }], ['choose']], ['A note after stopping', ['start', { id: 'a' }], ['stop'], ['leftoff', { id: 'a' }]]
+  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Switching', ['start', { id: 'a' }], ['choose']], ['Every to-do to pick from', ['start', { id: 'a' }], ['choose'], ['choose-all']], ['A note after stopping', ['start', { id: 'a' }], ['stop'], ['leftoff', { id: 'a' }]]
 ];
 const KINDS = ['page', 'map', 'cornell', 'cards', 'compare', 'steps', 'explain'];
 
@@ -74,6 +74,8 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     for (const k of KINDS) { at = `A new note, ${k}`; await fresh(); await p.click('nav [data-to=notes]'); await press('note-new'); await p.evaluate(k => document.querySelector(`#sheet [data-kind=${k}]`).click(), k); await p.waitForTimeout(50); if (await p.evaluate(() => document.body.dataset.tab) !== 'map') wrong.push(`${at}: didn't open`); }
     for (const t of ['home', 'todo', 'timer', 'notes', 'done']) { at = `The ${t} tab`; await fresh(); await p.click(`nav [data-to=${t}]`); if (!await p.locator('#view h1').count()) wrong.push(`${at}: empty`); }
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
+    at = 'Where late things went'; await fresh(); await press('anytime'); if (await p.evaluate(() => document.body.dataset.tab) !== 'todo' || !await p.locator('#view h1').count()) wrong.push(`${at}: didn't open`);
+    at = 'Doing a late one today'; await fresh(); await press('totoday', { id: 'big' }); if (!/In Today/.test(await p.textContent('#toast'))) wrong.push(`${at}: not moved`);
     at = 'A routine under way'; await fresh(); for (const x of [['routine-start', { rid: 'r1' }], ['routine-next'], ['routine-back']]) await press(...x);
     assert.deepEqual(wrong, []);
   } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
