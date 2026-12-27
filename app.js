@@ -13,7 +13,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
+  let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, rungAt = 0, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
   // Out loud, if that's on. After a chime, it waits for the chime.
   const say = (parts, chimed) => { if (s.voice) Voice.say(parts, chimed && s.sound ? 1500 : 0); };
@@ -952,10 +952,22 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     Sounds.ambient(on ? s.hum || s.scene : '');
   };
   const NOISE = { sea: 'waves', pond: 'rain', peak: 'breeze' };
+  // The end of a timer or a break. One found long afterwards, when the computer wakes, is only shown.
+  // If nobody stirs for a minute, it rings once more. After that it waits quietly.
+  const FRESH = 2 * 6e4;
+  const endOf = f => f.since !== null && f.since + f.total - f.used;
+  function chime(t, end) { if (t - end >= FRESH) return; if (s.sound) Sounds.play('timeup'); rungAt = t; }
+  function again(t) {
+    if (!rungAt || t - rungAt < 6e4) return;
+    const waiting = s.focus ? s.focus.since !== null && L.left(s.focus, t) <= 0 : !!s.rest && restLeft(t) <= 0;
+    if (waiting && s.sound && t - rungAt < FRESH) Sounds.play('timeup');
+    rungAt = 0;
+  }
+  for (const kind of ['pointermove', 'pointerdown', 'keydown']) addEventListener(kind, () => { rungAt = 0; }, { passive: true, capture: true });
   function tickRest(t) {
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
-    if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (ms > -6e4) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
+    if (ms <= 0 && !rang) { rang = true; chime(t, t + ms); if (ms > -FRESH) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   function tick() {
@@ -964,6 +976,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     Routines.tick();
     Stickies.quiet();
     ambient();
+    again(Date.now());
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     if (!s.focus && s.rest) return tickRest(Date.now());
@@ -975,15 +988,15 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     // Between rounds the break starts by itself, from when the round ended.
     const up = ms <= 0 && f.since !== null && Pace.next(f.r);
     if (up) {
-      const end = f.since + f.total - f.used;
-      if (s.sound && t - end < 6e4) Sounds.play('timeup');
-      if (t - end < 6e4) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
+      const end = endOf(f);
+      chime(t, end);
+      if (t - end < FRESH) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
       rang = false;
       L.rest(s, f.id, up.rest, t, end, up); save(); render();
       if (tab !== 'timer') toast('Round done. Time for a break.');
       return;
     }
-    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (ms > -6e4) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
+    if (ms <= 0 && !rang) { const end = endOf(f) || t; rang = true; chime(t, end); if (t - end < FRESH) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
     // Enough minutes for today: said once, when it happens.
     const now = L.get(s, f.id), line = now?.enough && along(now), el = $('enoughline');
     if (line?.met && line.n && Pace.kind(now) === 'mins' && !view.querySelector('.met') && tab === 'timer') { play('done'); render(); return; }

@@ -22,8 +22,8 @@
     pick: n => { n(587, { len: .14, vol: .09 }); n(784, { at: .07, len: .22, vol: .09 }); },
     start: n => { n(392, { len: .35, soft: .02 }); n(523, { at: .13, len: .5, soft: .02 }); },
     done: n => [659, 880, 1319].forEach((hz, k) => { n(hz, { at: k * .09, len: .5, vol: .1 }); n(hz * 2, { at: k * .09, len: .25, vol: .015 }); }),
-    // Three slow notes going up, like a small bell. They ring long enough to be noticed, and swell in so they never startle.
-    timeup: n => [523, 659, 784].forEach((hz, k) => { n(hz, { at: k * .38, len: 1.9, vol: .17, soft: .045 }); n(hz * 2, { at: k * .38, len: .9, vol: .025, soft: .045 }); })
+    // Three slow notes going up, like a small bell. The first is the softest, so it never startles, and the last is loud enough to be noticed.
+    timeup: n => [[523, .07, .16], [659, .115, .1], [784, .17, .06]].forEach(([hz, vol, soft], k) => { n(hz, { at: k * .5, len: 2.1, vol, soft }); n(hz * 2, { at: k * .5, len: .9, vol: vol * .15, soft }); })
   };
   let ringing; // the last one played. The next one takes its place, so quick taps don't pile up and get louder.
   function ring(name) {
