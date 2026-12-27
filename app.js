@@ -1350,7 +1350,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
-    recap: () => { const w = LookBack.recap(s, Date.now()); if (!w) return; open(LookBack.recapSheet(w, esc));
+    recap: () => { const w = LookBack.recap(s, Date.now()); if (!w) return; open(LookBack.recapSheet(w, esc)); sheet.querySelector('.recap').classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);
       { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); if (s.scene === 'pond') c.remove(); else Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.width ? b.left + b.width / 2 - a().left : c.clientWidth - 48, foot: c.clientHeight, band: hz * 1.3, y: hz * (s.scene !== 'peak' ? .62 : c.clientWidth < 760 ? .36 : .15), r: 25 }; }); } s.recap = w.key; save(); render(); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },

@@ -208,3 +208,11 @@ test('Start with nothing typed says what to do, and at midnight Done names the d
     assert.equal(await t.p.locator('#found h2').first().textContent(), 'Sunday');
   });
 });
+
+test('Your week can always be closed without scrolling', opts, () => {
+  const at = new Date(2026, 11, 27, 15).getTime();
+  return app({ seen: at, items: Array.from({ length: 14 }, (_, k) => it(`n${k}`, `Finished ${k}`, { state: 'done', doneAt: at - (k % 7) * 864e5 - k * 6e4 })) }, async t => {
+    await t.p.clock.setFixedTime(at); await t.p.reload(); await t.ready();
+    for (const [width, height] of [[1366, 768], [1280, 650], [390, 664]]) { await t.p.setViewportSize({ width, height }); await t.p.evaluate(() => { document.getElementById('sheet').close(); const b = document.createElement('button'); b.dataset.a = 'recap'; document.body.append(b); b.click(); b.remove(); }); const r = await t.p.locator('.recap > button').boundingBox(); assert.ok(r.y > 0 && r.y + r.height <= height, `${width}x${height}: ${r.y}`); }
+  });
+});
