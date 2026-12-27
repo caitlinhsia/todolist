@@ -543,14 +543,16 @@
   // A new day starts clean. Unfinished things go back to Later and are offered first.
   // A repeat that was missed is only ever about now: today's, if it falls today, or else the next one. No trail of days it didn't happen.
   // One from the last two days still waits, and so does anything that comes round less than once a week, like the rent.
+  // Begun, so it's never moved by itself: the steps, count, time and note would go with it.
+  const begun = i => i.spent >= MIN || !!i.left || i.tally?.n > 0 || !!i.steps?.some(x => x.done);
   function moveOn(s, now) {
     const today = dayOf(now), noon = d => W.date(d).getTime() + DAY / 2;
     for (const i of s.items) {
       const r = i.repeat;
-      if (!r || !open(i) || !i.due || i.due >= today || i.remind > now || s.focus?.id === i.id || !(r.unit === 'day' ? r.n <= 7 : r.unit === 'week' && r.n === 1)) continue;
+      if (!r || !open(i) || !i.due || i.due >= today || i.remind > now || begun(i) || s.focus?.id === i.id || !(r.unit === 'day' ? r.n <= 7 : r.unit === 'week' && r.n === 1)) continue;
       let last = i.base || i.due, next = W.next(r, last, noon(last));
       while (next <= today) { last = next; next = W.next(r, last, noon(last)); }
-      const recent = [last, i.due].sort().at(-1) >= addDays(now, -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : next;
+      const recent = [last, i.due].sort().at(-1) >= addDays(noon(today), -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : next;
       if (due === i.due) continue;
       const was = { ...i }, had = rung(i);
       (s.hops ||= []).push([i.id, i.base || i.due, due]);

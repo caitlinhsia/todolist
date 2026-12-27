@@ -323,7 +323,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
         <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' + one : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
       : wondering(f) ? `<p class="met" role="status">Still on it?</p>
         <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">Fresh 5 minutes</button>${more ? '' : act('finish', i, 'Done', 'quiet')}</div><p>Minds wander. Starting fresh is fine.</p>`
-      : `${i.tally && !all ? '' : `<div class="row">${more ? stepOne(i, 'main') : act('finish', i, 'Done', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, Tally.by({ ...i, tally: { ...i.tally, n: 0 } }) > 1 ? 'Undo' : 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
+      : `${i.tally && !all ? '' : `<div class="row">${more ? stepOne(i, 'main') : act('finish', i, 'Done', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, Tally.back(i) > 1 ? 'Undo' : 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
 
@@ -1287,7 +1287,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       if (met && !all) view.querySelector('[data-a=enoughstop]')?.focus({ preventScroll: true });
       if (all) view.querySelector('.task [data-a=finish]')?.focus({ preventScroll: true });
     },
-    tallyback: d => { change(() => { const i = L.get(s, d.id); Tally.step(i, -Math.max(1, Tally.by({ ...i, tally: { ...i.tally, n: 0 } }))); i.touched = Date.now(); }); if (!view.contains(document.activeElement)) settle('#onedone'); },
+    tallyback: d => { change(() => { const i = L.get(s, d.id); Tally.step(i, -Tally.back(i)); i.touched = Date.now(); }); if (!view.contains(document.activeElement)) settle('#onedone'); },
     ticked: d => { const was = L.get(s, d.id).step; change(() => { const i = L.get(s, d.id); if (i?.step === was) L.tickStep(i); }, `Done: ${cut(was)}`); play('add'); },
     steptick: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i), on = !list[n].done; resteps(i, list.map((x, k) => k === n ? { ...x, done: on } : x), on ? 'Ticked' : 'Unticked'); if (on) play('add'); stepBtn('steptick', n); },
     stepup: d => { const i = L.get(s, d.id), n = +d.n, list = [...L.stepsOf(i)]; [list[n - 1], list[n]] = [list[n], list[n - 1]]; resteps(i, list, `Now step ${n}`); n > 1 ? stepBtn('stepup', n - 1) : stepBtn('steptick', 0); },

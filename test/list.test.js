@@ -141,11 +141,10 @@ test('a missed repeat is about now: today’s if it falls today, or the next one
   // 1 June 2026 is a Monday. Away until Thursday the 18th.
   const s = make('dishes every day', 'gym every mon', 'laundry every wed', 'vocab every mon wed fri', 'rent every month', 'plants every fri p1', 'dentist'), back = at(18), due = t => by(s, t).due;
   Object.entries({ dishes: '01', gym: '01', laundry: '03', vocab: '01', rent: '02', plants: '05' }).forEach(([t, d]) => { by(s, t).due = `2026-06-${d}`; });
-  const d = by(s, 'dishes'); L.setSteps(d, [{ text: 'cups', done: true }, { text: 'pans', done: false }]); d.left = 'the pans';
-  s.day = L.dayOf(at(1)); const touched = d.touched; L.rollover(s, back);
+  const d = by(s, 'dishes'); s.day = L.dayOf(at(1)); const touched = d.touched; L.rollover(s, back);
   assert.equal(due('dishes'), '2026-06-18'); assert.equal(due('gym'), '2026-06-22'); assert.equal(due('laundry'), '2026-06-17', 'yesterday’s still waits');
   assert.equal(due('vocab'), '2026-06-17'); assert.ok(due('rent') === '2026-06-02', 'the rent is never skipped'); assert.equal(due('plants'), '2026-06-12', 'nor what matters most');
-  assert.deepEqual([d.step, d.left, d.touched], ['cups', '', touched]);
+  assert.equal(d.touched, touched);
   assert.equal(L.groups(s, back).find(g => g.key === 'today').items.some(i => i.text === 'gym'), false);
 });
 test('moving a missed repeat on doesn’t win over what was done on another device', () => {

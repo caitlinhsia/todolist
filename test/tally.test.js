@@ -45,3 +45,13 @@ test('a long job starts in pieces by itself, and only when it is one', () => {
   // Pages go five at a time, and never past the end.
   assert.deepEqual([['read 60 pages', 60, 0], ['read 62 pages', 62, 60], ['read 12 pages', 12, 0], ['grade 40 worksheets', 40, 0]].map(([text, of, n]) => T.by({ text, tally: { of, n } })), [5, 2, 1, 1]);
 });
+
+test('Undo takes off just what the last tap put on, the last few pages included', () => {
+  const T = require('../tally.js'), i = { text: 'read 62 pages', tally: { of: 62, n: 55 } }, tap = () => T.step(i, T.by(i)), undo = () => T.step(i, -T.back(i));
+  tap(); tap(); assert.equal(i.tally.n, 62); undo(); assert.equal(i.tally.n, 60); undo(); assert.equal(i.tally.n, 55);
+});
+test('only writing one brings up the steps for writing, and only a room those for a room', () => {
+  const K = require('../kits.js');
+  for (const t of ['Report lost card to bank', 'Report the broken heater', 'Sign report card', 'Tidy up the budget', 'Submit essay', 'print the lab report']) assert.equal(K.long(t), null, t);
+  for (const t of ['history essay', 'write the essay', 'book report', 'finish lab report', 'write my paper', 'tidy up', 'clean my room', 'clean up the house', 'weekly report']) assert.ok(K.long(t), t);
+});

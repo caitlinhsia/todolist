@@ -68,3 +68,15 @@ test('a timer is shortened to end five minutes before what’s next', () => {
   assert.equal(L.fits(45, next(30), now), 25); assert.equal(L.fits(25, next(33), now), 25); assert.equal(L.fits(15, next(60), now), 15);
   assert.equal(L.fits(15, next(8), now), 15, 'too close to be worth it'); assert.equal(L.fits(45, null, now), 45);
 });
+
+test('a repeat that has been begun is left where it is, with all its progress', () => {
+  for (const begin of [i => { i.spent = 20 * 6e4; }, i => { i.left = 'page 4'; }, i => { i.tally = { of: 60, n: 45 }; }, i => L.setSteps(i, [{ text: 'a', done: true }, { text: 'b', done: false }])]) {
+    const s = L.empty(at(1)); L.capture(s, 'weekly report every mon', at(1)); const i = s.items[0]; L.rollover(s, at(1)); begin(i); const was = copy(i);
+    for (const d of [2, 4, 5, 12]) L.rollover(s, at(d));
+    for (const k of ['due', 'spent', 'left', 'tally', 'steps']) assert.deepEqual(copy(s.items[0])[k], was[k], k);
+  }
+});
+test('just after midnight is still the evening before, when repeats are moved on', () => {
+  const s = L.empty(at(1)); L.capture(s, 'bins every mon', at(1)); s.items[0].due = '2026-06-01'; const night = new Date(2026, 5, 4, 0, 10).getTime();
+  L.moveOn(s, night); assert.equal(s.items[0].due, '2026-06-01');
+});
