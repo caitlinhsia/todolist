@@ -213,6 +213,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   // Asks for the next frame only when there's something to draw, so the phone can rest in between. stir() is for when something has changed.
   function ask() { if (going && !asked) { clearTimeout(nap); asked = requestAnimationFrame(frame); } }
   function stir() { dirty = true; ask(); }
+  // The page itself shows first: the first drawing can hold up a slow phone. The 500 ms is for a tab opened behind another, where no frames run.
+  function rise() { if (!going) { going = true; stir(); } }
   function sleep(ms) { clearTimeout(nap); nap = setTimeout(ask, ms); }
   function frame(t) {
     asked = 0;
@@ -281,7 +283,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
 
   root.Scene = {
     names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily leaves, with a little rain'], peak: ['Mountain', 'The mist clears as you work'] },
-    set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); going = true; ask(); },
+    set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); if (going) return ask(); requestAnimationFrame(() => setTimeout(rise)); setTimeout(rise, 500); },
     // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
     shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },
     // Held still, it's drawn again only once the sun or moon would have moved enough to see.

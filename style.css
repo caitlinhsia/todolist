@@ -7,13 +7,13 @@
 @font-face{font-family:KakuJa;src:url(fonts/kaku-ja.woff2) format('woff2');font-display:swap}
 :root,[data-scene=sea]{color-scheme:dark;
   --bg:#0a2137;--ink:#f1f5f8;--soft:#b3c6d6;--field:#12304c;--line:#2d4c69;--btn:#f3ecdf;--onbtn:#12304c;--red:#ff8a6e;--face:#12304c;--tick:#f1f5f8;
-  --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#0e2a47,#1f4a6e 44%,#123a58 45%,#0a2137)}
+  --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#0b2036,#1a344a 40%,#0c253b 46%,#0a2137)}
 [data-scene=pond]{color-scheme:light dark;
   --bg:light-dark(#dfe5dc,#1a2421);--ink:light-dark(#1d2d2a,#e7ede4);--soft:light-dark(#475851,#aebdb4);--field:light-dark(#eff3ec,#24312d);--line:light-dark(#b7c3b8,#3c4d47);
   --btn:light-dark(#1d2d2a,#e7ede4);--onbtn:light-dark(#fff,#1d2d2a);--red:light-dark(#3f7043,#8fbf7d);--face:light-dark(#fff,#24312d);--tick:var(--ink);--over:var(--ink);--top:var(--ink);--r:2px;--sky:none}
 [data-scene=peak]{color-scheme:dark;
   --bg:#111c30;--ink:#f3f1f3;--soft:#b9c1d3;--field:#1c2a44;--line:#364665;--btn:#f6ece8;--onbtn:#1c2a44;--red:#f2b3a3;--face:#1c2a44;--tick:#f3f1f3;
-  --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#18253f,#3a4a6b 40%,#263553 60%,#111c30)}
+  --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#17243a,#2a3a55 44%,#141f34 60%,#111c30)}
 :root[data-theme=light][data-scene=pond]{color-scheme:light}:root[data-theme=dark][data-scene=pond]{color-scheme:dark}
 
 *{box-sizing:border-box;--soften:.2s cubic-bezier(.2,.7,.3,1);min-width:0;--rule:color-mix(in srgb,var(--line) 70%,transparent);--edge:color-mix(in srgb,var(--soft) 72%,var(--bg));--accent:light-dark(#b5432a,#f0937a);--pebble:color-mix(in srgb,var(--ink) 15%,var(--bg))}
@@ -68,7 +68,7 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 /* The one thing, over the scene */
 .band{color:var(--over)}
 /* No picture (yet): a plain sky, or plain water in the pond's window */
-[data-off]{visibility:hidden}#scene[data-off]~main .band{background:var(--sky)}[data-scene=pond] #scene[data-off]~main .pane{background-color:#17393a;border-radius:50%}
+[data-off]{visibility:hidden}#scene[data-off]~main .band{background:var(--sky)}[data-scene=pond] #scene[data-off]~main .pane{background-color:light-dark(#17312f,#0d2127);border-radius:50%}
 /* The timer: a countdown in the middle, and one column under it. --rest is what the column needs besides the dial. */
 .now{--rest:366px;--dial:clamp(168px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px);position:relative;isolation:isolate;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(60px + env(safe-area-inset-top)) var(--side) 16px;display:grid;gap:14px;align-content:safe center;justify-items:center;grid-template-columns:minmax(0,1fr)}
 .now.going{--rest:246px}.now.going:has(.stepnow,.stepdone){--rest:318px}
