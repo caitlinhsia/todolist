@@ -1,4 +1,4 @@
-// A timer from the quiet screen to its end, in a browser: whole minutes while it's quiet, and one soft chime on time, even in a hidden tab.
+// A timer from the quiet screen to its end, in a browser: minutes and seconds even while it's quiet, and one soft chime on time, even in a hidden tab.
 // Skipped where there's no Playwright.
 import test from 'node:test';
 import assert from 'node:assert';
@@ -46,13 +46,12 @@ test('a timer is quiet while it runs, and ends on time', { skip: !pw, timeout: 6
   try {
     await Promise.all([
       (async () => { // the quiet screen
-        const { p, wrong } = await going(b, url, 10.5 * MIN), seen = () => p.evaluate(() => [...document.querySelectorAll('#time > *')].map(e => +getComputedStyle(e).opacity));
-        assert.deepEqual(await seen(), [1, 0], 'seconds at first');
-        await p.waitForSelector('[data-quiet]', { timeout: 15000 }); assert.deepEqual(await seen(), [0, 1]);
-        assert.equal(await p.textContent('.whole'), '11min');
-        await p.keyboard.press('Shift'); assert.deepEqual(await seen(), [1, 0], 'and again when they stir');
-        await p.evaluate(() => sleep(9.8 * 6e4)); await p.waitForFunction(() => !document.querySelector('.whole')); // the last minute counts down
-        assert.match(await p.innerText('#time'), /0\s*:\s*[34]/); assert.deepEqual(wrong, []);
+        const { p, wrong } = await going(b, url, 10.5 * MIN), reads = async () => (await p.innerText('#time')).replace(/\s/g, ''), width = () => p.evaluate(() => document.querySelector('#time > *').getBoundingClientRect().width);
+        assert.match(await reads(), /^10:[23]\d$/);
+        await p.waitForSelector('[data-quiet]', { timeout: 15000 }); assert.match(await reads(), /^10:[12]\d$/, 'minutes and seconds while it’s quiet too');
+        await p.keyboard.press('Shift'); await p.evaluate(() => sleep(6e4)); await p.waitForFunction(() => /^\s*9\s*:/.test(document.getElementById('time').innerText)); // one figure for the minutes, still with its seconds
+        const wide = await width(), was = await reads(); await p.waitForFunction(x => document.getElementById('time').innerText.replace(/\s/g, '') !== x, was); assert.equal(await width(), wide, 'the figures stay put as it counts');
+        await p.evaluate(() => sleep(8.8 * 6e4)); await p.waitForFunction(() => /^\s*0\s*:/.test(document.getElementById('time').innerText)); assert.deepEqual(wrong, []);
       })(),
       ...[false, true].map(async rounds => { // hidden when it ends
         const { p, end, rung, over, wrong } = await going(b, url, 7000, rounds);

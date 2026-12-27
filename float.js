@@ -19,9 +19,6 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
 .lit{stroke-dasharray:calc((1 - var(--gone,0))*60px) 200;stroke-dashoffset:calc(var(--gone,0)*-60px)}
 .dial .marks .lit{stroke-width:2.6}.dial .marks .mark:not(.lit){stroke-width:1.6}
 .left{font-weight:300;font-size:calc(var(--ringed)*.25);line-height:1;white-space:nowrap}.left.long{font-size:calc(var(--ringed)*.21)}
-/* Whole minutes until the last one, so nothing beside your work changes every second. The seconds are there when the pointer is. */
-.left{position:relative}.whole{position:absolute;inset:0;display:none;align-items:baseline;justify-content:center}.whole small{font-size:max(.4em,13px);margin-left:.25em;font-weight:400}
-.mini:not(.wait,.idle,:hover) .left:has(.whole)>:first-child{visibility:hidden}.mini:not(.wait,.idle,:hover) .whole{display:flex}
 .left i{font-style:normal;display:inline-block;width:.58em;text-align:center}.left b{font-weight:300}
 .beside{display:grid;gap:10px;align-content:center}
 .say{display:grid;gap:3px}
@@ -53,7 +50,7 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
   body.mini{gap:14px;padding-inline:14px}
   .dial{width:auto;height:auto;aspect-ratio:auto;display:block;container-type:normal}.mini .dial>:not(.left){display:none}
   .left,.left.long{font-size:clamp(27px,min(13vw,42vh),64px)}
-  .bar{display:block}.whole{justify-content:flex-start}
+  .bar{display:block}
   .beside{display:grid}.beside>*{grid-area:1/1;align-self:center}
   .say h1{-webkit-line-clamp:2;font-size:clamp(15px,min(5vw,17vh),20px)}.say{gap:0;transition:opacity .2s}
   .do{flex-wrap:nowrap;pointer-events:none}.wait .do,.mini:hover .do,.do:focus-within,.counting .do{pointer-events:auto}

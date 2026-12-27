@@ -217,8 +217,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     return [`${en}${name ? `, ${esc(name)}` : ''}`, ja];
   }
   // Digits sit in equal boxes, so nothing shifts as they change.
-  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>${n > 60 ? `<span class="whole" aria-hidden="true">${Math.ceil(n / 60)}<small>min</small></span>` : ''}`; };
-  // Both are there, and quiet.css shows one: whole minutes while the screen is quiet, so nothing changes every second. The last minute counts down.
+  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>`; };
   // Only what's inside each is swapped, so one can fade into the other.
   const setTime = (e, ms) => { const to = document.createElement('template'); to.innerHTML = digits(ms); const a = [...e.children], b = [...to.content.children]; if (a.length !== b.length) e.replaceChildren(...b); else a.forEach((x, n) => { if (x.innerHTML !== b[n].innerHTML) x.innerHTML = b[n].innerHTML; }); };
   // For screen readers, which would read the digits one by one.
