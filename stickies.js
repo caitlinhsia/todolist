@@ -121,9 +121,10 @@
   function recover() {
     const x = A.half.get('sticky'), text = String(x?.text || '').trim(), n = x && find(x.id);
     if (!x || $('sticky-text')) return;
-    A.half.set('sticky');
-    if (!text || (!n && (!x.fresh || all().length >= MOST)) || (n && n.text === text && (n.c || 0) === x.c)) return;
+    if (text && !n && x.fresh && all().length >= MOST) return; // no room yet, so it waits
+    if (!text || (!n && !x.fresh) || (n && n.text === text && (n.c || 0) === x.c)) return A.half.set('sticky');
     A.change(s => put(s, { ...(n || { id: x.id, tab: TABS[x.tab] ? x.tab : 'home' }), text, c: x.c }), 'Kept your sticky note');
+    A.half.set('sticky'); // only once it's saved
   }
   sheet.addEventListener('keydown', e => { if (e.target.id === 'sticky-text' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sheet.close(); } });
   // However it's closed, the words are kept.

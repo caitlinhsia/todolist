@@ -172,8 +172,8 @@
       if (!k.startsWith('routine ') || $('r-form')) continue;
       const steps = read(String(x.steps || '')), was = find(A.s(), x.id), text = String(x.name || '').trim().slice(0, 60) || was?.text || 'My routine';
       if (!steps.length) continue;
-      A.half.set(k);
       if (!was || was.text !== text || write(was.steps) !== write(steps)) A.change(s => save(s, { ...was, id: x.id, text, steps }), `Kept your routine: ${text}`);
+      A.half.set(k); // only once it's saved
     }
   }
   function edit(d) {
