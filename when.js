@@ -82,6 +82,16 @@
     };
     if (!not.includes('pri')) take('(?:p|!)([1-4])', m => { out.pri = +m[1] % 4; });
     if (!not.includes('topic')) take('#(?!\\d+(?:[\\s,.;!?]|$))([A-Za-z0-9\\u00c0-\\uffff][A-Za-z0-9\\u00c0-\\uffff_-]{0,39})', m => { out.topic = m[1].replace(/_/g, ' '); });
+    // "every morning", "sat morning", "every sunday night": which day comes from the rest, and the part of the day goes back in the words at the end, unless there's a time.
+    let part = '', tail = ''; // a part of the day, which also settles a time with no am or pm
+    if (!not.includes('repeat') && !not.includes('date')) {
+      const PART = '(morning|afternoon|evening|night)s?', END = `(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, LIST = `${DAY}(?:(?:\\s*(?:,|&|\\+|/|and)\\s*|\\s+)${DAY})*`;
+      const keep = (w, days) => { part = w.toLowerCase(); tail = part === 'night' ? 'at night' : `in the ${part}`; return days; };
+      const every = new RegExp(`(?<=\\s)(?:every|each)\\s+(other\\s+)?(?:(${LIST}|weekday|weekend)\\s+)?${PART}${END}`, 'i'), one = new RegExp(`(?<=\\s)(${DAY})\\s+(?:in\\s+the\\s+)?${PART}${END}`, 'i');
+      const was = t;
+      t = t.replace(every, (m, other, days, w) => keep(w, `every ${other || ''}${days || 'day'}`));
+      if (t === was) t = t.replace(one, (m, day, w, at) => (day === 'SAT' && raw !== raw.toUpperCase()) || /(?:[,&+/]|\b(?:and|or|the|an?|in|my|our|your|about|last|dr|mrs?|ms))\s*$/i.test(t.slice(0, at)) ? m : keep(w, day));
+    }
     if (!not.includes('repeat')) {
       const set = (n, unit, days = []) => { out.repeat = { n, unit, days }; };
       const list = `${DAY}(?:(?:\\s*(?:,|&|\\+|/|and)\\s*|\\s+)${DAY})*`;
@@ -119,7 +129,7 @@
       // Right beside a time, a short name is a day wherever it is: "essay fri 3pm about bees".
       const TIME = '(?:at\\s+|@\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
       if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
-      let bare = false, later = '', part = ''; // a time with no am or pm, and a part of the day that settles which
+      let bare = false, later = ''; // a time with no am or pm
       const clock = (h, m, half) => {
         h = +h; m = +(m || 0);
         bare = !half && h > 0 && h < 12;
@@ -202,6 +212,7 @@
       if (!out.at && (d || out.repeat)) take('(\\d{1,2}):([0-5][05])', m => clock(m[1], m[2]), true); // "dentist 5 jan 14:30"
       // "call mom 7:30", but not "a mile in 7:30" or "John 3:16".
       if (!out.at) take('(\\d{1,2}):([0-5][05])', m => /(?:\b(?:in|under|of|than|over|to|from|chapter|page|ch|verses?|john|matthew|mark|luke|psalms?|genesis|exodus|romans|proverbs|corinthians)|\d)\s*$/i.test(t.slice(0, m.index)) ? false : clock(m[1], m[2]), true);
+      if (!out.at && d) take('(?:by\\s+)?noon', () => { out.at = '12:00'; }, true); // "meet sam noon tomorrow"
       if (!out.at) take('(?<=\\b(?:lunch|noon)\\s+)12', () => { out.at = '12:00'; }, true);
       if (later && !d && !out.repeat) { const passed = x => { const [h, m] = x.split(':'); return new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) <= now; }; if (passed(out.at) && !passed(later)) out.at = later; }
       if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };
@@ -214,7 +225,7 @@
     const text = t.replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
     // Only a date and nothing else: it was the thing itself.
     if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
-    out.text = text;
+    out.text = tail && !out.at && (d || out.repeat) ? text.replace(/([.!?]*)$/, ` ${tail}$1`) : text;
     if (out.repeat) out.repeat = repeat(out.repeat, d ? ymd(d) : '');
     if (out.repeat && !d) {
       d = firstOf(out.repeat, today);
