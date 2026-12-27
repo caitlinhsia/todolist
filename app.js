@@ -467,9 +467,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <div id="found">${listed() + hint
         + (query ? '' : tray() + tools(open))}</div>`;
   }
-  /* Home: the next thing, the rest of today folded into one line, and the week. */
-  let also = false; // whether that line is open. It stays as it was left until the app is closed.
-  view.addEventListener('toggle', e => { if (e.target.id === 'also') also = e.target.open; }, true);
+  /* Home: the next thing, then what else is for today or, one tap away, what's coming this week. */
+  let soon = false; // whether Upcoming is showing. It stays as it was left until the app is closed, and Today is first after that.
   // What you were in the middle of, and where you got to.
   const named = i => `<div class="named p${i.pri}"><button class="tick" id="h-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><h2>${esc(i.text)}</h2></div>`;
   function midway(i) {
@@ -481,7 +480,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const aside = () => !s.focus && !s.rest && Routines.offer() || slid() || spreadOffer();
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, mid = L.get(s, resume), back = mid && mid.state !== 'done' && (!f || f.id === mid.id), i = back ? mid : f ? L.get(s, f.id) : current();
-    const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i), rest = now.length || mine.length ? now : every.filter(x => x !== i), show = rest.slice(0, 3);
+    const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i);
     const [en, ja] = greeting(), about = i && facts(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
@@ -491,9 +490,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${aside()}
-        ${show.length ? `<section class="part fold"><details id="also"${also ? ' open' : ''}><summary id="also-line"><span><h2>${mine.length ? 'Then' : now.length ? 'Also today' : 'Also on your list'}</h2>${mine.length || now.length ? `<span class="n">${rest.length}</span>` : ''}<small>${esc(rest.slice(0, 3).map(x => cut(x.text)).join(', '))}</small></span></summary>
-          <ul role="list">${show.map(x => todoRow(x, 'today')).join('')}</ul>${every.length > show.length + 1 ? `<button class="quiet" data-a="go" data-to="todo">See everything</button>` : ''}</details></section>` : ''}
-        ${every.length < 2 && !every.some(x => x.due) ? '' : `<section class="part"><div class="head"><h2>Your week</h2><button class="quiet" id="month" data-a="month">Month</button></div>${week(t)}</section>`}</div>`;
+        ${every.length < 2 && !every.some(x => x.due) ? '' : `<section class="part"><div class="due" role="group" aria-label="What to show">${[['now', 'Today'], ['soon', 'Upcoming']].map(([k, name]) => `<button id="due-${k}" data-a="due" data-k="${k}" aria-pressed="${(k === 'soon') === soon}">${name}</button>`).join('')}</div>
+          <div id="due-list">${soon ? upcoming(all, t) : forToday(now, every.filter(x => x !== i && !x.due))}</div></section>`}</div>`;
+  }
+  // With nothing else for today, things without a day are there to pick from.
+  function forToday(now, loose) {
+    const from = now.length ? now : loose, more = from.length - 3;
+    return `${now.length ? '' : '<p class="none">Nothing else for today.</p>'}${from.length ? `${now.length ? '' : '<h3>Any time</h3>'}<ul role="list">${from.slice(0, 3).map(x => todoRow(x, 'today')).join('')}</ul>` : ''}${more > 0 ? `<button class="quiet" id="due-all" data-a="go" data-to="todo">${more} more</button>` : ''}`;
   }
   // What falls on a day, counting the days a repeat will come round to.
   const falls = (i, day) => {
@@ -503,14 +506,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     for (let k = 0; k < 800 && d < day; k++) d = When.next(i.repeat, d, When.date(d).getTime() + L.DAY / 2);
     return d === day;
   };
-  const dot = () => '<i></i>';
   const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && ((i.due < day && !L.lapsed(s, i, t)) || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
-  // The next seven days. Tapping one shows it, and adds to it.
-  function week(t) {
-    return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(n => {
-      const day = L.addDays(t, n), d = When.date(day), has = onDay(day, t);
-      return `<button data-a="day" data-day="${day}"${n ? '' : ' aria-current="date"'} aria-label="${esc(d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + Month.said(has.map(i => cut(i.text))))}"><small>${esc(d.toLocaleDateString([], { weekday: 'short' }))}</small><b>${d.getDate()}</b>${Month.marks(has, 3, dot)}</button>`;
-    }).join('')}</div>`;
+  // The six days after today, each with what's on it. Days with nothing aren't there, and neither is what comes round every day: it would be on all of them.
+  // What was put off until tomorrow keeps its own date, so it's looked for by its group. Tapping a day shows all of it, and adds to it.
+  function upcoming(all, t) {
+    const put = all.find(g => g.key === 'tom')?.items || [];
+    const days = [1, 2, 3, 4, 5, 6].map(n => { const day = L.addDays(t, n), on = onDay(day, t); return { n, day, has: (n > 1 ? on : [...on, ...put.filter(i => !on.includes(i))]).filter(i => !Month.daily(i.repeat)) }; }).filter(d => d.has.length);
+    return `${days.length ? `<ul role="list" class="coming">${days.map(({ n, day, has }) => `<li><button class="day" id="d-${day}" data-a="day" data-day="${day}">${n === 1 ? 'Tomorrow' : esc(When.date(day).toLocaleDateString([], { weekday: 'long' }))}</button><div>${has.slice(0, 3).map(i => `<button class="item" id="u-${day}-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${atText(i) ? ` <small>${esc(atText(i))}</small>` : ''}</button>`).join('')}${has.length > 3 ? `<button class="item more" id="u-${day}" data-a="day" data-day="${day}">${has.length - 3} more</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="none">Nothing coming up this week.</p>'}<button class="quiet" id="month" data-a="month">Month</button>`;
   }
   function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><span class="slot">${face(i)}</span><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing planned. That’s fine.</li>'; }
   function monthSheet(day, at = 'day') { const today = L.addDays(Date.now(), 0); Month.open(day || today, at, { today, on: k => onDay(k, Date.now()), often: i => When.repeatText(i.repeat, i.base || i.due), esc, show: open }); }
@@ -1218,6 +1220,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     settings, choose, keys, notify,
     scenes: d => scenes(d.from),
     hear: d => hear(d.from),
+    due: d => { soon = d.k === 'soon'; render(); Motion.turn($('due-list')); },
     day: d => daySheet(d.day, d.from),
     month: d => monthSheet(d.day, d.at),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
@@ -1661,7 +1664,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const e = $('jotbox'); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
   }
   // Up and down go through what's next on Home, folded lines and to-dos. Past either end, the page scrolls as usual.
-  const stops = () => [...view.querySelectorAll('.upnext .main, .fold summary, .todo .item')].filter(e => e.checkVisibility?.() ?? true);
+  const stops = () => [...view.querySelectorAll('.upnext .main, .fold summary, .todo .item, .coming .item')].filter(e => e.checkVisibility?.() ?? true);
   const stopOf = e => { const row = e?.closest?.('.todo'); return row ? row.querySelector('.item') : e; };
   function step(dir) {
     const all = stops(), a = document.activeElement, at = all.indexOf(stopOf(a)), next = at < 0 ? dir > 0 && (!view.contains(a) || a.matches('h1,#new')) && all[0] : all[at + dir] || (dir < 0 && $('new'));

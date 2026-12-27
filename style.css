@@ -276,16 +276,22 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .home>div{display:grid;gap:30px;align-content:start}
 .part h2{font-size:1.125rem;margin-bottom:8px}.home .rest{justify-self:start}.home .rest{margin-top:-14px}
 .home #plan{min-height:0}
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-inline:-6px}
-.week button{display:grid;justify-items:center;align-content:start;gap:3px;min-height:80px;padding:9px 0;font-weight:400;border-radius:var(--r)}
-.week small{color:var(--soft);font-size:0.9375rem}.week b{font-size:1.25rem;font-weight:400;line-height:1.3}
-.week [aria-current] :is(b,small){color:var(--ink);font-weight:500}.week b{color:var(--soft)}
 .marksof{display:flex;justify-content:center;gap:4px;height:8px;padding-top:2px}.marksof i{width:4px;height:4px;border-radius:50%;background:var(--soft)}
-/* Folded into a line that says what's in it: the rest of today on Home, and the later groups of a longer list */
+/* Today or Upcoming: two words, and the one that's showing has a line under it */
+.due{display:flex;flex-wrap:wrap;gap:4px 26px;margin-bottom:6px}
+.due button{min-height:44px;padding:6px 0;font-size:1.125rem;font-weight:400;color:var(--soft)}
+.due [aria-pressed=true]{color:var(--ink);font-weight:500;text-decoration:underline 1px;text-underline-offset:8px}
+#due-list h3{margin:14px 0 0;font-size:1rem;font-weight:400;color:var(--soft)}#due-list .none{margin:6px 0;color:var(--soft)}
+#due-list .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
+/* Each day beside what's on it */
+.coming li{display:grid;grid-template-columns:minmax(0,7rem) minmax(0,1fr);align-items:start;padding:2px 0;border:0}
+.coming button{display:block;width:100%;min-height:44px;padding:9px 0;text-align:start;font-weight:400;line-height:1.4}
+.coming :is(.day,small,.more){color:var(--soft)}.coming small{display:inline;margin-left:8px}
+/* Folded into a line that says what's in it: the later groups of a longer list */
 .fold summary{min-height:52px}.fold summary>span{flex:1}.fold h2{display:inline;margin:0;color:var(--ink)}.fold .n{margin-left:8px}
 .fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold small:has(>.clip){display:flex}.fold small>.clip{display:block;min-width:0;text-overflow:ellipsis}.fold small>span:not(.clip){flex:none}.fold [open] small{display:none}
 .fold .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
-@media(hover:hover){.week button:hover :is(b,small){color:var(--ink)}}
+@media(hover:hover){:is(.due,.coming) button:hover{color:var(--ink)}}
 .none{color:var(--soft)}
 nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav button{font-size:1rem;padding-inline:0}}
 @media(max-width:759px){body:has(.map-tabs) #toast{top:calc(116px + env(safe-area-inset-top))}}
@@ -345,7 +351,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
 .leaving.ticked .tick::before{background:var(--ring)}
 /* High contrast: the system's own colours, so edges and states need lines instead of shades */
 @media(forced-colors:active){
-  .main,.line,.doing,.stepnow,.week button,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
+  .main,.line,.doing,.stepnow,.scenes button,#capture button,.length,#toast{border:1px solid ButtonBorder}
   .main{border-width:2px}
   .hush{background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
   :is([aria-pressed=true],[aria-current]):is(button,.option){outline:3px solid Highlight;outline-offset:-3px}
@@ -372,12 +378,12 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
   .row,.upnext .row,.between,.r-line,.adder,.join,li{flex-wrap:wrap}.item{flex-basis:60%}
   .main,.line,.quiet,.upnext .row button,.r-line small{white-space:normal;overflow-wrap:anywhere}
   .pair,.scenes button{grid-template-columns:minmax(0,1fr)}
-  main :is(.week small,.week b,.look-name,.look-days b){font-size:min(1rem,3.4vw)}
+  main :is(.look-name,.look-days b){font-size:min(1rem,3.4vw)}
   .todo{flex-wrap:nowrap}.strip,.hero{padding-top:84px}
   dialog,dialog:has(.steps){padding:18px 14px}
   .dial .ends{font-size:min(1rem,5vw)}.now{align-content:start}
 }
-@media(min-width:760px) and (max-width:47em){.ja,header i{display:none}.week small{font-size:.75rem}.strip,.hero{padding-top:84px}}
+@media(min-width:760px) and (max-width:47em){.ja,header i{display:none}.strip,.hero{padding-top:84px}}
 /* The background sound: one of a few, and a volume */
 .picks{border:0;margin:0;padding:0}.picks legend{padding:0 0 4px;color:var(--soft)}
 .picks .check+.check{border-top:1px solid var(--rule)}.picks .check{min-height:50px}
@@ -434,7 +440,7 @@ h1[tabindex="-1"]:focus-visible{outline:0}
   .fold summary::after{display:none}.fold summary h2{position:relative}
   .fold summary h2::before{content:"";position:absolute;left:-24px;top:.45em;width:8px;height:8px;border:solid var(--soft);border-width:0 1px 1px 0;rotate:-45deg}
   .fold [open]>summary h2::before{rotate:45deg}
-  .list h2 #seek{margin-left:12px}.home .head{justify-content:flex-start;gap:20px}
+  .list h2 #seek{margin-left:12px}
   #found .fold:has([open]){padding-bottom:18px}
 }
 /* A tall window has more of the scene, and less blank page under a short list. */
