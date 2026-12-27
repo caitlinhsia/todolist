@@ -22,8 +22,8 @@ test('nothing is offered once it is installed', () => {
   assert.equal(way({ ua: UA.chrome, asks: true, installed: true }), '');
 });
 test('the first look stays short', () => {
-  assert.ok(STEPS.length <= 3);
-  for (const [a, b] of STEPS) assert.ok(`${a} ${b}`.split(' ').length <= 14, a);
+  assert.ok(STEPS.length <= 2);
+  for (const [a, b] of STEPS) assert.ok(`${a} ${b}`.split(' ').length <= 10, a);
 });
 test('everything the page needs is kept for opening offline, and exists', () => {
   const files = eval(/const FILES = (\[.*?\]);/s.exec(read('sw.js'))[1]);
@@ -35,7 +35,7 @@ test('the manifest has what installing needs', () => {
   assert.ok(m.id && m.start_url && m.display === 'standalone');
   for (const purpose of ['any', 'maskable']) for (const px of [192, 512]) {
     const i = m.icons.find(i => i.purpose === purpose && i.sizes === `${px}x${px}`);
-    const b = fs.readFileSync(path.join(root, i.src));
+    const b = fs.readFileSync(path.join(root, i.src.split('?')[0]));
     assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [px, px]);
   }
 });

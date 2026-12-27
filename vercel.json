@@ -1,4 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "claude/*": false } }
+  "git": { "deploymentEnabled": { "claude/*": false } },
+  "redirects": [{ "source": "/share", "destination": "/?add", "statusCode": 302 }],
+  "headers": [{ "source": "/(.*)", "headers": [
+    { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+    { "key": "X-Content-Type-Options", "value": "nosniff" }
+  ] }]
 }

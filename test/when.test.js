@@ -125,3 +125,69 @@ test('the many ways to say it repeats on a day', () => {
   assert.equal(W.repeatText(p('gym thur every week').repeat, '2026-06-04'), 'Every Thursday');
   for (const t of ['give each friend a card', 'the everything bagel', 'weekly planner', 'repeat the dose', 'every satellite', 'watch mondays child', 'each sunflower', 'buy each 3 pens', 'everyday shoes']) assert.deepEqual([p(t).repeat, p(t).text], [null, t]);
 });
+test('more ways people say when', () => {
+  const now = new Date(2026, 11, 26, 14).getTime(), p = x => { const { text, due, at, repeat } = W.parse(x, now); return [text, due, at, repeat ? repeat.days.join('') || repeat.unit : '']; };
+  assert.deepEqual(p('call mum in 2 hours'), ['call mum', '2026-12-26', '16:00', '']);
+  assert.deepEqual(p('check oven in half an hour'), ['check oven', '2026-12-26', '14:30', '']);
+  assert.deepEqual(p('text sam in 11 hours'), ['text sam', '2026-12-27', '01:00', '']);
+  assert.deepEqual(p('run 5k in 30 min'), ['run 5k in 30 min', '', '', '']);
+  assert.deepEqual(p('gym mon wed fri'), ['gym', '2026-12-28', '', '135']);
+  assert.deepEqual(p('practice tue thu 4pm'), ['practice', '2026-12-29', '16:00', '24']);
+  assert.deepEqual(p('swim mon, wed, and fri'), ['swim', '2026-12-28', '', '135']);
+  assert.equal(p('trip fri and sat')[3], '');
+  assert.equal(p('movie fri sat')[3], '');
+  assert.deepEqual(p('pay bill end of month'), ['pay bill', '2026-12-31', '', '']);
+  assert.deepEqual(p('report by the end of the week'), ['report', '2027-01-01', '', '']);
+  assert.deepEqual(p('email her eod'), ['email her', '2026-12-26', '', '']);
+  assert.deepEqual(p('party sat 7:30pm'), ['party', '2026-12-26', '19:30', '']);
+  assert.deepEqual(p('brunch sat 10am'), ['brunch', '2027-01-02', '10:00', '']);
+  assert.deepEqual(p('write the end of the story'), ['write the end of the story', '', '', '']);
+});
+test('how long something takes', () => {
+  const now = new Date(2026, 11, 26, 14).getTime(), p = (x, o) => { const { text, long, due, at } = W.parse(x, now, o); return [text, long, due, at]; };
+  assert.deepEqual(p('read for 20 min'), ['read', 20, '', '']);
+  assert.deepEqual(p('essay 1.5 hours tmr'), ['essay', 90, '2026-12-27', '']);
+  assert.deepEqual(p('piano 45m'), ['piano', 45, '', '']);
+  assert.deepEqual(p('meet sam at 5 for an hour'), ['meet sam', 60, '2026-12-26', '17:00']);
+  assert.deepEqual(p('call mum in 20 min')[1], 0);
+  for (const x of ['run 5k in 30 min', 'drink water every 20 min', 'watch the first 10 min', 'drive for 9 hours', '20 min', 'buy 5 m rope']) assert.deepEqual(p(x).slice(0, 2), [x, 0]);
+  assert.deepEqual(p('read for 20 min', { not: ['long'] }), ['read for 20 min', 0, '', '']);
+});
+test('nothing is lost or left half said', () => {
+  const now = new Date(2026, 11, 28, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at, r.topic]; };
+  assert.deepEqual(p('dentist 5 jan 14:30'), ['dentist', '2027-01-05', '14:30', '']);
+  assert.deepEqual(p('dentist 4:30 tomorrow'), ['dentist', '2026-12-29', '16:30', '']);
+  assert.deepEqual(p('gym every mon 18:30'), ['gym', '2026-12-28', '18:30', '']);
+  assert.deepEqual(p('read 3:16'), ['read 3:16', '', '', '']);
+  assert.deepEqual(p('fix bug #42'), ['fix bug #42', '', '', '']);
+  assert.deepEqual(p('sums #4maths'), ['sums', '', '', '4maths']);
+  for (const x of ['shop sat or sun', 'call today or tomorrow at 5', 'report every last friday', 'club first monday of the month']) assert.deepEqual(p(x), [x, '', '', '']);
+  assert.deepEqual(p('tidy or shop sat'), ['tidy or shop', '2027-01-02', '', '']);
+  for (const x of ['stretch daily for 10 min', 'stretch daily 10 min']) { const r = W.parse(x, now); assert.deepEqual([r.text, r.repeat?.unit, r.long], ['stretch', 'day', 10]); }
+  assert.equal(W.parse('sort the daily 5 news', now).repeat, null);
+});
+test('said to a phone rather than typed', () => {
+  const now = new Date(2026, 11, 26, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at, r.long]; };
+  assert.deepEqual(p('Call mum tomorrow at three.'), ['Call mum', '2026-12-27', '15:00', 0]);
+  assert.deepEqual(p('Pick up my prescription at half past four'), ['Pick up my prescription', '2026-12-26', '16:30', 0]);
+  assert.deepEqual(p('meet Sam at quarter to one tomorrow'), ['meet Sam', '2026-12-27', '12:45', 0]);
+  assert.deepEqual(p('Dentist on January fifth at ten thirty a.m.'), ['Dentist', '2027-01-05', '10:30', 0]);
+  assert.deepEqual(p('trip on the twenty first of March'), ['trip', '2027-03-21', '', 0]);
+  assert.deepEqual(p('essay due on the third'), ['essay', '2027-01-03', '', 0]);
+  assert.deepEqual(p('Homework in two days'), ['Homework', '2026-12-28', '', 0]);
+  assert.deepEqual(p('Read for twenty five minutes'), ['Read', '', '', 25]);
+  assert.deepEqual(p('Remind me to call the dentist on Monday at 9 a.m.'), ['Call the dentist', '2026-12-28', '09:00', 0]);
+  assert.deepEqual(p('Add buy milk to my list'), ['Buy milk', '', '', 0]);
+  // Numbers that aren't times stay as they were written.
+  for (const x of ['read chapter three', 'Buy two tickets', 'the first of many', 'I may first call Sam', 'the one am i forgetting', 'give the ten to twelve pupils a book', 'Buy milk.']) assert.deepEqual(p(x), [x, '', '', 0]);
+  assert.equal(p('Set up one on one with Lee at two thirty tomorrow')[0], 'Set up one on one with Lee');
+  assert.equal(W.parse('call at three tomorrow', now, { not: ['date'] }).text, 'call at three tomorrow');
+});
+test('a short day beside a time counts, wherever it is', () => {
+  const now = new Date(2026, 11, 28, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at]; };
+  assert.deepEqual(p('Essay fri 3pm about bees'), ['Essay about bees', '2027-01-01', '15:00']);
+  assert.deepEqual(p('Essay 3pm fri about bees'), ['Essay about bees', '2027-01-01', '15:00']);
+  assert.deepEqual(p('wed at 3:30pm dentist'), ['dentist', '2026-12-30', '15:30']);
+  assert.equal(p('see mon ami 3pm')[0], 'see mon ami'); assert.equal(p('sit in the sun 3pm')[0], 'sit in the sun'); assert.equal(p('SAT 3pm room 4')[0], 'SAT room 4');
+  assert.equal(W.parse('call fri 3pm', now, { not: ['date'] }).text, 'call fri 3pm');
+});

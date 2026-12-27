@@ -27,7 +27,7 @@ test('everything under a thing is found, however deep, and a loop ends', () => {
   assert.deepEqual(M.under([it('a'), it('b', 'a'), it('c', 'b', 'done'), it('d')], 'a'), ['b', 'c']);
   assert.deepEqual(M.under([it('a', 'b'), it('b', 'a')], 'a'), ['b']);
 });
-test('topics keep their side and colour when others come and go', () => {
+test('topics keep their side when others come and go', () => {
   const [a, b, c] = [it('a', '', 'note'), it('b', '', 'note'), it('c', '', 'note')], slots = {}, look = items => Object.fromEntries(M.tree(items, { slots }).topics.map(n => [n.item.id, n.slot]));
   assert.deepEqual(look([a, b, c]), { a: 0, b: 1, c: 2 });
   assert.deepEqual(look([b, c]), { b: 1, c: 2 });
@@ -73,4 +73,86 @@ test('several maps sit side by side without touching, and can be dragged to over
 });
 test('the picture on the home page never carries any typed words', () => {
   assert.ok(!M.sketch([{ ...it('x', '', 'note'), text: '<script>secret' }]).includes('secret'));
+});
+
+const Lg = require('../logic.js'), S = require('../sync.js');
+const thing = (id, parent = '', state = 'note', x = {}) => ({ id, text: id, parent, state, made: 1, ...x });
+const saved = items => Lg.clean({ ...Lg.empty(1e12), items }, 1e12);
+test('deleting a map takes everything on it, and nothing else', () => {
+  const s = saved([thing('a'), thing('b', 'a', 'later'), thing('h', '', 'note', { hub: true }), thing('p', 'h'), thing('q', 'p', 'later'), thing('l', '', 'later')]);
+  s.hub = 'Mine';
+  Lg.wipe(s, 'h'); assert.deepEqual(s.items.map(i => i.id), ['a', 'b', 'l']);
+  Lg.wipe(s, ''); assert.deepEqual(s.items.map(i => i.id), ['l']);
+  assert.deepEqual(M.maps(s.items, s.hub), []);
+  assert.deepEqual(M.maps(Lg.clean(JSON.parse(JSON.stringify(s)), 1e12).items, s.hub), []);
+});
+test('to-dos can be kept when their map is deleted, and finished things always are', () => {
+  const s = saved([thing('a'), thing('b', 'a', 'later', { spot: { w: [1, 2] } }), thing('d', 'b', 'done', { doneAt: 1e12 }), thing('o', '', 'later', { onmap: true })]);
+  Lg.wipe(s, '', false);
+  assert.deepEqual(s.items.map(i => [i.id, i.parent, i.spot, i.onmap]), [['b', '', undefined, undefined], ['d', '', undefined, undefined], ['o', '', undefined, undefined]]);
+  assert.deepEqual(M.maps(s.items, s.hub), []);
+  const t = saved([thing('a'), thing('b', 'a', 'later'), thing('d', 'b', 'done', { doneAt: 1e12 })]);
+  Lg.wipe(t, ''); assert.deepEqual(t.items.map(i => i.id), ['d']);
+});
+test('deleting everything by hand is not undone by sync, but a lost save still is', () => {
+  const s = saved([thing('h', '', 'note', { hub: true }), thing('p', 'h')]), r = S.combine(s, {}, [], 1e12);
+  Lg.wipe(r.state, 'h');
+  const after = Lg.clean(JSON.parse(JSON.stringify(r.state)), 1e12);
+  assert.equal(S.combine(after, r.book, [], 1e12 + 9).state.items.length, 0);
+  assert.equal(S.combine(Lg.empty(1e12), r.book, [], 1e12 + 9).state.items.length, 2);
+});
+
+test('two things can be connected once, whichever way round, and never a thing to itself', () => {
+  const s = saved([thing('a'), thing('b', 'a'), thing('h', '', 'note', { hub: true })]), had = s.items.map(i => i.parent);
+  assert.ok(Lg.link(s, 'a', 'h')); assert.ok(!Lg.link(s, 'h', 'a')); assert.ok(!Lg.link(s, 'a', 'a')); assert.ok(!Lg.link(s, 'a', 'gone'));
+  assert.ok(Lg.link(s, '', 'b'), 'the first middle'); assert.ok(!Lg.link(s, 'b', ''));
+  assert.deepEqual(s.items.map(i => i.parent), had);
+  Lg.relabel(s, 'h', 'a', '  because   of '); assert.equal(Lg.linkOf(s, 'h', 'a').link.text, 'because of');
+  const back = Lg.clean(JSON.parse(JSON.stringify(s)), 1e12); assert.deepEqual(back.items, s.items);
+  Lg.unlink(s, 'h', 'a'); Lg.unlink(s, '', 'b'); assert.ok(s.items.every(i => !('links' in i)));
+});
+test('connections go with what they were joined to', () => {
+  const s = saved([thing('a'), thing('b', 'a'), thing('h', '', 'note', { hub: true }), thing('p', 'h')]);
+  Lg.link(s, 'a', 'p'); Lg.link(s, 'h', 'b'); Lg.link(s, 'p', '');
+  Lg.remove(s, 'p'); assert.equal(Lg.linkOf(s, 'a', 'p'), null);
+  Lg.link(s, 'h', ''); Lg.wipe(s, ''); assert.deepEqual(s.items.map(i => [i.id, i.links]), [['h', undefined]]);
+});
+test('nonsense connections are cleaned away', () => {
+  const s = saved([thing('a', '', 'note', { links: [{ to: 'b', text: 5 }, { to: 'b' }, { to: 'a' }, { to: 'gone' }, null, { to: 7 }, 'b'] }), thing('b', '', 'note', { links: [{ to: 'a', text: 'twice' }] }), thing('c', '', 'note', { links: 'no' })]);
+  assert.deepEqual(s.items.map(i => i.links), [[{ to: 'b' }], undefined, undefined]);
+});
+test('connections reach other devices', () => {
+  const s = saved([thing('a'), thing('b')]), one = S.combine(s, {}, [], 1e12), two = S.combine(Lg.empty(1e12), {}, [one.book], 1e12);
+  Lg.link(two.state, 'a', 'b'); Lg.relabel(two.state, 'a', 'b', 'why');
+  const sent = S.combine(two.state, two.book, [], 1e12 + 5), got = S.combine(one.state, one.book, [sent.book], 1e12 + 9);
+  assert.equal(Lg.linkOf(got.state, 'a', 'b').link.text, 'why');
+});
+test('a connection bends round what is in its way', () => {
+  const box = (x, y) => ({ x, y, w: 80, h: 40 }), boxes = { a: box(0, 0), b: box(400, 0), c: box(200, 0) }, t = M.tie(boxes, 'a', 'b');
+  const pts = [...t.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [+m[1], +m[2]]);
+  assert.ok(pts.length > 5 && pts.every(([x, y]) => !(x > 200 && x < 280 && y > 0 && y < 40)));
+  assert.ok(!/NaN/.test(M.tie({ a: box(0, 0), b: box(0, 0) }, 'a', 'b').d));
+});
+test('a thing in the list has the colour its topic was given, and none until then', () => {
+  const n = (id, parent = '', o = {}) => ({ id, parent, text: id, state: 'note', made: 1, ...o }), items = [n('a'), n('b', '', { hue: 3 }), n('x', 'b', { state: 'later' }), n('y', 'x', { state: 'today' }), n('alone', '', { state: 'later' })];
+  const slots = {}, c = M.colours(items, slots);
+  assert.deepEqual([c.get('b'), c.get('x'), c.get('y'), c.has('a')], [2, 2, 2, false]);
+  assert.equal(c.has('alone'), false);
+  assert.equal(M.colours(items.filter(i => i.id !== 'a'), slots).get('x'), c.get('x'), 'and keeps it when another goes');
+});
+
+test('a detail keeps clear of the lines', () => {
+  const n = (id, parent, o = {}) => ({ id, parent, text: id, state: 'note', made: made++, ...o }), items = [n('a', ''), n('b', ''), n('c', ''), n('d', ''), ...['a', 'b', 'c', 'd'].flatMap(p => [n(`${p}1`, p), n(`${p}2`, p)])];
+  // A topic 80 wide with a detail 150 wide, 40 tall, under it or over it.
+  const size = id => id === '' ? { w: 104, h: 84 } : id.length > 1 ? { w: 60, h: 40 } : { w: 178, h: 85, mw: 80, mh: 40, dy: 0, inset: 28 };
+  for (const wide of [true, false]) {
+    const { at, lines } = M.layout(M.tree(items).topics, size, { wide });
+    for (const k of ['a', 'b', 'c', 'd']) {
+      const p = at[k], x = p.dir > 0 ? p.x + p.inset : p.x + p.w - p.inset - 150, y = p.over ? p.y : p.y + 45;
+      for (const l of lines.filter(l => !l.fill)) {
+        const v = l.d.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number), [x0, y0, x1, y1, x2, y2, x3, y3] = v.slice(-8);
+        for (let t = 0; t <= 1; t += .02) { const u = 1 - t, px = u ** 3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3, py = u ** 3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3; assert.ok(!(px > x + 1 && px < x + 149 && py > y + 1 && py < y + 39), `${wide} ${k} ${l.id}`); }
+      }
+    }
+  }
 });

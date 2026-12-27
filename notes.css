@@ -1,0 +1,65 @@
+/* Notes (notes.js) */
+.n-list{padding-top:18px}
+.n-top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.n-find{flex:1 1 180px}.n-find input{font-size:1.125rem;font-weight:400}
+.n-cards{display:grid;gap:6px;margin:0}
+/* Names only, like the contents of a book */
+.n-list h2{margin:34px 0 4px;font-size:.9375rem;font-weight:400;color:var(--soft)}#n-all .n-list{padding-top:0}
+.n-card{display:block;padding:0;border:0}
+.n-open{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;min-height:52px;padding:12px 0;text-align:start}
+.n-open b{font-weight:400;font-size:1.1875rem;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media(hover:hover){.n-open:hover b{text-decoration:underline 1px;text-underline-offset:5px}}
+/* Nothing but the page, until something's written */
+.n-fresh :is(#n-best,#n-menu,.n-del){display:none}#n-best :disabled{display:none}.n-face[data-a]{cursor:pointer}.n-note.n-fresh .n-paper textarea{min-height:128px}#n-best{display:flex;gap:4px}
+.n-hits small{display:block}
+.n-pic{flex:none;width:26px;height:26px;fill:none;stroke:var(--soft);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+/* Writing */
+
+.n-note{padding-top:calc(max(66px,3.6rem) + env(safe-area-inset-top));padding-bottom:48px;display:grid;gap:16px;align-content:start}
+.n-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}.n-back{margin-left:-8px}.n-bar{flex-wrap:wrap}.n-bar .row{margin:0;flex-wrap:nowrap}.n-bar button{white-space:nowrap}#n-menu{margin-right:-8px}
+.n-over{position:absolute;z-index:3;top:calc(56px + env(safe-area-inset-top));left:var(--side)}
+.n-over+h1+#map{--map-h:calc(100dvh - var(--nav) - 110px);padding-top:calc(106px + env(safe-area-inset-top))}
+.n-note textarea{display:block;resize:none;overflow:hidden;min-height:48px;padding:11px 0}
+.n-note .n-title textarea{padding:0;border:0;border-radius:4px;background:none;font-size:clamp(1.75rem,3.4vw,2.25rem);line-height:1.25;font-weight:300}
+.n-title textarea:focus-visible{outline:0;box-shadow:0 1px 0 var(--soft)}
+.n-field{font-weight:400;gap:6px}.n-say{font-size:1rem;color:var(--soft);overflow-wrap:anywhere}
+.n-note .n-paper textarea{padding:14px 0;border:0;background:none;box-shadow:none;font-size:1.0625rem;font-weight:400;line-height:1.7;min-height:min(46dvh,380px)}.n-note .n-paper .n-say+textarea{min-height:200px}
+.n-strong textarea{font-weight:500}
+.n-rows{display:grid;gap:18px;margin:0;padding:0;list-style:none}
+.n-row{position:relative;display:grid;align-items:stretch;gap:0;padding-block:0 14px;border-bottom:1px solid var(--rule)}
+.n-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
+.n-steps{counter-reset:n}.n-steps>.n-row{counter-increment:n;padding-left:42px}
+.n-steps>.n-row::before{content:counter(n);position:absolute;left:0;top:8px;width:30px;height:30px;display:grid;place-items:center;font-size:1rem;color:var(--soft)}
+.n-cover{min-height:92px;border:1px solid var(--rule);font-weight:400}
+/* Lines only where one thing ends and the next begins. A box shows itself when it's being written in. */
+.n-row textarea,.n-heads textarea,.n-say+textarea{border-bottom-color:transparent;border-radius:0}.n-row .n-field:first-child{padding-right:44px}
+.n-row textarea:focus-visible,.n-heads textarea:focus-visible,.n-note .n-field:not(.n-paper) .n-say+textarea:focus-visible{border-color:var(--ink);box-shadow:none}
+.n-note>.n-field:not(.n-paper) .n-say+textarea{border-bottom-color:var(--rule)}
+.n-rows>.n-row:last-child{border-bottom-color:transparent;padding-bottom:0}
+.n-when textarea,.n-about-row textarea{color:var(--soft)}.n-note .n-when textarea{padding-top:0;min-height:36px}
+.n-heads{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--rule)}
+.n-row .n-cols .n-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.n-dots{position:absolute;right:-8px;top:0;width:44px;padding:0;display:grid;place-items:center;border-radius:var(--r);color:var(--soft);opacity:0}
+.n-dots svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.n-now .n-dots,.n-dots:focus-visible{opacity:1}@media(hover:hover){.n-row:hover .n-dots{opacity:1}}
+.n-note :disabled{opacity:.45;cursor:default}
+@media(min-width:620px){.n-two{grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:16px}.n-two .n-field:first-child{padding-right:0}.n-two>.n-field:nth-child(2){padding-right:44px}}
+@media(max-width:480px){.n-cols[style*="3"]{grid-template-columns:minmax(0,1fr)}.n-heads[style*="3"]{position:static}.n-row .n-cols[style*="3"] .n-say{position:static;width:auto;height:auto;clip-path:none}}
+/* Pale boxes show where to write */
+.n-row textarea,.n-heads textarea,.n-note>.n-field:not(.n-paper) .n-say+textarea{padding:11px 12px;background:color-mix(in srgb,var(--field) 72%,transparent);border-bottom-color:transparent}
+.n-row>.n-field:first-child{margin-bottom:8px}.n-heads{padding-block:8px;background:none;border:0}.n-note .n-heads textarea{background:var(--field)}
+.n-row:not(:has(.n-dots))>.n-field:first-child,.n-cols>.n-field:first-child{padding-right:0}
+/* A flashcard */
+.n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;border:1px solid var(--soft);color:var(--ink);border-radius:var(--r)}
+.n-face :is(h1,p){white-space:pre-line;overflow-wrap:anywhere;max-width:100%}.n-face p{font-size:1.25rem;outline:0;padding-top:18px;border-top:1px solid var(--rule)}
+.n-lines li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;border-top:1px solid var(--rule)}.n-lines span{overflow-wrap:anywhere}.n-lines button{flex:none}.n-lines [aria-disabled]{opacity:.6}
+@media(forced-colors:active){.n-dots{opacity:1}.n-card,.n-face,.n-cover{border:1px solid ButtonBorder}}
+/* Below the row of maps, which “All notes” pushes down */
+@media(max-width:759px){body:has(.n-over+h1+#map .map-tabs) #toast{top:calc(162px + env(safe-area-inset-top))}}
+/* Very large text: the top line stays one line, and “All notes” stays clear of it */
+@media(max-width:19.9em){header{font-size:clamp(1rem,7vw,1.5rem)}header #settings,header #sticky-new{font-size:inherit;white-space:nowrap;overflow-wrap:normal;flex:none}.n-note{padding-top:calc(4.6rem + env(safe-area-inset-top))}.n-over{top:calc(3.6rem + env(safe-area-inset-top))}.n-over+h1+#map{--map-h:calc(100dvh - 7rem);padding-top:calc(7rem + env(safe-area-inset-top))}}
+/* On a wide page, lines of writing stay short enough to find the next one. */
+@media(min-width:760px){.n-note .n-paper textarea{padding-right:max(18px,calc(100% - 78ch))}}
+/* In plain sight, after everything else */
+.n-del{margin:32px 0 0}.n-del button{color:var(--soft);padding-inline:0}
+/* What was just done is said below the top line of a note, so it never covers what's pressed next */
+@media(max-width:759px){body:has(.n-note .n-bar) #toast{top:calc(118px + env(safe-area-inset-top))}}

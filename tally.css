@@ -1,0 +1,25 @@
+/* Counting down a pile: how many are left, and one big button under the dial. */
+.now.counting{--rest:350px}.now.counting.going{--rest:296px}
+/* The tide. A soft edge, and faint enough that every word over it stays easy to read. */
+:root{--tide:#4f8fb5}[data-scene=peak]{--tide:#8fa3cf}[data-light][data-scene=sea]{--tide:#4fa3b8}[data-light][data-scene=peak]{--tide:#93a5c4}[data-scene=pond]{--tide:light-dark(#6f9f8c,#5f9c86)}
+.tide{position:absolute;z-index:-1;inset:0 calc(50% - 50vw) calc(-1*(var(--foot) + var(--nav) + env(safe-area-inset-bottom)));overflow:hidden;pointer-events:none}
+.tide i{position:absolute;inset:0;background:color-mix(in srgb,var(--tide) 24%,transparent);
+  --wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='14'%3E%3Cpath d='M0 7Q49 0 98 7T195 7T293 7T390 7V14H0Z'/%3E%3C/svg%3E");
+  mask:var(--wave) 50% 0/390px 14px repeat-x,linear-gradient(#000 0 0) 0 14px/100% calc(100% - 14px) no-repeat}
+@media(forced-colors:active){.tide{display:none}}
+.task .onedone{width:100%;min-height:64px;font-size:1.25rem;touch-action:manipulation}
+/* Pressed again and again, so it is the one button with an edge to aim for */
+.task .onedone{text-decoration:none;border:1px solid}
+.onedone:active{opacity:.82}
+.now:has(.offer):not(.going){--rest:446px}
+@media(min-width:760px){.now.counting.going{--rest:362px}}
+@media(max-width:379px),(max-height:700px) and (max-width:759px){.now.counting{--rest:344px}.now.counting.going{--rest:272px}.task .onedone{min-height:56px}}
+@media(max-height:500px) and (min-width:560px){.now.counting,.now.counting.going{--rest:178px}}
+/* Time's up, and still counting: the dial gives way, so every button shows */
+@media(min-height:501px){body:has(footer[hidden]) .now.counting.going{--rest:308px}}
+@media(max-height:800px) and (min-height:501px){.counting .sofar{display:none}}
+/* What's coming up next needs its own room above the box for stray thoughts. */
+@media(min-height:501px) and (max-width:759px){.now.counting.going:has(.ahead){--rest:354px}}
+@media(max-height:700px) and (min-height:501px) and (max-width:759px),(max-width:379px) and (min-height:501px){.now.counting.going:has(.ahead){--rest:328px}}
+/* What to do now is only words: the button under it does the ticking. */
+.stepnow.said{cursor:default;background:none;box-shadow:none;padding:0}.stepnow.said::before{content:none}

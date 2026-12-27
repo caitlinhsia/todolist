@@ -1,0 +1,31 @@
+/* Sticky notes (stickies.js). Soft paper, the same four in every scene and dimmer after dark, always with dark ink. */
+:root{--p0:light-dark(#ebe5d8,#d8d1c2);--p1:light-dark(#d3dce0,#bcc7cc);--p2:light-dark(#d5dccf,#bfc8b9);--p3:light-dark(#e8d9d1,#d2c0b7)}
+.c0{--paper:var(--p0)}.c1{--paper:var(--p1)}.c2{--paper:var(--p2)}.c3{--paper:var(--p3)}
+#stickies:empty{display:none}
+#stickies{position:absolute;z-index:2;top:0;left:50%;width:0;height:0}
+.sticky,textarea.paper{background:var(--paper);color:#1d2a33;border-radius:var(--r)}
+.sticky{position:relative;display:block;width:184px;min-height:84px;padding:14px 14px 16px;text-align:start;font-size:1rem;font-weight:400;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;text-shadow:none}
+.sticky>span:last-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
+#stickies .sticky{position:absolute;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#stickies .lifted{cursor:grabbing;z-index:1}
+.sticky:focus-visible{outline:2px solid var(--ink);box-shadow:0 0 0 2px var(--bg);outline-offset:3px}
+.stack{display:grid;gap:10px}.stack .sticky{width:100%;min-height:56px}
+dialog textarea.paper{min-height:128px;padding:16px;border:0;font-size:1.125rem;resize:none}
+textarea.paper::placeholder{color:#1d2a33d0}
+.papers{display:flex;gap:4px;margin:0;padding:0;border:0}
+.papers label{display:grid;place-items:center;width:48px;height:48px;cursor:pointer}
+.papers input{appearance:none;width:28px;height:28px;min-height:0;margin:0;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--paper);cursor:pointer}
+.papers input:checked{outline:1px solid var(--ink);outline-offset:3px}.papers input:focus-visible{outline:3px dashed var(--ink);outline-offset:4px}
+.acts{display:flex;align-items:center;gap:10px}
+#sticky-new{display:flex;align-items:center;gap:7px;white-space:nowrap;margin-right:0}
+#sticky-new svg{flex:none;display:none}#sticky-new .short{display:none}
+@media(max-width:480px){header b i{display:none}}
+/* Small phones: a shorter name, though it's still read out in full */
+@media(max-width:389px){#sticky-new .short{display:inline}.acts{gap:2px}}
+@media(max-width:389px),(min-width:760px) and (max-width:1099px){#sticky-new .long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* Between a phone and a laptop the tabs need the room */
+@media(min-width:760px) and (max-width:1099px){header b i{display:none}#sticky-new .short{display:inline}.acts{gap:2px}}
+@media(min-width:760px) and (max-width:899px){nav{gap:0;grid-auto-columns:auto}nav button,nav [aria-current]{padding-inline:7px}}
+@media(forced-colors:active){.sticky,.papers input{border:1px solid ButtonBorder}.papers input{appearance:auto}}
+/* Very large text: only the picture of a note, so the name and Settings don't run into each other */
+@media(max-width:22em){#sticky-new .long,#sticky-new .short{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#sticky-new{min-width:44px;justify-content:center}#sticky-new svg{display:block;width:1.2em;height:1.2em}header button{white-space:nowrap;padding-inline:4px}}

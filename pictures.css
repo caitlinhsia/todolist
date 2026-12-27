@@ -1,0 +1,18 @@
+/* The small pictures (pictures.js). Quiet on purpose: thin, small, and only a hint of the topic's colour, so the words come first.
+   This comes after the other styles, so everything about pictures is in one place. */
+.pic{--tone:color-mix(in srgb,var(--c,var(--soft)) 45%,var(--soft));width:16px;height:16px;flex:none;stroke:var(--tone);stroke-width:1.25}
+.pic text{fill:var(--tone);stroke:none;font-size:18px;font-weight:400}
+.leaving.ticked .pic{--tone:var(--bg);stroke:var(--tone)}@media(hover:hover){.tick:hover .pic{--tone:var(--bg);stroke:var(--tone)}}
+/* On a day's own page */
+.slot{flex:none;width:24px;display:grid;place-items:center start}.slot .pic{width:18px;height:18px}#daylist:not(:has(.pic)) .slot{display:none}
+/* Where the timer names the task, and where you choose one */
+.doing .pic{width:20px;height:20px}.doing .pic+span{flex:1}.task h1 .pic{width:.9em;height:.9em;margin-right:.45em;vertical-align:-.1em}
+@media(max-width:379px){.doing{gap:10px}}
+/* Plan my day. Something in the calendar has a dashed line, with its start time: it's fixed, not picked. */
+#dp-day .pic{width:17px;height:17px}
+#dp-day .event{border-top-style:dashed}
+/* A clock time is longer than a length, so its picture makes way first */
+@container (min-width:5.61rem) and (max-width:7rem){#dp-day .event .pic{display:none}}
+/* The words do the work: pictures stay in the shape of a planned day and in routines. Take this line out to have them everywhere again. */
+:is(.todo,.doing,section:not(.run) .task h1,.option,.slot,#dp-list) .pic,.slot{display:none}
+@media(forced-colors:active){.pic{stroke:ButtonText}.pic text{fill:ButtonText}#dp-day .pic{stroke:CanvasText}#dp-day .pic text{fill:CanvasText}}
