@@ -4,7 +4,7 @@ const at = (d, h = 10) => new Date(2026, 5, d, h).getTime();
 
 test('assignments: only what is still to hand in, with the due time in local time', () => {
   const due = new Date(at(5, 20)), w = (id, o) => ({ id, courseId: 'c', title: id, creationTime: new Date(at(1)).toISOString(), ...o });
-  const dueDate = { year: due.getUTCFullYear(), month: due.getUTCMonth() + 1, day: due.getUTCDate() }, dueTime = { hours: due.getUTCHours() };
+  const dueDate = { year: due.getUTCFullYear(), month: due.getUTCMonth() + 1, day: due.getUTCDate() }, dueTime = { hours: due.getUTCHours(), minutes: due.getUTCMinutes() };
   const out = G.assignments({ id: 'c', name: 'Biology' }, [w('essay', { dueDate, dueTime }), w('handed in'), w('no date'), w('ancient', { dueDate: { year: 2026, month: 1, day: 1 } })],
     [{ courseWorkId: 'essay', state: 'CREATED' }, { courseWorkId: 'handed in', state: 'TURNED_IN' }, { courseWorkId: 'no date', state: 'NEW' }, { courseWorkId: 'ancient', state: 'NEW' }], at(2));
   assert.deepEqual(out.map(e => [e.title, e.at, e.due]), [['essay', at(5, 20), '2026-06-05'], ['no date', 0, '']]);
@@ -39,6 +39,18 @@ test('next up is the soonest timed event left today, and a busy service can’t 
   assert.equal(G.nextUp(day, at(1)).title, 'soon');
   assert.equal(G.nextUp(day, at(1, 16)), null);
   assert.deepEqual(G.blend({ classroom: [e('essay', at(4)), e('no date', 0)], calendar: [e('dentist', at(2))] }).map(x => x.title), ['dentist', 'essay', 'no date']);
+});
+
+test('what’s on offer: soonest work first, late work last, and nothing that’s on the list already', () => {
+  const e = (title, at, from = 'classroom') => ({ title, at, from, link: `https://classroom.google.com/${title}` });
+  const { work, events } = G.choices({ classroom: [e('older', at(1)), e('late', at(3)), e('today', at(5, 8)), e('essay', at(9)), e('no date', 0), e('added', at(6))], calendar: [e('dentist', at(6), 'calendar')] }, new Set(['https://classroom.google.com/added']), at(5, 12));
+  assert.deepEqual(work.map(x => x.title), ['today', 'essay', 'no date', 'late', 'older']);
+  assert.deepEqual(events.map(x => x.title), ['dentist']);
+});
+test('a long assignment can be spread as soon as it’s picked, but not something just typed', () => {
+  const s = L.empty(at(1)), t = G.toThought({ from: 'classroom', title: 'Answer 24 questions', about: 'Biology', due: '2026-06-06', link: 'https://classroom.google.com/c/1' }), [i] = L.add(s, t.text, at(1));
+  i.due = t.due; assert.equal(L.offer(s, at(1)), null);
+  i.url = t.url; assert.equal(L.offer(s, at(1)), i); assert.equal(L.perDay(i, at(1)).n, 5);
 });
 
 const device = () => ({ s: L.empty(at(1)), book: {} });

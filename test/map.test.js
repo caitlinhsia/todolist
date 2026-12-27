@@ -27,7 +27,7 @@ test('everything under a thing is found, however deep, and a loop ends', () => {
   assert.deepEqual(M.under([it('a'), it('b', 'a'), it('c', 'b', 'done'), it('d')], 'a'), ['b', 'c']);
   assert.deepEqual(M.under([it('a', 'b'), it('b', 'a')], 'a'), ['b']);
 });
-test('topics keep their side and colour when others come and go', () => {
+test('topics keep their side when others come and go', () => {
   const [a, b, c] = [it('a', '', 'note'), it('b', '', 'note'), it('c', '', 'note')], slots = {}, look = items => Object.fromEntries(M.tree(items, { slots }).topics.map(n => [n.item.id, n.slot]));
   assert.deepEqual(look([a, b, c]), { a: 0, b: 1, c: 2 });
   assert.deepEqual(look([b, c]), { b: 1, c: 2 });
@@ -133,10 +133,26 @@ test('a connection bends round what is in its way', () => {
   assert.ok(pts.length > 5 && pts.every(([x, y]) => !(x > 200 && x < 280 && y > 0 && y < 40)));
   assert.ok(!/NaN/.test(M.tie({ a: box(0, 0), b: box(0, 0) }, 'a', 'b').d));
 });
-test('a thing in the list has the colour of its branch', () => {
-  const n = (id, parent = '', o = {}) => ({ id, parent, text: id, state: 'note', made: 1, ...o }), items = [n('a'), n('b'), n('x', 'b', { state: 'later' }), n('y', 'x', { state: 'today' }), n('alone', '', { state: 'later' })];
+test('a thing in the list has the colour its topic was given, and none until then', () => {
+  const n = (id, parent = '', o = {}) => ({ id, parent, text: id, state: 'note', made: 1, ...o }), items = [n('a'), n('b', '', { hue: 3 }), n('x', 'b', { state: 'later' }), n('y', 'x', { state: 'today' }), n('alone', '', { state: 'later' })];
   const slots = {}, c = M.colours(items, slots);
-  assert.equal(c.get('x'), c.get('b')); assert.equal(c.get('y'), c.get('b')); assert.notEqual(c.get('a'), c.get('b'));
+  assert.deepEqual([c.get('b'), c.get('x'), c.get('y'), c.has('a')], [2, 2, 2, false]);
   assert.equal(c.has('alone'), false);
   assert.equal(M.colours(items.filter(i => i.id !== 'a'), slots).get('x'), c.get('x'), 'and keeps it when another goes');
+});
+
+test('a detail keeps clear of the lines', () => {
+  const n = (id, parent, o = {}) => ({ id, parent, text: id, state: 'note', made: made++, ...o }), items = [n('a', ''), n('b', ''), n('c', ''), n('d', ''), ...['a', 'b', 'c', 'd'].flatMap(p => [n(`${p}1`, p), n(`${p}2`, p)])];
+  // A topic 80 wide with a detail 150 wide, 40 tall, under it or over it.
+  const size = id => id === '' ? { w: 104, h: 84 } : id.length > 1 ? { w: 60, h: 40 } : { w: 178, h: 85, mw: 80, mh: 40, dy: 0, inset: 28 };
+  for (const wide of [true, false]) {
+    const { at, lines } = M.layout(M.tree(items).topics, size, { wide });
+    for (const k of ['a', 'b', 'c', 'd']) {
+      const p = at[k], x = p.dir > 0 ? p.x + p.inset : p.x + p.w - p.inset - 150, y = p.over ? p.y : p.y + 45;
+      for (const l of lines.filter(l => !l.fill)) {
+        const v = l.d.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number), [x0, y0, x1, y1, x2, y2, x3, y3] = v.slice(-8);
+        for (let t = 0; t <= 1; t += .02) { const u = 1 - t, px = u ** 3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3, py = u ** 3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3; assert.ok(!(px > x + 1 && px < x + 149 && py > y + 1 && py < y + 39), `${wide} ${k} ${l.id}`); }
+      }
+    }
+  }
 });

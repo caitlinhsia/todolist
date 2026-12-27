@@ -218,7 +218,7 @@
       <p><a href="${HELP}" target="_blank" rel="noopener noreferrer">How to do it, from Todoist</a></p>
       <p>You’ll see what’s in it before anything is added. What you have now stays.</p>
       <input type="file" id="moving-files" accept=".csv,.zip,text/csv,application/zip" multiple hidden>
-      <div class="row"><button class="main" data-a="moving-pick">Choose files</button><button class="quiet" data-a="close">Not now</button></div>
+      <div class="row"><button class="main" data-a="moving-pick">Choose files</button>${A.out('settings')}</div>
       <p id="moving-said" role="status">${A.esc(said)}</p>
       ${n ? `<div class="row between"><span>Last time<small>${many(n)} you haven’t touched since</small></span><button class="line" data-a="moving-back">Take back</button></div>` : ''}`);
   }
@@ -261,7 +261,7 @@
       'Labels stay in the name, like @home. Finished tasks aren’t in Todoist’s files.'
     ].filter(Boolean);
     return `${p.here ? `<p>${p.here} already on your list, so ${p.here === 1 ? 'it’s' : 'they’re'} left alone.</p>` : ''}
-      ${p.past ? `<label class="check"><input type="checkbox" id="moving-keep" ${opts.keep ? 'checked' : ''}><span>Keep dates that have passed<small>${p.past === 1 ? '1 has one. Off, it waits under Any time' : `${p.past} have one. Off, they wait under Any time`}. On, ${p.past === 1 ? 'it goes' : 'they go'} under Today.</small></span></label>` : ''}
+      ${p.past ? `<label class="check"><input type="checkbox" id="moving-keep" ${opts.keep ? 'checked' : ''}><span>Keep dates that have passed<small>${p.past === 1 ? '1 has one. Off, it comes in' : `${p.past} have one. Off, they come in`} without a date.</small></span></label>` : ''}
       ${p.unread.length ? `<details><summary><span>${p.unread.length === 1 ? '1 date' : `${p.unread.length} dates`} to set yourself<small>Couldn’t be read fully</small></span></summary><div class="stackup">${listed(p.unread)}</div></details>` : ''}
       ${p.vague.length ? `<details><summary><span>${many(p.vague.length, 'repeat')} to check<small>Todoist’s file doesn’t say which day is next</small></span></summary><div class="stackup">${listed(p.vague)}</div></details>` : ''}
       <details><summary><span>What comes along<small>And what doesn’t</small></span></summary><div class="stackup">${lines.map(l => `<p>${l}</p>`).join('')}</div></details>`;

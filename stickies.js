@@ -42,7 +42,7 @@
   // What a new note shouldn't land on.
   function taken(but) {
     const m = middle();
-    return [...view.querySelectorAll('button,input,select,textarea,h1,h2,h3,p,li,.pane,.dial'), ...layer.querySelectorAll('.sticky')].filter(e => e !== but && e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height)
+    return [...view.querySelectorAll('button,input,select,textarea,h1,h2,h3,p,li,.dial'), ...layer.querySelectorAll('.sticky')].filter(e => e !== but && e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height)
       .map(r => ({ left: r.left - m, right: r.right - m, top: r.top + scrollY, bottom: r.bottom + scrollY }));
   }
   // Nothing to look at while a timer or a routine is going.
@@ -51,9 +51,9 @@
   const quiet = () => { if (hush()) draw(); };
   function draw() {
     if (held || !A) return;
-    const mine = here(), n = mine.length, focused = layer.contains(document.activeElement) && document.activeElement.id;
+    const mine = here(), n = mine.length, many = wide.matches ? n < all().length : !!n, focused = layer.contains(document.activeElement) && document.activeElement.id;
     hush();
-    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${wide.matches || !n ? 'Sticky note' : `Sticky notes ${n}`}</span><span class="short" aria-hidden="true">${wide.matches || !n ? 'Note' : `Notes ${n}`}</span>`;
+    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${(wide.matches ? many : all().length) ? `Sticky notes ${all().length}` : 'Sticky note'}</span><span class="short" aria-hidden="true">${many ? `Notes ${wide.matches ? all().length : n}` : 'Note'}</span>`;
     if (!wide.matches || !n || layer.hidden) { layer.innerHTML = ''; return; }
     layer.innerHTML = mine.map(x => paper(x, `id="st-${x.id}" aria-describedby="st-how" style="visibility:hidden"`)).join('') + '<span id="st-how" hidden>Press Enter to change it, or the arrow keys to move it.</span><span class="sr" role="status" id="st-said"></span>';
     const els = [...layer.querySelectorAll('.sticky')];
@@ -111,39 +111,52 @@
       <fieldset class="papers"><legend class="sr">Color</legend>${COLOURS.map((name, k) => `<label class="c${k}"><input type="radio" name="paper" value="${k}" ${k === (n.c || 0) ? 'checked' : ''}><span class="sr">${name}</span></label>`).join('')}</fieldset>
       <div class="row between"><button class="main">Done</button>${id ? '<button type="button" class="quiet" data-a="sticky-drop">Delete</button>' : ''}</div>
       ${id ? '<button type="button" class="line" data-a="sticky-todo">Make it a to-do</button>' : ''}</form>`);
-    writing = { ...n };
+    writing = { ...n, id: n.id || A.newId(), fresh: !id };
     const t = $('sticky-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   }
+  const colour = () => +sheet.querySelector('[name=paper]:checked')?.value || 0;
   sheet.addEventListener('change', e => { if (e.target.name === 'paper') $('sticky-text').className = `paper c${e.target.value}`; });
+  // Kept as it's typed too, in case the page goes away before it's closed.
+  sheet.addEventListener('input', () => { const t = $('sticky-text'); if (t && writing) A.half.set('sticky', { id: writing.id, fresh: writing.fresh, tab: writing.tab, text: t.value, c: colour() }); });
+  function recover() {
+    const x = A.half.get('sticky'), text = String(x?.text || '').trim(), n = x && find(x.id);
+    if (!x || $('sticky-text')) return;
+    if (text && !n && x.fresh && all().length >= MOST) return; // no room yet, so it waits
+    if (!text || (!n && !x.fresh) || (n && n.text === text && (n.c || 0) === x.c)) return A.half.set('sticky');
+    A.change(s => put(s, { ...(n || { id: x.id, tab: TABS[x.tab] ? x.tab : 'home' }), text, c: x.c }), 'Kept your sticky note');
+    A.half.set('sticky'); // only once it's saved
+  }
   sheet.addEventListener('keydown', e => { if (e.target.id === 'sticky-text' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sheet.close(); } });
   // However it's closed, the words are kept.
   sheet.addEventListener('close', () => {
     const t = $('sticky-text'), n = writing;
     writing = null;
+    if (n) A.half.set('sticky');
     if (sheet.open || !t || !n) return;
-    const text = t.value.trim(), c = +sheet.querySelector('[name=paper]:checked')?.value || 0;
-    if (text === n.text && c === (n.c || 0)) return;
-    if (!text) return n.id && find(n.id) ? A.change(s => remove(s, n.id), 'Sticky note deleted') : undefined;
-    if (!n.id && all().length >= MOST) return A.toast('That’s a lot of sticky notes. Delete one first.');
+    const text = t.value.trim(), c = colour(), isNew = n.fresh && !find(n.id);
+    const was = find(n.id) || n;
+    if (text === was.text && c === (was.c || 0)) return;
+    if (!text) return find(n.id) ? A.change(s => remove(s, n.id), 'Sticky note deleted') : undefined;
+    if (isNew && all().length >= MOST) return A.toast('That’s a lot of sticky notes. Delete one first.');
     // Its place may have changed on another device while it was open.
-    const next = { ...n, ...(n.id && find(n.id)), text, c, id: n.id || A.newId() };
+    const { fresh, ...first } = n, next = { ...first, ...find(n.id), text, c };
     A.change(s => put(s, next));
     // A new one stays where it first lands.
-    if (!n.id && $('st-' + next.id)) { keep(next.id, at($('st-' + next.id))); }
+    if (isNew && $('st-' + next.id)) { keep(next.id, at($('st-' + next.id))); }
   });
   function stack() {
     const mine = here(), others = all().filter(n => n.tab !== A.tab());
-    if (wide.matches || !all().length) return edit();
+    if (!all().length || (wide.matches && !others.length)) return edit(); // here they're all in sight already
     A.open(`<div class="stackup"><h1 tabindex="-1">Sticky notes</h1>${mine.length ? `<div class="stack">${mine.map(n => paper(n)).join('')}</div>` : ''}
       ${Object.entries(TABS).map(([k, name]) => { const list = others.filter(n => n.tab === k); return list.length ? `<h2>On ${name}</h2><div class="stack">${list.map(n => paper(n)).join('')}</div>` : ''; }).join('')}
-      <div class="row between"><button type="button" class="main" data-a="sticky-add">New note</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
+      <div class="row between"><button type="button" class="main" data-a="sticky-add">Add one</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('h1').focus();
   }
-  const leave = fn => { const n = writing, text = $('sticky-text')?.value.trim(); writing = null; sheet.close(); if (n?.id) fn(n, text || n.text); };
+  const leave = fn => { const n = writing, text = $('sticky-text')?.value.trim(); writing = null; A.half.set('sticky'); sheet.close(); if (n && !n.fresh) fn(n, text || n.text); };
   const actions = {
     'sticky-new': stack, 'sticky-add': () => edit(), sticky: d => edit(d.sid),
     'sticky-drop': () => leave(n => A.change(s => remove(s, n.id), 'Sticky note deleted')),
     'sticky-todo': () => leave((n, text) => A.todo(text.replace(/\s*\n\s*/g, ' '), s => remove(s, n.id)))
   };
-  root.Stickies = { ...pure, actions, draw, quiet, use: tools => { A = tools; } };
+  root.Stickies = { ...pure, actions, draw, quiet, recover, use: tools => { A = tools; } };
 })(globalThis);

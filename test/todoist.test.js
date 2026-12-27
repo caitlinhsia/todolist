@@ -43,7 +43,7 @@ test('what can’t be read is said, and kept', () => {
   assert.equal(s.pages[0].a, 'Club\nDate in Todoist: every 3rd friday\n\nTrip\nDeadline: 2026-07-02\nTakes 2 days\nFor Sam');
 });
 test('days that have gone don’t fill Today unless asked', () => {
-  const p = school(task('Old', { date: '2026-05-01T09:00:00' }), task('Now', { date: '2026-06-17' }));
+  const p = school(task('Old', { date: '2026-06-15T09:00:00' }), task('Now', { date: '2026-06-17' }));
   for (const keep of [false, true]) {
     const s = L.empty(NOW); T.add(s, p, NOW, { keep });
     assert.equal(T.plan(L.empty(NOW), p, NOW, { keep }).past, 1);

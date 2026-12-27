@@ -2,12 +2,17 @@
 // An earlier version drops notes, sticky notes and anything else it hasn't heard of the first time it saves, and writes v: 1.
 // This keeps a spare copy of each v: 2 save. When it next finds a v: 1 save, it puts back what's missing. It runs before app.js reads anything.
 (root => {
-  const TOP = ['pages', 'stickies', 'sets', 'shade', 'hum', 'loud', 'keys', 'voice'], ITEM = ['url', 'est', 'links', 'tally', 'enough'];
+  const TOP = ['pages', 'stickies', 'sets', 'shade', 'hum', 'loud', 'keys', 'voice', 'shown', 'slid', 'hops', 'ran', 'recap'], ITEM = ['url', 'est', 'links', 'tally', 'enough', 'spread', 'whole', 'apart', 'hue', 'about'];
   // What the earlier version changed stays changed. Only what it couldn't have known is filled in.
   function refill(old, spare) {
     const out = { ...old, v: spare.v }, was = new Map((Array.isArray(spare.items) ? spare.items : []).filter(Boolean).map(i => [i.id, i]));
     const fill = (to, from, names) => { for (const k of names) if (to[k] === undefined && from[k] !== undefined) to[k] = from[k]; return to; };
-    out.items = old.items.map(i => i && was.has(i.id) ? fill({ ...i }, was.get(i.id), ITEM) : i);
+    out.items = old.items.map(i => {
+      const w = i && was.get(i.id), x = w ? fill({ ...i }, w, ITEM) : i;
+      // A repeat that was finished there has moved on to its next date, and starts counting afresh.
+      if (w && x.tally && !i.tally && i.repeat && i.due > w.due) x.tally = { of: x.tally.of, n: 0 };
+      return x;
+    });
     return fill(out, spare, TOP);
   }
   // The raw text of both. Returns what to save, or nothing if all is well.

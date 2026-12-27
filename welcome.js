@@ -1,4 +1,4 @@
-// Two small extras: a first look for new people, and putting the app on a phone or computer.
+// Two small extras: a look around for new people, and putting the app on a phone or computer.
 (root => {
   // How this browser puts an app on the device: its own question, steps to follow, or '' when there's nothing to offer.
   function way({ standalone, installed, asks, ua = '', touch = 0 }) {
@@ -49,18 +49,19 @@
     try { had = JSON.parse(localStorage.getItem('just-this')).items.length > 0; } catch {}
     const steps = document.createElement('div');
     steps.tabIndex = -1;
-    steps.innerHTML = `<ol class="w-how">${HOW[b.dataset.w].map(x => `<li>${x}</li>`).join('')}</ol>${b.dataset.w !== 'android' && had ? '<p>It opens with an empty list. To bring yours, copy a backup first, under Your data.</p>' : ''}`;
+    steps.innerHTML = `<ol class="w-how">${HOW[b.dataset.w].map(x => `<li>${x}</li>`).join('')}</ol>${b.dataset.w !== 'android' && had ? '<p>It opens with an empty list. To bring yours, copy a backup first: it’s in the last line of Settings, under Your data.</p>' : ''}`;
     document.getElementById('w-install').append(steps);
     b.remove();
     steps.focus();
   });
 
-  /* The first look: only when nothing has ever been saved here, or when asked for in Settings. app.js saves as it starts, so it can't come twice. */
+  /* Someone new starts on Home, which already asks what's on their mind: on a computer the box is ready to type in. The look around is there when it's asked for, in Settings. */
   let fresh = false;
   try { fresh = localStorage.getItem('just-this') === null && !location.search; } catch {}
+  // Straight to the box, except where that would throw up a keyboard.
+  const ready = () => { if (matchMedia('(hover:hover)').matches) document.getElementById('new')?.focus({ preventScroll: true }); };
   function greet(again) {
-    if (!fresh && again !== true) return;
-    fresh = false;
+    if (again !== true) { if (fresh) ready(); fresh = false; return; }
     const d = document.createElement('dialog');
     d.id = 'welcome';
     d.setAttribute('aria-labelledby', 'w-title');
@@ -76,8 +77,7 @@
       if (e.target.id === 'w-skip' || (e.target.id === 'w-next' && ++k === STEPS.length)) return d.close();
       if (e.target.id === 'w-next') draw();
     });
-    // Straight to the box, except where that would throw up a keyboard.
-    d.addEventListener('close', () => { d.remove(); if (matchMedia('(hover:hover)').matches) document.getElementById('new')?.focus({ preventScroll: true }); });
+    d.addEventListener('close', () => { d.remove(); ready(); });
     document.body.append(d);
     d.showModal();
     draw();

@@ -48,14 +48,28 @@ test('it reaches the other device', () => {
   const two = Sync.combine(one.state, one.book, [b.book], NOW + 20 * MIN), there = Sync.combine(b.state, b.book, [two.book], NOW + 21 * MIN);
   assert.equal(L.get(there.state, i.id).days[L.dayOf(NOW)], 15 * MIN);
 });
-test('the words are kind whatever the week held', () => {
+test('there are only words while there is nothing to show', () => {
   const s = L.empty(NOW);
-  assert.match(B.words(s, NOW).say, /shows up here/);
-  add(s, 'ages ago', { state: 'done', doneAt: NOW - 30 * DAY });
-  assert.equal(B.words(s, NOW).title, 'A quiet week');
-  spend(s, add(s, 'x'), 25, NOW - DAY);
-  assert.match(B.words(s, NOW).title, /^25 min focused/);
-  add(s, 'dishes', { state: 'done', doneAt: NOW });
-  assert.equal(B.words(s, NOW).say.text, 'dishes');
+  assert.match(B.words(s), /shows up here/);
+  add(s, 'dishes', { state: 'done', doneAt: NOW - 30 * DAY });
+  assert.equal(B.words(s), '');
   assert.equal(B.minutes(125 * MIN), '2 hr 5 min'); assert.equal(B.minutes(60 * MIN), '1 hr'); assert.equal(B.minutes(20e3), '');
+});
+
+test('your week: there on Sunday and Monday, without totals, and not after a week with little in it', () => {
+  const sun = new Date(2026, 5, 21, 18).getTime(), s = L.empty(sun), done = (text, ago, spent = 0) => add(s, text, { state: 'done', doneAt: sun - ago * DAY, spent });
+  done('Essay', 1, 60 * MIN); done('Laundry', 1);
+  assert.equal(B.recap(s, sun), null, 'one day');
+  done('Read', 6); done('Too long ago', 7);
+  for (let k = 0; k < 5; k++) done('Take pills', k);
+  const w = B.recap(s, sun);
+  assert.equal(w.key, '2026-06-21'); assert.deepEqual(w.often, ['Take pills']);
+  assert.deepEqual(w.days.map(d => [d.key, d.items.map(i => i.text).sort(), d.more]), [['2026-06-15', ['Read'], 0], ['2026-06-20', ['Essay', 'Laundry'], 0]]);
+  assert.deepEqual(B.recap(s, sun + DAY), w, 'the same week on Monday');
+  for (const n of [-1, 2, 3, 4, 5]) assert.equal(B.recap(s, sun + n * DAY), null);
+  done('Long one', 1, 90 * MIN); done('Quick one', 1);
+  const full = B.recap(s, sun).days[1]; assert.equal(full.items.length, 3); assert.equal(full.more, 1); assert.ok(full.items.some(i => i.text === 'Long one'));
+  const any = B.recap(s, sun + 3 * DAY, true); assert.equal(any.key, '2026-06-24', 'from Done, the seven days up to today'); assert.ok(any.days.every(d => d.key > '2026-06-17'));
+  const one = L.empty(sun); add(one, 'Only this', { state: 'done', doneAt: sun }); assert.equal(B.recap(one, sun), null); assert.deepEqual(B.recap(one, sun, true).days.map(d => d.items.length), [1], 'and however little they held');
+  assert.equal(L.clean({ ...s, recap: w.key }, sun).recap, w.key); assert.ok(!('recap' in L.clean({ ...s, recap: 'x' }, sun)));
 });

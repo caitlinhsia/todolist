@@ -19,3 +19,7 @@ test('every button does something', () => {
   const used = new Set([...all.matchAll(/data-a="([\w-]+)"/g), ...all.matchAll(/\b(?:act|btn)\('([\w-]+)', ?(?:i|')/g)].map(m => m[1]));
   assert.deepEqual([...used].filter(n => ![...names, ...extra].includes(n)), []);
 });
+test('every script can be read', () => {
+  const vm = require('node:vm'), root = path.join(__dirname, '..');
+  for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js'))) assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
+});

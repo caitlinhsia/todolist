@@ -56,6 +56,38 @@ test('changes made offline are dated when made, in every list, so an old one doe
     clock.now += 6e4; say(phone, 'old, offline'); phone.mark();
     clock.now += 6e4; say(laptop, 'newer'); laptop.mark(); await laptop.sync();
     clock.now += 6e4; await phone.sync(); await laptop.sync();
-    for (const d of [phone, laptop]) assert.ok(got(d).includes('newer') && !got(d).includes('offline'), `mark() in sync.js leaves out “${k}”`);
+    for (const d of [phone, laptop]) assert.ok(got(d).includes('newer') && (k === 'pages' || !got(d).includes('offline')), `mark() in sync.js leaves out “${k}”`);
   }
+});
+test('a note changed on two devices apart keeps both sets of words, once', async () => {
+  for (const first of ['phone', 'laptop']) {
+    const clock = { now: Date.now() }, cloud = drive(), phone = device(cloud, clock), laptop = device(cloud, clock);
+    const say = (d, a) => { clock.now += 6e4; d.s = L.clean({ ...d.s, pages: a === null ? [] : [{ id: 'a', kind: 'page', text: 'Bio', a, touched: clock.now }] }, clock.now); d.mark(); };
+    const said = d => d.s.pages.map(p => [p.text, p.a]).sort(), both = async (...ds) => { for (const d of ds) { clock.now += 6e4; await d.sync(); } };
+    say(phone, 'start'); await both(phone, laptop, phone);
+    say(phone, 'from the phone'); say(laptop, 'from the laptop');
+    const order = first === 'phone' ? [phone, laptop] : [laptop, phone];
+    await both(...order, ...order);
+    const want = [['Bio (other copy)', 'from the phone'], ['Bio', 'from the laptop']];
+    assert.deepEqual([said(phone), said(laptop)], [want, want], `${first} first`);
+    // Changed on one device only: no copy. Nor when the later one has every word of the earlier.
+    say(phone, 'start'); await both(phone, laptop, phone); assert.equal(phone.s.pages.filter(p => p.id === 'a').length, 1); const n = phone.s.pages.length;
+    say(phone, 'start\nmore'); say(laptop, 'start\nmore\nand more'); await both(...order, ...order);
+    assert.deepEqual([phone.s.pages.length, laptop.s.pages.length], [n, n]);
+  }
+});
+test('what is stored about each to-do is spelled out, so an older version doesn’t take it for a change of its own', () => {
+  const S = require('../sync.js'), [i] = L.add(L.empty(1), 'milk', 1), p = { who: 'x', device: 'd', book: S.note({}, [i], 1) };
+  assert.deepEqual(JSON.parse(S.keepable(p)).book[i.id].item, JSON.parse(JSON.stringify(i)));
+  // A very long list is stored short: it has to fit.
+  const big = { ...p, book: S.note({}, Array.from({ length: 5000 }, (_, k) => ({ ...i, id: `k${k}` })), 1) };
+  assert.ok(S.keepable(big).length < 1e6);
+});
+test('“enough for today” running out overnight doesn’t undo what was finished on another device', () => {
+  const S = require('../sync.js'), eve = new Date(2026, 5, 17, 20).getTime(), morn = eve + 12 * 36e5;
+  const s = L.empty(eve), [x, y] = L.add(s, 'essay\nmilk', eve); L.enough(s, x.id, eve); y.enough = { day: L.dayOf(eve), kind: 'mins', n: 20, from: 0 };
+  const book = S.note({}, s.items, eve), other = JSON.parse(JSON.stringify(book));
+  for (const id of [x.id, y.id]) { const { off, enough, ...item } = other[id].item; other[id] = { at: eve + 36e5, item: { ...item, state: 'done', doneAt: eve + 36e5 } }; }
+  L.rollover(s, morn);
+  assert.deepEqual(S.combine(s, book, [other], morn).state.items.map(i => i.state), ['done', 'done']);
 });

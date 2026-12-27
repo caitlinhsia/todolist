@@ -2,13 +2,16 @@
 .month [role=row]{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .month .between{flex-wrap:wrap}.month h1{font-size:1.375rem;text-wrap:initial}.m-go{display:flex;flex-wrap:wrap;gap:4px;flex:0 0 auto;max-width:100%;margin-right:-8px}
 .m-names{color:var(--soft);font-size:min(0.9375rem,5vw);text-align:center;padding-bottom:4px}
-.month [role=gridcell] button{display:grid;justify-items:center;align-content:center;gap:4px;width:100%;min-height:50px;padding:4px 0;border-radius:min(var(--r),14px)}
+.month [role=gridcell] button{display:grid;justify-items:center;align-content:center;gap:4px;width:100%;min-height:50px;padding:4px 0;border-radius:var(--r)}
 .month b{font-size:min(1.125rem,5vw);font-weight:400;line-height:1.2}
-.month .marksof{min-height:6px}.month .marksof i{background:var(--ink)}
-.month .gone b{color:var(--soft)}.month .gone .marksof i{background:var(--soft)}
-.month [aria-current]{background:var(--field)}.month [aria-current] b{font-weight:500}
+.month .marksof{display:flex;align-items:center;justify-content:center;gap:3px;height:6px;padding:0}.month .marksof i{width:3px;height:3px;margin:0}
+.month .gone b{color:var(--soft)}
+.month [aria-current] b{text-decoration:underline 1px;text-underline-offset:6px}.month [aria-current] b{font-weight:500}
 .month :disabled{opacity:.4}
 .month :focus-visible{outline-offset:-2px}
 @media(hover:hover){.month [role=gridcell] button:hover{background:var(--field)}}
-@media(max-width:379px){.month h1{font-size:1.125rem}.m-go{gap:0}.month [role=grid]{margin-inline:-10px}}
-@media(forced-colors:active){.month .marksof i{background:CanvasText!important;forced-color-adjust:none}}
+@media(max-width:379px){.month h1{font-size:1.125rem}.m-go{gap:0}.month [role=grid]{margin-inline:-10px}.month .marksof{gap:1px}}
+.month .m-daily{font-size:1rem}
+/* Zoomed right in: one under the other, so they stay inside their day */
+@media(max-width:260px){.month .marksof{flex-direction:column;height:auto;gap:3px}}
+@media(forced-colors:active){.marksof i{background:CanvasText!important;forced-color-adjust:none}}

@@ -89,15 +89,15 @@ test('answering a reminder makes room when today is full', () => {
   assert.equal(L.inState(s, 'today')[0], d);
   assert.equal(L.inState(s, 'today').length, 3);
 });
-test('check-ins follow up until the thing is started', () => {
+test('one check-in follows, unless the thing is started', () => {
   const s = setup('essay'), i = s.items[0], t = at(1), m = 6e4;
   i.remind = t + 5 * m; i.follow = true; i.step = 'open the doc';
   const n = L.notices(s, t);
-  assert.deepEqual(n.jobs, [{ key: 'i-' + i.id, at: t + 5 * m }, { key: 'f1-' + i.id, at: t + 15 * m }, { key: 'f2-' + i.id, at: t + 30 * m }]);
-  assert.match(n.words['f1-' + i.id].body, /procrastinating.*open the doc/);
+  assert.deepEqual(n.jobs, [{ key: 'i-' + i.id, at: t + 5 * m }, { key: 'f1-' + i.id, at: t + 20 * m }]);
+  assert.match(n.words['f1-' + i.id].body, /My last reminder.*open the doc/);
   s.blunt = false;
-  assert.doesNotMatch(L.notices(s, t).words['f1-' + i.id].body, /procrastinating/);
-  assert.deepEqual(L.notices(s, t + 16 * m).jobs.map(j => j.key), ['f2-' + i.id]);
+  assert.doesNotMatch(L.notices(s, t).words['i-' + i.id].body, /Go\./);
+  assert.deepEqual(L.notices(s, t + 16 * m).jobs.map(j => j.key), ['f1-' + i.id]);
   assert.equal(L.idOf('f2-' + i.id), i.id);
   L.bringUp(s, i.id, t); L.start(s, i.id, 5, t + 16 * m);
   assert.deepEqual(L.notices(s, t + 16 * m).jobs.map(j => j.key), ['timer']);
@@ -248,7 +248,7 @@ test('repeats: the day before, rare ones, check-ins, and a year without a tick',
   L.plan(a, { due: '2026-06-02', repeat: { n: 1, unit: 'week' } }, t); a.remind = new Date(2026, 5, 1, 20).getTime(); a.follow = true;
   const later = new Date(2026, 5, 3).getTime();
   assert.deepEqual(ring(s, later), [new Date(2026, 5, 8, 20).getTime(), new Date(2026, 5, 15, 20).getTime()]);
-  assert.deepEqual(L.notices(s, later).jobs.filter(j => /^f/.test(j.key)).map(j => j.at - new Date(2026, 5, 8, 20)), [6e5, 15e5]);
+  assert.deepEqual(L.notices(s, later).jobs.filter(j => /^f/.test(j.key)).map(j => j.at - new Date(2026, 5, 8, 20)), [9e5]);
   L.plan(b, { due: '2026-06-30', at: '10:00', repeat: { n: 1, unit: 'month' } }, t); b.remind = L.moment(b); a.remind = 0; delete a.again;
   assert.deepEqual(ring(s, t).length, 2);
   assert.equal(ring(s, new Date(2027, 5, 1).getTime())[0], new Date(2027, 5, 30, 10).getTime());
@@ -328,4 +328,43 @@ test('a repeat on certain days starts on one of them, unless a date was picked',
   L.plan(a, { repeat: week }, now); assert.equal(a.due, '2026-12-28');
   L.plan(b, { repeat: week, due: '2026-12-27' }, now); assert.equal(b.due, '2026-12-27');
   L.plan(c, { repeat: week }, now); assert.equal(c.due, '2026-12-29');
+});
+test('time on a timer counts for the day it was spent on, even if the app is next opened the day after', () => {
+  const night = new Date(2026, 5, 17, 22).getTime(), morning = night + 11 * 36e5, day = L.dayOf(night);
+  for (const paused of [false, true]) {
+    const s = L.empty(night), [i] = L.add(s, 'essay', night); L.move(s, i.id, 'today', night); L.start(s, i.id, 25, night);
+    if (paused) L.pause(s, night + 25 * 6e4);
+    assert.ok(L.rollover(s, morning));
+    assert.deepEqual(L.get(s, i.id).days, { [day]: 25 * 6e4 }); assert.equal(s.focus, null);
+  }
+});
+test('a break nobody came back from is over by the next day', () => {
+  const night = new Date(2026, 5, 17, 22).getTime(), s = L.empty(night); s.rest = { id: '', at: night, total: 3e5 };
+  L.rollover(s, night + 11 * 36e5); assert.equal(s.rest, undefined);
+});
+
+test('reminders at the same minute arrive as one, and the rest speak up if the first is finished', () => {
+  const s = setup('worksheet', 'call the bank', 'form', 'milk', 'bread'), [w, b, f, m, x] = s.items, t = at(1), nine = t + 36e5;
+  for (const i of s.items) { i.remind = nine; i.follow = i !== b; } b.due = L.ymd(new Date(nine)); b.at = '10:00'; x.remind = nine + 12e4; w.remind = nine + 5000;
+  const n = L.notices(s, t); assert.deepEqual(n.jobs.filter(j => j.at < nine + 6e4).map(j => j.key), ['i-' + b.id]);
+  assert.equal(n.words['i-' + b.id].title, 'call the bank, and 3 more'); assert.match(n.words['i-' + b.id].body, /Then: worksheet, form, milk\.$/);
+  assert.ok(n.jobs.some(j => j.key === 'i-' + x.id), 'another minute is another reminder');
+  f.pri = 1; assert.equal(L.notices(s, t).words['i-' + f.id].title, 'form, and 3 more'); f.pri = 0;
+  L.move(s, b.id, 'done', t); assert.equal(L.notices(s, t).words['i-' + w.id].title, 'worksheet, and 2 more');
+  assert.equal(L.notices(s, t, '', true).jobs.filter(j => /^i/.test(j.key)).length, 4);
+});
+test('nudges through the day stop when nothing is left to do', () => {
+  const s = setup('essay'), t = at(1), has = () => L.notices(s, t, 'UTC').jobs.some(j => j.key === 'work'); s.every = 60;
+  assert.ok(has()); L.move(s, s.items[0].id, 'done', t); assert.ok(!has());
+});
+
+test('joining never mixes a check-in with another reminder, or one to come with one that has rung', () => {
+  const s = setup('a', 'b', 'c'), [a, b, c] = s.items, t = at(1), nine = t + 36e5, keys = now => L.notices(s, now).jobs.map(j => j.key).sort();
+  a.remind = c.remind = nine; a.follow = c.follow = true; b.remind = nine + 15 * 6e4;
+  assert.deepEqual(keys(t), ['f1-' + a.id, 'i-' + a.id, 'i-' + b.id].sort());
+  const w = L.notices(s, t).words['f1-' + a.id]; assert.equal(w.next.key, 'f1-' + c.id); assert.equal(w.next.title, 'c'); assert.equal(w.alone.title, 'a');
+  a.follow = c.follow = false; a.remind = nine + 5000; c.remind = nine + 4e4; assert.ok(keys(nine + 2e4).includes('i-' + c.id));
+});
+test('nudges through the day stay booked while what is left only rests until tomorrow', () => {
+  const s = setup('essay'), t = at(1); s.every = 60; s.items[0].off = L.dayOf(t); assert.ok(L.notices(s, t, 'UTC').jobs.some(j => j.key === 'work'));
 });

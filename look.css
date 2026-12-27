@@ -1,0 +1,78 @@
+/* Home. One thing leads: its name is the largest and boldest on the page, and Start is the only thing with a shape of its own. Everything else is quieter words. */
+body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:var(--ring)}.hero,.home{--col:96px}.hero{--big:clamp(2rem,3.6vw,2.75rem)}
+.hero .upnext{width:100%;max-width:none}
+.hero .upnext h2{font-size:var(--big);font-weight:300;line-height:1.22;max-width:620px}
+.hero .named .tick{margin-top:max(-4px,calc((var(--big)*1.22 - 44px)/2))}.hero .named.p0{--ring:color-mix(in srgb,currentColor 75%,transparent)}.hero .named .tick::before{width:26px;height:26px;border-width:1.5px}
+.hello h1{font-size:1.0625rem;font-weight:500}.hello p{font-size:1rem}
+.under{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;min-height:28px;margin-top:6px}.under p{margin:0}
+.named~.under{padding-left:37px}
+/* Start: the sun or moon, with a play mark cut in it */
+.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer]){display:inline-flex;align-items:center;gap:14px;flex:none;max-width:100%;min-height:54px;font-size:1.1875rem;text-decoration:none;position:relative}
+.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::before{content:"";flex:none;width:52px;height:52px;border-radius:50%;background:var(--sun)}
+.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::after{content:"";position:absolute;left:20px;top:50%;width:15px;height:18px;translate:0 -50%;background:var(--bg);clip-path:polygon(0 0,100% 50%,0 100%)}
+.hero .row{flex-wrap:wrap!important}.hero .row .line:not(:hover){text-decoration:none!important}
+/* Somewhere to add, in line with the list under it. It becomes a line to write on once it's used. */
+#add{position:relative}#add input{padding-left:33px}
+#add input:placeholder-shown:not(:focus){border-color:transparent}
+#add::before{content:"";position:absolute;left:0;top:calc(50% - 11px);width:22px;height:22px;background:linear-gradient(var(--soft),var(--soft)) center/17px 1.5px no-repeat,linear-gradient(var(--soft),var(--soft)) center/1.5px 17px no-repeat;pointer-events:none}
+.home .due [aria-pressed=true]{text-decoration:none}
+/* Streaks of light, one for each to-do: the longer it takes, the longer the light. On the lists that's only on the sea. What's finished has them in every scene, with the time in words. */
+.glint{display:none}
+:is([data-scene=sea],.finished,.recap) .glint{--w:light-dark(#c8512f,#fff1cc);--fade:color-mix(in srgb,var(--w) 72%,transparent)}
+[data-scene=pond] .glint{--w:light-dark(#2f6b45,#d3e3c6)!important}[data-scene=peak] .glint{--w:light-dark(#4a5f86,#fbe6df)!important}
+:is([data-scene=sea],.finished,.recap) .glint{flex:none;display:grid;place-items:center;width:var(--col,64px);height:26px}
+.glint i{display:block;height:23px;border-radius:0;box-shadow:none;background:
+  radial-gradient(closest-side,var(--fade) 40%,transparent) 62% 0/34% 2px no-repeat,
+  radial-gradient(closest-side,var(--fade) 50%,transparent) 30% 4.5px/66% 2.5px no-repeat,
+  radial-gradient(closest-side,var(--w) 62%,transparent) 50% 9.5px/100% 3.5px no-repeat,
+  radial-gradient(closest-side,var(--w) 50%,transparent) 74% 15px/72% 2.5px no-repeat,
+  radial-gradient(closest-side,var(--fade) 40%,transparent) 38% 21px/40% 2px no-repeat;
+  filter:drop-shadow(0 0 5px color-mix(in srgb,var(--w) 50%,transparent))}
+.glint.faint i{opacity:.42}
+/* The light says how long, so there the words are only read out. */
+[data-scene=sea] .est{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* The scene is the page, so nothing shades the strip, and the tabs let it through. */
+[data-scene] :is(.strip,.hero)::after{content:none}
+[data-scene] .hero{justify-content:flex-start;gap:clamp(76px,16.5dvh,150px);min-height:0;padding-bottom:12px}
+.home{gap:18px;padding-top:0}
+.strip h1{font-weight:300}
+@media(max-width:759px){[data-scene] nav{background:linear-gradient(transparent,var(--bg) 34%)}}
+@media(min-width:760px){.list{--col:110px}.hero,.home{--col:150px}[data-scene] .hero{gap:clamp(90px,20dvh,210px)}[data-scene] .hero .ja{font-size:.9375rem;letter-spacing:.2em;right:calc(max(var(--side),calc((100vw - 760px)/2)) + 170px)}}
+@media(max-width:19.9em){:is([data-scene=sea],.finished,.recap) .glint{display:none}[data-scene=sea] .est{all:unset}}
+@media(forced-colors:active){.glint{display:none!important}[data-scene=sea] .est{all:unset}.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::before{background:ButtonText;forced-color-adjust:none}.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::after{background:ButtonFace;forced-color-adjust:none}}
+@media(min-width:760px) and (max-height:779px){[data-scene] .hero .ja{display:none}}
+/* The pond's own colours, where its picture isn't: lighter at the top. */
+[data-scene=pond] body{background:linear-gradient(var(--deep),var(--bg) min(78dvh,760px)) no-repeat var(--bg)}
+[data-scene=pond] .hero .ja{display:none}
+/* A koi may pass under any of the words, so each keeps a little of the page's colour around it. */
+[data-scene=pond] :is(header,main){text-shadow:0 0 5px color-mix(in srgb,var(--bg) 80%,transparent),0 0 14px color-mix(in srgb,var(--bg) 60%,transparent)}
+[data-scene=pond]{--deep:light-dark(#c3d3c5,#27413b)}
+[data-scene=sea]{--orb:light-dark(#d95f41,#fbf2d9);--air:light-dark(#bed5e0,#0b1f36);--low:light-dark(#f1e6dc,#1b4563);--wet:light-dark(#a5c9d5,#17405c)}
+[data-scene=peak]{--orb:light-dark(#fff8ec,#e3dfd2);--low:light-dark(#ece9ea,#3a4a63);--wet:light-dark(#c3cddb,#22324f);--air:light-dark(#d3dbe5,#16243c)}
+/* A note or a map has the page to itself, with the horizon just under the top line. */
+:is([data-scene=sea],[data-scene=peak]) body[data-tab=map]{--hz:calc(max(8px,env(safe-area-inset-top)) + 50px);background:linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 380px)) no-repeat var(--bg)}
+/* A page that opens over another has the same sky and water, held still: the horizon is over its title, with the light at the right. */
+dialog:not(:has(.recap)){--hz:calc(max(20px,env(safe-area-inset-top)) + 46px);padding-top:calc(var(--hz) + 26px)}
+[data-scene=pond] dialog{background:linear-gradient(var(--deep),var(--bg) 70dvh) no-repeat var(--bg)}
+[data-scene=sea] dialog:not(:has(.recap)),[data-scene=peak] dialog{
+  background:radial-gradient(circle 13px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),var(--orb) 12.4px,transparent 13px) no-repeat local,
+    radial-gradient(circle 70px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),color-mix(in srgb,var(--orb) 32%,transparent),color-mix(in srgb,var(--orb) 9%,transparent) 50%,transparent) 0 0/100% var(--hz) no-repeat local,
+    linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 340px)) no-repeat local var(--bg)}
+@media(min-width:760px){dialog:not(:has(.recap)){--hz:max(76px,11dvh)}}
+dialog h1,.recap h1{font-weight:300}
+[data-scene] .now::before{background:linear-gradient(color-mix(in srgb,var(--bg) 34%,transparent),transparent 64px,transparent 52%,color-mix(in srgb,var(--bg) 62%,transparent) 80%)}
+:root[data-scene=sea]:not([data-light]) dialog:has(.recap){--far:#1b4563;--near:#17405c}
+:root[data-scene=sea][data-light] dialog:has(.recap){--far:#f1e6dc;--near:#a5c9d5}
+/* Your week is a scene of its own: the same moving water, behind the words. */
+dialog:has(.recap){position:fixed}dialog .sea{position:absolute;left:0;top:0;width:100%;height:100%;min-height:100dvh;display:block}
+.sea+.recap .sky i{visibility:hidden}
+.recap li p,.recap li small,.recap li>span,.recap .often,.recap .more,.recap>p{color:var(--ink)!important}
+[data-scene] .dial::before{inset:26% 4% 12%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 46%,transparent) 35%,transparent)}
+[data-scene=peak] .dial::before{inset:24% 6% 14%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 74%,transparent) 45%,transparent)}
+[data-scene=pond] *{--accent:light-dark(#2f5a3c,#c6d6be)}
+/* Words that were understood as they're typed (ink.js): a slightly darker square behind each. The copy that holds them is never seen, and takes up no room. */
+#add,#jot .join{isolation:isolate}#jot .join{position:relative}
+.ink{position:absolute;z-index:-1;display:flex;align-items:center;overflow:hidden;white-space:pre;color:transparent;pointer-events:none;user-select:none}
+#add .ink{padding-left:33px;font-size:1.125rem}.ink span{flex:none}
+.ink mark{color:inherit;background:var(--square);box-shadow:0 0 0 1.5px var(--square);padding-block:1px;border-radius:2px;--square:light-dark(color-mix(in srgb,var(--ink) 14%,transparent),#00000070)}
+@media(forced-colors:active){.ink mark{outline:1px solid CanvasText;outline-offset:2px}}

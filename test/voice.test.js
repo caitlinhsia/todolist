@@ -15,6 +15,12 @@ test('a clear voice, close to how the person speaks, and not a joke one', () => 
   assert.equal(V.choose([v('Anna', 'de-DE'), v('English', 'en_US')], 'de-DE').name, 'English'); // what the app says is in English
   assert.equal(V.choose([v('Anna', 'de-DE')], 'de-DE'), null);
 });
+test('the most natural voice comes first, even in another kind of English', () => {
+  const all = [v('Samantha', 'en-US', { default: true }), v('Kate (Enhanced)', 'en-GB'), v('Zoe (Premium)', 'en-AU')];
+  assert.equal(V.choose(all, 'en-US').name, 'Zoe (Premium)'); assert.equal(V.choose(all.slice(0, 2), 'en-US').name, 'Kate (Enhanced)');
+  assert.equal(V.choose([v('Samantha'), v('Bells (Premium)')], 'en-US').name, 'Samantha');
+  assert.deepEqual(all.map(V.natural), [false, true, true]);
+});
 test('what is said is short and plain', () => {
   assert.equal(V.words(['Math homework', V.minutes(15)]), 'Math homework. 15 minutes.');
   assert.equal(V.words(['Ready?', false, undefined, V.minutes(1)]), 'Ready? 1 minute.');
@@ -42,6 +48,7 @@ test('halfway is not said late, on short timers, or on opening the app past it',
 test('speaking is off until it is turned on, and stays on after that', () => {
   const now = Date.now(), s = L.empty(now);
   assert.ok(!('voice' in L.clean(s, now)));
-  assert.equal(L.clean({ ...s, voice: true }, now).voice, true);
+  assert.equal(L.clean({ ...s, voice: 'on' }, now).voice, 'on');
+  assert.ok(!('voice' in L.clean({ ...s, voice: true }, now)), 'turned on when it could only be a poor voice, so it starts again as off');
   assert.ok(!('voice' in L.clean({ ...s, voice: 'yes' }, now)));
 });
