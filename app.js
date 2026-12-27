@@ -1,6 +1,7 @@
 // On a poor connection some of the files may not arrive. Running without them could mistake a good list for a broken one, so nothing starts: it opens again by itself once, then offers a button.
 function missing(names) { return !names.every(n => globalThis[n]); }
 function incomplete() {
+  globalThis.Held?.stop();
   const AGAIN = 'just-this-again';
   let last = Infinity;
   try { last = +sessionStorage.getItem(AGAIN) || 0; sessionStorage.setItem(AGAIN, Date.now()); } catch {}
@@ -1541,7 +1542,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   if ((s.focus || s.rest) && !resume) tab = 'timer';
   const plain = tab === 'home' && !location.search && !location.hash; // not in the middle of a timer, or opened from a link or a reminder
-  if (plain) render();
+  if (plain) { render(); Held.some('#add button,#toast [data-a=undo]'); }
   const arrived = (plain ? new Promise(shown => { requestAnimationFrame(() => setTimeout(shown)); setTimeout(shown, 500); }) : Promise.resolve()).then(rest); // no frames are drawn in a tab that's behind another
   const back = { ok: 'Connected to Google', partly: 'Signed in, but one permission was left off. You can connect it in Settings.', cancelled: 'Google sign-in was cancelled.', blocked: 'Your school or workplace blocks this app. An admin can allow it.', setup: 'Google sign-in isn’t set up on this site yet.', error: 'Google sign-in didn’t work. Try again.' }[Auth.result];
   if (back) toast(back);

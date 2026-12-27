@@ -68,7 +68,7 @@ test('on a poor connection, app.js stops before it touches the list, whichever f
   assert.ok(names.length > 25);
   for (const lost of names) {
     let reloads = 0; const wrote = [], page = {}, store = new Map();
-    const root = { ...Object.fromEntries(names.filter(n => n !== lost).map(n => [n, {}])), Date, location: { reload: () => reloads++ }, setTimeout: f => f(), document: { getElementById: id => page[id] ||= {} },
+    const root = { ...Object.fromEntries(names.filter(n => n !== lost).map(n => [n, { stop() {} }])), Date, location: { reload: () => reloads++ }, setTimeout: f => f(), document: { getElementById: id => page[id] ||= {} },
       sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, localStorage: { getItem: () => J(live.save), setItem: k => wrote.push(k), removeItem: k => wrote.push(k) } };
     assert.throws(() => vm.runInNewContext(app, root), /missing/, lost);
     assert.equal(reloads, 1); assert.throws(() => vm.runInNewContext(app, root), /missing/);

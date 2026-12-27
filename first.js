@@ -16,7 +16,15 @@
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim();
   root.Daylight = { sky };
   // The tabs show before the app has loaded. A press on a button before it's ready is held, then goes ahead.
-  const held = new Set(), hold = e => { const b = e.target.closest?.('button'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); held.add(b); } };
+  let ready = '';
+  const held = new Set(), hold = e => { const b = e.target.closest?.('button'); if (b && !(ready && b.matches(ready))) { e.preventDefault(); e.stopImmediatePropagation(); held.add(b); } };
   addEventListener('click', hold, true);
-  root.Held = { go() { removeEventListener('click', hold, true); for (const b of held) if (b.isConnected) b.click(); held.clear(); } };
+  // The page may have been drawn again since a button was pressed, so its twin is found.
+  const now = b => b.isConnected ? b : [...document.querySelectorAll('button[data-a]')].find(x => x.dataset.a === b.dataset.a && x.dataset.id === b.dataset.id);
+  // some(): these buttons work already. go(): everything is here. stop(): nothing is waited for any more.
+  root.Held = {
+    some(which) { ready = which; },
+    go() { const all = [...held]; root.Held.stop(); for (const b of all) now(b)?.click(); },
+    stop() { removeEventListener('click', hold, true); held.clear(); }
+  };
 })(globalThis);
