@@ -626,7 +626,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
 
   /* Done */
-  // How long it took: in words, and on the sea as a line of light right after them. Nothing if it wasn't timed.
+  // How long it took: in words, and as a line of light right after them, in every scene. Nothing if it wasn't timed.
   const lasted = ms => LookBack.minutes(ms) ? `<small>${LookBack.minutes(ms)}</small>${shine(ms / 6e4)}` : '';
   const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` });
 
