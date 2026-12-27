@@ -306,3 +306,21 @@ test('the name at the top goes Home from every page, and what’s half typed and
   await t.to('timer'); await p.click('#view button.main:has-text("Start")'); await home();
   assert.ok(await p.evaluate(() => JSON.parse(localStorage['just-this']).focus?.since), 'still running');
 }));
+
+test('one press deletes a to-do from its row, several go together, and Undo brings them all back', opts, () => app({ items: [...some(4), it('rep', 'Water the plants', { due: new Date(now).toLocaleDateString('sv'), repeat: { n: 1, unit: 'week', days: [] } })] }, async t => {
+  const { p } = t, ids = async () => (await t.saved()).items.map(i => i.id).sort(), all = await ids(), undo = () => p.click('#toast [data-a=undo]');
+  const bin = id => p.evaluate(id => document.getElementById('b-' + id).click(), id); // a phone has no bin to see
+  await p.click('.upnext h2 button'); assert.equal(await t.open(), true, 'the name on Home opens it'); await t.back();
+  await t.to('todo');
+  await bin('i0'); await bin('i1'); assert.equal((await ids()).length, 3); await undo(); assert.deepEqual(await ids(), all, 'one after another comes back together');
+  // A finger sweeps it away. A short sweep doesn't.
+  const c = await p.context().newCDPSession(p), sweep = async far => { const r = await p.locator('.todo[data-id=i2]').boundingBox(), y = r.y + r.height / 2, go = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] }); await go('touchStart', 330); for (let k = 1; k <= 8; k++) await go('touchMove', 330 - k * far / 8); await go('touchEnd'); await p.waitForTimeout(100); };
+  await sweep(60); assert.deepEqual(await ids(), all); assert.equal(await t.open(), false);
+  await sweep(150); assert.ok(!(await ids()).includes('i2')); await undo(); assert.deepEqual(await ids(), all);
+  // A repeat goes altogether, or just this once.
+  await bin('rep'); assert.ok(!(await ids()).includes('rep')); await p.click('[data-a=justone]'); const rep = (await t.saved()).items.find(i => i.id === 'rep'); assert.ok(rep.repeat && rep.due > new Date(now).toLocaleDateString('sv')); await undo();
+  await p.focus('#o-i3'); await p.keyboard.press('Delete'); assert.ok(!(await ids()).includes('i3')); await undo();
+  await p.click('#select'); await p.click('#p-i0'); await p.click('#p-i3'); await p.keyboard.press('d'); assert.deepEqual(await ids(), all, 'other keys do nothing here');
+  await t.back(); assert.deepEqual([await t.tab(), await p.locator('.pickbar').count()], ['todo', 0]);
+  await p.click('#select'); await p.click('#pick-all'); await p.click('#pick-drop'); assert.deepEqual(await ids(), []); await undo(); assert.deepEqual(await ids(), all);
+}));

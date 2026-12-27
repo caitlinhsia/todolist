@@ -1,6 +1,6 @@
 // Opens the newest version when the signal is good, and the saved one when it's slow or gone.
 // Every page load uses one complete saved set of files, so old and new are never mixed.
-const FILES = ['./', 'index.html', 'style.css', 'map.css', 'map.js', 'arrange.js', 'quickadd.js', 'tidy.js', 'todoist.js', 'stickies.js', 'stickies.css', 'welcome.js', 'welcome.css', 'pictures.js', 'pictures.css', 'dayplan.js', 'dayplan.css', 'lookback.js', 'lookback.css', 'routines.js', 'routines.css', 'month.js', 'month.css', 'pace.js', 'kits.js', 'pace.css', 'light.css', 'keep.js', 'first.js', 'tide.js', 'quiet.js', 'quiet.css', 'look.css', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'voice.js', 'float.js', 'ink.js', 'motion.js', 'app.js', 'manifest.webmanifest', 'fonts/news-300.woff2', 'fonts/news-400.woff2', 'fonts/news-500.woff2', 'fonts/kaku-ja.woff2', 'img/mountain.webp', 'img/sea-light.webp', 'img/sea-dark.webp', 'img/pond-light.webp', 'img/pond-dark.webp', 'img/peak-light.webp', 'img/peak-dark.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/short-add.png', 'icons/short-timer.png', 'icons/short-list.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'favicon.ico', 'tally.js', 'tally.css', 'notes.css', 'notes.js'];
+const FILES = ['./', 'index.html', 'style.css', 'map.css', 'map.js', 'arrange.js', 'swipe.js', 'quickadd.js', 'tidy.js', 'todoist.js', 'stickies.js', 'stickies.css', 'welcome.js', 'welcome.css', 'pictures.js', 'pictures.css', 'dayplan.js', 'dayplan.css', 'lookback.js', 'lookback.css', 'routines.js', 'routines.css', 'month.js', 'month.css', 'pace.js', 'kits.js', 'pace.css', 'light.css', 'keep.js', 'first.js', 'tide.js', 'quiet.js', 'quiet.css', 'look.css', 'when.js', 'logic.js', 'auth.js', 'google.js', 'sync.js', 'scene.js', 'remind.js', 'sounds.js', 'voice.js', 'float.js', 'ink.js', 'motion.js', 'app.js', 'manifest.webmanifest', 'fonts/news-300.woff2', 'fonts/news-400.woff2', 'fonts/news-500.woff2', 'fonts/kaku-ja.woff2', 'img/mountain.webp', 'img/sea-light.webp', 'img/sea-dark.webp', 'img/pond-light.webp', 'img/pond-dark.webp', 'img/peak-light.webp', 'img/peak-dark.webp', 'icons/icon.svg', 'icons/icon-180.png', 'icons/ko-icon-192.png', 'icons/ko-icon-512.png', 'icons/short-add.png', 'icons/short-timer.png', 'icons/short-list.png', 'icons/ko-maskable-192.png', 'icons/ko-maskable-512.png', 'favicon.ico', 'tally.js', 'tally.css', 'notes.css', 'notes.js'];
 const SET = 'just-this-set-', NOTES = 'just-this-notes', WAIT = 2500;
 const notes = () => caches.open(NOTES);
 const noted = async key => (await (await notes()).match(key))?.text();
@@ -117,7 +117,7 @@ async function nudge({ key = '', chain = '', at = 0 }, pushed) {
   if (key === 'test') words = { title: 'Test 3 of 3', body: 'Reminders work.' };
   if (test) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ arrived: key });
   // Browsers insist that every push shows something, so this one does it without a sound.
-  if (old) return self.registration.showNotification('Just This', { body: /^(f[12]-|mid$)/.test(key) ? 'Already on it? Carry on.' : 'Already dealt with. Nothing to do.', tag: 'old', silent: true, icon: 'icons/icon-192.png', data: { key } });
+  if (old) return self.registration.showNotification('Just This', { body: /^(f[12]-|mid$)/.test(key) ? 'Already on it? Carry on.' : 'Already dealt with. Nothing to do.', tag: 'old', silent: true, icon: 'icons/ko-icon-192.png', data: { key } });
   words ||= { title: 'Just This', body: key === 'work' ? 'Got 5 minutes for one thing?' : key === 'rest' ? 'Break’s over.' : 'You asked for a reminder.' };
   // Already being asked to start something? Then this one arrives without a sound.
   // The same goes for one just after another, one more nudge while the last is still unanswered, and a timer or a passing nudge that turns up late.
@@ -129,7 +129,7 @@ async function nudge({ key = '', chain = '', at = 0 }, pushed) {
   const start = { action: 'start', title: 'Start 5 min' }, done = { action: 'done', title: 'Done' }, later = { action: 'later', title: 'Later (10 min)' };
   await self.registration.showNotification(words.title, {
     // Check-ins about the same thing replace each other instead of piling up.
-    body: said, ...(at && { timestamp: at }), tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key, at },
+    body: said, ...(at && { timestamp: at }), tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/ko-icon-192.png', data: { key, at },
     requireInteraction: !!words.stay,
     // Android and most computers show only the first two, and iPhones none.
     actions: about ? [start, later, done] : key === 'work' && words.start ? [start] : []
@@ -191,7 +191,7 @@ async function press(key, act, at) {
       await self.registration.sync.register('remind');
     } catch {
       // Saying so beats a reminder that quietly never comes.
-      await self.registration.showNotification(words[left[0].key].title, { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${ABOUT.exec(left[0].key)[1]}`, icon: 'icons/icon-192.png', data: { key: left[0].key, at } });
+      await self.registration.showNotification(words[left[0].key].title, { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${ABOUT.exec(left[0].key)[1]}`, icon: 'icons/ko-icon-192.png', data: { key: left[0].key, at } });
     }
   }
   await gone;

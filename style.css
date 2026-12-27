@@ -406,7 +406,23 @@ kbd{font:inherit;font-weight:500}
 .notify .off .main{flex:none}
 #found .fold{padding-block:8px 0}#found .list:not(.fold)+.fold{padding-top:26px}.fold .tools{margin:0}
 .fold.into summary{border-radius:var(--r);background:var(--field);outline:1px solid var(--soft);outline-offset:4px}
-#plan:empty{display:none}.list h2 #seek{margin:-10px -8px -10px auto;color:var(--soft)}
+#plan:empty{display:none}.h-acts{display:flex;gap:6px;margin:-10px -8px -10px auto}.h-acts .quiet{color:var(--soft)}
+/* Deleting: a bin on the row for a mouse, a sweep to the left for a finger (swipe.js) */
+.bin{margin-right:-4px}@media(hover:hover){.bin:hover svg{fill:none!important}}
+.todo[data-id]{touch-action:pan-y}
+.sweeping{z-index:1}main:has(.sweeping){overflow-x:clip}
+.away{position:absolute;left:calc(100% + 4px);top:50%;translate:0 -50%;width:84px;font-weight:400;color:var(--soft)}.enough .away{color:var(--ink);font-weight:500;text-decoration:underline var(--accent) 2px;text-underline-offset:.42em}
+.upnext h2 button{all:unset;cursor:pointer}.upnext h2 button:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:4px}
+/* Choosing several */
+.pick .item{display:flex;align-items:center;gap:14px;min-height:44px}.pick .item>span{min-width:0}
+.box{flex:none;width:22px;height:22px;border:1.5px solid var(--soft);border-radius:4px;display:grid;place-items:center}
+[aria-checked=true] .box{background:var(--ink);border-color:var(--ink)}[aria-checked=true] .box::after{content:"";width:5px;height:10px;margin-top:-3px;border:solid var(--bg);border-width:0 2px 2px 0;rotate:45deg}
+.picks{margin-top:0!important;align-items:center}
+.pickbar{position:fixed;z-index:3;inset:auto 0 calc(var(--nav) + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;padding:4px max(var(--side),calc((100vw - 760px)/2));background:var(--bg);border-top:1px solid var(--rule)}
+.pickbar :disabled{opacity:.45;cursor:default}
+main:has(.pickbar){padding-bottom:calc(var(--nav) + 90px)}
+@media(min-width:760px){.pickbar{bottom:0;padding-bottom:calc(4px + env(safe-area-inset-bottom))}}
+@media(forced-colors:active){[aria-checked=true] .box{background:CanvasText;forced-color-adjust:none}}
 /* Work on it waits for the mouse or the keyboard. On a phone, Start is on the to-do's own page. */
 @media(hover:hover){.todo .play{opacity:0}.todo:is(:hover,:focus-within) .play{opacity:1}}
 @media(hover:none){.todo .play{display:none}}
@@ -434,7 +450,7 @@ h1[tabindex="-1"]:focus-visible{outline:0}
   .fold summary::after{display:none}.fold summary h2{position:relative}
   .fold summary h2::before{content:"";position:absolute;left:-24px;top:.45em;width:8px;height:8px;border:solid var(--soft);border-width:0 1px 1px 0;rotate:-45deg}
   .fold [open]>summary h2::before{rotate:45deg}
-  .list h2 #seek{margin-left:12px}
+  .h-acts{margin-left:12px}
   #found .fold:has([open]){padding-bottom:18px}
 }
 /* A tall window has more of the scene, and less blank page under a short list. */
