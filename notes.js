@@ -86,7 +86,7 @@
         over.push([far, add(over.at(-1)[1].kids, ends(x) || x)]);
         continue;
       }
-      open = /:$/.test(x);
+      open = /:$/.test(x) || (x.length <= 60 && !/^\s*(?:[-*•–]\s|\d{1,2}[.)]\s)/.test(l)); // dashes after a plain line belong to it
       last((few > 1 && x.length <= 60 ? [x.replace(/:$/, '')] : thoughts([x])).map(y => add(out, y)).at(-1));
     }
     return out;

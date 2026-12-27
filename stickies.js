@@ -51,9 +51,9 @@
   const quiet = () => { if (hush()) draw(); };
   function draw() {
     if (held || !A) return;
-    const mine = here(), n = mine.length, focused = layer.contains(document.activeElement) && document.activeElement.id;
+    const mine = here(), n = mine.length, many = wide.matches ? n < all().length : !!n, focused = layer.contains(document.activeElement) && document.activeElement.id;
     hush();
-    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${wide.matches || !all().length ? 'Sticky note' : `Sticky notes ${all().length}`}</span><span class="short" aria-hidden="true">${wide.matches || !n ? 'Note' : `Notes ${n}`}</span>`;
+    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${(wide.matches ? many : all().length) ? `Sticky notes ${all().length}` : 'Sticky note'}</span><span class="short" aria-hidden="true">${many ? `Notes ${wide.matches ? all().length : n}` : 'Note'}</span>`;
     if (!wide.matches || !n || layer.hidden) { layer.innerHTML = ''; return; }
     layer.innerHTML = mine.map(x => paper(x, `id="st-${x.id}" aria-describedby="st-how" style="visibility:hidden"`)).join('') + '<span id="st-how" hidden>Press Enter to change it, or the arrow keys to move it.</span><span class="sr" role="status" id="st-said"></span>';
     const els = [...layer.querySelectorAll('.sticky')];
@@ -146,7 +146,7 @@
   });
   function stack() {
     const mine = here(), others = all().filter(n => n.tab !== A.tab());
-    if (wide.matches || !all().length) return edit();
+    if (!all().length || (wide.matches && !others.length)) return edit(); // here they're all in sight already
     A.open(`<div class="stackup"><h1 tabindex="-1">Sticky notes</h1>${mine.length ? `<div class="stack">${mine.map(n => paper(n)).join('')}</div>` : ''}
       ${Object.entries(TABS).map(([k, name]) => { const list = others.filter(n => n.tab === k); return list.length ? `<h2>On ${name}</h2><div class="stack">${list.map(n => paper(n)).join('')}</div>` : ''; }).join('')}
       <div class="row between"><button type="button" class="main" data-a="sticky-add">Add one</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
