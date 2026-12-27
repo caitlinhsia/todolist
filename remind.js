@@ -184,7 +184,7 @@
       await (await reg.pushManager.getSubscription())?.unsubscribe(); // a fresh sign-up, in case the old one went bad
       const sub = await subscribe();
       let shown = true;
-      try { await reg.showNotification('Test 1 of 3', { body: 'From this device.', tag: 'test1', icon: 'icons/icon-192.png' }); } catch { shown = false; }
+      try { await reg.showNotification('Test 1 of 3', { body: 'From this device.', tag: 'test1', icon: 'icons/ko-icon-192.png' }); } catch { shown = false; }
       say('Sending three tests. Keep this open for up to 30 seconds…');
       const direct = await call('POST', { key: 'testnow', sub });
       let queued = true;
