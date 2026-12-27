@@ -351,14 +351,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // Date, priority and repeat. The add box shows the date and whatever else has been set, with the rest behind More.
   // The edit sheet has the date and repeat at the top (part 'due') and priority under its own More (part 'rest').
   let wider = false; // whether More was pressed, for what's being typed now
-  const REPEATS = { day: { n: 1, unit: 'day' }, weekday: { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, week: { n: 1, unit: 'week' }, month: { n: 1, unit: 'month' }, year: { n: 1, unit: 'year' } };
+  const REPEATS = { day: { n: 1, unit: 'day', days: [] }, weekday: { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, week: { n: 1, unit: 'week', days: [] }, month: { n: 1, unit: 'month', days: [] }, year: { n: 1, unit: 'year', days: [] } };
   const lasting = m => m < 60 || m % 30 ? `${m} min` : m === 60 ? '1 hour' : `${m / 60} hours`;
   const lengths = now => [['', 'No set length'], ...[...new Set([5, 10, 15, 25, 30, 45, 60, 90, 120, ...(now ? [now] : [])])].sort((a, b) => a - b).map(m => [String(m), lasting(m)])];
   function fields(v, id, part = '') {
     const t = Date.now(), mon = L.addDays(t, (8 - new Date(t).getDay()) % 7 || 7);
     const days = [['', 'No date'], [L.addDays(t, 0), 'Today'], [L.addDays(t, 1), 'Tomorrow'], [mon, 'Next week']];
     if (v.due) { const have = days.find(d => d[0] === v.due), at = atText(v); if (!have) days.push([v.due, dayText(v.due) + (at && `, ${at}`)]); else if (at) have[1] += `, ${at}`; }
-    const on = v.base || v.due, said = When.repeatText(v.repeat, on), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).map(([k, r]) => [k, When.repeatText({ days: [], ...r }, on)])];
+    const on = v.base || v.due, said = When.repeatText(v.repeat, on), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).map(([k, r]) => [k, When.repeatText(r, on)])];
     const rep = !said ? '' : reps.find(r => r[1] === said)?.[0] || 'keep';
     if (rep === 'keep') reps.push(['keep', said]);
     const asked = part || wider, less = id === 'n' && !wider && !(v.pri && rep);
@@ -883,10 +883,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   };
   // Runs fn once notifications work; otherwise says why not, and changes nothing.
   async function withNotices(fn) {
-    const said = $('said'), busy = on => sheet.querySelectorAll('button,input,select').forEach(b => b.disabled = on);
+    const said = $('said'), busy = on => sheet.querySelectorAll('button:not([data-a=close]),input,select').forEach(b => b.disabled = on);
     try {
       if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); }
-      if (said.isConnected) { busy(false); said.textContent = ''; }
+      if (!sheet.open || !said.isConnected) return false; // closed while waiting, so it isn't wanted any more
+      busy(false); said.textContent = '';
       await fn(said);
       return true;
     } catch (e) {
@@ -1407,8 +1408,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     }),
     copy: async () => {
       const text = JSON.stringify(s);
-      try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied. Paste it somewhere safe.'; }
-      catch { $('restore').value = text; $('restore').select(); $('copied').textContent = 'Couldn’t copy. Copy it from the box below.'; }
+      try { await navigator.clipboard.writeText(text); if ($('copied')) $('copied').textContent = 'Copied. Paste it somewhere safe.'; }
+      catch { if (!$('restore')) return; // closed in the meantime
+        $('restore').value = text; $('restore').select(); $('copied').textContent = 'Couldn’t copy. Copy it from the box below.'; }
     },
     restore: () => {
       let next = null;
