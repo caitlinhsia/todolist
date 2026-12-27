@@ -1,9 +1,10 @@
 // The mini player: a small window that stays on top of other apps, with the scene, the time left and the task.
 // (Document Picture-in-Picture: Chrome and Edge on a computer.) app.js decides what it says; this file looks after the window.
 (root => {
-  let win = null, shown = {}, opening = false;
+  let win = null, shown = {}, opening = null, painted = 0;
   const supported = () => 'documentPictureInPicture' in window;
-  const isOpen = () => !!win;
+  // Asks the window itself: another copy of the app can take it over, and not every computer says so.
+  const isOpen = () => !!win && !win.closed;
 
   // Colours and lettering come from style.css and light.css; the arrangement is only used here.
   // Three shapes: the ring with the words beside it, the ring with the words under it, and one line for a window shrunk right down.
@@ -31,11 +32,11 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
 .mini :is(.say p,.do,.left,.say h1):empty{display:none}
 /* What can be pressed keeps its place, unseen, until the pointer comes near or it's needed. */
 .do{display:flex;flex-wrap:wrap;gap:4px;opacity:0;transition:opacity .2s}
-.wait .do,.mini:hover .do,.do:focus-within,.counting .do{opacity:1}
-.counting:not(.wait,:hover,:focus-within) .do :not(.main){opacity:0}
+.wait .do,.mini:hover .do,.do:focus-within,.counting .do,.stepping .do{opacity:1}
+:is(.counting,.stepping):not(.wait,:hover,:focus-within) .do :not(.main){opacity:0}
 @media(hover:none){.do{opacity:1}}
 /* Until then the words sit in the middle. */
-@media(hover:hover) and (min-height:170px){.say{transition:translate .2s}.mini:not(.wait,.counting,:hover,:focus-within):has(.do button) .say{translate:0 23px}}
+@media(hover:hover) and (min-height:170px){.say{transition:translate .2s}.mini:not(.wait,.counting,.stepping,:hover,:focus-within):has(.do button) .say{translate:0 23px}}
 .do button{min-height:36px;min-width:0;padding:5px 13px;font-size:15px;white-space:nowrap;color:inherit}.do button:not(.main){padding-inline:8px}
 .bar{display:none;position:absolute;inset:auto 0 0;height:2px;background:var(--track)}.bar i{display:block;height:100%;width:calc((1 - var(--gone,0))*100%);background:var(--ring)}
 /* Nothing to time */
@@ -45,6 +46,7 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
 @media(prefers-reduced-motion:reduce){.mini.pulse::before{animation:none;opacity:1}}
 @media(max-width:299px) and (min-height:170px){
   body.mini{--ringed:min(100vh - 124px,72vw);grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;text-align:center;gap:8px}
+  .mini:is(.counting,.stepping) .do:not(#x) :not(.main){opacity:1}
   .beside,.say{justify-items:center;gap:4px}.do{justify-content:center}.say h1{-webkit-line-clamp:2}}
 @media(max-width:299px) and (min-height:170px) and (max-height:259px){.say .note{display:none}.say h1{-webkit-line-clamp:1}}
 /* One line: the time, what it's for, and the ring laid flat along the foot. The buttons take the words' place. */
@@ -59,6 +61,11 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
   .mini:is(.wait,:hover,:focus-within):not(.counting):has(.do button) .say{opacity:0}
   .counting .beside{grid-template-columns:minmax(0,1fr) auto}.counting .beside .do{grid-area:1/2}.counting .say h1{-webkit-line-clamp:1}
   .counting .count{font-size:clamp(16px,min(5vw,20vh),24px)}.counting .do :not(.main){display:none}}
+@media(max-width:379px){.do button,.do button:not(.main){padding-inline:7px}.wait .do [data-a=ticked]{display:none}}
+@media(min-height:100px) and (max-height:169px) and (min-width:340px) and (max-width:459px){.stepping .count{display:none}.stepping .say h1{-webkit-line-clamp:3}}
+/* The step stays in sight, with its button beside it if there's room. */
+@media(max-height:169px) and (min-width:340px){.stepping .beside{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.stepping .beside .do{grid-area:1/2;pointer-events:auto}.stepping .do :not(.main){display:none}.mini.stepping:not(#x) .say{opacity:1}}
+@media(max-height:169px) and (max-width:339px){.stepping:not(:hover,:focus-within) .do{opacity:0}}
 /* Room for two lines: what it's waiting about stays in sight, over the button. */
 @media(min-height:100px) and (max-height:169px){.wait:not(.counting) .beside>*{grid-area:auto}.wait:not(.counting) .beside{gap:6px}.mini.wait:not(.counting):has(.do button) .say{opacity:1}.wait:not(.counting) .say :is(.note,.count){display:none}}
 @media(max-height:169px) and (max-width:339px){
@@ -69,10 +76,10 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
 
   // Call from a tap: browsers only open the window then.
   async function open({ tap, tick, closed }) {
-    if (win || opening) return;
-    opening = true;
+    if (isOpen()) return;
+    if (opening) return opening;
     let w;
-    try { w = await documentPictureInPicture.requestWindow({ width: 340, height: 176 }); } finally { opening = false; }
+    try { w = await (opening = documentPictureInPicture.requestWindow({ width: 340, height: 176 })); } finally { opening = null; }
     win = w; shown = {};
     const doc = w.document, look = doc.createElement('style');
     for (const f of ['style.css', 'light.css']) { const css = doc.createElement('link'); css.rel = 'stylesheet'; css.href = new URL(f, location.href).href; doc.head.append(css); }
@@ -85,8 +92,8 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
     doc.body.innerHTML = '<div class="dial"><canvas aria-hidden="true"></canvas><div class="pane" aria-hidden="true"></div><svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><circle class="mark" cx="100" cy="100" r="98"/><circle class="mark lit" cx="100" cy="100" r="98" pathLength="60" transform="rotate(-90 100 100)"/></svg><p class="left" role="timer"></p></div><div class="beside"><div class="say"><p class="note"></p><h1></h1><p class="count" role="status"></p></div><div class="do"></div></div><div class="bar" aria-hidden="true"><i></i></div>';
     Scene.view(doc.querySelector('canvas'), w);
     doc.addEventListener('click', tap);
-    // This window is always visible, so its clock keeps time when the app's own tab is hidden and slowed down.
-    w.setInterval(() => { if (document.hidden) tick(); }, 1000);
+    // This window is always visible, so its clock keeps time whenever the app's own window is hidden, covered or slowed down.
+    w.setInterval(() => { if (Date.now() - painted > 1100) tick(); }, 500);
     w.addEventListener('pagehide', () => { if (win === w) win = null; closed(); });
   }
   // The same scene and colours as the app, light or dark.
@@ -96,11 +103,13 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
   }
   // Only touches what changed, so a button is never swapped out mid-click.
   function paint(next) {
-    if (!win) return;
+    if (!isOpen()) return;
+    painted = Date.now();
     const { body, documentElement } = win.document, q = c => body.querySelector(c);
     dress(documentElement);
     body.classList.toggle('wait', next.wait);
     body.classList.toggle('counting', !!next.counting);
+    body.classList.toggle('stepping', !!next.stepping);
     body.classList.toggle('idle', !next.time);
     if (next.count !== shown.count) q('.count').textContent = next.count;
     if (next.title !== shown.title) q('h1').textContent = next.title;

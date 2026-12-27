@@ -176,7 +176,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     // Not beside a pile that's half counted, or steps still to do: it would finish all of it.
     const whole = i?.tally && i.tally.n < i.tally.of || i?.step && i.steps?.length > 1 ? '' : btn('finish', 'Done');
     // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
-    const show = (title, ms, btns, { note = '', wait = true, count = '', counting = false, total = f?.total } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: total && ms !== null ? Math.min(1, 1 - ms / total).toFixed(4) : '0', note, btns, wait, count, counting });
+    const show = (title, ms, btns, { note = '', wait = true, count = '', counting = false, stepping = false, total = f?.total } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: total && ms !== null ? Math.min(1, 1 - ms / total).toFixed(4) : '0', note, btns, wait, count, counting, stepping });
     if (f) {
       idle = { id: '', since: 0, told: false };
       const over = L.left(f, t) <= 0, held = f.since === null, nudged = t - buzzed.at < 8000 ? 'Still on it?' : '', line = along(i), more = f.r ? 'One more round' : '5 more min';
@@ -186,10 +186,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
         return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : held ? btn('pause', 'Carry on', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', doneWords(i)) : btn('tallyone', doneWords(i), 'main') + btn('pause', 'Pause'),
           { note, wait: !!(over || held || full || met), counting: true, count: full ? `All ${c.of} done` : met ? 'Enough for today' : today || `${c.n} of ${c.of}` });
       }
-      // With small steps, the one to do now is what it says.
+      // With small steps, the one to do now is what it says, and it can be ticked there.
       const n = i.step && i.steps?.length > 1 ? i.steps.findIndex(x => !x.done) + 1 : 0;
-      return show(i.step || i.text, L.left(f, t), over ? (n ? '' : btn('finish', 'Done', 'main')) + btn('extend', more, n ? 'main' : 'line') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
-        { note, wait: over || held, count: n ? `Step ${n} of ${i.steps.length}` : '' });
+      return show(i.step || i.text, L.left(f, t), over ? (n ? '' : btn('finish', 'Done', 'main')) + btn('extend', more, n ? 'main' : 'line') + (n ? btn('ticked', 'Step done') : '') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
+        { note, wait: over || held, stepping: !!n && !over && !held, count: n ? `Step ${n} of ${i.steps.length}` : i.steps?.length > 1 ? 'All steps done' : '' });
     }
     // A break, and what comes after it. Ten minutes on, it's an ordinary list again.
     if (s.rest && restLeft(t) > -LATE) {
@@ -947,7 +947,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <label>First name<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>`)}
       ${group('timer', 'Timer', '', `
       <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs</small></span></label>
-      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start</span></label>` : ''}`)}
+      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start</span></label>` : '<p>The mini player needs Chrome or Edge on a computer.</p>'}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', google)}
       ${group('backup', 'Your data', '', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
@@ -1035,7 +1035,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     play('start');
     say(longer ? [`${mins} more minutes`] : [L.get(s, id).text, r && `Round ${r.k} of ${r.of}`, Voice.minutes(mins)]);
     // Browsers only allow this straight after a press, so not when a notification started the timer.
-    if (s.auto && Float.supported() && !Float.isOpen() && navigator.userActivation?.isActive) openFloat();
+    if (s.auto && Float.supported() && !Float.isOpen() && navigator.userActivation?.isActive) openFloat().then(ok => { if (!ok) toast('The mini player couldn’t open. Try it from More, under Timer options.'); });
     scrollTo(0, 0);
   }
   // Starts the usual way: the round that's waiting, the first of some rounds, or one timer.
