@@ -195,7 +195,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const late = t - idle.since >= LATE || (i.remind > 0 && i.remind <= t);
     if (late && !idle.told) { idle.told = true; if (s.sound) Sounds.play('pick'); }
     const mins = late ? 5 : len(i);
-    show(i.text, mins * 6e4, btn('start', late ? 'Start 5 min' : 'Start', 'main', mins) + whole, { note: late ? L.checkIn({}, 1, s.blunt) : '' });
+    show(i.text, mins * 6e4, btn('start', late ? 'Start 5 min' : 'Start', 'main', mins) + whole, { note: late ? s.blunt ? 'Hey! Just begin.' : 'Want to do just 5 minutes?' : '' });
   }
 
   /* Timer */
@@ -813,7 +813,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     open(`<form id="remindform" data-id="${esc(i.id)}"><h1>When should I remind you?</h1><p>${esc(i.text)}</p>
       <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
       <label>Or pick a time<span class="join"><input id="remindat" aria-label="Or pick a time" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
-      <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>After 10 minutes, and again at 25</small></span></label>
+      <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>Once, after 15 minutes</small></span></label>
       <p id="said" role="status"></p>
       <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}<button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
   }
@@ -857,13 +857,13 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (key === 'work' && s.focus) { tab = 'timer'; render(); return; }
     if (how === 'start') return begin(i.id, 5);
     if (how === 'stuck') return stuck(i);
-    const t = Date.now();
-    open(`<div class="stackup"><h1>${esc(i.text)}</h1>${i.step ? `<p>${esc(L.doNext(i))}</p>` : ''}
-      <div class="row"><button class="main" data-a="start" data-m="5" data-id="${esc(i.id)}">Start 5 min</button><button class="line" data-a="stuck" data-id="${esc(i.id)}">I’m stuck</button></div>
-      <h2>Not now? Pick a new time</h2>
-      <div class="ways">${L.times({}, t).map(([label, at]) => `<button class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
+    // Starting comes first, then putting it off. Any other time, and taking the reminder off, are one tap further.
+    const t = Date.now(), at = key === 'work' ? 0 : L.rung(i), id = esc(i.id), late = at && t - at > 10 * 6e4, also = at ? s.items.filter(x => x !== i && ['inbox', 'today', 'later'].includes(x.state) && Math.floor(L.rung(x) / 6e4) === Math.floor(at / 6e4)) : [];
+    open(`<div class="stackup"><h1>${esc(i.text)}</h1>${late || i.step ? `<p>${[late && `This was for ${L.ymd(new Date(at)) === L.addDays(t, 0) ? clock(at) : whenText(at)}.`, i.step && esc(L.doNext(i))].filter(Boolean).join(' ')}</p>` : ''}
+      <div class="row"><button class="main" data-a="start" data-m="5" data-id="${id}">Start 5 min</button><button class="line" data-a="setremind" data-id="${id}" data-at="${t + 6e5}">In 10 minutes</button><button class="line" data-a="didit" data-id="${id}">Done</button></div>
+      ${also.length ? `<p>Then: ${esc(also.slice(0, 3).map(x => cut(x.text)).join(', '))}${also.length > 3 ? ` and ${also.length - 3} more` : ''}</p>` : ''}
       <p id="said" role="status"></p>
-      <div class="row"><button class="line" data-a="didit" data-id="${esc(i.id)}">Already done</button><button class="quiet" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button></div></div>`);
+      <div class="row"><button class="quiet" data-a="remind" data-id="${id}">Another time</button><button class="quiet" data-a="stuck" data-id="${id}">I’m stuck</button></div></div>`);
   }
   // Done or Later, pressed on a notification without opening the app.
   function pressed(list) {

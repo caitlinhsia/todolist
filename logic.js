@@ -10,7 +10,7 @@
   if (!W || !R || !N || !Pages || !T || !P) throw Error('Part of the app is missing');
   const DAY = 864e5, MAX_TODAY = 3, REST_DAYS = 30, MIN = 6e4;
   // Minutes after a reminder to check in again, if the thing hasn't been started.
-  const FOLLOW = [10, 25];
+  const FOLLOW = [15]; // once: any more, and people stop noticing them
   const SCENES = ['sea', 'pond', 'peak'];
   const STATES = ['inbox', 'today', 'later', 'note', 'done'];
   const pad = n => String(n).padStart(2, '0');
@@ -689,11 +689,11 @@
     if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) out.push(['The morning it’s due', t]); }
     return out;
   }
-  // What a check-in says. n is 0 at the chosen time, then 1 and 2 for the follow-ups.
+  // What a check-in says. n is 0 at the chosen time, then 1 for the follow-up.
   function checkIn(i, n, blunt) {
     const lines = blunt
-      ? ['Time to start. Go.', 'Hey! Just begin. Start now.', 'My last reminder. Start 5 minutes, or pick a new time.']
-      : ['Time to start, if you’re ready.', 'Want to do just 5 minutes?', 'My last reminder. 5 minutes now, or a new time?'];
+      ? ['Time to start. Go.', 'My last reminder. Start 5 minutes, or pick a new time.']
+      : ['Time to start, if you’re ready.', 'My last reminder. 5 minutes now, or a new time?'];
     return i.step ? `${lines[n]} ${doNext(i)}` : lines[n];
   }
   const idOf = key => /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key)?.[1] || '';
@@ -724,8 +724,22 @@
     return out;
   }
 
+  // Several at the same minute arrive as one, about the first of them: high priority, then what has a time of its own. The rest are named in it.
+  function together(s, jobs, words) {
+    const at = new Map(), i = key => get(s, idOf(key)), short = t => t.length > 40 ? `${t.slice(0, 39).trim()}…` : t;
+    for (const key in words) if (idOf(key)) { const m = Math.floor(words[key].at / MIN); at.set(m, [...(at.get(m) || []), key]); }
+    const gone = new Set();
+    for (const keys of at.values()) {
+      if (keys.length < 2) continue;
+      const [first, ...rest] = keys.sort((a, b) => (i(a).pri || 9) - (i(b).pri || 9) || !!i(b).at - !!i(a).at || i(a).made - i(b).made), names = rest.map(k => short(i(k).text));
+      const then = `Then: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`;
+      words[first] = { ...words[first], title: `${words[first].title}, and ${rest.length} more`, body: `${words[first].body} ${then}`, then };
+      for (const k of rest) { gone.add(k); delete words[k]; }
+    }
+    return jobs.filter(j => !gone.has(j.key));
+  }
   // The notifications that should exist right now, and the words for each. `at` in the words lets sw.js spot one that's out of date.
-  function notices(s, now, tz) {
+  function notices(s, now, tz, apart) {
     const jobs = [], words = {}, busy = s.focus && s.focus.since !== null ? s.focus.since + s.focus.total - s.focus.used : 0;
     for (const i of s.items) if (i.repeat && i.due && (i.remind || i.again) && ['inbox', 'today', 'later'].includes(i.state)) coming(i, now).forEach((at, k) => {
       const key = `n${Date.parse(ymd(new Date(at))) / DAY % 16}-${i.id}`, say = n => ({ title: i.text, body: i.follow ? checkIn(i, n, s.blunt) : i.step ? doNext(i) : i.at ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow });
@@ -770,13 +784,14 @@
       if (over > now) jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
-    if (s.every) {
+    // Nothing left to do is no reason to be told to do something.
+    if (s.every && s.items.some(i => open(i) && !rested(i, now) && !early(i, now))) {
       // Starts counting again from when the timer ends, so it stays quiet during one and just after.
-      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today')[0];
+      const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today').find(i => !rested(i, now));
       jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
       words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Just begin. Start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
     }
-    return { jobs, words };
+    return { jobs: apart ? jobs : together(s, jobs, words), words };
   }
 
   const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };

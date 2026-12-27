@@ -120,15 +120,19 @@ async function nudge({ key = '', chain = '', at = 0 }, pushed) {
   if (old) return self.registration.showNotification('Just This', { body: /^(f[12]-|mid$)/.test(key) ? 'Already on it? Carry on.' : 'Already dealt with. Nothing to do.', tag: 'old', silent: true, icon: 'icons/icon-192.png', data: { key } });
   words ||= { title: 'Just This', body: key === 'work' ? 'Got 5 minutes for one thing?' : key === 'rest' ? 'Break’s over.' : 'You asked for a reminder.' };
   // Already being asked to start something? Then this one arrives without a sound.
-  const quiet = twice || stray || (key === 'work' && (await self.registration.getNotifications()).some(n => n.tag.startsWith('i-')));
-  // Android and most computers show only the first two, and iPhones none. So when it checks in again by itself anyway, Done goes before Later.
-  const again = about && ['f1', 'f2'].some(f => all?.[`${f}-${about[1]}`]?.at > (at || Date.now()));
+  // The same goes for one just after another, one more nudge while the last is still unanswered, and a timer or a passing nudge that turns up late.
+  const now = Date.now(), late = !!at && now - at > 10 * MIN, showing = test ? [] : await self.registration.getNotifications(), nudging = /^(work|daily)$/.test(key);
+  const quiet = twice || stray || (late && /^(work|timer|mid|rest)$/.test(key)) || (nudging && (showing.some(n => n.tag.startsWith('i-') || (key === 'work' && n.tag === 'work')) || Object.entries(seen).some(([k, t]) => /^(i|f[12]|n\d+)-/.test(k) && t > now - 10 * MIN)));
+  // One about a real to-do takes the place of a general nudge.
+  if (about) for (const n of showing) if (/^(work|daily)$/.test(n.tag)) n.close();
+  const said = about && late ? `This was for ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Still want to do it?${words.then ? ` ${words.then}` : ''}` : words.body;
   const start = { action: 'start', title: 'Start 5 min' }, done = { action: 'done', title: 'Done' }, later = { action: 'later', title: 'Later (10 min)' };
   await self.registration.showNotification(words.title, {
     // Check-ins about the same thing replace each other instead of piling up.
-    body: words.body, tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key, at },
+    body: said, ...(at && { timestamp: at }), tag: about ? `i-${about[1]}` : key, renotify: !!key && !quiet, silent: quiet, icon: 'icons/icon-192.png', data: { key, at },
     requireInteraction: !!words.stay,
-    actions: about ? again ? [start, done, later] : [start, later, done] : key === 'work' && words.start ? [start] : []
+    // Android and most computers show only the first two, and iPhones none.
+    actions: about ? [start, later, done] : key === 'work' && words.start ? [start] : []
   });
 }
 self.addEventListener('push', e => { let sent = {}; try { sent = e.data.json(); } catch {} e.waitUntil(nudge(sent, true)); });
@@ -154,7 +158,7 @@ async function press(key, act, at) {
   const box = await caches.open('reminders'), file = async n => { try { return await (await box.match(n)).json(); } catch { return null; } };
   const id = ABOUT.exec(key)[1], on = Date.now(), all = await file('words') || {}, ids = await file('ids') || {}, say = all[key] || all[`i-${id}`];
   const old = ['i', 'f1', 'f2'].map(k => `${k}-${id}`), was = old.map(k => all[k]), book = [], cancel = [];
-  if (act === 'later') for (const [k, mins] of [[0, 10], ...(say?.stay ? [[1, 20], [2, 35]] : [])]) book.push({ key: old[k], at: on + mins * MIN, id: `sw-${crypto.randomUUID()}` });
+  if (act === 'later') for (const [k, mins] of [[0, 10], ...(say?.stay ? [[1, 25]] : [])]) book.push({ key: old[k], at: on + mins * MIN, id: `sw-${crypto.randomUUID()}` });
   // Written down first, in case the browser stops this halfway.
   await box.put(`press-${on}-${id}`, new Response(JSON.stringify({ key, act, at: at || on, on, to: book[0]?.at || 0, book })));
   for (const k of old) {

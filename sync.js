@@ -79,11 +79,13 @@
   // Reminders booked by other devices that nobody needs any more: { cut: [ids], soon }. `soon` when a change is so new that it may still be undone.
   function needless(s, book, others, done, now) {
     // The time says which one is meant: finishing one of a repeat changes the names of the next ones.
-    const wanted = new Set(L.notices({ ...s, focus: null }, now).jobs.map(j => `${L.idOf(j.key)}@${j.at}`)), cut = [];
+    const all = L.notices({ ...s, focus: null }, now, '', true).jobs, wanted = new Set(all.map(j => `${L.idOf(j.key)}@${j.at}`)), cut = [];
+    // One that also speaks for others at the same minute stays, unless that device has those booked too.
+    const min = at => Math.floor(at / 6e4), alone = (b, at) => all.every(j => min(j.at) !== min(at) || b.rings[j.key]?.at === j.at);
     let soon = false;
     for (const b of others) for (const [key, r] of Object.entries(b?.rings || {})) {
       const id = L.idOf(key);
-      if (!id || typeof r?.id !== 'string' || !(r.at > now) || !book[id] || done.includes(r.id) || wanted.has(`${id}@${r.at}`)) continue;
+      if (!id || typeof r?.id !== 'string' || !(r.at > now) || !book[id] || done.includes(r.id) || wanted.has(`${id}@${r.at}`) || !alone(b, r.at)) continue;
       if (book[id].at > now - SETTLE) soon = true; else cut.push(r.id);
     }
     return { cut, soon };

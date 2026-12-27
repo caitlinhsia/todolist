@@ -80,3 +80,9 @@ test('just after midnight is still the evening before, when repeats are moved on
   const s = L.empty(at(1)); L.capture(s, 'bins every mon', at(1)); s.items[0].due = '2026-06-01'; const night = new Date(2026, 5, 4, 0, 10).getTime();
   L.moveOn(s, night); assert.equal(s.items[0].due, '2026-06-01');
 });
+test('finishing the first of several on one device leaves the others’ reminder on another', () => {
+  const s = L.empty(at(1)), [a, b] = L.add(s, 'a\nb', at(1)); a.remind = b.remind = at(2); L.move(s, a.id, 'done', at(1));
+  const book = S.note({}, s.items, at(1)), r = { ['i-' + a.id]: { id: 'c:jt-a', at: at(2) } }, now = at(1, 12);
+  assert.deepEqual(S.needless(s, book, [{ rings: r }], [], now).cut, []);
+  assert.deepEqual(S.needless(s, book, [{ rings: { ...r, ['i-' + b.id]: { id: 'c:jt-b', at: at(2) } } }], [], now).cut, ['c:jt-a']);
+});
