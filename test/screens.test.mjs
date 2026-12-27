@@ -119,9 +119,11 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'Your week'; const cx6 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), y = await cx6.newPage(); y.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
     const sun = new Date(); sun.setDate(sun.getDate() - sun.getDay()); sun.setHours(18, 0, 0, 0); await y.clock.setFixedTime(sun);
     await y.addInitScript(s => { if (!localStorage['just-this']) localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, routines: [], items: [1, 2, 3].map(n => it(`w${n}`, `Thing ${n}`, { state: 'done', doneAt: sun - n * DAY })) })); await y.goto(url); await whole(y);
-    await y.click('#recap button'); if (await y.locator('.recap b i').count() !== 3) wrong.push(`${at}: not all there`);
+    await y.click('#recap button'); if (await y.locator('dialog .donetick').count() !== 3) wrong.push(`${at}: not all there`);
     await y.click('.recap [data-a=close]'); await y.reload(); await whole(y); if (await y.locator('#recap').count()) wrong.push(`${at}: offered again`);
     await y.click('nav [data-to=done]'); await y.click('#recap button'); if (!await y.locator('.recap').count()) wrong.push(`${at}: can't be opened again from Done`);
+    await y.clock.setFixedTime(+sun + 3 * DAY); await y.reload(); await whole(y); await y.click('nav [data-to=done]'); if (await y.locator('.week-days .donetick').count() !== await y.locator('.finished').count()) wrong.push(`${at}: Done should have a tick for each thing`);
+    await y.click('#recap button'); if (!await y.locator('.recap li').count()) wrong.push(`${at}: can't be opened midweek from Done`);
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
     at = 'Where late things went'; await fresh(); await press('anytime'); if (await p.evaluate(() => document.body.dataset.tab) !== 'todo' || !await p.locator('#view h1').count()) wrong.push(`${at}: didn't open`);
     at = 'Doing a late one today'; await fresh(); await press('totoday', { id: 'big' }); if (!/In Today/.test(await p.textContent('#toast'))) wrong.push(`${at}: not moved`);

@@ -1,24 +1,23 @@
-/* The look back on the Done tab: dots for things finished, bars for minutes, a column for each day with something in it */
-.look-keys{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:0.9375rem;margin-bottom:8px}
-.look-keys i{background:var(--quiet)}.look-keys .dot{width:9px;height:9px;border-radius:50%}.look-keys .bar{width:8px;height:14px;border-radius:4px 4px 0 0;margin-left:12px}
-.look-days{display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));max-width:calc(var(--days)*104px);margin-inline:-4px}
-.look-days button{display:grid;grid-template-rows:calc(var(--tall)*17px + 6px) 90px auto;padding:8px 0 6px;border-radius:var(--r);font-weight:400;justify-items:center}
-.look-days [aria-pressed=true]{background:var(--field)}
-.look-days i{display:block;background:var(--quiet)}
-.look-dots{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding-bottom:6px}
-.look-dots i{width:9px;height:9px;border-radius:50%}
-.look-days b{font-weight:400;font-size:0.875rem;line-height:13px;color:var(--soft);white-space:nowrap}
-/* The faint line is the ground the bars stand on. */
-.look-bar{width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
-.look-bar i{width:min(10px,40%);border-radius:1px 1px 0 0}
-.look-name{padding-top:6px;font-size:0.875rem;line-height:1.3;color:var(--soft)}
-.look-days button:last-child .look-name,.look-days [aria-pressed=true] .look-name{color:var(--ink);font-weight:500}
-@media(hover:hover){.look-days button:hover{background:var(--field)}}
-#looksay{margin-top:10px;min-height:1.5em}
-.look{padding-top:8px}#look-past h3{font-size:1rem;font-weight:500;margin:14px 0 0;color:var(--soft)}
-@media(forced-colors:active){.look i{background:CanvasText;forced-color-adjust:none}}
-/* The same soft colour as the Timer's marks */
-.look{--quiet:color-mix(in srgb,var(--ring) 74%,var(--bg))}
+/* The Done tab. The week comes first, then Today, then the days before it, smaller. */
+.list .lead{font-size:1.25rem}#look-past h3{font-size:1rem;font-weight:500;margin:14px 0 0;color:var(--soft)}
+/* A tick for something finished: the same one in the week, beside the thing itself, and on the page of the whole week */
+.donetick{--done:color-mix(in srgb,var(--ink) 80%,var(--bg));flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--done)}
+.donetick::before{content:"";width:25%;height:45%;margin-top:-10%;border:solid var(--bg);border-width:0 1.5px 1.5px 0;rotate:42deg}
+[data-scene=pond] .donetick{--done:var(--ring)}
+.finished .item,.recap li p{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:12px;align-items:start}
+:is(.finished .item,.recap li p) small{margin:0;font-size:.9375rem;line-height:inherit;white-space:nowrap}:is(.finished,.recap) .glint{margin-left:-2px}.recap{--col:64px}
+:root:not([data-scene=sea]) :is(.finished .item,.recap li p){grid-template-columns:20px minmax(0,1fr) auto}
+:is(.finished,.recap) .donetick{margin-top:.17em}
+/* The whole picture can be pressed, and See it says so. */
+#found .week{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:-34px;padding-top:0}.week h2{margin:0}.week .line{padding-inline:0;min-width:44px;text-align:end}
+.week .line::after{content:"";position:absolute;inset:0 max(calc(var(--side) - 12px),calc((100vw - 784px)/2)) -6px;border-radius:var(--r)}
+.week .line:focus-visible{outline:0}.week .line:focus-visible::after{outline:2px solid var(--ink)}
+.week-days{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));width:100%;max-width:calc(var(--days)*112px);margin-top:12px}
+.week-days>div{display:grid;grid-template-rows:1fr auto;justify-items:center;gap:8px}.week-days :is(span,small){font-size:.9375rem;line-height:1.4}.week-days>div:last-child span{font-weight:500}
+.week b{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-weight:400}
+/* Before anything is finished: one large tick, drawn in a thin line. */
+.blank{display:grid;justify-items:center;gap:26px;text-align:center}#view .blank{padding-top:clamp(40px,12dvh,120px)}
+.blank .donetick{width:112px;height:112px;background:none;border:1.5px solid var(--done)}.blank .donetick::before{border-color:var(--done)}
 /* Your week: the sky down to the horizon, then the water. By day the sun is red, and so is its light. */
 dialog:has(.recap){--lit:light-dark(var(--accent),var(--ring));--sea:200px;--col:96px;--far:color-mix(in srgb,var(--bg) 74%,var(--soft));--near:color-mix(in srgb,var(--bg) 88%,var(--soft));padding-top:max(56px,calc(env(safe-area-inset-top) + 40px));
   background:linear-gradient(var(--bg),var(--far) var(--sea),var(--near) var(--sea),var(--bg) calc(var(--sea) + 200px)) no-repeat var(--bg)}
@@ -27,14 +26,13 @@ dialog:has(.recap){--lit:light-dark(var(--accent),var(--ring));--sea:200px;--col
 .sky i{width:42px;height:42px;border-radius:50%;background:var(--lit);box-shadow:0 0 70px 22px color-mix(in srgb,var(--lit) 16%,transparent)}
 .recap ul{width:100%;margin:calc(var(--sea) - max(56px,env(safe-area-inset-top) + 40px) - 1.9rem*1.2 - 1.6rem + 6px) 0 0;padding:0}
 .recap li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0;align-items:start;padding:14px 0;border:0;line-height:1.4}.recap li>span,.recap .more,.recap .often{color:var(--soft)}
-.recap li>div{display:grid;grid-template-columns:minmax(0,1fr) var(--col);gap:4px 14px}.recap li p{margin:0;overflow-wrap:anywhere}.recap .more{grid-column:1/-1}
-.recap b{height:1.4em;display:grid;place-items:center}.recap b i{height:3px;border-radius:50%;background:var(--lit);box-shadow:0 0 9px 1px color-mix(in srgb,var(--lit) 34%,transparent)}
+.recap li>div{display:grid;gap:8px}.recap li p{margin:0;overflow-wrap:anywhere}.recap li .more{display:block;padding-left:32px}
 .recap .often{margin-top:14px}.recap>button{margin-top:26px;padding-inline:0}
 :root:not([data-light])[data-scene=sea] dialog:has(.recap){--far:#244a5f;--near:#123550}
 @media(min-width:760px){dialog:has(.recap){--sea:270px;--col:190px;--in:max(var(--side,20px),calc((100vw - 600px)/2));padding-top:92px}.recap h1{font-size:2.4rem}.sky{top:106px}
   .recap ul{margin-top:calc(270px - 92px - 2.4rem*1.2 - 1.6rem + 6px)}.recap li{grid-template-columns:76px minmax(0,1fr)}}
-@media(max-width:19.9em){.recap li,.recap li>div{grid-template-columns:minmax(0,1fr)}.recap b{place-items:center start}.sky{display:none}}
-@media(forced-colors:active){.recap i{background:CanvasText;forced-color-adjust:none}}
+@media(max-width:19.9em){.recap li{grid-template-columns:minmax(0,1fr)}.sky{display:none}:root :is(.finished .item,.recap li p),:root:not([data-scene=sea]) :is(.finished .item,.recap li p){grid-template-columns:20px minmax(0,1fr)}:is(.finished .item,.recap li p) small{grid-column:2}}
+@media(forced-colors:active){.donetick,.sky i{background:CanvasText;forced-color-adjust:none}.donetick::before{border-color:Canvas}.blank .donetick,.blank .donetick::before{border-color:CanvasText}}
 /* When the week doesn't fit, Close stays in reach at the bottom. On a short laptop screen the rows sit closer. */
 dialog:has(.recap.long){padding-bottom:0}.recap.long>button{position:sticky;bottom:0;justify-self:stretch;text-align:start;margin-inline:calc(-1*var(--in,20px));padding:22px var(--in,20px) calc(16px + env(safe-area-inset-bottom));border-radius:0;background:linear-gradient(transparent,var(--bg) 45%)}
-@media(min-width:760px) and (max-height:820px){.recap li{padding-block:7px}.recap li>div{row-gap:0}}
+@media(min-width:760px) and (max-height:820px){.recap li{padding-block:7px}.recap li>div{row-gap:4px}}

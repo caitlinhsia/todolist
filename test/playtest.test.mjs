@@ -205,7 +205,7 @@ test('Start with nothing typed says what to do, and at midnight Done names the d
   const at = new Date(2026, 11, 28, 0, 5).getTime();
   await app({ seen: at, items: [it('d', 'Essay', { state: 'done', doneAt: at - 36e5 })] }, async t => {
     await t.p.clock.setFixedTime(at); await t.p.reload(); await t.ready(); await t.to('done');
-    assert.equal(await t.p.locator('#found h2').first().textContent(), 'Sunday');
+    assert.equal(await t.p.locator('#found .list:not(.week) h2').first().textContent(), 'Sunday');
   });
 });
 
