@@ -298,3 +298,11 @@ test('a sticky note on another tab is counted on a laptop, and can be found', op
   assert.match(await p.innerText('#sticky-new'), /Sticky notes 1/); await p.click('#sticky-new'); assert.match(await p.innerText('#sheet'), /On Notes\s+[^]*Locker/); await p.click('#sheet [data-a=close]');
   await t.to('notes'); assert.match(await p.innerText('#sticky-new'), /^\s*Sticky note\s*$/); await p.click('#sticky-new'); assert.equal(await p.locator('#sticky-text').count(), 1);
 }));
+test('the name at the top goes Home from every page, and what’s half typed and the timer carry on', opts, () => app({ items: some(2), pages: [{ id: 'p1', kind: 'page', text: 'Biology', a: 'Cells', made: now, touched: now }] }, async t => {
+  const { p } = t, home = async () => { await p.click('.logo'); assert.equal(await p.getAttribute('nav [aria-current]', 'data-to'), 'home'); };
+  await t.to('todo'); await p.fill('#new', 'Buy glue tmr'); await home(); assert.equal(await p.inputValue('#new'), 'Buy glue tmr');
+  await t.to('done'); await home();
+  await t.to('notes'); await p.click('.n-open:has-text("Biology")'); await home();
+  await t.to('timer'); await p.click('#view button.main:has-text("Start")'); await home();
+  assert.ok(await p.evaluate(() => JSON.parse(localStorage['just-this']).focus?.since), 'still running');
+}));

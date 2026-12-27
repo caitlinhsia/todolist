@@ -108,3 +108,10 @@ test('one that speaks for several is shared under a name older versions leave al
   const book = S.note({}, s.items, d.now - 1e6), cut = rings => S.needless(s, book, [{ rings }], [], d.now).cut, one = { id: 'c:jt-a', at };
   assert.deepEqual(cut({ ['+i-' + a.id]: one }), []); c.remind = 0; assert.deepEqual(cut({ ['+i-' + a.id]: one }), ['c:jt-a'], 'nobody else needs it');
 });
+
+test('the way out of a sheet stays on while notifications are being turned on', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app.js'), 'utf8');
+  const off = app.match(/busy = on => sheet\.querySelectorAll\('([^']+)'\)/);
+  assert.ok(off, 'withNotices still switches the sheet off while it waits');
+  assert.match(off[1], /:not\(\[data-a=close\],\s*\.back\)/, 'neither Close nor Back is switched off');
+});

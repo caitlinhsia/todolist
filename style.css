@@ -32,6 +32,8 @@ header,main{position:relative;z-index:1}
 header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:max(8px,env(safe-area-inset-top)) var(--side) 0;color:var(--top)}
 [data-scene]:not([data-light]) header{text-shadow:0 1px 10px #0c2540b3}
 header b{font-weight:500;white-space:nowrap}header b{display:flex;align-items:center;gap:.5em}header .mark{width:1.3em;height:1.25em;fill:currentColor;stroke:none;flex:none}header b i{font-style:normal;font-weight:400;font-size:.86em;letter-spacing:.14em;margin-left:.3em}header button{margin-right:-8px}
+/* The name is the way home. */
+header .logo{display:flex;align-items:center;gap:.5em;margin:0;padding:0;white-space:nowrap}
 main{flex:1}
 .list{padding-inline:max(var(--side),calc((100vw - 760px)/2))}
 
@@ -319,6 +321,8 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 .option small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 @media(max-width:350px){.upnext .row{flex-wrap:wrap}}
 @media(max-height:600px) and (max-width:559px){[data-tab=timer] footer{position:static}}
+/* On its side there isn't room to float it: it comes after the buttons, not on top of them. */
+@media(max-height:500px) and (min-width:560px) and (max-width:759px){[data-tab=timer] footer{position:static;background:none}[data-tab=timer] .now.going{padding-bottom:12px}}
 @media(max-width:420px){#e-plan{gap:4px 16px}}
 .ways small{white-space:normal}.line,.main{white-space:nowrap}
 /* A switch and its time, or a label and its menu: side by side if they fit, never squashed */

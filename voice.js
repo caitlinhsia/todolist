@@ -7,9 +7,12 @@
   const CLEAR = /^(?:Samantha|Daniel|Karen|Moira|Rishi|Tessa|Ava|Allison|Serena|Microsoft (?:Aria|Jenny|Zira|Hazel|Sonia))\b/i;
   const tongue = v => String(v.lang).replace('_', '-').toLowerCase();
 
-  // The best English voice on this device, or null.
+  // The ones that sound like a person. Phones and computers call them this when they've been downloaded.
+  const REAL = /premium|natural|neural|\bsiri\b/i, BETTER = /enhanced/i;
+
+  // The most natural English voice on this device, or null. How it sounds matters more than which kind of English it is.
   function choose(voices, lang = '') {
-    const score = v => (ODD.test(v.name) ? -9 : 0) + (tongue(v) === lang.toLowerCase() ? 4 : 0) + (CLEAR.test(v.name) ? 3 : 0) + (/premium|enhanced|natural/i.test(v.name) ? 2 : 0) + (v.default ? 1 : 0);
+    const score = v => (ODD.test(v.name) ? -40 : 0) + (tongue(v) === lang.toLowerCase() ? 4 : 0) + (CLEAR.test(v.name) ? 3 : 0) + (REAL.test(`${v.name} ${v.voiceURI}`) ? 20 : BETTER.test(`${v.name} ${v.voiceURI}`) ? 10 : 0) + (v.default ? 1 : 0);
     return [...voices].filter(v => v.localService === true && /^en(?:-|$)/.test(tongue(v))).sort((a, b) => score(b) - score(a))[0] || null;
   }
   // Short sentences, without what sounds silly read out: web addresses and emoji.
@@ -30,7 +33,9 @@
       return before?.key === key && total >= SHORTEST && before.used < half && used >= half && used < Math.min(total, half + LATE);
     };
   }
-  const pure = { choose, words, minutes, halfway };
+  // Whether it sounds like a person, or like a machine reading.
+  const natural = v => !!v && [REAL, BETTER].some(x => x.test(`${v.name} ${v.voiceURI}`));
+  const pure = { choose, words, minutes, halfway, natural };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   const synth = root.speechSynthesis, supported = () => !!synth && 'SpeechSynthesisUtterance' in root;
@@ -86,5 +91,5 @@
     return true;
   }
   addEventListener('pagehide', quiet);
-  root.Voice = { ...pure, supported, say, quiet, wake, test };
+  root.Voice = { ...pure, flat: () => { const v = voice(); return !!v && !natural(v); }, supported, say, quiet, wake, test };
 })(globalThis);

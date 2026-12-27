@@ -129,6 +129,12 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'Where late things went'; await fresh(); await press('anytime'); if (await p.evaluate(() => document.body.dataset.tab) !== 'todo' || !await p.locator('#view h1').count()) wrong.push(`${at}: didn't open`);
     at = 'Doing a late one today'; await fresh(); await press('totoday', { id: 'big' }); if (!/In Today/.test(await p.textContent('#toast'))) wrong.push(`${at}: not moved`);
     at = 'A routine under way'; await fresh(); for (const x of [['routine-start', { rid: 'r1' }], ['routine-next'], ['routine-back']]) await press(...x);
+    at = 'A timer with the phone on its side'; await fresh(); await press('start', { id: 'a' });
+    for (const width of [568, 667, 740, 844]) {
+      await p.setViewportSize({ width, height: 370 });
+      const under = await p.evaluate(() => { const t = document.getElementById('thought').getBoundingClientRect(); return [...document.querySelectorAll('#view button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && Math.min(r.right, t.right) - Math.max(r.left, t.left) > 2 && Math.min(r.bottom, t.bottom) - Math.max(r.top, t.top) > 2; }).map(e => e.innerText.trim()); });
+      if (under.length) wrong.push(`${at}, ${width} wide: the box for a thought is on top of ${under.join(', ')}`);
+    }
     assert.deepEqual(wrong, []);
   } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
 });
