@@ -57,6 +57,8 @@
     s.run = { ...s.run, n: Math.max(0, n), used: 0, since: now };
     return true;
   }
+  // The whole of it goes in Done, as one thing.
+  const finished = (s, name, now) => { for (const i of root.Logic.add(s, name, now)) Object.assign(i, { state: 'done', doneAt: now }); };
   const used = (run, now) => run.used + (run.since === null ? 0 : Math.max(0, now - run.since));
   const pause = (s, now) => { s.run = { ...s.run, used: used(s.run, now), since: null }; };
   // If the app was closed in the middle, the time away doesn't count.
@@ -232,12 +234,12 @@
     // A double tap is one tap, so no step is lost.
     'routine-next': d => {
       const now = Date.now(), run = active();
-      if (now - tapped < 400) return;
+      if (now - tapped < 300) return;
       tapped = now;
       if (!run) return A.render();
       const name = find(A.s(), run.id).text;
       let more;
-      A.change(s => { more = go(s, 1, now); if (!more) ended = name; });
+      A.change(s => { more = go(s, 1, now); if (!more) { ended = name; finished(s, name, now); } });
       A.play(more ? 'add' : 'done', d.done || !more);
       light(more); if (more) speak(); else { A.glow(); A.say(['All done']); }
       top();

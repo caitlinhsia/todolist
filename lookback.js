@@ -64,14 +64,14 @@
       <p id="looksay" role="status">${esc(on ? say(on) : TAP)}</p></div>`;
   }
   // row(item), head(title, sub) and fold(key, title, n, names, inside) are the app's own ways of drawing a list, the strip above it and a folded part.
-  function render(s, now, { esc, cut, row, strip, fold }) {
+  function render(s, now, { esc, cut, row, strip, fold, top = '' }) {
     const days = week(s, now), all = s.items.filter(i => i.state === 'done').sort((a, b) => b.doneAt - a.doneAt), first = days[0].key;
     if (!days.some(d => d.key === picked)) picked = '';
     const older = all.filter(i => L.dayOf(i.doneAt) < first), full = days.some(d => d.items.length || minutes(d.ms)), lists = days.filter(d => d.items.length).reverse(), short = all.length - older.length <= 6;
     past = { older, row, esc };
     const day = (d, k) => { const title = name(d.key, now), ul = `<ul role="list">${d.items.map(i => row(i)).join('')}</ul>`;
       return k && !short ? `<section class="list fold">${fold(`done-${d.key}`, title, 0, d.items.map(i => i.text), ul)}</section>` : `<section class="list"><h2>${esc(title)}</h2>${ul}</section>`; };
-    return `${strip('Done', words(s))}<div id="found">${lists.map(day).join('')
+    return `${strip('Done', words(s))}<div id="found">${top}${lists.map(day).join('')
       }${older.length ? `<section class="list fold"><details id="look-past" ${shown ? 'open' : ''}><summary><span><h2>Earlier</h2></span></summary><div>${shown ? earlier() : ''}</div></details></section>` : ''
       }${full ? `<section class="list fold">${fold('look', 'The last 7 days', 0, [], picture(days, now, { esc, cut }))}</section>` : ''}</div>`;
   }
@@ -80,7 +80,7 @@
     const top = Math.max(...w.days.flatMap(d => d.items.map(i => i.spent || 0)));
     return `<canvas class="sea" aria-hidden="true"></canvas><div class="recap"><div class="sky" aria-hidden="true"><i></i></div><h1 tabindex="-1" autofocus>Your week</h1><p>What you got done</p>
       <ul role="list">${w.days.map(d => `<li><span>${esc(dateOf(d.key).toLocaleDateString([], { weekday: 'short' }))}</span><div>${d.items.map(i => `<p>${esc(i.text)}</p><b aria-hidden="true"><i style="width:${reach(i.spent, top)}%"></i></b>`).join('')}${d.more ? `<p class="more">and ${d.more} more</p>` : ''}</div></li>`).join('')}</ul>
-      ${w.often.length ? `<p class="often">Most days: ${esc(w.often.join(', '))}</p>` : ''}<button type="button" class="line" data-a="close">Close</button></div>`;
+      ${top ? '<p class="often">A longer light took longer.</p>' : ''}${w.often.length ? `<p class="often">Most days: ${esc(w.often.join(', '))}</p>` : ''}<button type="button" class="line" data-a="close">Close</button></div>`;
   }
   // Everything from before this week, by month. It's drawn only once it's opened, and a part at a time: after a year there can be thousands.
   const PART = 200;

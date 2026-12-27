@@ -119,7 +119,7 @@ test('the main to-do can be ticked off on Home, and Plan my day shows there are 
 
 test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now - 4 * 36e5).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
   const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
-  await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /^From /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^Due /);
+  await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /^Was /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^Due /);
   // Remind me goes back to the to-do it was opened from, with Back or Escape. Opened by itself, it closes.
   await press({ a: 'edit', id: 'a' }); await p.click('#sheet [data-a=remind]'); await p.click('#remindform .back'); assert.equal(await p.inputValue('#e-text'), 'Read chapter four');
   await p.click('#sheet [data-a=remind]'); await p.keyboard.press('Escape'); assert.equal(await p.inputValue('#e-text'), 'Read chapter four'); await p.keyboard.press('Escape'); assert.equal(await t.open(), false);
@@ -164,5 +164,31 @@ test('after a bookmark is used with the app open, Back goes Home, then leaves', 
     assert.deepEqual([await t.tab(), await t.open(), await p.inputValue('#new')], ['todo', false, 'Milk'], from);
     await t.back(); assert.equal(await t.tab(), 'home', from);
     await p.goBack().catch(() => {}); await p.waitForTimeout(500); assert.match(p.url(), /^about:blank/, from);
+  });
+});
+
+test('quick ticks down the list all count, even where the next one slides into place', opts, () => app({ items: some(4) }, async t => {
+  const { p } = t; await t.to('todo');
+  for (let k = 0; k < 3; k++) { await p.locator('.todo .tick').first().click(); await p.waitForTimeout(330); }
+  assert.equal((await t.saved()).items.filter(i => i.state === 'done').length, 3);
+}));
+
+test('a map from before isn’t listed twice, and a short note stays off the map', opts, () => app({ v: 1, items: [it('s', 'School', { state: 'note' }), it('c', 'chem', { state: 'note' }), it('x', 'Locker code')] }, async t => {
+  const { p } = t; await t.to('notes');
+  assert.equal(await p.locator('.n-card').count(), 1); assert.doesNotMatch(await p.textContent('#n-all'), /Short notes/);
+  await t.to('todo'); await p.click('.todo .item'); await p.evaluate(() => { const b = document.createElement('button'); Object.assign(b.dataset, { a: 'note', id: 'x' }); document.body.append(b); b.click(); b.remove(); });
+  await t.to('notes'); assert.match(await p.textContent('#n-all'), /Short notes[^]*Locker code/);
+  await t.again(); await t.to('notes'); assert.match(await p.textContent('#n-all'), /Short notes[^]*Locker code/);
+  await p.click('.n-open'); assert.deepEqual((await p.locator('.map-node.top').allTextContents()).sort(), ['School', 'chem']);
+}));
+
+test('a finished routine is in Done, Upcoming goes to the seventh day, and a plan isn’t shown twice', opts, () => {
+  const on = n => { const d = new Date(); d.setHours(12); if (new Date().getHours() < 4) d.setDate(d.getDate() - 1); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+  return app({ items: [it('a', 'First', { pri: 1 }), it('w', 'Far thing', { state: 'later', due: on(7) }), it('m', 'Tomorrow thing', { mins: 20, due: on(1) }), it('n', 'Other', { state: 'later', due: on(1) })], routines: [{ id: 'r1', text: 'Homework', steps: [{ text: 'Open the book' }, { text: 'Read' }] }] }, async t => {
+    const { p } = t; await p.click('#due-soon');
+    const soon = await p.textContent('#due-list'); assert.match(soon, /Far thing/); assert.match(soon, /Other/); assert.doesNotMatch(soon, /Tomorrow thing/);
+    await t.to('todo'); await p.evaluate(() => { const b = document.createElement('button'); Object.assign(b.dataset, { a: 'routine-start', rid: 'r1' }); document.body.append(b); b.click(); b.remove(); });
+    await p.click('[data-a=routine-next]'); await p.waitForTimeout(330); await p.click('[data-a=routine-next]'); await p.click('[data-a=routine-leave]');
+    await t.to('done'); assert.match(await p.textContent('#found'), /Homework/);
   });
 });

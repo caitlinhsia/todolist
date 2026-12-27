@@ -23,7 +23,7 @@
       if (i.hub && i.state === 'note') { hubs.push({ item: i, kids: node(i).kids.map(prune).filter(Boolean) }); continue; }
       const n = prune(node(i));
       if (!n) continue;
-      if (i.state === 'note' || i.onmap || n.kids.length) topics.push(n);
+      if ((i.state === 'note' && !i.apart) || i.onmap || n.kids.length) topics.push(n);
       else if (isTask(i)) loose.push(i);
     }
     [topics, ...hubs.map(m => m.kids)].forEach((tops, m) => {
@@ -264,7 +264,7 @@
         const kids = s.items.filter(i => i.parent === id);
         if (all) o.logic.clear(s, s.items.filter(i => under(s.items, id).includes(i.id)));
         o.logic.remove(s, id);
-        if (!all) kids.forEach(k => { delete k.spot; if (!k.parent && k.state !== 'note') k.onmap = true; });
+        if (!all) kids.forEach(k => { delete k.spot; delete k.apart; if (!k.parent && k.state !== 'note') k.onmap = true; });
       }, list.length ? `Deleted ${list.length + 1} things` : `Deleted: ${cut(textOf(id))}`);
     };
     // Connections. Something folded away is stood in for by whatever it's folded into.
@@ -304,7 +304,7 @@
       if (!can(id, to)) { again(); return false; }
       view.want = `map-n-${id}`; view.on = id; view.menu = '';
       if (to) { view.closed.delete(to); keep(); }
-      change(s => { const x = s.items.find(x => x.id === id); x.parent = to; delete x.spot; if (to) delete x.onmap; else if (x.state !== 'note') x.onmap = true; }, isHub(to) ? `Moved to ${cut(textOf(to))}` : `Moved under ${cut(textOf(to))}`);
+      change(s => { const x = s.items.find(x => x.id === id); x.parent = to; delete x.spot; delete x.apart; if (to) delete x.onmap; else if (x.state !== 'note') x.onmap = true; }, isHub(to) ? `Moved to ${cut(textOf(to))}` : `Moved under ${cut(textOf(to))}`);
       return true;
     };
     const fold = (id, to) => { (to ?? !view.closed.has(id)) ? view.closed.add(id) : view.closed.delete(id); keep(); again(); };

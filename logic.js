@@ -104,7 +104,7 @@
         // Spread over the days until it's due, or offered to be.
         ...(P.spreads(r.spread) && { spread: P.spreads(r.spread) }),
         ...(P.tidy(r.enough, dayOf(now)) && { enough: P.tidy(r.enough, dayOf(now)) }), ...(r.off === dayOf(now) && r.state === 'later' && { off: r.off }),
-        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
+        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(r.apart === true && r.state === 'note' && { apart: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
     }
@@ -345,7 +345,7 @@
     const kids = new Map(), out = new Set();
     for (const i of s.items) kids.set(i.parent, [...(kids.get(i.parent) || []), i]);
     const walk = i => { if (out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(walk); };
-    for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && (i.state === 'note' || i.onmap || kids.has(i.id)))) walk(i);
+    for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && ((i.state === 'note' && !i.apart) || i.onmap || kids.has(i.id)))) walk(i);
     return [...out];
   }
   // Off the map, but not deleted.
@@ -370,7 +370,7 @@
   function groups(s, now, by = 'date', empty = false) {
     const today = addDays(now, 0), tom = addDays(now, 1), week = addDays(now, 7);
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
-    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : lapsed(s, i, now) ? 'some' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
+    const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : lapsed(s, i, now) ? 'some' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due <= week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'Next 7 days'], ['after', 'Later'], ['some', 'Any time']];

@@ -140,7 +140,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const stepText = i => today(i) ? portion(i) : L.spreading(i) && i.off === L.dayOf(Date.now()) ? 'Enough for today' : i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${i.steps.length > 1 ? `${i.steps.some(x => x.done) ? count(i) : i.steps.length} steps · ` : ''}${L.doNext(i)}` : 'All steps done';
   // Its time has gone by today. Said plainly, as with a day that has.
   const past = i => i.due === L.addDays(Date.now(), 0) && L.moment(i) > 0 && L.moment(i) < Date.now();
-  const hint = i => [remindText(i), past(i) ? `From ${atText(i)}` : dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+  const hint = i => [remindText(i), past(i) ? `Was ${atText(i)}` : dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   // How long it's had, or how long it took last time. For Home and the Timer.
   const sofar = i => { const n = L.spentOn(s, i, Date.now()), last = n < 6e4 && L.lastTime(s, i); return n >= 6e4 ? `${LookBack.minutes(n)} so far` : last ? `Last time it took ${LookBack.minutes(last)}` : ''; };
@@ -380,7 +380,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? REPEATS[v] : null };
   function about(i, g, apart) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? g === 'today' && i.due > L.addDays(Date.now(), 0) ? dueText(i) : dayText(i.due) : '', past(i) ? `From ${atText(i)}` : atText(i), i.est && !apart ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? g === 'today' && i.due > L.addDays(Date.now(), 0) ? dueText(i) : dayText(i.due) : '', past(i) ? `Was ${atText(i)}` : atText(i), i.est && !apart ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   // Work on it comes with the mouse or the keyboard. On a phone, a tap opens the to-do, and Start is there.
@@ -485,9 +485,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   // One line at most, so Home never fills up with them. What belongs to this hour comes first. The rest wait, and aren't counted as shown until they are.
   const aside = () => !s.focus && !s.rest && Routines.offer() || weekLine() || slid() || spreadOffer();
-  // Your week, once it's over. Opened once, it's gone from here, and by Tuesday either way.
+  // Your week, once it's over. Opened once, it's gone from here, but stays on Done until Tuesday.
   const lately = () => { const w = !s.focus && !s.rest && LookBack.recap(s, Date.now()); return w && w.key !== s.recap ? w : null; };
-  const weekLine = () => lately() ? '<section class="part spread" id="recap"><p>Your week<small>What you got done</small></p><button class="line" data-a="recap" aria-label="See your week">See it</button></section>' : '';
+  const seeWeek = '<p>Your week<small>What you got done</small></p><button class="line" data-a="recap" aria-label="See your week">See it</button>';
+  const weekLine = () => lately() ? `<section class="part spread" id="recap">${seeWeek}</section>` : '';
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, mid = L.get(s, resume), back = mid && mid.state !== 'done' && (!f || f.id === mid.id), i = back ? mid : f ? L.get(s, f.id) : current();
     const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i);
@@ -517,12 +518,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     return d === day;
   };
   const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && ((i.due < day && !L.lapsed(s, i, t)) || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
-  // The six days after today, each with what's on it. Days with nothing aren't there, and neither is what comes round every day: it would be on all of them.
+  // The seven days after today, each with what's on it. Days with nothing aren't there, and neither is what comes round every day: it would be on all of them.
   // What was put off until tomorrow keeps its own date, so it's looked for by its group. Tapping a day shows all of it, and adds to it.
   function upcoming(all, t) {
     const put = all.find(g => g.key === 'tom')?.items || [];
-    const days = [1, 2, 3, 4, 5, 6].map(n => { const day = L.addDays(t, n), on = onDay(day, t); return { n, day, has: (n > 1 ? on : [...on, ...put.filter(i => !on.includes(i))]).filter(i => !Month.daily(i.repeat)) }; }).filter(d => d.has.length);
-    return `${days.length ? `<ul role="list" class="coming">${days.map(({ n, day, has }) => `<li><button class="day" id="d-${day}" data-a="day" data-day="${day}">${n === 1 ? 'Tomorrow' : esc(When.date(day).toLocaleDateString([], { weekday: 'long' }))}</button><div>${has.slice(0, 3).map(i => `<button class="item" id="u-${day}-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${atText(i) ? ` <small>${esc(atText(i))}</small>` : ''}</button>`).join('')}${has.length > 3 ? `<button class="item more" id="u-${day}" data-a="day" data-day="${day}">${has.length - 3} more</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="none">Nothing in the next 7 days.</p>'}<button class="quiet" id="month" data-a="month">Month</button>`;
+    const mine = new Set(planned()); // already under Today
+    const days = [1, 2, 3, 4, 5, 6, 7].map(n => { const day = L.addDays(t, n), on = onDay(day, t); return { n, day, has: (n > 1 ? on : [...on, ...put.filter(i => !on.includes(i))]).filter(i => !Month.daily(i.repeat) && !mine.has(i)) }; }).filter(d => d.has.length);
+    return `${days.length ? `<ul role="list" class="coming">${days.map(({ n, day, has }) => `<li><button class="day" id="d-${day}" data-a="day" data-day="${day}">${n === 1 ? 'Tomorrow' : esc(When.date(day).toLocaleDateString([], n < 7 ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' }))}</button><div>${has.slice(0, 3).map(i => `<button class="item" id="u-${day}-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${atText(i) ? ` <small>${esc(atText(i))}</small>` : ''}</button>`).join('')}${has.length > 3 ? `<button class="item more" id="u-${day}" data-a="day" data-day="${day}">${has.length - 3} more</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="none">Nothing in the next 7 days.</p>'}<button class="quiet" id="month" data-a="month">Month</button>`;
   }
   function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><span class="slot">${face(i)}</span><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing planned. That’s fine.</li>'; }
   function monthSheet(day, at = 'day') { const today = L.addDays(Date.now(), 0); Month.open(day || today, at, { today, on: k => onDay(k, Date.now()), often: i => When.repeatText(i.repeat, i.base || i.due), esc, show: open }); }
@@ -546,7 +548,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
 
   /* Notes, and the maps among them */
   // To-dos that were made into notes, from before there were pages. The ones on a map are there.
-  const alone = (up = new Set(L.topics(s).map(i => i.id))) => i => i.state === 'note' && !up.has(i.id) && !i.hub && !i.parent && !i.onmap;
+  const alone = (up = new Set(L.topics(s).map(i => i.id))) => i => i.state === 'note' && !!i.apart && !up.has(i.id) && !i.hub && !i.parent;
   const loose = () => section('Short notes', '', s.items.filter(alone()).reverse());
   const notes = () => Notes.screen();
   const mapTools = { logic: L, task: id => asTask(id), get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
@@ -623,7 +625,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
 
   /* Done */
-  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, fold, row: i => `<li><span class="slot">${face(i)}</span><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${spentText(i.spent) ? `<small><span class="est">${spentText(i.spent)}</span></small>` : ''}</button>${i.spent >= 6e4 ? shine(i.spent / 6e4) : ''}</li>` });
+  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, fold, top: LookBack.recap(s, Date.now()) ? `<section class="list spread" id="recap">${seeWeek}</section>` : '', row: i => `<li><span class="slot">${face(i)}</span><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${spentText(i.spent) ? `<small><span class="est">${spentText(i.spent)}</span></small>` : ''}</button>${i.spent >= 6e4 ? shine(i.spent / 6e4) : ''}</li>` });
 
   let scene = '';
   function look() {
@@ -1273,7 +1275,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
-    planday: () => DayPlan.open({ items: list(), picked: planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3), mins: s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }),
+    planday: () => DayPlan.open({ items: list(), picked: planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3), mins: rounds() ? rounds().of * (rounds().mins + rounds().rest) - rounds().rest : s.mins, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks, Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }),
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();
@@ -1343,9 +1345,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       if (tab === 'timer') scrollTo(0, 0);
     },
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
-    note: d => send(d.id, 'note', 'Now a note'),
+    note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
-    recap: () => { const w = lately(); if (!w) return; open(LookBack.recapSheet(w, esc));
+    recap: () => { const w = LookBack.recap(s, Date.now()); if (!w) return; open(LookBack.recapSheet(w, esc));
       { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); if (s.scene === 'pond') c.remove(); else Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } s.recap = w.key; save(); render(); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
@@ -1442,7 +1444,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   };
   // Once something's ticked off, the next one slides into its place. The second half of a double tap isn't meant for that one.
   let ticking = { at: 0, x: 0, y: 0 };
-  const twice = e => { const was = ticking; ticking = { at: Date.now(), x: e.clientX, y: e.clientY }; return ticking.at - was.at < 500 && Math.hypot(ticking.x - was.x, ticking.y - was.y) < 24; };
+  const twice = e => { const was = ticking; ticking = { at: Date.now(), x: e.clientX, y: e.clientY }; return ticking.at - was.at < 300 && Math.hypot(ticking.x - was.x, ticking.y - was.y) < 24; };
   const tap = e => {
     const b = e.target.closest('[data-a]');
     if (b?.dataset.a === 'finish' && e.detail && twice(e)) return; // no count: it came from a key
@@ -1763,7 +1765,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (e.target.id === 'e-at') { $('e-no-at').textContent = 'needs hours and minutes'; $('e-no-at').hidden = false; }
   }, true);
 
-  s = load() || L.empty(Date.now());
+  s = load();
+  const unread = last && !s ? 'Your list couldn’t be read, so this is a new one' : last && stored(KEY + '-broken') === last ? 'Your last save couldn’t be read, so this is the copy from before' : '';
+  s ||= L.empty(Date.now());
   base ||= JSON.stringify(L.packed(s));
   // Asks the browser not to clear the list when space runs low. Firefox would put up a question, so not there.
   if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
@@ -1783,7 +1787,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   let meant = '';
   try { meant = sessionStorage.getItem('just-this-asked'); sessionStorage.removeItem('just-this-asked'); } catch {}
   if (Auth.result === 'ok' && Object.hasOwn(SERVICES, meant || '')) joined = meant;
-  else if (back) toast(back);
+  else if (back || unread) toast(back || unread);
   Auth.onChange(() => { if (!sheet.open && !typing()) render(); });
   Auth.start().then(() => { share(); refreshGoogle(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
