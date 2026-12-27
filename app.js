@@ -702,17 +702,13 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   // While there are steps, the big button is for the one in front of you. Done with all of it is under More.
   const stepOne = (i, cls) => `<button type="button" class="${cls}" id="stepnow" data-a="ticked" data-id="${esc(i.id)}">Step done<span class="sr">: ${esc(i.step)}</span></button>`;
   /* Counting: one tap for each worksheet, and the scene grows */
-  // The offer, when the words say how many. Once taken up, how many are left and one big button. tide.js draws the water behind.
+  // Once it's being counted, how many are left and one big button. tide.js draws the water behind.
   // Once time's up, One done goes in the row underneath, so there's one big button.
   const doneWords = i => { const n = Tally.by(i); return n > 1 ? `${n} pages done` : 'One done'; };
   const oneDone = (i, cls) => `<button type="button" class="${cls}" id="onedone" data-a="tallyone" data-id="${esc(i.id)}">${doneWords(i)}<span class="sr">. ${Tally.words(i.tally)}</span></button>`;
   function tallyNow(i, over = false) {
-    const c = i.tally, id = esc(i.id), here = s.focus?.id === i.id;
-    if (!c) {
-      // Start does it by itself for a proper pile, so there's nothing to offer.
-      const f = !i.step && !i.steps && !(Tally.dull(i.text) && !i.whole) && Tally.find(i.text);
-      return f ? `<button type="button" class="stepnow offer" ${here ? 'data-fades ' : ''}id="tallyoffer" data-a="tally" data-id="${id}" data-n="${f.of}"><span>Count them down<small>${esc(Tally.offer(s.scene))}</small></span></button>` : '';
-    }
+    const c = i.tally, here = s.focus?.id === i.id;
+    if (!c) return '';
     const full = c.n >= c.of, line = along(i), met = line?.met && !full;
     return `${!here || met || (L.left(s.focus, Date.now()) <= 0 && Pace.gained(i, s.focus.was)) ? '' : `<p class="tallied">${line ? Pace.words(i, line) : Tally.words(c)}</p>`}${here && !full && !met && !over ? oneDone(i, 'main onedone') : ''}`;
   }
@@ -1251,7 +1247,6 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       const i = L.get(s, d.id);
       if (i) breakDown(i); else $('freshbox')?.focus();
     },
-    tally: d => { change(() => { const i = L.get(s, d.id); i.tally = { of: +d.n, n: 0 }; i.touched = Date.now(); }); play('pick'); },
     roundsedit: () => roundsForm(),
     spread: d => spreadSheet(L.get(s, d.id)),
     spreadset: d => { if (sheet.open) sheet.close(); change(() => L.spreadOut(L.get(s, d.id), +d.n || 0, Date.now()), () => { const i = L.get(s, d.id), a = along(i); return a ? `Spread out. ${Pace.portion(i, a)}.` : 'Spread out'; }); play('pick'); },

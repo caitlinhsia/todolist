@@ -29,9 +29,7 @@
   const step = (i, by) => { i.tally = tidy({ of: i.tally.of, n: i.tally.n + by }); };
   const words = c => c.n >= c.of ? `All ${c.of} done` : c.n ? `${c.n} done, ${c.of - c.n} to go` : `${c.of} to go`;
 
-  const RISE = { sea: 'The tide comes up as you go', pond: 'The water rises as you go', peak: 'The mist rises as you go' }, offer = scene => RISE[scene];
-
-  const api = { MOST, find, dull, by, tidy, step, words, offer };
+  const api = { MOST, find, dull, by, tidy, step, words };
   root.Tally = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
