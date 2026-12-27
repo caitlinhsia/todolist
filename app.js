@@ -612,7 +612,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   // Typing is never interrupted: the list changes underneath and is redrawn afterwards.
   const typing = () => drag.busy() || (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && view.contains(document.activeElement));
-  let shareTimer, cramped = false;
+  let shareTimer, cramped = false, missed = 0;
   function share(wait = 0) {
     clearTimeout(shareTimer);
     shareTimer = 0;
@@ -620,7 +620,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     shareTimer = setTimeout(() => {
       shareTimer = 0;
       if (sheet.open) return share(5000);
-      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { if (r === 'soon') share(16e3); }, e => { if (e?.name === 'QuotaExceededError' && !cramped) { cramped = true; toast('Out of room, so syncing is paused. Copy a backup from Settings.'); } });
+      Sync.run(() => s, next => { s = next; save(); toast(''); if (!sheet.open && !typing()) render(); }).then(r => { missed = 0; if (r === 'soon') share(16e3); }, e => {
+        // No connection, or Google is busy: tried again by itself, less and less often.
+        if (e?.why && !shareTimer) share(Math.min(3e5, 1e4 * 2 ** missed++));
+        if (e?.name === 'QuotaExceededError' && !cramped) { cramped = true; toast('Out of room, so syncing is paused. Copy a backup from Settings.'); } });
     }, wait);
   }
 
@@ -1755,7 +1758,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // With the phone keyboard up, Start stays in sight under the box.
   globalThis.visualViewport?.addEventListener('resize', () => { if (document.activeElement?.id === 'freshbox') view.querySelector('#fresh .main')?.scrollIntoView({ block: 'nearest' }); });
   addEventListener('pagehide', () => { if (saveTimer) save(); });
-  addEventListener('online', sync);
+  addEventListener('online', () => { sync(); missed = 0; share(1000); });
   // In a hidden tab, the end still comes on time.
   const beat = () => {
     const f = s.focus, end = !document.hidden ? 0 : f ? endOf(f) : s.rest && s.rest.at + s.rest.total;

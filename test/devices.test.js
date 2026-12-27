@@ -56,7 +56,24 @@ test('changes made offline are dated when made, in every list, so an old one doe
     clock.now += 6e4; say(phone, 'old, offline'); phone.mark();
     clock.now += 6e4; say(laptop, 'newer'); laptop.mark(); await laptop.sync();
     clock.now += 6e4; await phone.sync(); await laptop.sync();
-    for (const d of [phone, laptop]) assert.ok(got(d).includes('newer') && !got(d).includes('offline'), `mark() in sync.js leaves out “${k}”`);
+    for (const d of [phone, laptop]) assert.ok(got(d).includes('newer') && (k === 'pages' || !got(d).includes('offline')), `mark() in sync.js leaves out “${k}”`);
+  }
+});
+test('a note changed on two devices apart keeps both sets of words, once', async () => {
+  for (const first of ['phone', 'laptop']) {
+    const clock = { now: Date.now() }, cloud = drive(), phone = device(cloud, clock), laptop = device(cloud, clock);
+    const say = (d, a) => { clock.now += 6e4; d.s = L.clean({ ...d.s, pages: a === null ? [] : [{ id: 'a', kind: 'page', text: 'Bio', a, touched: clock.now }] }, clock.now); d.mark(); };
+    const said = d => d.s.pages.map(p => [p.text, p.a]).sort(), both = async (...ds) => { for (const d of ds) { clock.now += 6e4; await d.sync(); } };
+    say(phone, 'start'); await both(phone, laptop, phone);
+    say(phone, 'from the phone'); say(laptop, 'from the laptop');
+    const order = first === 'phone' ? [phone, laptop] : [laptop, phone];
+    await both(...order, ...order);
+    const want = [['Bio (other copy)', 'from the phone'], ['Bio', 'from the laptop']];
+    assert.deepEqual([said(phone), said(laptop)], [want, want], `${first} first`);
+    // Changed on one device only: no copy. Nor when the later one has every word of the earlier.
+    say(phone, 'start'); await both(phone, laptop, phone); assert.equal(phone.s.pages.filter(p => p.id === 'a').length, 1); const n = phone.s.pages.length;
+    say(phone, 'start\nmore'); say(laptop, 'start\nmore\nand more'); await both(...order, ...order);
+    assert.deepEqual([phone.s.pages.length, laptop.s.pages.length], [n, n]);
   }
 });
 test('what is stored about each to-do is spelled out, so an older version doesn’t take it for a change of its own', () => {
