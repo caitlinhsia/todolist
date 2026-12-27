@@ -389,7 +389,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const underway = () => { const f = s.focus, i = f && L.get(s, f.id); return i ? `<div class="row between running"><span>${esc(cut(i.text))}<small>${timing(f)}</small></span><button class="line" data-a="go" data-to="timer">Back to it</button></div>` : ''; };
   // On the sea, how long something takes is a streak of light on the water: 5 minutes is short, an hour is the whole width. Without a length it's a faint glint.
   const lit = i => shine(i.mins || i.est || L.usual(s, i));
-  const shine = m => `<b class="lit${m ? '' : ' faint'}" aria-hidden="true"><i style="width:${m ? Math.round(100 * Math.max(.14, Math.sqrt(Math.min(m, 60) / 60))) : 14}%"></i></b>`;
+  const shine = m => `<b class="glint${m ? '' : ' faint'}" aria-hidden="true"><i style="width:${m ? Math.round(100 * Math.max(.14, Math.sqrt(Math.min(m, 60) / 60))) : 14}%"></i></b>`;
   // The same length in words. On the sea it's only read out, because the light shows it.
   const took = (m, more) => m ? `<span class="est">${more ? ' · ' : ''}${lasting(m)}</span>` : '';
   const todoRow = (i, g) => { const sub = [s.focus?.id === i.id ? s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'Timer on' : timing(s.focus) : '', about(i, g, true)].filter(Boolean).join(' · '); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub || i.est ? `<small>${esc(sub)}${took(i.est, sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button>${lit(i)}</li>`; };
@@ -1344,7 +1344,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Now a note'),
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
-    recap: () => { const w = lately(); if (!w) return; open(LookBack.recapSheet(w, esc)); s.recap = w.key; save(); render(); },
+    recap: () => { const w = lately(); if (!w) return; open(LookBack.recapSheet(w, esc));
+      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); if (s.scene === 'pond') c.remove(); else Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } s.recap = w.key; save(); render(); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),

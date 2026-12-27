@@ -29,10 +29,10 @@ void main(){k0=swim(0.);k1=swim(1.);k2=swim(2.);gl_Position=vec4(a,0.,1.);}`
   };
   const DRAW = {
     // The sea fills the page, with the light of the sun or moon running down it, past everything on the list. In the page's own pixels, from the top, so the horizon keeps clear of the words.
-    // S is how many dots to a pixel. Z is where the horizon is, how far across the light falls, and where the water has melted into the page.
-    sea: `uniform float S;uniform vec4 Z;
-void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S;float hz=Z.x,r=clamp(hz*.12,15.,Z.w>0.?25.:34.),y=p.y,low=smoothstep(.1,1.,P);
- vec2 s=vec2(Z.y,mix(hz*(hz<150.?.68:.62),hz+r*1.3,P));float x=p.x-s.x,d=length(p-s);
+    // S is how many dots to a pixel. Z is where the horizon is, how far across the light falls, where the water has melted into the page, and how tall the strip is: 0 for none, less inside the Timer's ring. Y is how far down the sun or moon starts, and its size.
+    sea: `uniform float S;uniform vec4 Z;uniform vec2 Y;
+void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S;float hz=Z.x,r=Y.y,y=p.y,low=smoothstep(.1,1.,P);
+ vec2 s=vec2(Z.y,mix(Y.x,hz+r*1.3,P));float x=p.x-s.x,d=length(p-s);
  vec3 page=tone(vec3(.039,.129,.216),vec3(.910,.937,.949)),sun=tone(mix(vec3(.985,.950,.850),vec3(.930,.780,.620),low),vec3(.850,.370,.250)),c;
  if(y<hz){float t=y/hz;
   c=mix(tone(vec3(.045,.120,.210),vec3(.745,.835,.880)),tone(vec3(.105,.270,.390),mix(vec3(.945,.930,.900),vec3(.955,.860,.790),max(D*.7,low))),smoothstep(.1,1.,t));
@@ -42,7 +42,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S;float hz=Z.x,r=clam
   c=mix(tone(vec3(.095,.265,.375),vec3(.560,.735,.800)),tone(vec3(.055,.175,.275),vec3(.760,.855,.890)),smoothstep(0.,foot*.26,w));c=mix(c,page,smoothstep(foot*.2,foot*.95,w));
   c+=n*tone(vec3(.10,.15,.17),vec3(.10,.08,.07))*(.25+.75*exp(-w/120.))*(1.-smoothstep(foot*.6,foot,w));
   float rip=smoothstep(-.10,.20,F(vec2(x*.012+T*.05,y*.34-T*.16))-.47),path=exp(-pow(x/(15.+min(w,700.)*.035),2.));
-  c=mix(c,tone(vec3(.80,.86,.80),sun),path*rip*(.13+.60*exp(-w/42.)+.2*beam())*(1.-smoothstep(foot*.75,foot,w)));}
+  c=mix(c,tone(vec3(.80,.86,.80),sun),path*rip*(.13+.60*exp(-w/42.)+.2*beam())*(Z.w<0.?.6:1.)*(1.-smoothstep(foot*.75,foot,w)));}
  gl_FragColor=vec4(c+(H(gl_FragCoord.xy)-.5)/170.,1.);}`,
     pond: KOI + `// Raindrop rings, only a few at a time: the height of the water here, a little to the right, and a little further up.
 vec3 ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float e=.004*s;vec3 a=vec3(0.);for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 k=vec2(float(i),float(j)),id=g+k;float h=H(id+o),t=fract(T*.07+h*7.),r=t*1.05;vec2 c=f-k-(vec2(H(id+o+3.),H(id+o+7.))-.5)*.7;float l=length(c);
@@ -74,16 +74,18 @@ void main(){vec2 p=gl_FragCoord.xy/R.y;if(C>0.&&length(p-.5)>.506){gl_FragColor=
  c+=vec3(.70,.82,.78)*((n.x+n.y)*mix(.85,.45,N)+max(wave,0.)*.35);
  gl_FragColor=vec4(mix(c,vec3(.075,.165,.165),.35*smoothstep(.25,.52,od)),1.);}`,
     // The land is a picture (img/mountain.webp): on top, how solid it is and its light and dark, then how far away and how high each point is. Only its shapes are used: each ridge is one tone, paler with distance, standing in mist.
-    peak: SETTLE + `uniform sampler2D M;uniform float S;uniform vec4 Z;
+    peak: SETTLE + `uniform sampler2D M;uniform float S;uniform vec4 Z;uniform vec2 Y;
 void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/S;
  // Above a list the picture keeps to the top of the page, and nearer hills come down it.
  if(Z.w>0.){q.y=1.-down/Z.w;as=R.x/S/Z.w;}
  float wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as); // L: a long, low strip, as on a laptop
- float size=max(mix(mix(.56,max(.74,.415*as),wide),as*.30,K),as/2.95),top=mix(mix(.80,.74,wide),mix(.74,.84,L),K);vec2 m=vec2(abs((x-.13*as*wide*(1.-K)-.23*as*L)/(size*2.998)+mix(.512,.507,wide)),(top-q.y)/size+.018);
+ float size=max(mix(mix(.56,max(.74,.415*as),wide),as*.30,K),as/2.95),top=mix(mix(.80,.74,wide),mix(.74,.84,L),K),sink=0.;
+ // On the Timer the mountain stands in the middle of the ring, and the sun or moon goes down behind it.
+ if(Z.w<0.){sink=top;top=1.-Z.x*S/R.y;sink-=top;}vec2 m=vec2(abs((x-(Z.w<0.?0.:.13)*as*wide*(1.-K)-.23*as*L)/(size*2.998)+mix(.512,.507,wide)),(top-q.y)/size+.018);
  float land=0.,far=1.,high=0.,lum=.5;if(m.y>0.){vec4 a=texture2D(M,vec2(m.x,min(m.y,.78)*.6664));vec2 lo=vec2(clamp(m.x,.002,.998)*.5,.6675+min(m.y,.99)*.3325);far=texture2D(M,lo).r;high=texture2D(M,lo+vec2(.5,0.)).r*3.6;land=a.a*step(far,.992)*smoothstep(.004,.05,m.x);lum=dot(a.rgb,vec3(.3,.59,.11));}
  float hz=top-size*.34,up=max(q.y-hz,0.),low=smoothstep(.1,1.,P),r=mix(mix(.016,.021,wide),.030,K);
  float d=length(vec2(x-mix(mix(.150,.36*as,wide),mix(mix(.36,.42,wide),.085,L)*as,K),q.y-mix(mix(.775,.74,wide),.60,K)));
- if(Z.w>0.){r=clamp(Z.x*.12,14.,25.);d=length(vec2(gl_FragCoord.x/S-Z.y,down-Z.x*(Z.x<150.?.66:.42)))/Z.w;r/=Z.w;}
+ if(Z.w!=0.){float tall=Z.w>0.?Z.w:R.y/S;r=Y.y/tall;d=length(vec2(gl_FragCoord.x/S-Z.y,down-mix(Y.x,Z.w>0.?Y.x:Z.x+Y.y*1.4,P)))/tall;}
  vec3 page=tone(vec3(.067,.110,.188),vec3(.925,.937,.957)),sun=mix(tone(vec3(.900,.885,.840),vec3(1.,.975,.930)),tone(vec3(.880,.790,.680),vec3(.905,.560,.430)),low);
  vec3 sky=tone(vec3(.090,.155,.255),vec3(.800,.840,.885)),mist=mix(tone(vec3(.270,.345,.455),vec3(.915,.915,.920)),tone(vec3(.215,.225,.310),vec3(.945,.880,.835)),max(low*.8,D*.6*W));
  vec3 c=mix(mist,sky,smoothstep(.02,.50,up));c+=(sun-c)*(.14+.22*beam())*exp(-d*6.);c=mix(c,sun,disc(d,r));
@@ -92,7 +94,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
   // Mist in the valleys, thick at the foot of each ridge. It drifts slowly and clears as time passes.
   float n=F(vec2(x*2.2/size-T*.008,q.y*5./size+far*4.+T*.003))-.5,fog=smoothstep(mix(1.35,.45,P)+n*.9,-.05,high);
   c=mix(c,mix(ridge,mist,fog*mix(.92,.70,P)),land);}
- float dl=mix(mix(.50,.22,wide),mix(.34,-.1,L),K),dh=mix(mix(.70,.56,wide),mix(.66,.45,L),K);
+ float dl=mix(mix(.50,.22,wide),mix(.34,-.1,L),K),dh=mix(mix(.70,.56,wide),mix(.66,.45,L),K);dl-=sink;dh-=sink;
  c=settle(mix(c,page,smoothstep(dh,dl,q.y)),page,q,L);
  if(Z.w>0.)for(int i=0;i<3;i++){float k=float(i),fall=Z.z-Z.x,top=Z.x+(i==0?6.:i==1?.24:.46)*(i==0?1.:fall),px=gl_FragCoord.x/S,
   h=top-(i==0?34.:26.)*(F(vec2(px*(.0085-.0016*k)+k*7.3+1.7,k*3.1))-.5)*1.7-2.*V(vec2(px*.09,k)),in1=smoothstep(-.7,.7,down-h);
@@ -101,7 +103,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
  gl_FragColor=vec4(c,1.);}`
   };
   // Where the horizon and the light go when the whole picture is the scene, as on the Timer: in pixels, for one this wide and this tall.
-  const full = (wide, tall) => ({ wide, hz: tall * (wide < tall ? .28 : .46), x: wide / 2 + (wide < tall ? tall * .135 : Math.min(wide * .23, 330)), foot: tall, band: 0 });
+  const full = (wide, tall) => ({ wide, hz: tall * (wide < tall ? .28 : .46), x: wide / 2 + (wide < tall ? tall * .135 : Math.min(wide * .23, 330)), foot: tall, band: 0, y: tall * (wide < tall ? .174 : .285), r: Math.max(15, Math.min(34, tall * .055)) });
   // Draws scenes on one canvas. The app has one, and the small window that stays on top has its own.
   const MELT = 350;
   let night = 0, dawn = 0, light = document.documentElement.hasAttribute('data-light'), dark = 0, pale = 0, melted = 0, land = null; // the mountain picture, once it has loaded
@@ -128,7 +130,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
       const p = begin(k);
       const ok = gl.getProgramParameter(p, gl.LINK_STATUS);
       if (!ok && !gl.isContextLost()) console.warn('scene', k, gl.getProgramInfoLog(p));
-      return programs[k] = { p, ok, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'W', 'C', 'S', 'Z'].map(u => [u, gl.getUniformLocation(p, u)])) };
+      return programs[k] = { p, ok, ...Object.fromEntries(['R', 'T', 'P', 'K', 'G', 'N', 'D', 'W', 'C', 'S', 'Z', 'Y'].map(u => [u, gl.getUniformLocation(p, u)])) };
     }
     function setup() {
       for (const k in begun) { delete programs[k]; delete begun[k]; }
@@ -158,7 +160,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
       gl.useProgram(g.p);
       gl.uniform2f(g.R, w, h); gl.uniform1f(g.T, t); gl.uniform1f(g.P, p); gl.uniform1f(g.K, K); gl.uniform1f(g.G, G);
       gl.uniform1f(g.N, dark); gl.uniform1f(g.D, dawn); gl.uniform1f(g.W, bright); gl.uniform1f(g.C, round ? 1 : 0);
-      if (g.S) { gl.uniform1f(g.S, w / far.wide); gl.uniform4f(g.Z, far.hz, far.x, far.foot, far.band); }
+      if (g.S) { gl.uniform1f(g.S, w / far.wide); gl.uniform4f(g.Z, far.hz, far.x, far.foot, far.band); gl.uniform2f(g.Y, far.y, far.r); }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (gl) {
@@ -253,20 +255,25 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
     sleep(frozen() ? 20000 : pace - 3 - Math.min(pace - 3, performance.now() - t));
   }
   // The scene in another window, w, that sits beside other work. Nothing moves there: it's one still picture, drawn again only once the sun or moon has gone far enough to see.
-  function view(el, w) {
+  // where, if it's given, says where the horizon and the light go. Then it's part of the page: the water moves, and it stops once the page has gone.
+  function view(el, w, where) {
     const { gl, draw } = painter(el);
     if (!gl) { el.remove(); return; }
     let drawn = '';
     function step() {
-      if (w.closed || gl.isContextLost()) return;
+      if (where && !el.isConnected) return gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (where) w.setTimeout(step, frozen() ? 1000 : 42);
+      if (w.closed || gl.isContextLost() || where && document.hidden) return;
       look(performance.now()); if (document.hidden) { dark = night; pale = light ? 1 : 0; } // the app's own frames stop when its tab is hidden, and evening still comes
-      const scale = Math.min(w.devicePixelRatio || 1, 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), at = Math.round(goal * 400) / 400;
-      const next = [name, W, H, at, dark, pale, dawn, land?.complete].join();
+      const scale = Math.min(w.devicePixelRatio || 1, where ? 1.5 : 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), at = Math.round(goal * 400) / 400;
+      const next = [name, W, H, at, dark, pale, dawn, land?.complete, where && !frozen() && performance.now()].join();
       if (!W || !H || next === drawn) return;
       drawn = next;
-      draw(name, W, H, 40, at, 0);
+      if (where) draw(name, W, H, clock(performance.now()), 0, 1, 0, pale, false, where());
+      else draw(name, W, H, 40, at, 0);
     }
-    w.setInterval(step, 1000);
+    if (!where) w.setInterval(step, 1000);
+    else gl.canvas.addEventListener('webglcontextlost', () => el.remove());
     w.addEventListener('resize', () => { drawn = ''; w.requestAnimationFrame(step); });
     el.addEventListener('webglcontextrestored', () => { drawn = ''; });
     w.requestAnimationFrame(step);
@@ -283,10 +290,15 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
     whole = !!words;
     if (words) {
       // The horizon runs just over the words. The light falls down the right, where each to-do's own streak is.
-      const lit = document.querySelector('#view .lit')?.getBoundingClientRect(), home = band.matches('.hero'), tall = Math.min(a.height, innerHeight * 1.5);
-      far = { wide: a.width, hz: Math.max(70, words.getBoundingClientRect().top - a.top - (home ? 34 : 16)), x: lit?.width ? lit.left + lit.width / 2 - a.left : a.width - parseFloat(getComputedStyle(band).paddingRight) - (home ? 48 : 32), foot: tall, band: b.height };
+      const lit = document.querySelector('#view .glint')?.getBoundingClientRect(), home = band.matches('.hero'), tall = Math.min(a.height, innerHeight * 1.5);
+      const hz = Math.max(70, words.getBoundingClientRect().top - a.top - (home ? 34 : 16));
+      far = { wide: a.width, hz, y: hz * (name === 'peak' && hz > 150 ? .42 : hz < 150 ? .68 : .62), r: Math.max(15, Math.min(25, hz * .12)), x: lit?.width ? lit.left + lit.width / 2 - a.left : a.width - parseFloat(getComputedStyle(band).paddingRight) - (home ? 48 : 32), foot: tall, band: b.height };
       c.left = c.top = '0'; c.width = `${a.width}px`; c.height = `${tall}px`;
-    } else { c.left = `${b.left - a.left}px`; c.top = `${b.top - a.top}px`; c.width = `${b.width}px`; c.height = `${b.height}px`; far = full(b.width, b.height); }
+    } else { c.left = `${b.left - a.left}px`; c.top = `${b.top - a.top}px`; c.width = `${b.width}px`; c.height = `${b.height}px`; far = full(b.width, b.height);
+      // On the Timer the sun or moon goes down inside the ring, over the time, with the horizon between them.
+      const ring = name !== 'pond' && band.querySelector('.dial')?.getBoundingClientRect();
+      if (ring?.width) { const top = ring.top - b.top, D = ring.width; Object.assign(far, { band: -1, x: ring.left + D / 2 - b.left, hz: top + D * .33, y: top + D * .185, r: D * .072 }); }
+    }
     strip = band.classList.contains('now') ? 0 : 1;
     edge();
     stir();

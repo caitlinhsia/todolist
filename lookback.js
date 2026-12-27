@@ -78,7 +78,7 @@
   // The light of a low sun or moon on the water: a line for each thing finished.
   function recapSheet(w, esc) {
     const top = Math.max(...w.days.flatMap(d => d.items.map(i => i.spent || 0)));
-    return `<div class="recap"><div class="sky" aria-hidden="true"><i></i></div><h1 tabindex="-1" autofocus>Your week</h1><p>What you got done</p>
+    return `<canvas class="sea" aria-hidden="true"></canvas><div class="recap"><div class="sky" aria-hidden="true"><i></i></div><h1 tabindex="-1" autofocus>Your week</h1><p>What you got done</p>
       <ul role="list">${w.days.map(d => `<li><span>${esc(dateOf(d.key).toLocaleDateString([], { weekday: 'short' }))}</span><div>${d.items.map(i => `<p>${esc(i.text)}</p><b aria-hidden="true"><i style="width:${reach(i.spent, top)}%"></i></b>`).join('')}${d.more ? `<p class="more">and ${d.more} more</p>` : ''}</div></li>`).join('')}</ul>
       ${w.often.length ? `<p class="often">Most days: ${esc(w.often.join(', '))}</p>` : ''}<button type="button" class="line" data-a="close">Close</button></div>`;
   }
