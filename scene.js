@@ -294,6 +294,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
       const lit = document.querySelector('#view .glint')?.getBoundingClientRect(), home = band.matches('.hero'), tall = Math.min(a.height, innerHeight * 1.5);
       const hz = Math.max(70, words.getBoundingClientRect().top - a.top - (home ? 34 : 16));
       far = { wide: a.width, hz, y: hz * (name === 'peak' && hz > 150 ? .42 : hz < 150 ? .68 : .62), r: Math.max(15, Math.min(25, hz * .12)), x: lit?.width ? lit.left + lit.width / 2 - a.left : a.width - parseFloat(getComputedStyle(band).paddingRight) - (home ? 48 : 32), foot: tall, band: b.height };
+      if (name === 'peak' && !home && a.width >= 760) far.x = a.width * .81; // beside the mountain, not behind it
       // On a small screen, or with large letters, it's clear of the word above it, even if that puts it on the horizon.
       const above = document.getElementById('settings'), type = above && parseFloat(getComputedStyle(above).fontSize), box = type && above.getBoundingClientRect();
       if (box) far.y = Math.max(far.y, Math.min(hz, (box.top + box.bottom) / 2 + scrollY + type * .6 + far.r + 2));

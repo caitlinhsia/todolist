@@ -41,7 +41,7 @@
   if (typeof module !== 'undefined' && module.exports) { module.exports = { lay, finish, near, toggle, shapes }; return; }
 
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const long = m => m === 60 ? '1 hour' : `${m} min`;
+  const long = m => m === 60 ? '1 hour' : m > 60 ? [`${Math.floor(m / 60)} hr`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ') : `${m} min`;
   const DATE = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500h15v13h-15zM4.500 10.500h15M8.500 4v4M15.500 4v4"/></svg>';
   // o: { items: in list order, picked: what's in today already, mins: the usual length, exact: not to be rounded, events: from the calendar, face(item): its picture, open(html), sheet, clock(t), done(picks) }
   function open(o) {
