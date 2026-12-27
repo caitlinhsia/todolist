@@ -553,7 +553,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const loose = () => section('Short notes', '', s.items.filter(alone()).reverse());
   const notes = () => Notes.screen();
   const mapTools = { logic: L, task: id => asTask(id), get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
-    open: id => edit(L.get(s, id)), 
+    open: id => edit(L.get(s, id)), opened: id => Notes.at(id), back: () => Notes.actions['note-list'](),
     add: (text, parent = '', state = 'later', hub) => { let made; change(() => { [made] = L.capture(s, text, Date.now()); if (made) { made.parent = parent; made.state = state; if (hub) made.hub = true; if (state === 'note') L.plan(made, { due: '' }, Date.now()); } }); return made && L.get(s, made.id); } };
 
   /* Google: always optional. Nothing joins the list until it's picked. */

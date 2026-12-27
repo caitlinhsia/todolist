@@ -1,11 +1,12 @@
-// Mind maps: each has a middle, with coloured branches spreading out from it. One shows at a time,
-// with their names along the top. The first map's middle is ''; the others are notes marked `hub`. A topic is a note; anything can sit
+// Mind maps: each has a middle, with branches spreading out from it, all in one quiet colour until one is given its own. Each is a page of its own, listed with the notes. The first map's middle is ''; the others are notes marked `hub`. A topic is a note; anything can sit
 // under anything else through its `parent`. It lays itself out, and anything dragged stays where it was put (`spot`).
 (root => {
   /* The tree and its layout: no page code, so it can be tested. */
   const isTask = i => i.state !== 'note' && i.state !== 'done';
+  // The colour a thing was given, 0 to 5, or the one it hangs from has. 'p' is plain.
+  const hue = (i, up = 'p') => i.hue ? i.hue - 1 : up;
   // { topics: [{ item, kids, colour }], hubs: [{ item, kids }], loose: [items] }. topics are the first map's. Missing parents and loops are treated as no parent.
-  // slots: each topic's own number, for its colour and its side, so nothing swaps about when others come and go.
+  // slots: each topic's own number, for its side, so nothing swaps about when others come and go.
   function tree(items, { done = false, slots = {} } = {}) {
     const by = new Map(items.map(i => [i.id, i])), up = new Map();
     for (const i of items) {
@@ -26,10 +27,10 @@
       if ((i.state === 'note' && !i.apart) || i.onmap || n.kids.length) topics.push(n);
       else if (isTask(i)) loose.push(i);
     }
-    [topics, ...hubs.map(m => m.kids)].forEach((tops, m) => {
+    [topics, ...hubs.map(m => m.kids)].forEach(tops => {
       const used = new Set();
       for (const n of tops) { const k = slots[n.item.id]; if (used.has(k)) delete slots[n.item.id]; else if (k !== undefined) used.add(k); }
-      for (const n of tops) { slots[n.item.id] ??= spare(used); used.add(n.slot = slots[n.item.id]); n.colour = (n.slot + m * 2) % 6; }
+      for (const n of tops) { slots[n.item.id] ??= spare(used); used.add(n.slot = slots[n.item.id]); n.colour = hue(n.item); }
       tops.sort((a, b) => a.slot - b.slot);
     });
     return { topics, hubs, loose };
@@ -41,27 +42,28 @@
     for (let next = [id]; next.length;) { next = items.filter(i => next.includes(i.parent) && !seen.has(i.id)).map(i => i.id); next.forEach(x => { seen.add(x); out.push(x); }); }
     return out;
   }
-  // One map. size(id) gives { w, h }; `hub` is its middle, whose centre is always 0,0. Returns { at: { id: { x, y, w, h, dir } }, lines, x, y, w, h }.
+  // One map. size(id) gives { w, h }, and with a detail beside or under the words, how big the words are: { mw, mh } and dy, how far down they start. `hub` is its middle, whose centre is always 0,0. Returns { at: { id: { x, y, w, h, dir } }, lines, x, y, w, h }.
   // Wide: branches fan out to both sides. Narrow: they go up and down from the middle, so a phone can show them.
   function layout(topics, size, { wide = true, closed = new Set(), hub: core = '', gx = 44, gy = 12 } = {}) {
     const at = {}, lines = [], c = size(core), hub = at[core] = { x: -c.w / 2, y: -c.h / 2, ...c, dir: 1 }, mid = b => [b.x + b.w / 2, b.y + b.h / 2];
+    const ww = b => b.mw ?? b.w, hh = b => b.mh ?? b.h, ty = b => b.y + (b.dy || 0), core2 = b => [b.dir > 0 ? b.x + ww(b) / 2 : b.x + b.w - ww(b) / 2, ty(b) + hh(b) / 2], end = b => b.dir > 0 ? b.x + ww(b) : b.x + b.w - ww(b);
     const shown = n => closed.has(n.item.id) ? [] : n.kids, spot = n => n.item.spot?.[wide ? 'w' : 'n'], auto = n => shown(n).filter(k => !spot(k)), set = n => shown(n).filter(spot);
     const id = n => n.item.id, sum = (a, gap) => a.reduce((t, k) => t + k + gap, -gap);
-    // A thick line from the middle, thinning as it goes.
+    // A thin line from the middle.
     const branch = (n, x, y) => {
       const d = x < 0 ? -1 : 1, a = wide ? [x * .22, y * .78] : [0, y * .6], b = wide ? [x - d * Math.min(60, Math.abs(x) * .5), y] : [0, y];
       const side = (px, py, r) => { const l = Math.hypot(px, py) || 1; return [-py / l * r, px / l * r]; };
-      const [sx, sy] = side(...a, 6), [mx, my] = side(b[0] - a[0] || a[0], b[1] - a[1] || a[1], 3.6), [ex, ey] = side(x - b[0], y - b[1], 1.8);
+      const [sx, sy] = side(...a, 1), [mx, my] = side(b[0] - a[0] || a[0], b[1] - a[1] || a[1], .85), [ex, ey] = side(x - b[0], y - b[1], .75);
       lines.push({ id: id(n), fill: true, d: `M${sx} ${sy}C${a[0] + mx} ${a[1] + my} ${b[0] + mx} ${b[1] + my} ${x + ex} ${y + ey}L${x - ex} ${y - ey}C${b[0] - mx} ${b[1] - my} ${a[0] - mx} ${a[1] - my} ${-sx} ${-sy}Z` });
     };
     // Smaller things sit on their line. It leaves a topic from its side, and other things from the end of their own line.
     const twig = (n, from, top) => {
-      const b = at[id(n)], d = b.dir, x2 = d > 0 ? b.x : b.x + b.w, y2 = b.y + b.h - 1;
+      const b = at[id(n)], d = b.dir, x2 = d > 0 ? b.x : b.x + b.w, y2 = ty(b) + hh(b) - 1;
       if (wide || spot(n)) {
-        const x1 = d > 0 ? from.x + from.w : from.x, y1 = top ? from.y + from.h / 2 : from.y + from.h - 1, k = Math.max(14, Math.abs(x2 - x1) * .55) * d;
+        const x1 = end(from), y1 = top ? ty(from) + hh(from) / 2 : ty(from) + hh(from) - 1, k = Math.max(14, Math.abs(x2 - x1) * .55) * d;
         lines.push({ id: id(n), d: `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` });
       } else {
-        const x1 = (d > 0 ? from.x : from.x + from.w) + d * (top ? 16 : 1), y1 = top ? from.y + from.h / 2 : from.y + from.h - 1;
+        const x1 = (d > 0 ? from.x : from.x + from.w) + d * (top ? 16 : 1), y1 = top ? ty(from) + hh(from) / 2 : ty(from) + hh(from) - 1;
         lines.push({ id: id(n), d: `M${x1} ${y1}C${x1} ${y2} ${x1} ${y2} ${x2} ${y2}` });
       }
     };
@@ -90,7 +92,7 @@
     const put = (k, from, top) => {
       const s = size(id(k)), [px, py] = mid(from), [dx, dy] = spot(k);
       at[id(k)] = { x: px + dx - s.w / 2, y: py + dy - s.h / 2, ...s, dir: dx < 0 ? -1 : 1 };
-      top ? branch(k, dx, dy) : twig(k, from, from.top);
+      top ? branch(k, ...core2(at[id(k)])) : twig(k, from, from.top);
       grow(k, dy < 0 ? -1 : 1, top);
     };
     const placed = (n, top) => set(n).forEach(k => put(k, { ...at[id(n)], top }));
@@ -107,7 +109,7 @@
           const s = size(id(n)), cy = y + n.tall / 2, t = all ? Math.min(1, Math.abs(cy) / (all / 2 + 30)) : 0, clear = Math.max(y, -(y + n.tall)) > c.h / 2 + 16;
           const x = (clear ? 34 : c.w / 2 + 46) + 64 * Math.sqrt(1 - t * t);
           at[id(n)] = { x: dir > 0 ? x : -x - s.w, y: cy - s.h / 2, ...s, dir };
-          branch(n, ...mid(at[id(n)]));
+          branch(n, ...core2(at[id(n)]));
           beside(n, true);
           y += n.tall + gy * 3;
         }
@@ -118,7 +120,7 @@
       for (const n of free) {
         const e = ends[n.slot] || ends.reduce((a, b) => Math.abs(b.y) < Math.abs(a.y) ? b : a), s = size(id(n));
         const b = at[id(n)] = { x: e.dir > 0 ? 14 : -14 - s.w, y: e.way > 0 ? e.y : e.y - s.h, ...s, dir: e.dir };
-        branch(n, ...mid(b));
+        branch(n, ...core2(b));
         e.y = along(n, e.way > 0 ? b.y + b.h : b.y, e.way, true) + e.way * gy * 2.5;
       }
     }
@@ -165,7 +167,7 @@
   function sketch(items, wide = true) {
     const { topics, hubs } = tree(items), maps = [...(topics.length || !hubs.length ? [{ id: '', kids: topics }] : []), ...hubs.map(m => ({ ...m, id: m.item.id }))];
     const by = new Map(items.map(i => [i.id, i])), core = new Set(maps.map(m => m.id)), d = sheet(maps, id => core.has(id) ? { w: 112, h: 92 } : { w: Math.min(200, 40 + by.get(id).text.length * 8), h: 44 }, { wide }), col = new Map();
-    for (const m of maps) for (const n of m.kids) { const walk = k => { col.set(k.item.id, n.colour); k.kids.forEach(walk); }; walk(n); }
+    for (const m of maps) for (const n of m.kids) { const walk = (k, c) => { col.set(k.item.id, c); k.kids.forEach(x => walk(x, hue(x.item, c))); }; walk(n, n.colour); }
     const r = Math.round;
     return `<svg class="sketch" viewBox="${r(d.x - 10)} ${r(d.y - 10)} ${r(d.w + 20)} ${r(d.h + 20)}" aria-hidden="true">${d.lines.map(l => `<path class="map-c${col.get(l.id)}${l.fill ? ' thick' : ''}" transform="translate(${r(l.dx)} ${r(l.dy)})" d="${l.d}"/>`).join('')}${Object.entries(d.at).map(([id, b]) => core.has(id) ? `<ellipse cx="${r(b.x + b.w / 2)}" cy="${r(b.y + b.h / 2)}" rx="46" ry="36"/>` : `<rect class="map-c${col.get(id)}" x="${r(b.x)}" y="${r(b.y + (core.has(by.get(id).parent) ? 8 : 40))}" width="${r(b.w)}" height="${core.has(by.get(id).parent) ? 28 : 4}" rx="${core.has(by.get(id).parent) ? 9 : 2}"/>`).join('')}</svg>`;
   }
@@ -174,9 +176,9 @@
     const { topics, hubs } = tree(items), count = ks => ks.reduce((t, k) => t + 1 + count(k.kids), 0);
     return [...(topics.length || name ? [{ id: '', name: name || 'My map', n: count(topics) }] : []), ...hubs.map(m => ({ id: m.item.id, name: m.item.text, n: count(m.kids) }))];
   }
-  // The colour each thing has on its map: Map of id to 0-5.
+  // The colour each thing has on its map: Map of id to 0-5. Plain ones aren't in it.
   function colours(items, slots = {}) {
-    const { topics, hubs } = tree(items, { slots }), out = new Map(), walk = (n, c) => { out.set(n.item.id, c); n.kids.forEach(k => walk(k, c)); };
+    const { topics, hubs } = tree(items, { slots }), out = new Map(), walk = (n, c) => { if (c !== 'p') out.set(n.item.id, c); n.kids.forEach(k => walk(k, hue(k.item, c))); };
     [topics, ...hubs.map(m => m.kids)].flat().forEach(n => walk(n, n.colour));
     return out;
   }
@@ -229,7 +231,7 @@
       if (edit.hub) hubs.push(n);
       else {
         const among = edit.parent ? listed.get(edit.parent).kids : topics;
-        if (top) { n.slot = spare(new Set(among.map(t => t.slot))); n.colour = (n.slot + (hubs.findIndex(m => m.item.id === edit.parent) + 1) * 2) % 6; }
+        if (top) { n.slot = spare(new Set(among.map(t => t.slot))); n.colour = 'p'; }
         among.push(n);
       }
     }
@@ -245,17 +247,25 @@
       if (!e) return;
       const text = e.text.replace(/\s+/g, ' ').trim();
       view.edit = null;
+      if (e.about) {
+        view.on = e.about; view.want = `map-n-${e.about}`;
+        const was = find(e.about)?.about || '';
+        return text === was ? again() : o.change(s => { const x = s.items.find(i => i.id === e.about); if (text) x.about = text; else delete x.about; }, text ? '' : 'Detail removed');
+      }
       if (e.tie) { const t = tieOf(e.tie); view.want = `map-l-${e.tie}`; return t && text !== t.text ? change(s => o.logic.relabel(s, t.a, t.b, text)) : again(); }
       if (!e.fresh) {
         view.on = e.id || ''; if (next) view.want = `map-n-${e.id || ''}`;
         if (text && text !== textOf(e.id || '')) return o.change(s => { if (e.id) s.items.find(i => i.id === e.id).text = text; else s.hub = text.slice(0, 40); });
         return again();
       }
+      if (!text && e.hub) return o.back();
       if (!text) { if (next) view.want = `map-n-${e.parent}`; return again(); }
       const made = o.add(text, e.parent, kind(e.parent), e.hub);
-      if (e.hub && made) { view.cur = made.id; view.mine = false; }
+      if (e.hub && made) { view.cur = made.id; view.mine = false; o.opened(made.id); }
       if (next && made) { view.edit = { parent: next === 'under' || e.hub ? made.id : e.parent, id: '', fresh: true, text: '' }; view.want = 'map-type'; again(); }
     };
+    const explain = id => { view.edit = { about: id, text: find(id).about || '' }; view.on = null; view.menu = ''; view.want = 'map-type'; again(); };
+    const paintIt = (id, k) => { view.want = `map-hue-${k}`; change(s => { const x = s.items.find(i => i.id === id); if (k) x.hue = k; else delete x.hue; }); };
     // What would go with a thing: everything under it that isn't finished.
     const below = id => items.filter(i => i.state !== 'done' && under(items, id).includes(i.id));
     // One thing, with or without what's under it. What stays moves up, and stays on the map.
@@ -295,6 +305,7 @@
       const left = maps.find(m => m.id !== id);
       view.on = null; view.menu = ''; view.mine = view.wipe = false; view.cur = left ? left.id : ''; view.want = left ? `map-n-${left.id}` : 'map-start';
       o.change(s => o.logic.wipe(s, id, todos), `Deleted the map: ${cut(textOf(id))}`);
+      document.getElementById('n-new')?.focus({ preventScroll: true });
     };
     // sure: the button pressed already said it was the whole map. It still asks if there are to-dos on it.
     const del = (id, sure) => {
@@ -314,14 +325,19 @@
     const fold = (id, to) => { (to ?? !view.closed.has(id)) ? view.closed.add(id) : view.closed.delete(id); keep(); again(); };
 
     /* The map itself: a real nested list, with each entry placed over the lines */
-    const typing = hint => h('textarea', { id: 'map-type', rows: 1, value: edit.text, placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', maxLength: edit.tie || edit.id === null ? 40 : 300 });
+    const typing = hint => h('textarea', { id: 'map-type', rows: 1, value: edit.text, placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', maxLength: edit.about ? 200 : edit.tie || edit.id === null ? 40 : 300 });
+    const wideMap = (host.clientWidth || innerWidth) >= 700;
     const button = (n, colour, top) => {
       const i = n.item, open = !view.closed.has(i.id), size = n.kids.length, me = edit && (edit.fresh ? i.id === NEW : edit.id === i.id);
       const look = `map-node ${top ? 'top' : 'leaf'} ${i.state}${isTask(i) ? ' m-task' : ''}${/\S{19}/.test(i.text) ? '' : ' m-word'}`;
       const b = me ? h('div', { className: `${look} typing`, id: `map-n-${i.id}`, 'data-map': i.id }, typing(edit.fresh ? top ? 'New topic' : `Under ${cut(textOf(edit.parent))}` : 'Name'))
         : h('button', { type: 'button', id: `map-n-${i.id}`, className: look, 'data-map': i.id, 'aria-pressed': String(i.id === view.on), 'aria-expanded': size ? String(open) : undefined },
           h('span', {}, i.text), i.state === 'note' ? null : h('span', { className: 'sr' }, i.state === 'done' ? ', done' : ', to do'), joined(i.id), size && !open ? h('small', {}, `+${size}`) : null);
-      return h('li', { className: `map-c${colour}` }, b, size && open ? h('ul', {}, n.kids.map(k => button(k, colour))) : null);
+      // A few words explaining it, in a small bubble of their own. Pressing it changes them.
+      const beside = wideMap && !(size && open) ? 'side' : 'under';
+      const note = edit?.about === i.id ? h('div', { className: `map-about ${beside} typing`, 'data-about': i.id }, typing('Explain it in a few words'))
+        : i.about ? h('button', { type: 'button', className: `map-about ${beside}${view.on === i.id ? ' all' : ''}`, 'data-about': i.id, 'aria-label': `Detail for ${i.text}: ${i.about}` }, h('span', {}, i.about)) : null;
+      return h('li', { className: `map-c${colour}` }, b, note, size && open ? h('ul', {}, n.kids.map(k => button(k, hue(k.item, colour)))) : null);
     };
     const middle = (id, text) => edit && (id === NEW || (id ? edit.id === id : edit.id === null)) ? h('div', { id: `map-n-${id}`, className: 'map-node middle typing', 'data-map': id }, typing('Name this map'))
       : h('button', { type: 'button', id: `map-n-${id}`, className: 'map-node middle', 'data-map': id, 'aria-pressed': String(view.on === id) }, h('span', {}, text), joined(id));
@@ -355,10 +371,11 @@
       }
       const away = far(id).map(t => act(`Connected to ${cut(textOf(t.a === id ? t.b : t.a))}`, () => { pick(t.key); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); }));
       if (isHub(id)) return [act('Add', () => write(id)), act('Connect', () => connect(id)), act('Rename', () => write('', id || null)), act('Delete this map', () => del(id, true), 'bad'), ...away];
-      if (view.menu === 'more') return [i.state === 'note' ? act('Connect', () => connect(id)) : null, ...away, isTask(i) ? act('Done', () => { view.on = null; view.menu = ''; o.finish(id); }) : null, n.kids.length ? act(view.closed.has(id) ? 'Show what’s under it' : 'Hide what’s under it', () => { view.menu = ''; fold(id); }) : null,
-        act('Move', () => { view.moving = id; view.on = null; view.menu = ''; view.want = `map-n-${view.cur}`; again(); }), act(isTask(i) ? 'Date and details' : 'Details', () => o.open(id)),
+      if (view.menu === 'color') return [h('div', { className: 'map-hues', role: 'group', 'aria-label': 'Color' }, ['Plain', 'Red', 'Blue', 'Green', 'Gold', 'Purple', 'Teal'].map((label, k) => h('button', { type: 'button', id: `map-hue-${k}`, className: `map-c${k ? k - 1 : 'p'}`, title: label, 'aria-label': label, 'aria-pressed': String((i.hue || 0) === k), onclick: () => paintIt(id, k) }))), act('Done', () => select(id))];
+      if (view.menu === 'more') return [i.state === 'note' ? act('Make it a to-do', () => task(id)) : null, act('Connect', () => connect(id)), i.about ? act('Remove the detail', () => { view.menu = ''; change(s => { delete s.items.find(x => x.id === id).about; }, 'Detail removed'); }) : null, ...away, isTask(i) ? act('Done', () => { view.on = null; view.menu = ''; o.finish(id); }) : null, n.kids.length ? act(view.closed.has(id) ? 'Show what’s under it' : 'Hide what’s under it', () => { view.menu = ''; fold(id); }) : null,
+        act('Move', () => { view.moving = id; view.on = null; view.menu = ''; view.want = `map-n-${view.cur}`; again(); }), isTask(i) ? act('Open the to-do', () => o.open(id)) : null,
         i.state !== 'note' && !n.kids.length ? act('Take off the map', () => { view.on = null; view.menu = ''; change(s => { const x = s.items.find(x => x.id === id); x.parent = ''; delete x.spot; delete x.onmap; }, 'Off the map. It’s still in To do'); }) : null, act('Delete', () => del(id), 'bad'), act('Back', () => select(id))];
-      return [i.state === 'done' ? null : act('Add', () => write(id)), i.state === 'note' ? act('Make it a to-do', () => task(id)) : act('Connect', () => connect(id)), act('Rename', () => write('', id)), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
+      return [i.state === 'done' ? null : act('Add', () => write(id)), act('Detail', () => explain(id)), act('Color', () => { select(id, 'color'); el.querySelector('.map-hues button')?.focus({ preventScroll: true }); }), act('Rename', () => write('', id)), act('More', () => { select(id, 'more'); el.querySelector('.map-menu button')?.focus({ preventScroll: true }); })];
     };
     const does = menu(), bar = does && h('div', { className: 'map-menu', role: 'group', 'aria-label': `For ${view.tie ? 'this connection' : textOf(view.on)}` }, does);
     // A phone has no room beside a bubble, so there the buttons take the place of the hint, below the map.
@@ -369,8 +386,8 @@
     const tools = h('div', { className: 'map-tools' }, items.some(i => i.state === 'done' && i.parent) ? h('button', { type: 'button', id: 'map-done', className: 'quiet', onclick: () => { view.done = !view.done; keep(); again(); } }, view.done ? 'Hide done' : 'Show done') : null,
       strayed ? h('button', { type: 'button', id: 'map-tidy', className: 'quiet', onclick: () => { view.mine = false; const all = new Set(o.logic.onMap({ items }, view.cur).map(i => i.id)); o.change(s => s.items.forEach(i => { if (all.has(i.id)) delete i.spot; }), 'Lined up'); } }, 'Line them up') : null,
       any ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, small ? null : nearer(), h('button', { type: 'button', className: 'map-whole', onclick: () => { view.mine = true; fit(true); } }, 'See it all')) : null);
-    // With more than one map, their names along the top jump to each.
-    const tabs = maps.length > 1 && !edit ? h('div', { className: 'map-tabs', role: 'group', 'aria-label': 'Your maps' }, maps.map(m => h('button', { type: 'button', id: `map-m-${m.id}`, 'aria-pressed': String(m.id === view.cur), onclick: () => { view.cur = m.id; view.mine = false; view.on = null; view.menu = ''; view.want = `map-m-${m.id}`; again(); } }, m.id ? m.item.text : name))) : null;
+    // Each map is a page of its own. The others are only named here while something could go to them.
+    const tabs = maps.length > 1 && (view.moving || view.linking !== null) ? h('div', { className: 'map-tabs', role: 'group', 'aria-label': 'Your maps' }, maps.map(m => h('button', { type: 'button', id: `map-m-${m.id}`, 'aria-pressed': String(m.id === view.cur), onclick: () => { view.cur = m.id; view.mine = false; view.on = null; view.menu = ''; view.want = `map-m-${m.id}`; again(); } }, m.id ? m.item.text : name))) : null;
     const port = h('div', { className: 'map-port', role: 'group', 'aria-label': 'Mind map' }, stage, docked ? null : bar, tools,
       any ? null : h('div', { className: 'map-empty' }, h('p', {}, 'A map starts with one big thing in the middle.'), h('button', { type: 'button', id: 'map-start', className: 'main', onclick: () => write('', '', true) }, 'New map')));
 
@@ -378,7 +395,7 @@
     const toMap = ids => { view.tray = false; if (ids.length === 1) { view.on = ids[0]; view.menu = ''; view.want = `map-n-${ids[0]}`; } change(s => ids.forEach(id => { const i = s.items.find(i => i.id === id); if (view.cur) i.parent = view.cur; else i.onmap = true; }), ids.length > 1 ? 'All on the map' : 'On the map. Drag it onto a topic'); };
     // One button for a new topic. Everything else waits under More. On a phone two fingers zoom, and the buttons for it are in here too.
     const tray = any ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, 'Map options'),
-      h('div', {}, act('New map', () => { view.want = ''; write('', '', true); }, 'line'), act('Delete things', () => { view.tray = false; view.on = view.tie = null; view.menu = ''; view.wipe = true; again(); }, 'line bad'), small ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, nearer()) : null,
+      h('div', {}, act('Delete things', () => { view.tray = false; view.on = view.tie = null; view.menu = ''; view.wipe = true; again(); }, 'line bad'), small ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, nearer()) : null,
         loose.length ? [h('p', {}, `${TAP} a to-do to put it on the map`), loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)), loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null].flat() : null)) : null;
     const hint = view.wipe ? `${TAP} what you want to delete.` : view.linking !== null ? `${TAP} what “${cut(textOf(view.linking))}” connects to.` : view.moving ? `Where should “${cut(textOf(view.moving))}” go? ${TAP} a bubble.` : edit ? edit.tie ? 'Enter saves it.' : edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any && listed.size && !view.dragged ? TAP === 'Tap' ? 'To move a topic, hold it, then drag.' : 'Drag a topic to move it.' : '';
     const foot = h('div', { className: 'map-foot' }, docked ? h('div', { className: 'map-dock' }, bar) : hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.linking !== null ? act('Cancel', () => select(view.linking), 'line') : view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Stop deleting', () => { view.wipe = false; select(null); }, 'main')
@@ -387,7 +404,7 @@
 
     /* Placing, panning and zooming */
     let press = 0, held = null, over = null, edge = 0, last = null, gap = 0, moved = false;
-    const nodes = new Map([...stage.querySelectorAll('.map-node')].map(b => [b.dataset.map, b])), sizes = new Map(), isWide = () => port.clientWidth >= 700;
+    const nodes = new Map([...stage.querySelectorAll('.map-node')].map(b => [b.dataset.map, b])), abouts = new Map([...stage.querySelectorAll('.map-about')].map(b => [b.dataset.about, b])), sizes = new Map(), isWide = () => port.clientWidth >= 700;
     let side = '';
     const place = () => {
       stage.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
@@ -432,7 +449,10 @@
         for (const id of ids) if (drawn.at[id]) at[id] = { ...drawn.at[id], x: drawn.at[id].x + dx, y: drawn.at[id].y + dy };
         drawn = { ...base, at, lines: [...base.lines.filter(l => !ids.has(l.id)), ...drawn.lines.filter(l => ids.has(l.id)).map(l => ({ ...l, dx: l.dx + dx, dy: l.dy + dy }))] };
       }
-      for (const [id, p] of Object.entries(drawn.at)) { const b = nodes.get(id); b.style.left = `${p.x}px`; b.style.top = `${p.y}px`; b.classList.toggle('left', p.dir < 0); }
+      for (const [id, p] of Object.entries(drawn.at)) { const b = nodes.get(id), a = abouts.get(id), left = p.dir < 0, set = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; e.classList.toggle('left', left); };
+        set(b, left && a ? p.x + p.w - p.mw : p.x, p.y + (p.dy || 0));
+        if (a) { const w = a.offsetWidth; p.inset === undefined ? set(a, left ? p.x : p.x + p.w - w, p.y + (p.h - a.offsetHeight) / 2) : set(a, left ? p.x + p.w - p.inset - w : p.x + p.inset, p.y + p.mh + 5); }
+      }
       lines.replaceChildren(...drawn.lines.map(l => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', l.d); p.setAttribute('transform', `translate(${l.dx} ${l.dy})`); p.setAttribute('class', `${nodes.get(l.id).closest('li').className}${l.fill ? ' thick' : ''}`); return p; }));
       drawn.ties = {};
       for (const t of ties) {
@@ -451,13 +471,16 @@
       room = space();
       if (!w || !any) return;
       stage.style.setProperty('--w', `${wide ? 210 : Math.max(110, w / 2 - 50)}px`);
-      nodes.forEach((b, id) => sizes.set(id, { w: b.offsetWidth, h: b.offsetHeight }));
+      nodes.forEach((b, id) => {
+        const w = b.offsetWidth, h = b.offsetHeight, a = abouts.get(id), aw = a?.offsetWidth, ah = a?.offsetHeight, side = a?.classList.contains('side'), inset = b.classList.contains('top') ? 28 : 14;
+        sizes.set(id, !a ? { w, h } : side ? { w: w + 12 + aw, h: Math.max(h, ah), mw: w, mh: h, dy: Math.max(0, ah - h) / 2 } : { w: Math.max(w, inset + aw), h: h + 5 + ah, mw: w, mh: h, dy: 0, inset });
+      });
       draw();
       const shape = wide ? 'wide' : 'narrow';
       // It keeps fitting itself until the person moves it.
       // While typing it only moves enough to keep the box in sight.
       if (view.fitted !== shape || !(view.mine || edit)) { view.fitted = shape; view.mine = false; fit(); } else hold();
-      if (edit) show(edit.tie || (edit.fresh ? NEW : edit.id || ''));
+      if (edit) show(edit.tie || edit.about || (edit.fresh ? NEW : edit.id || ''));
     }
     // Brings a thing into sight without moving anything if it already is. On a phone, that means above the keyboard.
     function show(id) {
@@ -476,7 +499,7 @@
     watch.observe(port);
     signal.addEventListener('abort', () => { watch.disconnect(); drop(); });
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (!signal.aborted) arrange(); });
-    globalThis.visualViewport?.addEventListener('resize', () => { if (edit) show(edit.tie || (edit.fresh ? NEW : edit.id || '')); }, { signal });
+    globalThis.visualViewport?.addEventListener('resize', () => { if (edit) show(edit.tie || edit.about || (edit.fresh ? NEW : edit.id || '')); }, { signal });
     port.addEventListener('focusin', e => { port.scrollTop = port.scrollLeft = 0; const id = e.target.dataset.map ?? e.target.dataset.tie; if (e.target.matches(':focus-visible') && id !== undefined) show(id); }, { signal });
     port.addEventListener('wheel', e => {
       if (!any) return;
@@ -497,8 +520,10 @@
       box.addEventListener('keydown', e => {
         if (e.isComposing) return; // still choosing letters, as in Japanese
         if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && edit.fresh && box.value.trim())) { e.preventDefault(); e.stopPropagation(); commit(e.key === 'Tab' ? 'under' : 'more'); }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view.edit = null; if (edit.tie) return pick(edit.tie); select(edit.fresh ? edit.parent : edit.id || ''); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view.edit = null; if (edit.hub) return o.back(); if (edit.tie) return pick(edit.tie); if (edit.about) return select(edit.about); select(edit.fresh ? edit.parent : edit.id || ''); }
       }, { signal });
+      // Kept if the page goes away part way through a word.
+      for (const [on, name] of [[document, 'visibilitychange'], [globalThis, 'pagehide']]) on.addEventListener(name, () => { if ((name === 'pagehide' || document.hidden) && view.edit === edit && box.value.trim()) commit(); }, { signal, capture: true });
       box.addEventListener('blur', () => { if (document.hasFocus()) commit(); }, { signal });
       // A press elsewhere on the map keeps the box until the click lands, so the click isn't lost.
       el.firstChild.addEventListener('mousedown', e => { if (e.target !== box) e.preventDefault(); }, { signal });
@@ -507,7 +532,7 @@
 
     /* Dragging. A mouse drags straight away; a finger holds first, unless the thing is already selected, so a swipe still moves the map. */
     const fingers = new Map();
-    const spotKey = () => isWide() ? 'w' : 'n', carried = id => [id, ...under(items, id)].map(x => nodes.get(x)).filter(Boolean);
+    const spotKey = () => isWide() ? 'w' : 'n', carried = id => [id, ...under(items, id)].flatMap(x => [nodes.get(x), abouts.get(x)]).filter(Boolean);
     const lift = () => {
       const n = listed.get(held.id), p = drawn.at[held.id], pid = isHub(held.id) ? null : listed.has(n.item.parent) ? n.item.parent : '', from = pid === null ? { x: 0, y: 0, w: 0, h: 0 } : drawn.at[pid];
       Object.assign(held, { base: drawn, pid, ids: new Set([held.id, ...under(items, held.id)]) });
@@ -612,6 +637,8 @@
       if (knot && !view.moving) { if (view.wipe) part(tieOf(knot)); else if (view.tie === knot) label(tieOf(knot)); else pick(knot); return; }
       if (view.moving) { if (id !== undefined) go(view.moving, id); return; }
       if (id === NEW) return;
+      const about = !view.wipe && e.target.closest('button[data-about]')?.dataset.about;
+      if (about) return view.on === about || wideMap ? explain(about) : select(about); // on a phone the first press shows all of it
       if (view.wipe) { if (id !== undefined) del(id); return; }
       if (id === undefined) { if (view.on !== null || view.tie) select(null); }
       else if (view.on === id && !view.menu) write('', id || null); // pressing it again renames it
@@ -658,7 +685,7 @@
   }
   // Which map to open on: its id, or 'new' for one waiting to be named. Before render().
   const go = id => { leave(); view.mine = false; view.cur = id === 'new' ? '' : id; if (id === 'new') { view.edit = { parent: '', id: '', hub: true, fresh: true, text: '' }; view.want = 'map-type'; } };
-  // The same colours for the list, kept so a topic never changes colour when another one goes.
+  // The same colours for the list, kept so a topic never changes sides when another one goes.
   const paint = items => { const was = JSON.stringify(view.slots), out = colours(items, view.slots); if (JSON.stringify(view.slots) !== was) keep(); return out; };
   root.MindMap = { render, go, close: leave, ...pure, colours: paint };
 })(globalThis);

@@ -27,7 +27,7 @@ test('everything under a thing is found, however deep, and a loop ends', () => {
   assert.deepEqual(M.under([it('a'), it('b', 'a'), it('c', 'b', 'done'), it('d')], 'a'), ['b', 'c']);
   assert.deepEqual(M.under([it('a', 'b'), it('b', 'a')], 'a'), ['b']);
 });
-test('topics keep their side and colour when others come and go', () => {
+test('topics keep their side when others come and go', () => {
   const [a, b, c] = [it('a', '', 'note'), it('b', '', 'note'), it('c', '', 'note')], slots = {}, look = items => Object.fromEntries(M.tree(items, { slots }).topics.map(n => [n.item.id, n.slot]));
   assert.deepEqual(look([a, b, c]), { a: 0, b: 1, c: 2 });
   assert.deepEqual(look([b, c]), { b: 1, c: 2 });
@@ -133,10 +133,10 @@ test('a connection bends round what is in its way', () => {
   assert.ok(pts.length > 5 && pts.every(([x, y]) => !(x > 200 && x < 280 && y > 0 && y < 40)));
   assert.ok(!/NaN/.test(M.tie({ a: box(0, 0), b: box(0, 0) }, 'a', 'b').d));
 });
-test('a thing in the list has the colour of its branch', () => {
-  const n = (id, parent = '', o = {}) => ({ id, parent, text: id, state: 'note', made: 1, ...o }), items = [n('a'), n('b'), n('x', 'b', { state: 'later' }), n('y', 'x', { state: 'today' }), n('alone', '', { state: 'later' })];
+test('a thing in the list has the colour its topic was given, and none until then', () => {
+  const n = (id, parent = '', o = {}) => ({ id, parent, text: id, state: 'note', made: 1, ...o }), items = [n('a'), n('b', '', { hue: 3 }), n('x', 'b', { state: 'later' }), n('y', 'x', { state: 'today' }), n('alone', '', { state: 'later' })];
   const slots = {}, c = M.colours(items, slots);
-  assert.equal(c.get('x'), c.get('b')); assert.equal(c.get('y'), c.get('b')); assert.notEqual(c.get('a'), c.get('b'));
+  assert.deepEqual([c.get('b'), c.get('x'), c.get('y'), c.has('a')], [2, 2, 2, false]);
   assert.equal(c.has('alone'), false);
   assert.equal(M.colours(items.filter(i => i.id !== 'a'), slots).get('x'), c.get('x'), 'and keeps it when another goes');
 });
