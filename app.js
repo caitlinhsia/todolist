@@ -7,7 +7,7 @@ function incomplete() {
   if (Date.now() - last > 6e4) setTimeout(() => location.reload(), 800);
   else document.getElementById('view').innerHTML = '<section class="band"><h1>This didn’t open properly</h1><p>Part of it didn’t arrive. Your list is safe.</p><div class="row"><button class="main" id="again">Try again</button></div></section>', document.getElementById('again').onclick = () => location.reload();
 }
-if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 'LookBack', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Voice', 'Welcome', 'When'])) { incomplete(); throw Error('Part of the app is missing'); }
+if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', 'Logic', 'LookBack', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Voice', 'Welcome', 'When'])) { incomplete(); throw Error('Part of the app is missing'); }
 {
   const L = Logic, KEY = 'just-this', $ = id => document.getElementById(id);
   const view = $('view'), sheet = $('sheet'), toastBox = $('toast'), box = $('thought');
@@ -1068,16 +1068,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
-  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js and some styles). Typing works straight away. A press is held until they are, then goes ahead.
+  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
   let allHere = false;
   const early = () => !allHere && tab !== 'home'; // only Home can be drawn without them
-  const held = [];
-  addEventListener('click', e => {
-    const b = !allHere && e.target.closest?.('button');
-    if (!b) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    if (!held.includes(b)) held.push(b);
-  }, true);
   const fetched = (e, at, url) => new Promise(done => { e.onload = e.onerror = done; e[at] = url; });
   async function rest() {
     const styles = [...document.querySelectorAll('link[data-later]')].map(l => fetched(l, 'href', l.dataset.later));
@@ -1577,7 +1570,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 
     if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
     quick();
     addEventListener('hashchange', quick); // a bookmark used while the app is already open
-    for (const b of held) if (b.isConnected) b.click();
+    Held.go();
   });
   Welcome.greet();
 }

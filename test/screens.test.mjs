@@ -84,6 +84,8 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     if (await h.evaluate(() => document.body.dataset.tab) !== 'home') wrong.push(`${at}: a press didn't wait`);
     come(); await h.waitForFunction(() => document.body.dataset.tab === 'todo', null, { timeout: 5000 }).catch(() => wrong.push(`${at}: a press was lost`));
     if (!/Call Sam/.test(await h.evaluate(() => localStorage['just-this']))) wrong.push(`${at}: what was typed was lost`);
+    at = 'Before the app is here'; const e1 = await cx3.newPage(); let app; const later = new Promise(r => { app = r; }); await e1.route(/\/app\.js$/, async r => { await later; await r.continue(); });
+    await e1.goto(url, { waitUntil: 'commit' }); await e1.click('nav [data-to=notes]'); app(); await e1.waitForFunction(() => document.body.dataset.tab === 'notes', null, { timeout: 5000 }).catch(() => wrong.push(`${at}: a press was lost`));
     at = 'Undo'; const cx4 = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), u = await cx4.newPage(); u.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
     await u.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, still: false }));
     await u.goto(url); await whole(u); await u.click('nav [data-to=todo]'); await u.click('#t-a'); await u.focus('#toast [data-a=undo]'); await u.keyboard.press('Enter'); await u.waitForTimeout(300);

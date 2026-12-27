@@ -15,4 +15,8 @@
   html.dataset.scene = scene; html.dataset.theme = light ? 'light' : 'dark'; html.toggleAttribute('data-light', light);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim();
   root.Daylight = { sky };
+  // The tabs show before the app has loaded. A press on a button before it's ready is held, then goes ahead.
+  const held = new Set(), hold = e => { const b = e.target.closest?.('button'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); held.add(b); } };
+  addEventListener('click', hold, true);
+  root.Held = { go() { removeEventListener('click', hold, true); for (const b of held) if (b.isConnected) b.click(); held.clear(); } };
 })(globalThis);
