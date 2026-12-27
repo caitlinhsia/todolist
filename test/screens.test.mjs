@@ -87,6 +87,7 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'The look around'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
     for (const k of KINDS) { at = `A new note, ${k}`; await fresh(); await p.click('nav [data-to=notes]'); await press('note-new'); await p.evaluate(k => document.querySelector(`#sheet [data-kind=${k}]`).click(), k); await p.waitForTimeout(50); if (await p.evaluate(() => document.body.dataset.tab) !== 'map') wrong.push(`${at}: didn't open`); }
     for (const t of ['home', 'todo', 'timer', 'notes', 'done']) { at = `The ${t} tab`; await fresh(); await p.click(`nav [data-to=${t}]`); if (!await p.locator('#view h1').count()) wrong.push(`${at}: empty`); }
+    at = 'Find, with something half typed'; await fresh(); await p.click('nav [data-to=todo]'); await p.fill('#new', 'call mum fri'); await press('seek'); if (!await p.locator('#find').count() || await p.inputValue('#new') !== 'call mum fri') wrong.push(`${at}: didn't open`);
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
     at = 'A routine under way'; await fresh(); for (const x of [['routine-start', { rid: 'r1' }], ['routine-next'], ['routine-back']]) await press(...x);
     assert.deepEqual(wrong, []);

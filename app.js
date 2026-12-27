@@ -411,7 +411,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // Under the add box: the menus while typing, find and group once asked for, or a tip on a short list.
-  const plan = open => s.draft ? fields(draft(), 'n') : seeking || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : open > 5 ? '' : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
+  const plan = open => s.draft || seeking || query ? (s.draft ? fields(draft(), 'n') : '') + (seeking || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : '') : open > 5 ? '' : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map(group).join('');
   // Everything's ticked off, and some of it today: that's worth saying before asking for more.
   const cleared = () => s.items.some(i => i.state === 'done' && L.dayOf(i.doneAt) === L.dayOf(Date.now()));
@@ -1399,7 +1399,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 
       if (el.id === 'e-at') L.plan(i, { at: el.value, ...(el.value && !i.due && { due: L.addDays(t, 0) }) }, t), alarm(el.value ? [i] : []);
       else { const x = el.value.trim() && L.topic(s, el.value.trim(), t); i.parent = x && x !== i ? x.id : ''; L.untangle(s); }
       i.touched = t; save();
-      if (el.id === 'e-at') { $('e-no-at').hidden = !!i.at; }
+      if (el.id === 'e-at') { $('e-no-at').textContent = 'not set'; $('e-no-at').hidden = !!i.at; }
       replan(i);
       return;
     }
@@ -1533,6 +1533,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 
   addEventListener('online', sync);
   setInterval(tick, 1000);
   sheet.addEventListener('close', () => ambient());
+  // Safari shows made-up minutes beside a typed hour, so a half-typed time looks finished, and Save would do nothing. This says why, even if the time is folded away.
+  sheet.addEventListener('invalid', e => {
+    const fold = e.target.closest('details'); if (fold) fold.open = true;
+    if (e.target.id === 'e-at') { $('e-no-at').textContent = 'needs hours and minutes'; $('e-no-at').hidden = false; }
+  }, true);
 
   s = load() || L.empty(Date.now());
   base ||= JSON.stringify(L.packed(s));

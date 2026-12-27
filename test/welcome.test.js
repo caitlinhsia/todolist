@@ -35,7 +35,7 @@ test('the manifest has what installing needs', () => {
   assert.ok(m.id && m.start_url && m.display === 'standalone');
   for (const purpose of ['any', 'maskable']) for (const px of [192, 512]) {
     const i = m.icons.find(i => i.purpose === purpose && i.sizes === `${px}x${px}`);
-    const b = fs.readFileSync(path.join(root, i.src));
+    const b = fs.readFileSync(path.join(root, i.src.split('?')[0]));
     assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [px, px]);
   }
 });
