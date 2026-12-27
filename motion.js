@@ -96,12 +96,11 @@
       if (old && old !== at) page = { at: t, whole: old.split(' ')[0] !== tab || !before.now || !view.querySelector('.now'), dial: before.dial };
       if (page && t - page.at < TIME) {
         // Only the words fade. The scene and its shade stay put.
-        if (page.whole) view.querySelectorAll(':is(.strip,.hero,.now)>:not(.pane,.dial),.list,.home,.map').forEach(e => play(e, IN, page.at));
+        if (page.whole) view.querySelectorAll(':is(.strip,.hero,.now)>:not(.dial),.list,.home,.map').forEach(e => play(e, IN, page.at));
         else {
           view.querySelectorAll('.now>:not(.clock),.clock>:not(.dial),.ends').forEach(e => play(e, IN, page.at));
           const dial = view.querySelector('.dial'), a = page.dial, b = dial?.getBoundingClientRect();
-          // The pond is drawn inside its dial, so that one doesn't slide.
-          if (a?.width && b?.width && !dial.querySelector('.pane')) play(dial, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})` }, { transform: 'none' }], page.at);
+          if (a?.width && b?.width) play(dial, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})` }, { transform: 'none' }], page.at);
         }
         return;
       }

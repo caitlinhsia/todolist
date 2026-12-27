@@ -15,7 +15,6 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
 .mini .dial{position:relative;color:inherit}
 .mini canvas{position:absolute;z-index:-2;inset:3.5%;width:93%;height:93%;display:block;border-radius:50%}
 .dial .pane{display:block;position:absolute;z-index:-1;inset:3%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 62%,transparent) 55%,color-mix(in srgb,var(--bg) 24%,transparent))}
-[data-scene=pond] .mini .dial{color:#fff}[data-scene=pond] .dial .pane{inset:3%}
 .dial{width:var(--ringed);transition:none}.mini .dial::before{content:none}
 .lit{stroke-dasharray:calc((1 - var(--gone,0))*60px) 200;stroke-dashoffset:calc(var(--gone,0)*-60px)}
 .dial .marks .lit{stroke-width:2.6}.dial .marks .mark:not(.lit){stroke-width:1.6}
@@ -52,7 +51,7 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
 /* One line: the time, what it's for, and the ring laid flat along the foot. The buttons take the words' place. */
 @media(max-height:169px){
   body.mini{gap:14px;padding-inline:14px}
-  .dial{width:auto;height:auto;aspect-ratio:auto;display:block;container-type:normal}.mini .dial>:not(.left){display:none}[data-scene=pond] .mini .dial{color:inherit}
+  .dial{width:auto;height:auto;aspect-ratio:auto;display:block;container-type:normal}.mini .dial>:not(.left){display:none}
   .left,.left.long{font-size:clamp(27px,min(13vw,42vh),64px)}
   .bar{display:block}.whole{justify-content:flex-start}
   .beside{display:grid}.beside>*{grid-area:1/1;align-self:center}

@@ -42,7 +42,7 @@
   // What a new note shouldn't land on.
   function taken(but) {
     const m = middle();
-    return [...view.querySelectorAll('button,input,select,textarea,h1,h2,h3,p,li,.pane,.dial'), ...layer.querySelectorAll('.sticky')].filter(e => e !== but && e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height)
+    return [...view.querySelectorAll('button,input,select,textarea,h1,h2,h3,p,li,.dial'), ...layer.querySelectorAll('.sticky')].filter(e => e !== but && e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height)
       .map(r => ({ left: r.left - m, right: r.right - m, top: r.top + scrollY, bottom: r.bottom + scrollY }));
   }
   // Nothing to look at while a timer or a routine is going.
