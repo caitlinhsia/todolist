@@ -94,7 +94,7 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     await u.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, still: false }));
     await u.goto(url); await whole(u); await u.click('nav [data-to=todo]'); await u.click('#t-a'); await u.focus('#toast [data-a=undo]'); await u.keyboard.press('Enter'); await u.waitForTimeout(300);
     if (!await u.evaluate(() => document.querySelector('#view').contains(document.activeElement))) wrong.push(`${at}: the keyboard lost its place`);
-    at = 'Light for how long'; const cx6 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), g = await cx6.newPage(); g.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    at = 'Light for how long'; const cx9 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), g = await cx9.newPage(); g.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
     await g.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, focus: undefined, items: [it('g0', 'First', { pri: 1, est: 15 }), it('g1', 'Short', { est: 5 }), it('g2', 'Long', { est: 45 }), it('g3', 'No length')] }));
     await g.goto(url); await whole(g);
     { const wide = id => g.evaluate(id => document.querySelector(`#o-${id}`).closest('li').querySelector('.lit i').offsetWidth, id), [a, b2, c2] = [await wide('g1'), await wide('g2'), await wide('g3')]; if (!(c2 < a && a < b2)) wrong.push(`${at}: ${[c2, a, b2]} wide`); }

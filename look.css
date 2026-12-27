@@ -48,14 +48,17 @@ body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:va
 [data-scene=pond]{--deep:light-dark(#c3d3c5,#27413b)}
 /* The shade behind the time fades out before the ring, so the sun or moon beside it stays bright. */
 :is([data-scene=sea],[data-scene=peak]) .dial::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 42%,transparent) 55%,transparent)}
+[data-scene=sea]{--orb:light-dark(#d95f41,#fbf2d9);--air:light-dark(#bed5e0,#0b1f36);--low:light-dark(#f1e6dc,#1b4563);--wet:light-dark(#a5c9d5,#17405c)}
+[data-scene=peak]{--orb:light-dark(#d95f41,#fbf2d9);--low:light-dark(#ece9ea,#3a4a63);--wet:light-dark(#c3cddb,#22324f);--air:light-dark(#d3dbe5,#16243c)}
+/* A note or a map has the page to itself, with the horizon just under the top line. */
+:is([data-scene=sea],[data-scene=peak]) body[data-tab=map]{--hz:calc(max(8px,env(safe-area-inset-top)) + 50px);background:linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 380px)) no-repeat var(--bg)}
 /* A page that opens over another has the same sky and water, held still: the horizon is over its title, with the light at the right. */
 dialog:not(:has(.recap)){--hz:calc(max(20px,env(safe-area-inset-top)) + 46px);padding-top:calc(var(--hz) + 26px)}
 [data-scene=pond] dialog{background:linear-gradient(var(--deep),var(--bg) 70dvh) no-repeat var(--bg)}
-[data-scene=sea] dialog:not(:has(.recap)),[data-scene=peak] dialog{--orb:light-dark(#d95f41,#fbf2d9);--air:light-dark(#bed5e0,#0b1f36);--low:light-dark(#f1e6dc,#1b4563);--wet:light-dark(#a5c9d5,#17405c);
+[data-scene=sea] dialog:not(:has(.recap)),[data-scene=peak] dialog{
   background:radial-gradient(circle 13px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),var(--orb) 12.4px,transparent 13px) no-repeat local,
-    radial-gradient(circle 70px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),color-mix(in srgb,var(--orb) 32%,transparent),transparent) 0 0/100% var(--hz) no-repeat local,
+    radial-gradient(circle 70px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),color-mix(in srgb,var(--orb) 32%,transparent),color-mix(in srgb,var(--orb) 9%,transparent) 50%,transparent) 0 0/100% var(--hz) no-repeat local,
     linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 340px)) no-repeat local var(--bg)}
-[data-scene=peak] dialog:not(:has(.recap)){--low:light-dark(#ece9ea,#3a4a63);--wet:light-dark(#c3cddb,#22324f);--air:light-dark(#d3dbe5,#16243c)}
 @media(min-width:760px){dialog:not(:has(.recap)){--hz:max(76px,11dvh)}}
 dialog h1,.recap h1{font-weight:500}
 :is([data-scene=sea],[data-scene=peak]) .now::before{background:linear-gradient(color-mix(in srgb,var(--bg) 34%,transparent),transparent 64px,transparent 52%,color-mix(in srgb,var(--bg) 62%,transparent) 80%)}
