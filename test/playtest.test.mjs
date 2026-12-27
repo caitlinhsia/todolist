@@ -60,12 +60,12 @@ test('what’s cancelled or deleted doesn’t come back', opts, () => app({ item
   await t.again(); const s = await t.saved(); assert.equal((s.stickies || []).length, 0); assert.equal(s.routines[0].steps[0].text, 'Drink water');
 }));
 
-test('Back closes what’s open, then goes Home, then leaves', opts, () => app({ items: some(2), pages: [{ id: 'p1', kind: 'page', text: 'Biology', a: 'Cells', made: now, touched: now }] }, async t => {
+test('Back closes what’s open, then goes Home, then leaves', opts, () => app({ items: some(2), pages: [{ id: 'p1', kind: 'page', text: 'Biology', a: 'Cells', made: now, touched: now }, { id: 'c1', kind: 'cards', text: 'French', rows: [{ q: 'chat', a: 'cat' }, { q: 'chien', a: 'dog' }], made: now, touched: now }] }, async t => {
   const { p } = t;
   await t.to('todo'); await p.click('.todo .item'); assert.equal(await t.open(), true);
   await t.back(); assert.deepEqual([await t.open(), await t.tab()], [false, 'todo']);
   await t.back(); assert.equal(await t.tab(), 'home');
-  await t.to('notes'); await p.click('[data-a=note-open]'); await t.back(); assert.deepEqual([await t.tab(), await p.locator('#n-back').count()], ['notes', 0]);
+  await t.to('notes'); await p.click('[data-a=note-open][data-nid=p1]'); await t.back(); assert.deepEqual([await t.tab(), await p.locator('#n-back').count()], ['notes', 0]);
   await t.back(); assert.equal(await t.tab(), 'home');
   // A sheet inside a sheet goes back one at a time.
   await p.click('header [data-a=settings]'); await p.click('#sheet [data-a=scenes]'); await t.back(); assert.equal(await p.textContent('#sheet h1'), 'Settings');
@@ -75,14 +75,30 @@ test('Back closes what’s open, then goes Home, then leaves', opts, () => app({
   // Forward opens nothing, and breaks nothing.
   await p.goForward(); await p.waitForTimeout(150); assert.equal(await t.tab(), 'home');
   await t.to('done'); await t.again(); assert.equal(await t.tab(), 'home'); await t.to('todo'); await t.back(); assert.equal(await t.tab(), 'home');
+  // The look around, and practising cards.
+  const press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
+  await press({ a: 'tour' }); assert.equal(await p.locator('#welcome').count(), 1); await t.back(); assert.deepEqual([await p.locator('#welcome').count(), await t.tab()], [0, 'home']);
+  await press({ a: 'note-open', nid: 'c1', kind: 'cards' }); await p.click('[data-a=note-deal]'); await t.back(); assert.equal(await p.getAttribute('#n-back', 'data-a'), 'note-list');
+  await t.back(); assert.equal(await p.locator('#n-back').count(), 0); await t.back(); assert.equal(await t.tab(), 'home');
   // From Home, with places left behind, it leaves.
   await t.to('todo'); await t.to('home'); await p.goBack().catch(() => {}); await p.waitForTimeout(400); assert.match(p.url(), /^about:blank/);
+}));
+
+test('words for one day don’t turn up on another, and the offer to carry on outlasts a reload', opts, () => app({ items: some(3) }, async t => {
+  const { p } = t, day = n => new Date(now + n * 864e5).toLocaleDateString('sv'), press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
+  await press({ a: 'day', day: day(2) }); await p.fill('#daybox', 'day half'); await t.back();
+  await press({ a: 'day', day: day(3) }); assert.equal(await p.inputValue('#daybox'), ''); await t.back();
+  await press({ a: 'day', day: day(2) }); assert.equal(await p.inputValue('#daybox'), 'day half'); await p.press('#daybox', 'Enter'); assert.equal((await t.saved()).items.find(i => i.text === 'day half').due, day(2)); await t.back();
+  await press({ a: 'routine-edit' }); await p.fill('#r-name', 'After school'); await t.back(); await press({ a: 'routine-edit' }); assert.equal(await p.inputValue('#r-name'), 'After school'); await t.back();
+  await p.evaluate(() => localStorage['just-this-offer'] = JSON.stringify({ id: 'i2', at: Date.now() - 36e5 }));
+  await t.again(); assert.match(await p.textContent('.upnext'), /You were doing.*Thing 3/s); await t.to('done'); await t.again(); assert.match(await p.textContent('.upnext'), /You were doing.*Thing 3/s);
+  await p.click('.upnext .tick'); await t.again(); assert.doesNotMatch(await p.textContent('.upnext'), /You were doing/);
 }));
 
 test('To do says a timer is on, and Home keeps the offer to carry on', opts, () => app({ items: some(3) }, async t => {
   const { p } = t;
   await p.click('.upnext .main'); await t.to('todo');
-  assert.match(await p.textContent('.running'), /Thing 1Ends .*Back to it/); assert.match(await p.textContent('.todo[data-id=i0] small'), /^Ends/);
+  assert.match(await p.textContent('.running'), /Thing 1Ends .*Back to it/); assert.match(await p.textContent('.todo[data-id=i0] small'), /^Timer on/);
   await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']); s.focus.since = null; s.focus.used = 6e4; localStorage['just-this'] = JSON.stringify(s); });
   await p.addInitScript(() => { if (!sessionStorage.went) { sessionStorage.went = 1; localStorage['just-this-left'] = Date.now() - 36e5; } });
   await p.reload(); await t.ready();

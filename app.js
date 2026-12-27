@@ -384,7 +384,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // Whether a timer is on, and when it ends, wherever the to-do it's for is shown.
   const timing = (f, t = Date.now()) => L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t));
   const underway = () => { const f = s.focus, i = f && L.get(s, f.id); return i ? `<div class="row between running"><span>${esc(cut(i.text))}<small>${timing(f)}</small></span><button class="line" data-a="go" data-to="timer">Back to it</button></div>` : ''; };
-  const todoRow = (i, g) => { const sub = [s.focus?.id === i.id ? timing(s.focus) : '', about(i, g)].filter(Boolean).join(' · '); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  const todoRow = (i, g) => { const sub = [s.focus?.id === i.id ? s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'Timer on' : timing(s.focus) : '', about(i, g)].filter(Boolean).join(' · '); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   // On a longer list only the first group is open. The others are a line each, saying what's in them, and stay as they're left until the app is closed.
@@ -518,7 +518,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const gone = day < L.addDays(Date.now(), 0);
     open(`<form id="dayform" class="stackup" data-day="${day}" data-from="${from}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
       <ul role="list" id="daylist">${dayList(day)}</ul>
-      ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day" value="${esc(typed.get('day') || '')}"><button class="line">Add</button></span></label>`}
+      ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day" value="${esc(typed.get(`day ${day}`) || '')}"><button class="line">Add</button></span></label>`}
       ${from ? `<button type="button" class="quiet back" data-a="month" data-day="${day}">Back</button>` : out()}</form>`);
   }
   const touch = matchMedia('(pointer:coarse)').matches;
@@ -629,6 +629,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (early()) return;
     if (drag.busy()) return drag.cancel(); // it draws again once let go
     if (s.focus && (s.focus.id !== resume || (s.focus.since !== null && L.left(s.focus, Date.now()) > 0))) resume = ''; // it's been carried on, or something else has begun
+    if (resume !== onOffer()) keepOffer(resume);
     drawnFor = era(); tints = null;
     const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
@@ -669,14 +670,17 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // Each step in gets a place in the browser's history. n counts them, and deep is how far in that place was.
   // Steps out by hand leave places behind, and Back passes over those.
   const inner = () => sheet.open && sheet.querySelector('.back:not([data-a=close])');
-  const deep = () => (tab !== 'home') + (tab === 'notes' && Notes.inside()) + sheet.open + !!inner();
+  const practising = () => tab === 'notes' && $('n-back')?.dataset.a === 'note-stop';
+  const deep = () => (tab !== 'home') + (tab === 'notes' && Notes.inside()) + practising() + sheet.open + !!inner() + !!$('welcome');
   const spotAt = () => history.state?.deep ? history.state : { n: 0, deep: 0 };
   let reached = spotAt().n;
   function mark() {
     for (let p = spotAt(); p.deep < deep(); p = spotAt()) { reached = p.n + 1; history.pushState({ n: reached, deep: p.deep + 1 }, ''); }
   }
   function stepOut() {
+    if ($('welcome')) { $('welcome').close(); return $('welcome')?.remove(); }
     if (sheet.open) return inner() ? inner().click() : sheet.close();
+    if (practising()) return $('n-back').click();
     if (tab === 'notes' && Notes.inside()) return actions['note-list']({});
     actions.go({ to: 'home' });
   }
@@ -1116,6 +1120,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // One still going also asks “Still on it?”, once, and only here: never beside the other.
   const LEFT = 'just-this-left', AWAY = 5 * 6e4, WANDER = 3 * 6e4;
   let resume = '', asking = null; // { id, since, left }: the timer it's about, and when they left. Never saved.
+  // What Home offers to carry on with outlasts a reload, for two days at most.
+  const OFFER = 'just-this-offer';
+  const onOffer = () => { try { const x = JSON.parse(localStorage.getItem(OFFER)); return x && Date.now() - x.at < 2 * L.DAY && L.get(s, x.id) ? x.id : ''; } catch { return ''; } };
+  const keepOffer = id => { try { if (id) localStorage.setItem(OFFER, JSON.stringify({ id, at: Date.now() })); else localStorage.removeItem(OFFER); } catch {} };
   const wondering = f => !!asking && !!f && f.id === asking.id && f.since === asking.since;
   const leave = () => { try { localStorage.setItem(LEFT, Date.now()); } catch {} };
   addEventListener('pagehide', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
@@ -1420,6 +1428,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     else if (b) { if (b.dataset.a !== 'drifted') asking = null; actions[b.dataset.a](b.dataset); } // doing anything else is a yes
     else if (e.target === sheet) sheet.close();
     if (s.voice && (s.focus || s.rest)) Voice.wake();
+    mark();
   };
   // Sound needs a tap first, including after a reload in the middle of a timer.
   document.addEventListener('pointerup', () => { if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); } });
@@ -1443,7 +1452,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       Sounds.wake(); setTimeout(ambient, 100);
     }
     else if (el === box) return typed.set('park', el.value);
-    else if (el.id === 'daybox') return typed.set('day', el.value);
+    else if (el.id === 'daybox') return typed.set(`day ${$('dayform').dataset.day}`, el.value);
     else if (el.id === 'jotbox') { s.draft = el.value; chosen = {}; saveSoon(); }
     else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
     else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
@@ -1585,7 +1594,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       const text = $('daybox').value, day = f.dataset.day;
       if (!text.trim()) return $('daybox').focus();
       change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy })));
-      play('add'); typed.set('day');
+      play('add'); typed.set(`day ${day}`);
       $('daybox').value = ''; $('daylist').innerHTML = dayList(day); $('daybox').focus();
     } else if (f.id === 'remindform') {
       setRemind(f.dataset.id, new Date($('remindat').value).getTime());
@@ -1738,8 +1747,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // Drafts from the old many-line box become separate things.
   if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
   arrive();
+  // A day that has gone by can't be added to, so what was half typed for it moves to the add box.
+  for (const [k, t] of Object.entries(typed.all())) if (/^day /.test(k) && k.slice(4) < L.addDays(Date.now(), 0) && !s.draft) { s.draft = String(t); typed.set(k); save(); }
   { const t = typed.get('park'); if (t && (s.focus || s.draft)) box.value = t; else if (t) { s.draft = t; typed.set('park'); save(); } }
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
+  if (!s.focus && !s.rest) resume ||= onOffer();
   if ((s.focus || s.rest) && !resume) tab = 'timer';
   const plain = tab === 'home' && !location.search && !location.hash; // not in the middle of a timer, or opened from a link or a reminder
   if (plain) { render(); Held.some('#add button,#toast [data-a=undo]'); }
