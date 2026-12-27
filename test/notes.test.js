@@ -97,3 +97,10 @@ test('a note is read out whole, in pieces the voice can take', () => {
   assert.deepEqual(N.aloud({ kind: 'steps', text: '', rows: [{ a: 'Mix' }, {}, { a: 'Bake', q: 'At noon' }] }), ['Step 1', 'Mix', 'Step 2', 'Bake', 'At noon']);
   assert.deepEqual(N.aloud({ kind: 'compare', text: '', cols: ['Cat', ''], rows: [{ q: 'Size', a: 'Small', b: 'Big' }] }), ['Size', 'Cat: Small', 'Second thing: Big']);
 });
+
+test('dashes under a plain line hang from it on the map', () => {
+  const N = require('../notes.js'), of = a => N.branches({ kind: 'page', text: 'T', a }).map(b => [b.text, ...b.kids.map(k => k.text)]);
+  assert.deepEqual(of('Atoms\n- protons\n- electrons\nBonds\n- ionic'), [['Atoms', 'protons', 'electrons'], ['Bonds', 'ionic']]);
+  assert.deepEqual(of('- one\n- two\nthree'), [['one'], ['two'], ['three']]);
+  assert.deepEqual(of('Atoms\n\n- apart'), [['Atoms'], ['apart']]);
+});
