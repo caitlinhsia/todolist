@@ -15,8 +15,8 @@ test('says when it would be done, and when that is late', () => {
 });
 test('up to three, in the order tapped', () => {
   let p = []; for (const id of 'abcd') p = toggle(p, id, 15);
-  assert.equal(p.map(x => x.id).join(''), 'abc');
-  assert.equal(toggle(toggle(p, 'a'), 'a', 5).map(x => x.id).join(''), 'bca');
+  assert.equal(p.map(x => x.id).join(''), 'abd', 'one more takes the last place');
+  assert.equal(toggle(toggle(p, 'a'), 'a', 5).map(x => x.id).join(''), 'bda');
   assert.deepEqual([1, 10, 15, 25, 45, 400].map(near), [5, 5, 15, 30, 30, 60]);
 });
 test('the plan becomes today, in order, with the first one next', () => {

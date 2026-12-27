@@ -147,6 +147,8 @@
     const routines = R.tidy(raw.routines), run = routines && R.under(raw.run, routines, dayOf(now));
     if (routines) s.routines = routines;
     if (run) s.run = run;
+    const ran = routines && R.times(raw.ran, routines);
+    if (ran) s.ran = ran;
     const stickies = N.tidy(raw.stickies);
     if (stickies) s.stickies = stickies;
     const pages = Pages.tidy(raw.pages, now);

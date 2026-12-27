@@ -36,8 +36,20 @@
   const find = (s, id) => s.routines?.find(r => r.id === id);
   // Lists are replaced, never changed in place, because Undo and syncing keep the old ones.
   function save(s, r) { const list = s.routines || []; s.routines = list.some(x => x.id === r.id) ? list.map(x => x.id === r.id ? r : x) : [...list, r]; }
-  function remove(s, id) { s.routines = (s.routines || []).filter(r => r.id !== id); if (s.run?.id === id) delete s.run; }
-  const start = (s, id, day, now) => { s.run = { id, day, n: 0, used: 0, since: now }; };
+  function remove(s, id) { s.routines = (s.routines || []).filter(r => r.id !== id); if (s.run?.id === id) delete s.run; if (s.ran?.[id]) { const { [id]: _, ...ran } = s.ran; s.ran = ran; } }
+  const start = (s, id, day, now) => { const d = new Date(now); s.run = { id, day, n: 0, used: 0, since: now }; s.ran = { ...s.ran, [id]: { day, at: d.getHours() * 60 + d.getMinutes() } }; };
+  // When each was last started: its day, and the minute of it. On this device only, and never shown.
+  function times(raw, list) {
+    const out = {};
+    for (const { id } of list) { const x = raw && Object.hasOwn(raw, id) && raw[id]; if (x && typeof x.day === 'string' && Number.isInteger(x.at) && x.at >= 0 && x.at < 1440) out[id] = { day: x.day, at: x.at }; }
+    return Object.keys(out).length ? out : null;
+  }
+  // The one that's usually started around now, if it hasn't been today.
+  const NEAR = 120;
+  function due(s, day, now) {
+    const d = new Date(now), at = d.getHours() * 60 + d.getMinutes(), off = r => { const x = Math.abs(s.ran[r.id].at - at); return Math.min(x, 1440 - x); };
+    return (s.routines || []).filter(r => s.ran?.[r.id] && s.ran[r.id].day !== day && off(r) <= NEAR).sort((a, b) => off(a) - off(b))[0] || null;
+  }
   // On to another step. Returns false when that was the last one.
   function go(s, by, now) {
     const n = s.run.n + by;
@@ -58,7 +70,7 @@
     ['Before bed', 'Plug in my phone\nPut out tomorrow’s clothes\nPack my bag 5 min\nBrush teeth 3 min\nLights out']
   ];
 
-  const pure = { EXAMPLES, read, write, tidy, under, find, save, remove, start, go, used, pause, resume, left };
+  const pure = { EXAMPLES, times, due, read, write, tidy, under, find, save, remove, start, go, used, pause, resume, left };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The pages. A is what app.js lends: its state, and its own ways of drawing and saving. */
@@ -79,6 +91,22 @@
       : `<div class="r-line"><button class="item" id="r-open" data-a="routines" aria-haspopup="dialog"><span>Routines</span><small>${A.esc(names || 'The same few steps, one at a time')}</small></button><b aria-hidden="true">Open</b></div>`;
   }
 
+  // On Home: the one that was put down, or the one usually done around now.
+  function offer() {
+    if (active()) return `<section class="part">${line()}</section>`;
+    const r = due(A.s(), today(), Date.now());
+    return r ? `<section class="part"><div class="r-line"><span class="item">${A.esc(r.text)}<small>${count(r)}</small></span><button class="line" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></div></section>` : '';
+  }
+  // The screen stays on while a step is showing, so there's nothing to unlock with wet hands. Not for long after the last press.
+  const AWAKE = 15 * MIN;
+  let lamp = null, dim = 0;
+  function light(on) {
+    clearTimeout(dim);
+    if (!on || document.hidden) { lamp?.then(l => l?.release()).catch(() => {}); lamp = null; return; }
+    dim = setTimeout(light, AWAKE, false);
+    lamp ||= navigator.wakeLock?.request('screen').then(l => { l.addEventListener('release', () => { lamp = null; }); return l; }).catch(() => { lamp = null; }) || null;
+  }
+  document.addEventListener('visibilitychange', () => { if (showing && !ended) light(!document.hidden); });
   // One step, over the scene, in the place of the list.
   // Without a dial to look through, the pond gets a round window of its own above the words. The other scenes fill the page.
   const POND = '<span class="pane" aria-hidden="true"></span>';
@@ -113,29 +141,29 @@
   // Going to another screen keeps the place. True if there was something to put down.
   function leave() {
     const was = showing && !ended && active();
-    showing = false; ended = '';
+    showing = false; ended = ''; light(false);
     if (was) { pause(A.s(), Date.now()); A.hush(); }
     return !!was;
   }
-  const show = fn => { showing = true; ended = ''; rung = ''; if (sheet.open) sheet.close(); A.change(fn); top(); speak(); };
+  const show = fn => { showing = true; ended = ''; rung = ''; if (sheet.open) sheet.close(); A.here(); A.change(fn); light(true); top(); speak(); };
   const top = () => { scrollTo(0, 0); document.querySelector('#view h1')?.focus({ preventScroll: true }); };
 
   /* The sheets */
   function all() {
     const mine = A.s().routines || [], names = new Set(mine.map(r => r.text)), more = EXAMPLES.map((x, k) => [...x, k]).filter(x => !names.has(x[0]));
-    const ideas = `${more.length ? `<ul class="r-list">${more.map(([name, , k]) => `<li><span class="item">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></span><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Add ${name}">Add</button></li>`).join('')}</ul>` : ''}<div class="row"><button type="button" class="line" data-a="routine-edit">Make my own</button></div>`;
+    const ideas = `${more.length ? `<ul class="r-list">${more.map(([name, , k]) => `<li><button type="button" class="item" data-a="routine-edit" data-k="${k}">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></button><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Start ${name}">Start</button></li>`).join('')}</ul>` : ''}<div class="row"><button type="button" class="line" data-a="routine-edit">Make my own</button></div>`;
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Routines</h1>
-      ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><span class="item">${A.esc(r.text)}<small>${count(r)}</small></span><button type="button" class="quiet" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}">Edit</button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>` : ''}
+      ${mine.length ? `<ul class="r-list">${mine.map(r => `<li><button type="button" class="item" data-a="routine-edit" data-rid="${r.id}" aria-label="Edit ${A.esc(r.text)}, ${count(r)}">${A.esc(r.text)}<small>${count(r)}</small></button><button type="button" class="line" id="r-go-${r.id}" data-a="routine-start" data-rid="${r.id}" aria-label="Start ${A.esc(r.text)}">Start</button></li>`).join('')}</ul>` : ''}
       ${mine.length ? `<div class="sets"><details><summary><span>Add a routine<small>${more.length ? `${more.map(x => x[0]).join(', ')} or your own` : 'Make your own'}</small></span></summary>${ideas}</details></div>` : ideas}
       <button type="button" class="quiet back" data-a="close">Close</button></div>`);
   }
   function edit(d) {
-    const r = d.rid && find(A.s(), d.rid), [name, steps] = r ? [r.text, write(r.steps)] : ['', ''];
+    const r = d.rid && find(A.s(), d.rid), [name, steps] = r ? [r.text, write(r.steps)] : EXAMPLES[d.k] || ['', ''];
     A.open(`<form id="r-form" data-rid="${r ? r.id : ''}"><h1 tabindex="-1">${r ? 'Edit routine' : 'New routine'}</h1>
-      <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" required autocomplete="off" placeholder="After school"></label>
-      <label>Steps, one on each line<textarea id="r-steps" rows="7" required placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
+      <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" autocomplete="off" placeholder="After school"></label>
+      <label>Steps, one on each line<textarea id="r-steps" rows="7" placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
       <p>Add a time, like “5 min”, for a countdown.</p>
-      <div class="row"><button class="main">Save</button><button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="quiet r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
+      <div class="row">${r ? '<button class="main">Save</button>' : '<button class="main" value="go">Start</button><button class="line">Save</button>'}<button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="quiet r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
     $(name ? 'r-steps' : 'r-name').focus();
     sheet.scrollTop = 0;
   }
@@ -147,12 +175,12 @@
   document.addEventListener('submit', e => {
     if (e.target.id !== 'r-form') return;
     e.preventDefault();
-    const r = $('r-name').value.trim() && kept(e.target);
-    if (!r) return $($('r-name').value.trim() ? 'r-steps' : 'r-name').focus();
+    const r = kept(e.target);
+    if (!r) return $('r-steps').focus();
     e.target.removeAttribute('id'); // saved, so closing has nothing to do
     A.change(s => save(s, r));
     A.play('add');
-    all();
+    if (e.submitter?.value === 'go') actions['routine-start']({ rid: r.id }); else all();
   });
   // Closed with Escape or a tap outside: what was typed is kept, as everywhere else in the app.
   sheet.addEventListener('close', () => {
@@ -165,14 +193,13 @@
   const actions = {
     routines: all,
     'routine-edit': edit,
-    // One tap, and it's there to start or edit. A double tap doesn't press whatever moves into its place.
+    // One tap, and it's kept and under way. A double tap doesn't press whatever comes next.
     'routine-add': d => {
       const x = EXAMPLES[d.k], now = Date.now();
       if (!x || now - tapped < 400) return;
       tapped = now;
       const r = { id: root.Logic.newId(now), text: x[0], steps: read(x[1]) };
-      A.change(s => save(s, r)); A.play('add');
-      all(); $(`r-go-${r.id}`)?.focus();
+      A.change(s => save(s, r)); actions['routine-start']({ rid: r.id });
     },
     'routine-drop': d => { const r = find(A.s(), d.rid); $('r-form')?.removeAttribute('id'); sheet.close(); if (r) A.change(s => remove(s, r.id), `Deleted: ${r.text}`); },
     'routine-start': d => { if (find(A.s(), d.rid)) { show(s => start(s, d.rid, today(), Date.now())); A.play('pick'); } else all(); },
@@ -189,10 +216,10 @@
       let more;
       A.change(s => { more = go(s, 1, now); if (!more) ended = name; });
       A.play(more ? 'add' : 'done', d.done || !more);
-      if (more) speak(); else { A.glow(); A.say(['All done']); }
+      light(more); if (more) speak(); else { A.glow(); A.say(['All done']); }
       top();
     },
     'routine-leave': () => { if (leave()) A.save(); A.render(true); scrollTo(0, 0); }
   };
-  root.Routines = { ...pure, actions, on: active, line, screen, tick, leave, use: tools => { A = tools; } };
+  root.Routines = { ...pure, actions, on: active, line, offer, screen, tick, leave, use: tools => { A = tools; } };
 })(globalThis);

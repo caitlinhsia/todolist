@@ -29,7 +29,7 @@ It shows one thing at a time, asks for the smallest first step, and never punish
 - Done: what was finished, by day. No totals, and nothing about days without anything.
 - Settings: Look, Sound and voice, and Notifications in sight, each saying how it is now. The rest is under More.
 - Notes: a new one is a blank page straight away, never a choice first. A messy run of words can become a map in one press, or to-dos in two. Pages come in seven layouts, each described by what it's good for, never as a "learning style". One is a mind map: real mind maps on one big sheet, each branching from a middle, sharing its topics with the list. Typing goes straight into the bubbles, and Delete is always on whatever is tapped.
-- Sticky notes on any tab, routines done one step at a time, and Tidy up for what's gone stale.
+- Sticky notes on any tab, routines done one step at a time and offered on Home around their usual time, and Tidy up for what's gone stale.
 - Greeting by time of day with the person's name.
 - Optional sign-in with a Google account; Classroom, Calendar and syncing can be connected. Gmail is built but held back (see GOOGLE.md).
 - Existing and kept: "I'm stuck", parked thoughts, short notes, done history, reminders by push.

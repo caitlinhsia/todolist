@@ -67,7 +67,7 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
       if (!words) wrong.push(`${name}: nothing opened`);
       if (/\bundefined\b|\bNaN\b|\[object/.test(words)) wrong.push(`${name}: says ${words.match(/.{0,20}(undefined|NaN|\[object).{0,10}/)[0]}`);
     }
-    at = 'Plan my day, the times'; await fresh(); await press('planday'); await p.click('#dayplan .main'); await p.click('#dayplan .main');
+    at = 'Plan my day, the times'; await fresh(); await press('planday'); await p.click('#dp-long'); await p.click('#dayplan .main');
     at = 'Tidy, another day'; await fresh(); await press('tidy'); await p.waitForTimeout(450); await press('tidy-days'); if (!/day/i.test(await p.textContent('#tidying h1'))) wrong.push(`${at}: didn't open`);
     at = 'A reminder that was tapped'; await p.goto(`${url}?r=i-a`); if (!await p.locator('#sheet[open] [data-a=setremind]').count()) wrong.push(`${at}: nothing opened`);
     at = 'The first look'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
