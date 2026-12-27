@@ -51,6 +51,10 @@
 .n-note :disabled{opacity:.45;cursor:default}
 @media(min-width:620px){.n-two{grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:16px}.n-two .n-field:first-child{padding-right:0}.n-two>.n-field:nth-child(2){padding-right:44px}}
 @media(max-width:480px){.n-cols[style*="3"]{grid-template-columns:minmax(0,1fr)}.n-heads[style*="3"]{position:static}.n-row .n-cols[style*="3"] .n-say{position:static;width:auto;height:auto;clip-path:none}}
+/* Pale boxes show where to write */
+.n-row textarea,.n-heads textarea,.n-note>.n-field:not(.n-paper) .n-say+textarea{padding:11px 12px;background:color-mix(in srgb,var(--field) 72%,transparent);border-bottom-color:transparent}
+.n-row>.n-field:first-child{margin-bottom:8px}.n-heads{padding-block:8px;background:none;border:0}.n-note .n-heads textarea{background:var(--field)}
+.n-row:not(:has(.n-dots))>.n-field:first-child,.n-cols>.n-field:first-child{padding-right:0}
 /* A flashcard */
 .n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;border:1px solid var(--soft);color:var(--ink);border-radius:var(--r)}
 .n-face :is(h1,p){white-space:pre-line;overflow-wrap:anywhere;max-width:100%}.n-face p{font-size:1.25rem;outline:0;padding-top:18px;border-top:1px solid var(--rule)}

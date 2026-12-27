@@ -216,3 +216,52 @@ test('Your week can always be closed without scrolling', opts, () => {
     for (const [width, height] of [[1366, 768], [1280, 650], [390, 664]]) { await t.p.setViewportSize({ width, height }); await t.p.evaluate(() => { document.getElementById('sheet').close(); const b = document.createElement('button'); b.dataset.a = 'recap'; document.body.append(b); b.click(); b.remove(); }); const r = await t.p.locator('.recap > button').boundingBox(); assert.ok(r.y > 0 && r.y + r.height <= height, `${width}x${height}: ${r.y}`); }
   });
 });
+
+/* Notes and the map */
+const idea = (id, text, more) => it(id, text, { state: 'note', ...more });
+const two = () => [idea('bio', 'Biology', { hub: true }), idea('cell', 'Cell parts', { parent: 'bio' }), it('lab', 'Label the diagram', { parent: 'cell', state: 'inbox' }), idea('chem', 'Chemistry', { hub: true }), idea('atom', 'Atoms', { parent: 'chem', links: [{ to: 'cell' }] })];
+const openMap = async (t, name) => { await t.to('notes'); await t.p.click(`.n-open:has-text("${name}")`); await t.p.waitForSelector('.map-stage'); }, press = (p, name) => p.click(`.map-menu button:text-is("${name}")`);
+
+test('what’s added under a topic is an idea, and only becomes a to-do when asked', opts, () => app({ items: two() }, async t => {
+  const { p } = t, was = (await t.saved()).items.find(i => i.id === 'lab'), of = async text => (await t.saved()).items.find(i => i.text === text);
+  await openMap(t, 'Biology'); await p.click('#map-n-cell'); await press(p, 'Add'); await p.fill('#map-type', 'membrane'); await p.press('#map-type', 'Tab'); await p.fill('#map-type', 'lipids'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
+  const m = await of('membrane'); assert.deepEqual([m.state, m.parent, (await of('lipids')).state, (await of('lipids')).parent], ['note', 'cell', 'note', m.id]);
+  await p.click('#map-n-lab'); await press(p, 'Add'); await p.fill('#map-type', 'Find a pencil'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
+  assert.equal((await of('Find a pencil')).state, 'inbox', 'part of a to-do is a to-do');
+  await t.to('todo'); assert.doesNotMatch(await p.textContent('#view'), /membrane|lipids/); assert.match(await p.textContent('#view'), /Label the diagram/);
+  await openMap(t, 'Biology'); await p.click(`#map-n-${m.id}`); await press(p, 'Make it a to-do'); await p.waitForTimeout(400);
+  const now = await of('membrane'); assert.notEqual(now.state, 'note'); assert.equal(now.parent, 'cell'); assert.equal(await p.locator('.m-task').count(), 3);
+  await t.again(); assert.equal((await of('lipids')).parent, m.id); assert.deepEqual({ ...(await of('Label the diagram')), touched: 0 }, { ...was, touched: 0 }, 'one from before is as it was');
+}));
+
+test('one map shows at a time, and a connection to another map can be followed and removed', opts, () => app({ items: two() }, async t => {
+  const { p } = t, names = () => p.locator('.map-node').allTextContents();
+  await openMap(t, 'Biology'); assert.ok((await names()).every(x => !/Chem|Atoms/.test(x)));
+  await p.click('.map-tabs button:text-is("Chemistry")'); assert.deepEqual((await names()).map(x => x.replace(/,.*/, '')).sort(), ['Atoms', 'Chemistry']);
+  await p.click('#map-n-atom'); await press(p, 'More'); await press(p, 'Connected to Cell parts'); await press(p, 'Go to Cell parts');
+  assert.equal(await p.getAttribute('#map-n-cell', 'aria-pressed'), 'true');
+  await press(p, 'More'); await press(p, 'Connected to Atoms'); await press(p, 'Disconnect'); await p.waitForTimeout(400); assert.ok(!(await t.saved()).items.some(i => i.links));
+  // Moving to another map goes along with it.
+  await p.click('#map-n-cell'); await press(p, 'More'); await press(p, 'Move'); await p.click('.map-tabs button:text-is("Chemistry")'); await p.click('#map-n-atom'); await p.waitForTimeout(400);
+  assert.equal((await t.saved()).items.find(i => i.id === 'cell').parent, 'atom'); assert.ok((await names()).some(x => /Cell parts/.test(x)));
+  // A new one is alone while it's named.
+  await p.click('#map-tray'); await p.click('.map-tray button:text-is("New map")'); assert.equal(await p.locator('.map-node').count(), 1);
+  await p.fill('#map-type', 'French'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
+  assert.deepEqual(await names(), ['French']); assert.equal((await t.saved()).items.length, 6);
+}));
+
+test('words on the map stay whole, one button is called More, and the hint about dragging goes once it’s done', opts, () => app({ items: [idea('b', 'Bio', { hub: true }), idea('p', 'Photosynthesis and light reactions', { parent: 'b' })] }, async t => {
+  const { p } = t; await openMap(t, 'Bio');
+  assert.ok(await p.evaluate(() => { const n = document.querySelector('#map-n-p span').firstChild, r = document.createRange(); r.setStart(n, 0); r.setEnd(n, 14); return r.getClientRects().length === 1; }));
+  assert.match(await p.textContent('.map-foot'), /to move/i);
+  const b = await p.locator('#map-n-p').boundingBox(); await p.mouse.move(b.x + 20, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 10, b.y + 80, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400);
+  assert.ok((await t.saved()).items.find(i => i.id === 'p').spot); assert.doesNotMatch(await p.textContent('.map-foot'), /to move/i);
+  await t.again(); await openMap(t, 'Bio'); assert.doesNotMatch(await p.textContent('.map-foot'), /to move/i);
+  await p.click('#map-n-p'); assert.equal(await p.locator('button:text-is("More"),summary:text-is("More")').count(), 1); assert.equal(await p.locator('.map-menu button:text-is("Rename")').count(), 1);
+}));
+
+test('a sticky note on another tab is counted on a laptop, and can be found', opts, () => app({ items: some(1), stickies: [{ id: 's1', text: 'Locker', tab: 'notes' }] }, async t => {
+  const { p } = t; await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(200);
+  assert.match(await p.innerText('#sticky-new'), /Sticky notes 1/); await p.click('#sticky-new'); assert.match(await p.innerText('#sheet'), /On Notes\s+[^]*Locker/); await p.click('#sheet [data-a=close]');
+  await t.to('notes'); assert.match(await p.innerText('#sticky-new'), /^\s*Sticky note\s*$/); await p.click('#sticky-new'); assert.equal(await p.locator('#sticky-text').count(), 1);
+}));
