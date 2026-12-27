@@ -153,3 +153,16 @@ test('a double tap on a circle finishes one thing, and quick taps on two circles
   await p.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(300);
   assert.equal(await done(), 4);
 }));
+
+test('after a bookmark is used with the app open, Back goes Home, then leaves', opts, async () => {
+  for (const from of ['home', 'todo', 'sheet']) await app({ items: some(2) }, async t => {
+    const { p } = t;
+    if (from !== 'home') await t.to('todo');
+    if (from === 'sheet') await p.click('.todo .item');
+    await p.evaluate(() => { const a = document.createElement('a'); a.id = 'link'; a.href = '#add=Milk'; a.textContent = 'x'; a.style = 'position:fixed;inset:0 auto auto 0;z-index:9'; (document.querySelector('dialog[open]') || document.body).append(a); });
+    await p.click('#link'); await p.waitForTimeout(200);
+    assert.deepEqual([await t.tab(), await t.open(), await p.inputValue('#new')], ['todo', false, 'Milk'], from);
+    await t.back(); assert.equal(await t.tab(), 'home', from);
+    await p.goBack().catch(() => {}); await p.waitForTimeout(500); assert.match(p.url(), /^about:blank/, from);
+  });
+});

@@ -680,7 +680,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const inner = () => sheet.open && sheet.querySelector('.back:not([data-a=close])');
   const practising = () => tab === 'notes' && $('n-back')?.dataset.a === 'note-stop';
   const deep = () => (tab !== 'home') + (tab === 'notes' && Notes.inside()) + practising() + sheet.open + !!inner() + !!$('welcome');
-  const spotAt = () => history.state?.deep ? history.state : { n: 0, deep: 0 };
+  const spotAt = () => history.state?.n ? history.state : { n: 0, deep: 0 };
   let reached = spotAt().n;
   function mark() {
     for (let p = spotAt(); p.deep < deep(); p = spotAt()) { reached = p.n + 1; history.pushState({ n: reached, deep: p.deep + 1 }, ''); }
@@ -695,8 +695,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   history.scrollRestoration = 'manual';
   addEventListener('popstate', () => {
     const p = spotAt(), back = p.n < reached;
+    if (!p.n && location.hash) return; // a bookmark, read by quick()
     reached = p.n;
-    if (!back || (!p.n && location.hash)) return; // Forward has nothing to open again, and a bookmark is read by quick()
+    if (!back) return; // Forward has nothing to open again
     if (deep() <= p.deep) return history.back();
     for (let k = 0; k < 5 && deep() > p.deep; k++) stepOut();
   });
@@ -1785,7 +1786,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const quick = () => {
     const q = QuickAdd.read(location.search, location.hash);
     if (!q) return;
-    history.replaceState(null, '', location.pathname);
+    // It's a place of its own, after the ones already here, so Back can tell which way it's going.
+    history.replaceState({ n: ++reached, deep: 0 }, '', location.pathname);
     if (sheet.open) sheet.close();
     if (Routines.leave()) save();
     if (q.text) { s.draft = QuickAdd.join(s.draft, q.text); save(); }
