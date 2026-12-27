@@ -1,0 +1,97 @@
+const test = require('node:test'), assert = require('node:assert'), zlib = require('node:zlib');
+const L = require('../logic.js'), T = require('../todoist.js'), Sync = require('../sync.js');
+const NOW = new Date(2026, 5, 17, 15).getTime(); // a Wednesday
+const HEAD = 'TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG,IS_COLLAPSED';
+const task = (text, { pri = 4, deep = 1, date = '', about = '', who = '', mins = '', unit = 'None', end = '' } = {}) => `task,"${text.replace(/"/g, '""')}","${about}",${pri},${deep},Cat (1),${who},"${date}",en,Europe/London,${mins},${unit},${end},en,`;
+const file = (...lines) => '\ufeff' + [HEAD, 'meta,view_style=list,,,,,,,,,,,,,', ...lines].join('\r\n') + '\r\n';
+const school = (...lines) => [T.read('School [2203306141].csv', file(...lines))];
+const by = (s, text) => s.items.find(i => i.text === text);
+
+test('the parts of a task find their places', () => {
+  const s = L.empty(NOW), [mine] = L.add(s, 'already mine', NOW), was = structuredClone(mine);
+  T.add(s, school(task('Essay, "draft"\nnow', { pri: 1, date: '2026-06-20T17:30:00', mins: 45, unit: 'minute', about: 'Two pages' }), 'note,Ask Sam,,,,,,,,,,,,,', 'section,Week 2,,,,,,,,,,,,,',
+    task('Plain'), task('Low', { pri: 3, end: '2026-07-01' })), NOW);
+  assert.deepEqual(mine, was);
+  const i = by(s, 'Essay, "draft" now');
+  assert.deepEqual([i.pri, i.due, i.at, i.est, i.state, i.remind, L.topicOf(s, i).text], [1, '2026-06-20', '17:30', 45, 'inbox', 0, 'School']);
+  assert.deepEqual([by(s, 'Plain').pri, by(s, 'Low').pri, by(s, 'Low').due], [0, 3, '2026-07-01']);
+  assert.deepEqual(s.pages.map(p => [p.text, p.a]), [['School, from Todoist', 'Essay, "draft" now\nTwo pages\nAsk Sam']]);
+  assert.deepEqual(L.clean(s, NOW), s);
+});
+test('sub-tasks become steps, except those with a day of their own', () => {
+  const s = L.empty(NOW);
+  T.add(s, school(task('Move'), task('Pack', { deep: 2 }), task('Books', { deep: 3 }), task('Call van', { deep: 2, date: '2026-06-19' }), task('Big or small', { deep: 3 }), task('Next')), NOW);
+  assert.deepEqual(by(s, 'Move').steps.map(x => x.text), ['Pack', 'Books']);
+  assert.equal(by(s, 'Call van').parent, by(s, 'Move').id); assert.equal(by(s, 'Call van').step, 'Big or small');
+  const many = L.empty(NOW); T.add(many, school(task('Lots'), ...Array.from({ length: 60 }, (x, k) => task(`part ${k}`, { deep: 2 }))), NOW);
+  assert.equal(by(many, 'Lots').steps.length, 50); assert.ok(by(many, 'part 59'));
+});
+test('dates in Todoist’s words', () => {
+  const d = (t, ...a) => { const r = T.when(t, NOW, ...a); return [r.due, r.at, r.repeat && [r.repeat.n, r.repeat.unit, r.repeat.days.join('')].join(' ').trim(), r.ok, !!r.vague]; };
+  const cases = { '': ['', '', null, true, false], '2026-06-01': ['2026-06-01', '', null, true, false], '5 Jul 2026': ['2026-07-05', '', null, true, false], 'Mar 5 2026 7:30': ['2026-03-05', '07:30', null, true, false], 'tomorrow at 9': ['2026-06-18', '09:00', null, true, false],
+    'every day at 7:30': ['2026-06-18', '07:30', '1 day', true, false], 'every! day': ['2026-06-17', '', '1 day', true, false], 'every mon, wed 6pm': ['2026-06-17', '18:00', '1 week 13', true, false], 'every weekday': ['2026-06-17', '', '1 week 12345', true, false], 'every workday at 08:15': ['2026-06-18', '08:15', '1 week 12345', true, false],
+    'every 15th': ['2026-07-15', '', '1 month', true, false], 'every 5 jan': ['2027-01-05', '', '1 year', true, false], 'every month': ['2026-06-17', '', '1 month', true, true], 'every quarter': ['2026-06-17', '', '3 month', true, true], 'every 2 weeks': ['2026-06-17', '', '2 week', true, true],
+    'every 2 weeks starting 1 jul': ['2026-07-01', '', '2 week', true, false], 'every fri starting 2026-05-01': ['2026-06-19', '', '1 week 5', true, false], 'every day until 1 jul': ['2026-06-17', '', '1 day', false, false],
+    'every 3rd friday': ['', '', null, false, false], 'every last day': ['', '', null, false, false], 'every 2 hours': ['', '', null, false, false], 'jeden Tag': ['', '', null, false, false], '2026-02-31': ['', '', null, false, false] };
+  for (const [t, want] of Object.entries(cases)) assert.deepEqual(d(t), want, t);
+  assert.equal(d('tomorrow', new Date(2026, 5, 10, 9).getTime())[0], '2026-06-11'); // from when the file was made
+});
+test('what can’t be read is said, and kept', () => {
+  const s = L.empty(NOW), p = school(task('Club', { date: 'every 3rd friday' }), task('Trip', { mins: 2, unit: 'day', who: 'Sam (22)', date: '2026-06-30', end: '2026-07-02' }));
+  assert.deepEqual(T.plan(s, p, NOW).unread, [['Club', 'every 3rd friday']]);
+  T.add(s, p, NOW);
+  assert.equal(s.pages[0].a, 'Club\nDate in Todoist: every 3rd friday\n\nTrip\nDeadline: 2026-07-02\nTakes 2 days\nFor Sam');
+});
+test('days that have gone don’t fill Today unless asked', () => {
+  const p = school(task('Old', { date: '2026-05-01T09:00:00' }), task('Now', { date: '2026-06-17' }));
+  for (const keep of [false, true]) {
+    const s = L.empty(NOW); T.add(s, p, NOW, { keep });
+    assert.equal(T.plan(L.empty(NOW), p, NOW, { keep }).past, 1);
+    assert.deepEqual(L.groups(s, NOW).find(g => g.key === 'today').items.map(i => i.text), keep ? ['Now', 'Old'] : ['Now']);
+    assert.ok(s.items.every(i => !i.remind));
+  }
+});
+test('twice adds nothing twice, even once finished or renamed', () => {
+  const s = L.empty(NOW), p = school(task('Same'), task('Same'), task('Kid', { deep: 2 }), task('Other', { about: 'words' }));
+  assert.equal(T.add(s, p, NOW).made.length, 3);
+  by(s, 'Other').text = 'Renamed'; L.move(s, s.items.find(i => i.text === 'Same').id, 'done', NOW);
+  const was = structuredClone(s), again = T.read('School (1).csv', file(task('Same'), task('Same'), task('Kid', { deep: 2 }), task('Other', { about: 'words' })));
+  assert.equal(T.add(s, [again], NOW + 1).made.length, 0); assert.deepEqual(s, was);
+  assert.equal(T.add(s, school(task('Same'), task('New')), NOW + 1).made.length, 1);
+});
+test('taking it back leaves what has been touched, and it can come again on every device', () => {
+  const s = L.empty(NOW), p = school(task('A', { about: 'x' }), task('B')); L.add(s, 'mine', NOW);
+  const { was } = T.add(s, p, NOW), first = Sync.note({}, s.items, NOW, false);
+  const all = structuredClone(s); assert.equal(T.takeBack(all, was), 2);
+  assert.deepEqual([all.items.map(i => i.text), all.pages], [['mine'], []]);
+  const gone = Sync.note(first, all.items, NOW + 5, false, all.gone);
+  T.add(all, p, NOW + 9); assert.ok(Sync.merge(gone, Sync.note(gone, all.items, NOW + 9, false))[by(all, 'A').id].item);
+  L.move(s, by(s, 'A').id, 'done', NOW + 1); assert.equal(T.takeBack(s, was), 1);
+  assert.deepEqual(s.items.map(i => i.text).sort(), ['A', 'School', 'mine']);
+});
+test('only some projects, and the Inbox has no topic', () => {
+  const s = L.empty(NOW), all = [T.read('x/Inbox [1].csv', file(task('loose'))), ...school(task('A'))];
+  T.add(s, all, NOW, { without: ['School'] });
+  assert.deepEqual(s.items.map(i => [i.text, i.parent]), [['loose', '']]);
+});
+test('files of other kinds are turned away', () => {
+  for (const t of ['', 'name,age\nx,1', '{"items":[]}']) assert.equal(T.read('a.csv', t), null);
+  assert.equal(T.read('a.csv', 'TYPE;CONTENT;PRIORITY\ntask;Hi, there;2').tasks[0].text, 'Hi, there');
+});
+// A ZIP by hand: [name, text, squeezed?]
+function zip(files) {
+  const parts = [], dir = []; let at = 0;
+  for (const [name, text, tight] of files) {
+    const n = Buffer.from(name), raw = Buffer.from(text), body = tight ? zlib.deflateRawSync(raw) : raw, h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50); h.writeUInt16LE(tight ? 8 : 0, 8); h.writeUInt32LE(body.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50); c.writeUInt16LE(tight ? 8 : 0, 10); c.writeUInt32LE(body.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    parts.push(h, n, body); dir.push(c, n); at += 30 + n.length + body.length;
+  }
+  const d = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...parts, d, e])).buffer;
+}
+test('a backup is opened, and a broken one refused', async () => {
+  const z = zip([['Café [1].csv', file(task('one')), true], ['__MACOSX/._x.csv', 'junk'], ['b.txt', 'no'], ['Home.csv', file(task('two'))]]);
+  assert.deepEqual((await T.unzip(z)).map(([n, t]) => [T.read(n, t).name, T.read(n, t).tasks[0].text]), [['Café', 'one'], ['Home', 'two']]);
+  await assert.rejects(T.unzip(z.slice(0, 60))); await assert.rejects(T.unzip(new ArrayBuffer(0)));
+});

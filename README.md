@@ -73,6 +73,8 @@ On Android, the installed app is also in the Share menu: what you share lands in
 
 `./?add`, `./?timer` and `./?today` open the app in the right place and can be bookmarked, and `./#add=buy milk` puts words in the add box. Words go after the `#` so they never reach the server. Nothing is added or started by a link (`quickadd.js`). The same three are on the installed icon: hold it down.
 
+*Bring in*, in *Settings* under *Your data*, adds tasks from Todoist's exported files (`todoist.js`): a CSV for each project, or a ZIP backup. They're read on the device. Projects become topics, sub-tasks become steps, and descriptions and comments go on a page in Notes. Each task gets an id made from its project and name, so the same file never adds anything twice.
+
 Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
 
 ## Going back a version

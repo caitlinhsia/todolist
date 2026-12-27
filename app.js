@@ -752,8 +752,9 @@
       ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>What you’re doing, halfway, time’s up, and each step of a routine. Only while the app is open${touch ? ', and a phone on silent may stay quiet' : ''}.</small></span></label>${touch ? `<p>${MIC}</p>` : ''}` : ''}
       ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', account())}
-      ${group('backup', 'Your data', 'Where it’s kept, and backups', `
+      ${group('backup', 'Your data', 'Where it’s kept, backups and Todoist', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
+      <div class="row between"><span>Coming from Todoist?<small>Bring your tasks with you</small></span><button class="line" data-a="moving">Bring in</button></div>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}</div>
@@ -942,11 +943,12 @@
   // An Undo still on offer keeps whatever has been written in a note since.
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, render, strip, loose, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
+  Todoist.use({ s: () => s, esc, open, change, alarm, play, dmy, show: () => { if (Routines.leave()) save(); tab = 'todo'; query = ''; scrollTo(0, 0); } });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); d.style.setProperty('--gone', gone.toFixed(4)); } });
   let ticked = { id: '', at: 0 };
   const actions = {
-    ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
+    ...Routines.actions, ...Tidy.actions, ...Todoist.actions, ...Stickies.actions, ...Notes.actions,
     go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, scenes, choose, hear, keys, notify,
     day: d => daySheet(d.day, d.from),
