@@ -15,14 +15,15 @@
 <meta name="apple-mobile-web-app-title" content="Just This">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="map.css">
-<link rel="stylesheet" href="welcome.css">
-<link rel="stylesheet" href="dayplan.css">
-<link rel="stylesheet" href="lookback.css">
-<link rel="stylesheet" href="routines.css">
+<!-- Those with data-later aren't needed for Home. app.js asks for them, and for the last few scripts, once Home is showing. -->
+<link rel="stylesheet" data-later="map.css">
+<link rel="stylesheet" data-later="welcome.css">
+<link rel="stylesheet" data-later="dayplan.css">
+<link rel="stylesheet" data-later="lookback.css">
+<link rel="stylesheet" data-later="routines.css">
 <link rel="stylesheet" href="stickies.css">
-<link rel="stylesheet" href="notes.css">
-<link rel="stylesheet" href="month.css">
+<link rel="stylesheet" data-later="notes.css">
+<link rel="stylesheet" data-later="month.css">
 <link rel="stylesheet" href="tally.css">
 <link rel="stylesheet" href="pace.css">
 <link rel="stylesheet" href="light.css">
@@ -37,7 +38,6 @@
 <script defer src="notes.js"></script>
 <script defer src="tally.js"></script>
 <script defer src="pace.js"></script>
-<script defer src="kits.js"></script>
 <script defer src="logic.js"></script>
 <script defer src="auth.js"></script>
 <script defer src="google.js"></script>
@@ -46,19 +46,16 @@
 <script defer src="remind.js"></script>
 <script defer src="sounds.js"></script>
 <script defer src="float.js"></script>
-<script defer src="map.js"></script>
 <script defer src="arrange.js"></script>
 <script defer src="welcome.js"></script>
 <script defer src="pictures.js"></script>
-<script defer src="dayplan.js"></script>
 <script defer src="lookback.js"></script>
 <script defer src="month.js"></script>
 <script defer src="motion.js"></script>
 <script defer src="tide.js"></script>
 <script defer src="quickadd.js"></script>
-<script defer src="tidy.js"></script>
 <script defer src="quiet.js"></script>
-<script defer src="app.js"></script>
+<script defer fetchpriority="high" src="app.js"></script>
 <script src="first.js"></script>
 </head>
 <body>

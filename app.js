@@ -1,12 +1,13 @@
 // On a poor connection some of the files may not arrive. Running without them could mistake a good list for a broken one, so nothing starts: it opens again by itself once, then offers a button.
-if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits', 'Logic', 'LookBack', 'MindMap', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Tidy', 'Voice', 'Welcome', 'When'].every(n => globalThis[n])) {
+function missing(names) { return !names.every(n => globalThis[n]); }
+function incomplete() {
   const AGAIN = 'just-this-again';
   let last = Infinity;
   try { last = +sessionStorage.getItem(AGAIN) || 0; sessionStorage.setItem(AGAIN, Date.now()); } catch {}
   if (Date.now() - last > 6e4) setTimeout(() => location.reload(), 800);
   else document.getElementById('view').innerHTML = '<section class="band"><h1>This didn’t open properly</h1><p>Part of it didn’t arrive. Your list is safe.</p><div class="row"><button class="main" id="again">Try again</button></div></section>', document.getElementById('again').onclick = () => location.reload();
-  throw Error('Part of the app is missing');
 }
+if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 'LookBack', 'Month', 'Motion', 'Notes', 'Pace', 'Pictures', 'QuickAdd', 'Quiet', 'Remind', 'Routines', 'Scene', 'Sounds', 'Stickies', 'Sync', 'Tally', 'Tide', 'Voice', 'Welcome', 'When'])) { incomplete(); throw Error('Part of the app is missing'); }
 {
   const L = Logic, KEY = 'just-this', $ = id => document.getElementById(id);
   const view = $('view'), sheet = $('sheet'), toastBox = $('toast'), box = $('thought');
@@ -568,6 +569,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   const era = () => `${L.addDays(Date.now(), 0)} ${L.dayOf(Date.now())} ${greeting()[0]}`;
   let drawnFor = '';
   function render(focusTop) {
+    if (early()) return;
     if (drag.busy()) return drag.cancel(); // it draws again once let go
     drawnFor = era(); tints = null;
     const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
@@ -580,7 +582,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (back) { back.focus({ preventScroll: true }); if (sel != null) try { back.setSelectionRange(sel, sel); } catch {} }
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if ($('map')) MindMap.render($('map'), mapTools); else MindMap.close();
+    if ($('map')) MindMap.render($('map'), mapTools); else globalThis.MindMap?.close();
     if (tab !== 'home') resume = '';
     if (tab !== 'todo') { short = null; seeking = false; }
     if (tab === 'notes') Notes.after();
@@ -842,7 +844,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (!sheet.open && !typing()) render();
     if (kept && said.length) toast(said.length > 1 ? `${said.length} changes from your notifications` : said[0], before);
   }
-  const takePresses = () => { if ('caches' in window) Remind.presses(pressed).catch(() => {}); };
+  const takePresses = () => { if (allHere && 'caches' in window) Remind.presses(pressed).catch(() => {}); };
   // The way out of a sheet is always last and always plain. Back goes to the sheet before, Close goes back to the page, and Cancel drops what was picked.
   const out = from => `<button type="button" class="quiet back" data-a="${from || 'close'}">${from ? 'Back' : 'Close'}</button>`;
   function settings() {
@@ -961,6 +963,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   function tick() {
+    if (early()) return;
     // Left open overnight: the new day starts by itself, unless something is going on.
     if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
     Routines.tick();
@@ -1064,12 +1067,29 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   // An Undo still on offer keeps whatever has been written in a note since.
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
-  Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
+  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js and some styles). Typing works straight away. A press is held until they are, then goes ahead.
+  let allHere = false;
+  const early = () => !allHere && tab !== 'home'; // only Home can be drawn without them
+  const held = [];
+  addEventListener('click', e => {
+    const b = !allHere && e.target.closest?.('button');
+    if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!held.includes(b)) held.push(b);
+  }, true);
+  const fetched = (e, at, url) => new Promise(done => { e.onload = e.onerror = done; e[at] = url; });
+  async function rest() {
+    const styles = [...document.querySelectorAll('link[data-later]')].map(l => fetched(l, 'href', l.dataset.later));
+    await Promise.all([...styles, ...['map.js', 'kits.js', 'dayplan.js', 'tidy.js'].map(f => { const e = document.createElement('script'), here = fetched(e, 'src', f); document.head.append(e); return here; })]);
+    if (missing(['DayPlan', 'Kits', 'MindMap', 'Tidy'])) { incomplete(); throw Error('Part of the app is missing'); }
+    Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
+    Object.assign(actions, Tidy.actions);
+  }
   let ticked = { id: '', at: 0 };
   const actions = {
-    ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
+    ...Routines.actions, ...Stickies.actions, ...Notes.actions,
     go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); else Notes.unfind(); tab = d.to; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
     settings, choose, keys, notify,
     scenes: d => scenes(d.from),
@@ -1482,7 +1502,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       ${out()}</div>`);
   }
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+    if (!allHere || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || s.keys === false || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
     const k = e.key.toLowerCase(), to = ['home', 'todo', 'timer', 'notes', 'done'][k - 1];
     const go = tab => actions.go({ to: tab });
     if (to) go(to);
@@ -1523,16 +1543,15 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   arrive();
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   if ((s.focus || s.rest) && !resume) tab = 'timer';
-  render();
+  const plain = tab === 'home' && !location.search && !location.hash; // not in the middle of a timer, or opened from a link or a reminder
+  if (plain) render();
+  const arrived = (plain ? new Promise(shown => { requestAnimationFrame(() => setTimeout(shown)); setTimeout(shown, 500); }) : Promise.resolve()).then(rest); // no frames are drawn in a tab that's behind another
   const back = { ok: 'Connected to Google', partly: 'Signed in, but one permission was left off. You can connect it in Settings.', cancelled: 'Google sign-in was cancelled.', blocked: 'Your school or workplace blocks this app. An admin can allow it.', setup: 'Google sign-in isn’t set up on this site yet.', error: 'Google sign-in didn’t work. Try again.' }[Auth.result];
   if (back) toast(back);
   Auth.onChange(() => { if (!sheet.open && !typing()) render(); });
   Auth.start().then(() => { share(); refreshGoogle(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') nudged(e.data.nudged, e.data.act); if (e.data?.pressed) takePresses(); });
-  takePresses();
-  const asked = new URLSearchParams(location.search), from = asked.get('r');
-  if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
+  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') arrived.then(() => nudged(e.data.nudged, e.data.act)); if (e.data?.pressed) takePresses(); });
   // From a link, a shortcut or another app's Share. Cleared from the address, so a reload doesn't bring it back.
   const quick = () => {
     const q = QuickAdd.read(location.search, location.hash);
@@ -1546,7 +1565,15 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (q.to === 'add') { const e = $('new'); e?.focus(); e?.setSelectionRange(e.value.length, e.value.length); }
     else if (q.to === 'timer') ($('freshbox') || view.querySelector('#fresh .main'))?.focus();
   };
-  quick();
-  addEventListener('hashchange', quick); // a bookmark used while the app is already open
+  arrived.then(() => {
+    allHere = true;
+    if (!plain) render();
+    takePresses();
+    const asked = new URLSearchParams(location.search), from = asked.get('r');
+    if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
+    quick();
+    addEventListener('hashchange', quick); // a bookmark used while the app is already open
+    for (const b of held) if (b.isConnected) b.click();
+  });
   Welcome.greet();
 }

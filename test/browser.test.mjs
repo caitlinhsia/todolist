@@ -96,7 +96,7 @@ test('a tab left open on the live version doesn’t take notes away', { skip: !r
 test('a file that doesn’t arrive while moving up never costs the list', { skip: !ready, timeout: 60000 }, async () => {
   const w = await site(), b = await pw.chromium.launch();
   try {
-    for (const lost of [['pace.js'], ['notes.js', 'app.js'], ['index.html']]) {
+    for (const lost of [['pace.js'], ['map.js'], ['notes.js', 'app.js'], ['index.html']]) {
       w.root = was; w.lost = [];
       const { cx, p } = await person(b, w), before = ids(await saved(p));
       w.root = here; w.lost = lost;

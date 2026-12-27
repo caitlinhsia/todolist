@@ -34,9 +34,13 @@ test('every new thing on a save is known to keep.js', () => {
 });
 test('nothing starts, or saves, unless every file arrived', () => {
   const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
-  const files = [...read('index.html').matchAll(/<script (?:defer )?src="([^"]+)"/g)].map(m => m[1]), makes = files.flatMap(f => [...read(f).matchAll(/\broot\.([A-Z]\w+) = /g)].map(m => m[1])).sort();
+  const app = read('app.js'), makes = fs => fs.flatMap(f => [...read(f).matchAll(/\broot\.([A-Z]\w+) = /g)].map(m => m[1])).sort(), asks = [...app.matchAll(/^ *if \(missing\(\[(.*?)\]/gm)].map(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1]));
+  const files = [...read('index.html').matchAll(/<script [^>]*src="([^"]+)"/g)].map(m => m[1]), late = /\.\.\.\[([^\]]*)\]\.map\(f => \{ const e = document\.createElement\('script'\)/.exec(app)[1].match(/\w+\.js/g);
   assert.ok(files.length > 25);
-  assert.deepEqual([.../^if \(!\[(.*?)\]\.every/m.exec(read('app.js'))[1].matchAll(/'(\w+)'/g)].map(m => m[1]), makes);
+  assert.deepEqual(asks, [makes(files), makes(late)]);
+  // The last few are asked for by app.js, so the page doesn't name them. They still have to be there offline.
+  const kept = /FILES = \[(.*?)\]/s.exec(read('sw.js'))[1], styles = [...read('index.html').matchAll(/data-later="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(styles.length); assert.deepEqual([...late, ...styles].filter(x => !kept.includes(`'${x}'`)), []);
   // Without one of its parts, logic.js would find every save unreadable.
   const run = root => require('node:vm').runInNewContext(read('logic.js'), { ...root });
   const all = { When: {}, Routines: {}, Stickies: {}, Notes: {}, Tally: {}, Pace: {} };

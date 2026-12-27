@@ -51,13 +51,15 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     a.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); a.end(fs.readFileSync(f));
   });
   await new Promise(r => srv.listen(0, r));
+  // Home shows first, and the last few files come after it.
+  const whole = p => p.waitForFunction(() => document.querySelector('#view > *') && globalThis.Tidy && [...document.querySelectorAll('link[data-later]')].every(l => l.sheet));
   const b = await pw.chromium.launch(), wrong = [];
   try {
     const cx = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await cx.newPage();
     let at = 'Starting';
     p.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
     await p.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify(save));
-    const url = `http://localhost:${srv.address().port}/`, fresh = async () => { await p.goto(url); await p.waitForSelector('#view > *'); };
+    const url = `http://localhost:${srv.address().port}/`, fresh = async () => { await p.goto(url); await whole(p); };
     const press = (a, d = {}) => p.evaluate(([a, d]) => { const e = document.createElement('button'); Object.assign(e.dataset, { ...d, a }); document.getElementById('view').append(e); e.click(); e.remove(); }, [a, d]);
     for (const [name, ...presses] of SHEETS) {
       at = name;
@@ -69,11 +71,19 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     }
     at = 'Plan my day, the times'; await fresh(); await press('planday'); await p.click('#dayplan .main'); await p.click('#dayplan .main');
     at = 'Tidy, another day'; await fresh(); await press('tidy'); await p.waitForTimeout(450); await press('tidy-days'); if (!/day/i.test(await p.textContent('#tidying h1'))) wrong.push(`${at}: didn't open`);
-    at = 'A reminder that was tapped'; await p.goto(`${url}?r=i-a`); if (!await p.locator('#sheet[open] [data-a=setremind]').count()) wrong.push(`${at}: nothing opened`);
+    at = 'A reminder that was tapped'; await p.goto(`${url}?r=i-a`); await p.waitForSelector('#sheet[open]').catch(() => {}); if (!await p.locator('#sheet[open] [data-a=setremind]').count()) wrong.push(`${at}: nothing opened`);
     at = 'Someone new'; const cx2 = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await cx2.newPage(); q.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
     await q.goto(url); await q.waitForSelector('#view > *');
     if (await q.evaluate(() => !!document.querySelector('dialog[open]') || document.activeElement.id !== 'new')) wrong.push(`${at}: can't type straight away`);
     await q.keyboard.type('math homework'); await q.keyboard.press('Enter'); await q.click('.upnext .main'); if (!await q.locator('.going').count()) wrong.push(`${at}: couldn't start`);
+    at = 'Before the last files are here'; const cx3 = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), h = await cx3.newPage(); h.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    let come; const wait = new Promise(r => { come = r; });
+    await h.route(/\/(tidy\.js|notes\.css)$/, async r => { await wait; await r.continue(); });
+    await h.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify(save));
+    await h.goto(url, { waitUntil: 'commit' }); await h.waitForSelector('#view > *'); await h.fill('#new', 'Call Sam'); await h.keyboard.press('Enter'); await h.click('nav [data-to=todo]');
+    if (await h.evaluate(() => document.body.dataset.tab) !== 'home') wrong.push(`${at}: a press didn't wait`);
+    come(); await h.waitForFunction(() => document.body.dataset.tab === 'todo', null, { timeout: 5000 }).catch(() => wrong.push(`${at}: a press was lost`));
+    if (!/Call Sam/.test(await h.evaluate(() => localStorage['just-this']))) wrong.push(`${at}: what was typed was lost`);
     at = 'The look around'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
     for (const k of KINDS) { at = `A new note, ${k}`; await fresh(); await p.click('nav [data-to=notes]'); await press('note-new'); await p.evaluate(k => document.querySelector(`#sheet [data-kind=${k}]`).click(), k); await p.waitForTimeout(50); if (await p.evaluate(() => document.body.dataset.tab) !== 'map') wrong.push(`${at}: didn't open`); }
     for (const t of ['home', 'todo', 'timer', 'notes', 'done']) { at = `The ${t} tab`; await fresh(); await p.click(`nav [data-to=${t}]`); if (!await p.locator('#view h1').count()) wrong.push(`${at}: empty`); }

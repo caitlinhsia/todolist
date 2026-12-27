@@ -64,7 +64,7 @@ test('syncing: a phone on the live version and a laptop on the new one agree', (
   assert.deepEqual(byId(plain(c.state)), byId(plain(b.state)));
 });
 test('on a poor connection, app.js stops before it touches the list, whichever file is missing', () => {
-  const app = read('app.js'), names = [.../^if \(!\[(.*?)\]\.every/m.exec(app)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
+  const app = read('app.js'), names = [.../^if \(missing\(\[(.*?)\]/m.exec(app)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
   assert.ok(names.length > 25);
   for (const lost of names) {
     let reloads = 0; const wrote = [], page = {}, store = new Map();
