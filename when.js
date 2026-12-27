@@ -150,9 +150,11 @@
         const fn = m => { part = m[1].toLowerCase(); return is(plus(today, days)); }, words = `${src}\\s+(?:in\\s+the\\s+)?(morning|afternoon|evening|night)`;
         return take(words, fn, true) || take(words, m => m.index > 1 ? false : fn(m));
       };
+      if (d && ymd(d) === ymd(today)) take('today', () => {}); // "call today in 1 hour"
       const lead = d ? null : LEAD, by = '(?:(?:due|by|for)\\s+){0,2}'; // not "this" or "on": "finish this today"
       if (lead) take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))
         || take(`${by}(?:today|tdy)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, () => is(today))
+        || take('(?:due|from)\\s+yesterday', () => is(plus(today, -1)))
         || take(`${by}tod`, () => is(today), true)
         || take('tonight', () => { part = 'night'; return is(today); })
         // The part of the day goes too, but not from the middle: in "book tomorrow evening class" it may belong to the class.
@@ -182,6 +184,8 @@
         || take('(?:due|by|on|this)\\s+(mon|weds?|fri|sat)', short)
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
+      // "gym 6p tmr": only beside a day, or it could be a price.
+      if (!out.at && d) take('(?:at\\s+)?(\\d{1,2})(?::(\\d\\d))?([ap])', m => clock(m[1], m[2], m[3]));
       if (!out.at) bareAt(); // "at 5 tomorrow": the 5 is at the end now the day has gone
       if (!out.at && (d || out.repeat)) take('(\\d{1,2}):([0-5][05])', m => clock(m[1], m[2]), true); // "dentist 5 jan 14:30"
       if (later && !d && !out.repeat) { const passed = x => { const [h, m] = x.split(':'); return new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) <= now; }; if (passed(out.at) && !passed(later)) out.at = later; }

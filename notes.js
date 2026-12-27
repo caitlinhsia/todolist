@@ -162,7 +162,7 @@
     cornell: (p, rows) => `<div class="n-rows">${rows.map((r, k) => `<div class="n-row n-two">${cell(k, 'q', `Question ${k + 1}`, r.q, { ph: 'Question or key word', cls: 'n-strong' })}${covered && r.a && !shown.has(k) ? `<button type="button" class="n-cover" id="n-show-${k}" data-a="note-show" data-k="${k}">Say it first, then look</button>` : cell(k, 'a', `Notes ${k + 1}`, r.a, { ph: 'Notes', rows: 2 })}${covered ? '' : dots(p, k, rows.length)}</div>`).join('')}</div>${covered ? '' : more('Add another part') + area('sum', 'In a sentence or two', p.sum, { say: 1, ph: 'What was it all about?' })}`,
     cards: (p, rows) => `<div class="n-rows">${rows.map((r, k) => `<div class="n-row">${cell(k, 'q', `Card ${k + 1}, question`, r.q, { ph: 'Question', cls: 'n-strong' })}${cell(k, 'a', `Card ${k + 1}, answer`, r.a, { ph: 'Answer' })}${dots(p, k, rows.length)}</div>`).join('')}</div>${more('Add a card')}`,
     compare: (p, rows) => { const cols = p.cols || ['', '']; return `<div class="n-cols n-heads" style="--n:${cols.length}">${cols.map((c, k) => area(`col-${k}`, `Thing ${k + 1}`, c, { max: 60, ph: THINGS[k], cls: 'n-strong' })).join('')}</div>
-      <div class="n-rows">${rows.map((r, k) => `<div class="n-row">${cell(k, 'q', `What to compare ${k + 1}`, r.q, { ph: k ? 'What else?' : 'What to compare, like size or cost', cls: 'n-about-row' })}<div class="n-cols" style="--n:${cols.length}">${cols.map((c, j) => cell(k, 'abc'[j], A.esc(c.trim()) || THINGS[j], r['abc'[j]], { say: 1, ph: '…' })).join('')}</div>${dots(p, k, rows.length)}</div>`).join('')}</div>${more('Add a row')}${area('sum', 'So what’s the main difference?', p.sum, { say: 1, ph: 'In one sentence' })}`; },
+      <div class="n-rows">${rows.map((r, k) => `<div class="n-row">${cell(k, 'q', `What to compare ${k + 1}`, r.q, { ph: k ? 'What else?' : 'What to compare, like size or cost', cls: 'n-about-row' })}<div class="n-cols" style="--n:${cols.length}">${cols.map((c, j) => cell(k, 'abc'[j], A.esc(c.trim()) || THINGS[j], r['abc'[j]], { say: 1, ph: 'Write here' })).join('')}</div>${dots(p, k, rows.length)}</div>`).join('')}</div>${more('Add a row')}${area('sum', 'So what’s the main difference?', p.sum, { say: 1, ph: 'In one sentence' })}`; },
     steps: (p, rows) => {
       if (!covered) return `<ol class="n-rows n-steps">${rows.map((r, k) => step(p, r, k, rows.length)).join('')}</ol>${more('Add a step')}`;
       const all = told(p), upto = Math.min(all.length, shown.size + 1);
@@ -185,7 +185,7 @@
   const best = p => { if (bare(p) && !reading) return next(p).map(([a, label, on]) => `<button type="button" class="quiet" data-a="${a}" ${on ? '' : 'disabled'}>${label}</button>`).join(''); const b = study(p); return b ? `<button type="button" class="line" id="n-go" data-a="${b[0]}" ${b[2] ? '' : 'disabled'}>${b[1]}</button>` : ''; };
   function sheetOf(p) {
     if (deal) return practise(p);
-    return `<section class="list n-note n-is-${p.kind}${bare(p) && blank(p) ? ' n-fresh' : ''}"><h1 class="sr" tabindex="-1">${KINDS[p.kind][0]}</h1><div class="n-bar">${top}<span class="row"><span id="n-best">${best(p)}</span>${bare(p) ? '' : '<button type="button" class="quiet" id="n-menu" data-a="note-menu" aria-haspopup="dialog">More</button>'}</span></div>
+    return `<section class="list n-note n-is-${p.kind}${blank(p) ? ' n-fresh' : ''}"><h1 class="sr" tabindex="-1">${KINDS[p.kind][0]}</h1><div class="n-bar">${top}<span class="row"><span id="n-best">${best(p)}</span>${bare(p) ? '' : '<button type="button" class="quiet" id="n-menu" data-a="note-menu" aria-haspopup="dialog">More</button>'}</span></div>
       <label class="n-title"><span class="sr">Title</span><textarea id="n-text" data-f="text" rows="1" maxlength="${TITLE}" placeholder="Title">${A.esc(p.text)}</textarea></label>
       ${BODY[p.kind](p, rowsOf(p))}
       ${bare(p) ? others() : ''}<div class="row n-del">${bare(p) && root.Voice.supported() ? '<button type="button" class="quiet" data-a="note-read">Read it to me</button>' : ''}<button type="button" class="quiet" data-a="note-drop" data-nid="${p.id}" data-kind="${p.kind}">Delete this note</button></div></section>`;
@@ -196,8 +196,7 @@
     const p = page(), some = lines(p).length;
     A.open(`<div class="stackup"><h1 tabindex="-1">${A.esc(short(title(p), 60))}</h1><div class="ways">
       ${some ? way('note-lines', 'Make a to-do', 'From a line in it') : ''}${some && root.Voice.supported() && p.kind !== 'explain' ? way('note-read', 'Read it to me') : ''}
-      ${points(p).length > 1 ? way('note-map', 'Make a map', 'Your note stays too') : ''}${p.kind === 'compare' && (p.cols || []).length < 3 ? way('note-third', 'Compare a third thing') : ''}
-      ${way('note-drop', 'Delete this note', '', ` data-nid="${p.id}" data-kind="${p.kind}"`)}</div><button type="button" class="quiet back" data-a="close">Close</button></div>`);
+      ${points(p).length > 1 ? way('note-map', 'Make a map', 'Your note stays too') : ''}${p.kind === 'compare' && (p.cols || []).length < 3 ? way('note-third', 'Compare a third thing') : ''}</div><button type="button" class="quiet back" data-a="close">Close</button></div>`);
     sheet.querySelector('h1').focus();
   }
   function rowMenu(k) {
@@ -235,7 +234,7 @@
     const k = deal.left[0], r = p.rows?.[k];
     const bar = `<div class="n-bar"><button type="button" class="quiet n-back" id="n-back" data-a="note-stop">Back to the cards</button></div>`;
     if (!r) return `<section class="list n-note">${bar}<h1 tabindex="-1">That’s all of them</h1><p class="none">You went through ${deal.of} ${deal.of === 1 ? 'card' : 'cards'}.</p><div class="row"><button type="button" class="main" data-a="note-deal">Go again</button></div></section>`;
-    return `<section class="list n-note">${bar}<p class="none">${deal.left.length} left</p><div class="n-face"><h1 tabindex="-1">${A.esc(r.q)}</h1>${deal.up ? `<p id="n-answer" tabindex="-1">${A.esc(r.a)}</p>` : ''}</div>
+    return `<section class="list n-note">${bar}<p class="none">${deal.left.length} left</p><div class="n-face"${deal.up ? '' : ' data-a="note-turn"'}><h1 tabindex="-1">${A.esc(r.q)}</h1>${deal.up ? `<p id="n-answer" tabindex="-1">${A.esc(r.a)}</p>` : ''}</div>
       <div class="row">${deal.up ? '<button type="button" class="main" data-a="note-knew">Got it</button><button type="button" class="line" data-a="note-again">Again later</button>' : '<button type="button" class="main" id="n-turn" data-a="note-turn">Show the answer</button>'}</div></section>`;
   }
   function screen() {
@@ -273,7 +272,8 @@
     const go = $('n-go'), b = page() && study(page());
     if (go && b) go.disabled = !b[2];
     const p = page();
-    if (p && bare(p)) { view.querySelector('.n-note').classList.toggle('n-fresh', blank(p)); if (!reading) next(p).forEach(([a,, on]) => { const b = view.querySelector(`#n-best [data-a=${a}]`); if (b) b.disabled = !on; }); }
+    if (p) view.querySelector('.n-note').classList.toggle('n-fresh', blank(p));
+    if (p && bare(p)) { if (!reading) next(p).forEach(([a,, on]) => { const b = view.querySelector(`#n-best [data-a=${a}]`); if (b) b.disabled = !on; }); }
   });
   // Enter in the title goes on to the note.
   view.addEventListener('keydown', e => { if (e.target.id === 'n-text' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); view.querySelectorAll('.n-note textarea')[1]?.focus(); } });

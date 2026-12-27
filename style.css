@@ -69,8 +69,8 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 .band{color:var(--over)}
 /* No picture (yet): a plain sky, or plain water in the pond's window */
 [data-off]{visibility:hidden}#scene[data-off]~main .band{background:var(--sky)}[data-scene=pond] #scene[data-off]~main .pane{background-color:light-dark(#17312f,#0d2127);border-radius:50%}
-/* The timer: a countdown in the middle, and one column under it. --rest is what the column needs besides the dial. */
-.now{--rest:366px;--dial:clamp(168px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px);position:relative;isolation:isolate;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(60px + env(safe-area-inset-top)) var(--side) 16px;display:grid;gap:14px;align-content:safe center;justify-items:center;grid-template-columns:minmax(0,1fr)}
+/* The timer: a countdown that starts at the same height whatever is under it, so it never jumps, and one column below. --rest is what the column needs besides the dial. */
+.now{--rest:366px;--dial:clamp(168px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px);position:relative;isolation:isolate;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(clamp(60px,34svh - 165px,125px) + env(safe-area-inset-top)) var(--side) 16px;display:grid;gap:14px;align-content:start;justify-items:center;grid-template-columns:minmax(0,1fr)}
 .now.going{--rest:246px}.now.going:has(.stepnow,.stepdone){--rest:318px}
 /* Shade that eases in and out, so there's no edge to see. */
 :is([data-scene=sea],[data-scene=peak]) .now::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(color-mix(in srgb,var(--bg) 60%,transparent),color-mix(in srgb,var(--bg) 42%,transparent) 48px,color-mix(in srgb,var(--bg) 6%,transparent) 24%,color-mix(in srgb,var(--bg) 14%,transparent) 50%,color-mix(in srgb,var(--bg) 78%,transparent) 76%,color-mix(in srgb,var(--bg) 88%,transparent))}
@@ -229,7 +229,7 @@ dialog p,dialog small{color:var(--soft)}
 #nudgeat{width:auto}
 select{font:inherit;color:inherit;min-height:44px;border:0;border-bottom:1px solid var(--edge);border-radius:0;padding:8px 20px 8px 0;flex:none;max-width:60%;text-overflow:ellipsis;
   /* The arrow is drawn here, because Safari paints its own grey box under the text otherwise. */
-  -webkit-appearance:none;appearance:none;background:linear-gradient(45deg,#0000 50%,var(--soft) 50%) right 5px center/5px 5px no-repeat,linear-gradient(-45deg,#0000 50%,var(--soft) 50%) right 0 center/5px 5px no-repeat}select option{color:#111;background:#fff}
+  -webkit-appearance:none;appearance:none;background:linear-gradient(45deg,#0000 calc(50% - .7px),var(--soft) 0 calc(50% + .7px),#0000 0) right 5px center/5.5px 5.5px no-repeat,linear-gradient(-45deg,#0000 calc(50% - .7px),var(--soft) 0 calc(50% + .7px),#0000 0) right 0 center/5.5px 5.5px no-repeat}select option{color:#111;background:#fff}
 label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-weight:400}
 #said:empty{display:none}#said{color:var(--ink);font-weight:500}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:1.0625rem;font-weight:400}
@@ -311,7 +311,7 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 [data-scene=pond] .hello{padding-right:min(38vw,340px)}
 /* A phone on its side: the dial on the left, the rest beside it. */
 @media(max-height:500px) and (min-width:560px){
-  .now{--rest:140px;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px clamp(20px,5vw,56px);padding-top:56px}
+  .now{--rest:140px;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:safe center;gap:12px clamp(20px,5vw,56px);padding-top:56px}
   .now .task{justify-self:start}.now .next{grid-column:1/-1}
   .now.going,.now.going:has(.stepnow,.stepdone),body:has(footer[hidden]) .now.going{--rest:150px}
   .now.going{padding-bottom:78px}body:has(footer[hidden]) .now.going{padding-bottom:16px}

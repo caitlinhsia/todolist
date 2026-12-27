@@ -45,7 +45,7 @@ test('the list groups by date, with nothing called overdue', () => {
   by(s, 'old').due = '2026-05-30';
   assert.deepEqual(L.groups(s, at(3)).map(g => [g.title, g.items.map(i => i.text)]), [
     ['Today', ['high', 'low']],
-    ['Tomorrow', ['b']], ['This week', ['c']], ['After this week', ['d']], ['Any time', ['old', 'e']]]);
+    ['Tomorrow', ['b']], ['Next 7 days', ['c']], ['Later', ['d']], ['Any time', ['old', 'e']]]);
   assert.deepEqual(L.groups(s, at(3), 'pri').map(g => g.title), ['High', 'Low', 'No priority']);
 });
 test('what slipped waits under today for three days, then at the top of Any time, unless it matters most', () => {

@@ -53,7 +53,7 @@
     if (held || !A) return;
     const mine = here(), n = mine.length, focused = layer.contains(document.activeElement) && document.activeElement.id;
     hush();
-    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${wide.matches || !n ? 'Sticky note' : `Sticky notes ${n}`}</span><span class="short" aria-hidden="true">${wide.matches || !n ? 'Note' : `Notes ${n}`}</span>`;
+    button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${wide.matches || !all().length ? 'Sticky note' : `Sticky notes ${all().length}`}</span><span class="short" aria-hidden="true">${wide.matches || !n ? 'Note' : `Notes ${n}`}</span>`;
     if (!wide.matches || !n || layer.hidden) { layer.innerHTML = ''; return; }
     layer.innerHTML = mine.map(x => paper(x, `id="st-${x.id}" aria-describedby="st-how" style="visibility:hidden"`)).join('') + '<span id="st-how" hidden>Press Enter to change it, or the arrow keys to move it.</span><span class="sr" role="status" id="st-said"></span>';
     const els = [...layer.querySelectorAll('.sticky')];
@@ -134,11 +134,12 @@
     if (n) A.half.set('sticky');
     if (sheet.open || !t || !n) return;
     const text = t.value.trim(), c = colour(), isNew = n.fresh && !find(n.id);
-    if (text === n.text && c === (n.c || 0)) return;
+    const was = find(n.id) || n;
+    if (text === was.text && c === (was.c || 0)) return;
     if (!text) return find(n.id) ? A.change(s => remove(s, n.id), 'Sticky note deleted') : undefined;
     if (isNew && all().length >= MOST) return A.toast('That’s a lot of sticky notes. Delete one first.');
     // Its place may have changed on another device while it was open.
-    const { fresh, ...was } = n, next = { ...was, ...find(n.id), text, c };
+    const { fresh, ...first } = n, next = { ...first, ...find(n.id), text, c };
     A.change(s => put(s, next));
     // A new one stays where it first lands.
     if (isNew && $('st-' + next.id)) { keep(next.id, at($('st-' + next.id))); }

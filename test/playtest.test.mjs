@@ -116,3 +116,25 @@ test('the main to-do can be ticked off on Home, and Plan my day shows there are 
   assert.equal(await p.evaluate(() => { const u = document.getElementById('dp-list'); return u.scrollHeight - u.clientHeight; }), 0);
   const go = await p.locator('#dp-go').boundingBox(); assert.ok(go.y + go.height <= 844, 'the button stays in reach');
 }));
+
+test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now - 4 * 36e5).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
+  const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
+  await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /^From /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^Due /);
+  // Remind me goes back to the to-do it was opened from, with Back or Escape. Opened by itself, it closes.
+  await press({ a: 'edit', id: 'a' }); await p.click('#sheet [data-a=remind]'); await p.click('#remindform .back'); assert.equal(await p.inputValue('#e-text'), 'Read chapter four');
+  await p.click('#sheet [data-a=remind]'); await p.keyboard.press('Escape'); assert.equal(await p.inputValue('#e-text'), 'Read chapter four'); await p.keyboard.press('Escape'); assert.equal(await t.open(), false);
+  await press({ a: 'remind', id: 'a' }); assert.equal(await p.locator('#remindform .back').count(), 0); await p.keyboard.press('Escape'); assert.equal(await t.open(), false);
+  await press({ a: 'settings' }); await p.click('#sheet [data-a=scenes]'); await p.keyboard.press('Escape'); assert.equal(await p.textContent('#sheet h1'), 'Settings'); await p.keyboard.press('Escape');
+  // Too many minutes is said in the app's own words.
+  await press({ a: 'lengths' }); await p.fill('#custommins', '500'); await p.click('#customform .join button'); assert.equal(await p.textContent('#said'), 'Any number from 1 to 180.'); await p.keyboard.press('Escape');
+  await press({ a: 'start', id: 'a' }); const top = () => p.evaluate(() => Math.round(document.getElementById('dial').getBoundingClientRect().top)), was = await top();
+  assert.equal(await p.textContent('.going .main'), 'Finish'); await p.click('[data-a=pause]'); assert.equal(await p.textContent('.going .main'), 'Carry on');
+  await press({ a: 'rest' }); assert.equal(await top(), was, 'the ring stays where it was');
+}));
+
+test('a sticky note emptied in one tab goes, even if another tab had kept it', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t;
+  await p.click('[data-a=sticky-new]'); await p.fill('#sticky-text', 'Lab');
+  const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForFunction(() => JSON.parse(localStorage['just-this']).stickies?.length); await q.close();
+  await p.fill('#sticky-text', ''); await p.click('#sticky-form .main'); await p.waitForTimeout(100); assert.equal((await t.saved()).stickies?.length || 0, 0);
+}));

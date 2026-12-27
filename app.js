@@ -137,8 +137,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
   // Something spread out shows only today's share of it.
   const today = i => L.spreading(i) && along(i), portion = i => { const a = today(i); return Pace.portion(i, a) + (i.steps && i.step && !a.met ? ` · ${L.doNext(i)}` : ''); };
-  const stepText = i => today(i) ? portion(i) : L.spreading(i) && i.off === L.dayOf(Date.now()) ? 'Enough for today' : i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${i.steps.length > 1 ? `${count(i)} steps · ` : ''}${L.doNext(i)}` : 'All steps done';
-  const hint = i => [remindText(i), dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+  const stepText = i => today(i) ? portion(i) : L.spreading(i) && i.off === L.dayOf(Date.now()) ? 'Enough for today' : i.tally ? Tally.words(i.tally) : !i.steps ? L.doNext(i) : i.step ? `${i.steps.length > 1 ? `${i.steps.some(x => x.done) ? count(i) : i.steps.length} steps · ` : ''}${L.doNext(i)}` : 'All steps done';
+  // Its time has gone by today. Said plainly, as with a day that has.
+  const past = i => i.due === L.addDays(Date.now(), 0) && L.moment(i) > 0 && L.moment(i) < Date.now();
+  const hint = i => [remindText(i), past(i) ? `From ${atText(i)}` : dueText(i) && dueText(i) + (atText(i) && i.remind !== L.moment(i) ? `, ${atText(i)}` : ''), i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
 
   // How long it's had, or how long it took last time. For Home and the Timer.
   const sofar = i => { const n = L.spentOn(s, i, Date.now()), last = n < 6e4 && L.lastTime(s, i); return n >= 6e4 ? `${LookBack.minutes(n)} so far` : last ? `Last time it took ${LookBack.minutes(last)}` : ''; };
@@ -175,7 +177,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const t = Date.now(), f = s.focus, i = f ? L.get(s, f.id) : L.inState(s, 'today')[0];
     const btn = (a, label, cls = 'line', m = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(i?.id || '')}" data-m="${m}">${label}</button>`;
     // Not beside a pile that's half counted, or steps still to do: it would finish all of it.
-    const whole = i?.tally && i.tally.n < i.tally.of || i?.step && i.steps?.length > 1 ? '' : btn('finish', 'Done');
+    const whole = i?.tally && i.tally.n < i.tally.of || i?.step && i.steps?.length > 1 ? '' : btn('finish', 'Finish');
     // The buttons stay hidden until the pointer is over the window, unless it is waiting for a press.
     const show = (title, ms, btns, { note = '', wait = true, count = '', counting = false, stepping = false, total = f?.total } = {}) => Float.paint({ title, time: ms === null ? '' : digits(ms), gone: total && ms !== null ? Math.min(1, 1 - ms / total).toFixed(4) : '0', note, btns, wait, count, counting, stepping });
     if (f) {
@@ -184,12 +186,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       const note = over ? 'Time’s up' : held ? 'Paused' : nudged || (f.r ? `Round ${f.r.k} of ${f.r.of}` : ''), today = line && `${line.did} of ${line.n} today`;
       if (i.tally) {
         const c = i.tally, full = c.n >= c.of, met = line?.met && !full;
-        return show(i.text, L.left(f, t), full ? btn('finish', 'Done', 'main') : held ? btn('pause', 'Carry on', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', doneWords(i)) : btn('tallyone', doneWords(i), 'main') + btn('pause', 'Pause'),
+        return show(i.text, L.left(f, t), full ? btn('finish', 'Finish', 'main') : held ? btn('pause', 'Carry on', 'main') : met ? btn('enoughstop', 'Stop here', 'main') + btn('enoughmore', 'Keep going') : over ? btn('extend', more, 'main') + btn('tallyone', doneWords(i)) : btn('tallyone', doneWords(i), 'main') + btn('pause', 'Pause'),
           { note, wait: !!(over || held || full || met), counting: true, count: full ? `All ${c.of} done` : met ? 'Enough for today' : today || `${c.n} of ${c.of}` });
       }
       // With small steps, the one to do now is what it says, and it can be ticked there.
       const n = i.step && i.steps?.length > 1 ? i.steps.findIndex(x => !x.done) + 1 : 0;
-      return show(i.step || i.text, L.left(f, t), over ? (n ? '' : btn('finish', 'Done', 'main')) + btn('extend', more, n ? 'main' : 'line') + (n ? btn('ticked', 'Step done') : '') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
+      return show(i.step || i.text, L.left(f, t), over ? (n ? '' : btn('finish', 'Finish', 'main')) + btn('extend', more, n ? 'main' : 'line') + (n ? btn('ticked', 'Step done') : '') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
         { note, wait: over || held, stepping: !!n && !over && !held, count: n ? `Step ${n} of ${i.steps.length}` : i.steps?.length > 1 ? 'All steps done' : '' });
     }
     // A break, and what comes after it. Ten minutes on, it's an ordinary list again.
@@ -264,9 +266,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // How long: the usual lengths, any other, or rounds.
   function lengthForm() {
     const r = rounds(), mins = len(current()), odd = !r && !PRESETS.includes(mins);
-    open(`<form id="customform"><h1 tabindex="-1" autofocus>How long?</h1>
+    open(`<form id="customform" novalidate><h1 tabindex="-1" autofocus>How long?</h1>
       <div class="row amounts lengths" role="group" aria-label="Minutes">${PRESETS.map(m => `<button type="button" class="line" data-a="mins" data-m="${m}" aria-pressed="${!r && m === mins}" aria-label="${m} minutes">${m}</button>`).join('')}</div>
-      <label>Or type the minutes<span class="join"><input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${odd ? mins : ''}" placeholder="${s.custom || 30}"><button class="line">Set</button></span></label>
+      <label>Or type the minutes, up to ${L.LONGEST}<span class="join"><input id="custommins" type="number" inputmode="numeric" min="1" max="${L.LONGEST}" step="1" required value="${odd ? mins : ''}"><button class="line">Set</button></span></label><p id="said" role="status"></p>
       <div class="ways"><button type="button" data-a="roundsedit">Rounds<small>${r ? `On. ${Pace.say(r)}` : 'Short sprints, with breaks between'}</small></button></div>
       ${out()}</form>`);
   }
@@ -322,7 +324,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       </div></section>`;
   }
   function running(t) {
-    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : more ? stepOne(i, 'line') : '', got = over ? Pace.gained(i, f.was, L.spreading(i) && line) : '';
+    const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, held = f.since === null, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : more ? stepOne(i, 'line') : '', got = over ? Pace.gained(i, f.was, L.spreading(i) && line) : '';
     return `<section class="band now going${i.tally ? ' counting' : ''}">
       <div class="clock">${dial(L.left(f, t), Math.min(1, 1 - L.left(f, t) / f.total), `<p class="ends" id="ends">${over ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t))}</p>${over || f.since === null ? '' : `<button class="hush" data-fades data-a="ambient" aria-label="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}" title="${s.ambient ? 'Mute' : 'Play'} ${NOISE[s.scene]}">${icon(s.ambient ? SPEAKER : SILENT)}</button>`}`)}${r ? Pace.dots(r, over ? r.k : r.k - 1, over ? 0 : r.k) : ''}</div>
       <div class="task"><h1 tabindex="-1">${face(i)}${esc(i.text)}</h1>
@@ -331,12 +333,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       ${met ? `<p class="met">That’s enough for today.</p>${got ? `<p>${got}</p>` : ''}
         <div class="row"><button class="main" data-a="enoughstop">Stop here</button><button class="quiet" data-a="enoughmore">Keep going</button></div>`
       : over && r ? `<p>${got || `${r.of} rounds done.`}</p>
-        <div class="row"><button class="main" data-a="extend">One more round</button>${one}<button class="line" data-a="stop">Stop for now</button>${act('finish', i, 'Done', 'quiet')}</div>`
-      : over ? `${got ? `<p>${got}</p>` : `<p class="sofar">${sofar(i) ? `${sofar(i)}. ` : ''}Stopping here counts. So does carrying on.</p>`}
-        <div class="row">${more ? '<button class="main" data-a="extend">Keep going, 5 min</button>' + one : act('finish', i, 'Done', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
+        <div class="row"><button class="main" data-a="extend">One more round</button>${one}<button class="line" data-a="stop">Stop for now</button>${act('finish', i, 'Finish', 'quiet')}</div>`
+      : over ? `${got ? `<p>${got}</p>` : `<p class="sofar">${sofar(i) || 'Stopping here counts.'}</p>`}
+        <div class="row">${more ? '<button class="main" data-a="extend">5 more minutes</button>' + one : act('finish', i, 'Finish', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button></div>`
       : wondering(f) ? `<p class="met" role="status">Still on it?</p>
-        <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">Fresh 5 minutes</button>${more ? '' : act('finish', i, 'Done', 'quiet')}</div><p>Minds wander. Starting fresh is fine.</p>`
-      : `${i.tally && !all ? '' : `<div class="row">${more ? stepOne(i, 'main') : act('finish', i, 'Done', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : `<button class="line" data-a="pause">${f.since === null ? 'Carry on' : 'Pause'}</button>`}${i.tally ? i.tally.n ? act('tallyback', i, Tally.back(i) > 1 ? 'Undo' : 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
+        <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">Fresh 5 minutes</button>${more ? '' : act('finish', i, 'Finish', 'quiet')}</div><p>Minds wander. Starting fresh is fine.</p>`
+      : `${i.tally && !all && !held ? '' : `<div class="row">${held && !all ? '<button class="main" data-a="pause">Carry on</button>' : more ? stepOne(i, 'main') : act('finish', i, 'Finish', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : held ? i.tally ? '' : more ? stepOne(i, 'line') : act('finish', i, 'Finish') : '<button class="line" data-a="pause">Pause</button>'}${i.tally ? i.tally.n ? act('tallyback', i, Tally.back(i) > 1 ? 'Undo' : 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
       </div><div class="next">${source(i)}${ahead()}</div></section>`;
   }
 
@@ -378,7 +380,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? REPEATS[v] : null };
   function about(i, g) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? dayText(i.due) : '', atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? g === 'today' && i.due > L.addDays(Date.now(), 0) ? dueText(i) : dayText(i.due) : '', past(i) ? `From ${atText(i)}` : atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   // Work on it comes with the mouse or the keyboard. On a phone, a tap opens the to-do, and Start is there.
@@ -423,7 +425,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (!g.items[g.at + dir]) return toast(`Already ${dir < 0 ? 'first' : 'last'} in ${g.title}`);
     change(() => { L.step(s, id, s.by, dir, Date.now()); reveal(id); }, `Now ${g.at + dir + 1} of ${g.items.length} in ${g.title}`);
   }
-  const place = i => { const g = groupOf(i.id); return g && g.items.length > 1 ? `<span role="status">${g.at + 1} of ${g.items.length} in ${esc(g.title)}</span><span><button type="button" class="quiet" data-a="nudge" data-k="-1" data-id="${esc(i.id)}">Move up</button><button type="button" class="quiet" data-a="nudge" data-k="1" data-id="${esc(i.id)}">Move down</button></span>` : ''; };
+  const place = i => { const g = groupOf(i.id); return g && g.items.length > 1 ? `<span role="status">${g.at + 1} of ${g.items.length} in ${esc(g.title)}</span><span><button type="button" class="quiet" data-a="nudge" data-k="-1" data-id="${esc(i.id)}"${g.at ? '' : ' disabled'}>Move up</button><button type="button" class="quiet" data-a="nudge" data-k="1" data-id="${esc(i.id)}"${g.at < g.items.length - 1 ? '' : ' disabled'}>Move down</button></span>` : ''; };
   const drag = Arrange.start(view, {
     on: () => tab === 'todo' && !query && !sheet.open,
     refuses: (id, key) => L.refuses(s, id, key, s.by, Date.now()), drop, done: () => render(),
@@ -443,7 +445,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   });
   const BY = [['date', 'By date'], ['pri', 'By priority'], ['topic', 'By topic']];
   // Under the add box: the menus while typing, find and group once asked for, or a tip on a short list.
-  const plan = open => s.draft || seeking || query ? (s.draft ? fields(draft(), 'n') : '') + (seeking || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : '') : open > 5 ? '' : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
+  const plan = open => s.draft || seeking || query ? (s.draft ? fields(draft(), 'n') : '') + (seeking || query ? `<label class="sr" for="find">Find a to-do or a note</label><input id="find" type="search" value="${esc(query)}" placeholder="Find…" autocomplete="off">${menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, s.by !== 'date')}` : '') : open > 5 || s.items.some(i => i.due || i.repeat) ? '' : open || !touch || tab === 'home' ? tip : `<p>${MIC}</p>`;
   const listed = () => query ? found() : L.groups(s, Date.now(), s.by).map((g, k) => { const plan = g.key === 'today' ? planned() : []; return plan.length ? group({ ...g, items: plan }, k) + spare(g, plan) : group(g, k); }).join('');
   // Everything's ticked off, and some of it today: that's worth saying before asking for more.
   const cleared = () => s.items.some(i => i.state === 'done' && L.dayOf(i.doneAt) === L.dayOf(Date.now()));
@@ -487,7 +489,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${back ? midway(i) : i ? `<div class="upnext">${named(i)}${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
-        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
+        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${aside()}
@@ -523,7 +525,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       ${from ? `<button type="button" class="quiet back" data-a="month" data-day="${day}">Back</button>` : out()}</form>`);
   }
   const touch = matchMedia('(pointer:coarse)').matches;
-  const tip = '<p>Try <i>gym every tue</i> or <i>essay fri 3pm</i></p>', MIC = touch ? 'Or say it: tap the microphone on your keyboard.' : `Or say it: in any box, press ${/Mac/.test(navigator.platform) ? 'the microphone key' : 'Windows and H'}.`;
+  const tip = '<p>Try “gym every tue” or “essay fri 3pm”</p>', MIC = touch ? 'You can say it too: tap the microphone on your keyboard.' : `You can say it too: in any box, press ${/Mac/.test(navigator.platform) ? 'the microphone key' : 'Windows and H'}.`;
   const where = { note: 'Note', done: 'Done' };
   // One search for both tabs. The tab it's used on comes first. A map's topics are found with the map.
   function found(q = query, notesFirst = false) {
@@ -864,14 +866,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   /* Reminders */
   const local = t => { const d = new Date(t); return `${L.ymd(d)}T${d.toTimeString().slice(0, 5)}`; };
-  function remind(i) {
+  function remind(i, from) {
     const t = Date.now();
     open(`<form id="remindform" data-id="${esc(i.id)}"><h1>Remind me</h1><p>${esc(i.text)}</p>
       <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
       <label>Or pick a time<span class="join"><input id="remindat" aria-label="Or pick a time" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
       <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>Once, after 15 minutes</small></span></label>
       <p id="said" role="status"></p>
-      <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}<button type="button" class="quiet" data-a="close">Cancel</button></div></form>`);
+      <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}${from ? `<button type="button" class="quiet back" data-a="edit" data-id="${esc(i.id)}">Back</button>` : '<button type="button" class="quiet" data-a="close">Cancel</button>'}</div></form>`);
   }
   const why = {
     install: 'Reminders need Just This on your Home Screen. In Safari, tap Share, then Add to Home Screen, and open it from there.',
@@ -903,7 +905,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       sheet.close();
       Remind.clear('i-' + id);
       change(() => { const i = L.get(s, id); if (i) { delete i.late; i.remind = at; i.follow = !!follow; i.touched = Date.now(); } }, `Reminder set for ${whenText(at)}`);
-    });
+    }).then(ok => { if (!ok && $('remindform')?.dataset.id === id) $('remindat').value = local(at); }); // what was picked stays picked
   };
   // Opened from a notification.
   function nudged(key, how) {
@@ -959,7 +961,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div>`)}
+      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div><p id="restored" role="status"></p>`)}
       ${group('help', 'Help', '', `<p>${MIC}</p>
       <div class="row"><button class="quiet" data-a="tour">Show me around</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>`)}</div>`;
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Settings</h1>
@@ -1220,7 +1222,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     hear: d => hear(d.from),
     day: d => daySheet(d.day, d.from),
     month: d => monthSheet(d.day, d.at),
-    nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); $('e-place').querySelector(`[data-k="${d.k}"]`)?.focus(); },
+    nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); ($('e-place').querySelector(`[data-k="${d.k}"]:enabled`) || $('e-place').querySelector('button:enabled'))?.focus(); },
     widen: () => { wider = true; Motion.shift(view, () => { $('plan').innerHTML = plan(0); }); $(draft().pri ? 'n-repeat' : 'n-pri').focus(); },
     seek: () => { seeking = true; render(); $('find')?.focus(); },
     unfold: d => { whole.add(d.k); render(); $('o-' + d.next)?.focus({ preventScroll: true }); },
@@ -1389,7 +1391,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     stepoff: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i); resteps(i, list.filter((x, k) => k !== n), 'Removed'); stepBtn('stepoff', Math.min(n, list.length - 2)); },
     way: d => way(d.k, L.get(s, d.id)),
     spice: d => spice(d.k, d.id),
-    remind: d => { remind(L.get(s, d.id)); if (d.at) setRemind(d.id, +d.at); },
+    remind: d => { remind(L.get(s, d.id), sheet.open && $('e-text')?.dataset.id === d.id); if (d.at) setRemind(d.id, +d.at); },
     setremind: d => setRemind(d.id, +d.at),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
@@ -1415,10 +1417,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     restore: () => {
       let next = null;
       try { next = L.clean(JSON.parse($('restore').value), Date.now()); } catch {}
-      if (!next) { $('copied').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
+      if (!next) { $('restored').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
       // Replacing everything takes a second press.
       const b = sheet.querySelector('[data-a=restore]'), n = ['items', 'pages', 'stickies', 'routines'].reduce((sum, k) => sum + (s[k]?.length || 0), 0);
-      if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('copied').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ones in the backup.`; return; }
+      if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('restored').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ones in the backup.`; return; }
       sheet.close();
       next.focus = null; delete next.rest; delete next.run; delete next.ran; // a timer from back then isn't running now
       change(() => s = next, 'Backup restored');
@@ -1608,7 +1610,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       begin(id, 5);
     } else if (f.id === 'customform') {
       const m = Math.round(+$('custommins').value);
-      if (!(m >= 1 && m <= L.LONGEST)) return $('custommins').focus();
+      if (!(m >= 1 && m <= L.LONGEST)) { $('said').textContent = `Any number from 1 to ${L.LONGEST}.`; return $('custommins').select(); }
       sheet.close();
       change(() => { setLen(m); s.custom = m; });
     } else if (f.id === 'roundsform') {
@@ -1715,8 +1717,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     e.preventDefault();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
-  // Escape on a day opened from the month goes back to the month. Before motion.js hears of it, so nothing fades away.
-  sheet.addEventListener('cancel', e => { const f = e.target === sheet && e.cancelable && $('dayform'); if (f && f.dataset.from) { e.preventDefault(); monthSheet(f.dataset.day); } }, true);
+  // Escape goes back to the sheet before, if there is one, as Back does. Before motion.js hears of it, so nothing fades away.
+  sheet.addEventListener('cancel', e => { if (e.target === sheet && e.cancelable && inner()) { e.preventDefault(); inner().click(); } }, true);
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
     sheet.innerHTML = ''; render(); settle(openedBy);
     const b = before, now = b && L.get(s, b.id); before = null;

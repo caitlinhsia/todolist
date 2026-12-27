@@ -14,7 +14,7 @@
 .n-open:has(.n-art){grid-template-columns:minmax(0,1fr) 96px;column-gap:16px}.n-open:has(.n-art)>*{grid-column:1}.n-open>.n-art{grid-area:1/2/4/3;width:96px;height:60px;align-self:center}
 .n-art .sketch path{stroke-width:5}.n-art .sketch ellipse{fill:var(--soft)}
 /* Something else instead of a blank page, until something's written */
-.n-note:not(.n-fresh) .n-else,.n-fresh :is(#n-best,.n-del){display:none}.n-note.n-fresh .n-paper textarea{min-height:128px}#n-best{display:flex;gap:4px}
+.n-note:not(.n-fresh) .n-else,.n-fresh :is(#n-best,#n-menu,.n-del){display:none}#n-best :disabled{display:none}.n-face[data-a]{cursor:pointer}.n-note.n-fresh .n-paper textarea{min-height:128px}#n-best{display:flex;gap:4px}
 .n-rest .ways{border-top:1px solid var(--rule)}
 .n-hits small{display:block}
 .n-kinds button{display:flex;gap:14px;align-items:center;padding-block:10px}

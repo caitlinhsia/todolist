@@ -182,6 +182,7 @@
   }
   const pure = { tree, under, layout, sheet, sketch, maps, tie, colours };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
+  const TAP = matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click';
 
   /* The page. Everything is built with textContent, so nothing typed can become markup. */
   const KEY = 'just-this-map', SVG = 'http://www.w3.org/2000/svg', NEW = '*new';
@@ -370,8 +371,8 @@
     // One button for a new topic. Everything else waits under More. On a phone two fingers zoom, and the buttons for it are in here too.
     const tray = any ? h('details', { className: 'map-tray', open: view.tray, ontoggle: e => { view.tray = e.target.open; } }, h('summary', { id: 'map-tray' }, 'More'),
       h('div', {}, act('New map', () => { view.want = ''; write('', '', true); }, 'line'), act('Delete things', () => { view.tray = false; view.on = view.tie = null; view.menu = ''; view.wipe = true; again(); }, 'line bad'), small ? h('div', { className: 'map-zoom', role: 'group', 'aria-label': 'Zoom' }, nearer()) : null,
-        loose.length ? [h('p', {}, 'Tap a to-do to put it on the map'), loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)), loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null].flat() : null)) : null;
-    const hint = view.wipe ? 'Tap what you want to delete.' : view.linking !== null ? `Tap what “${cut(textOf(view.linking))}” connects to.` : view.moving ? `Where should “${cut(textOf(view.moving))}” go? Tap a bubble.` : edit ? edit.tie ? 'Enter saves it.' : edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any && listed.size < 4 ? 'Tap to edit. Drag to move.' : '';
+        loose.length ? [h('p', {}, `${TAP} a to-do to put it on the map`), loose.map(i => h('button', { type: 'button', className: 'map-chip', id: `map-t-${i.id}`, 'data-tray': i.id, onclick: () => toMap([i.id]) }, i.text)), loose.length > 1 ? act('Add all', () => toMap(loose.map(i => i.id)), 'line') : null].flat() : null)) : null;
+    const hint = view.wipe ? `${TAP} what you want to delete.` : view.linking !== null ? `${TAP} what “${cut(textOf(view.linking))}” connects to.` : view.moving ? `Where should “${cut(textOf(view.moving))}” go? ${TAP} a bubble.` : edit ? edit.tie ? 'Enter saves it.' : edit.hub ? 'Name it, then press Enter.' : edit.fresh ? 'Enter adds another. Leave it empty to stop.' : 'Enter saves it.' : any && listed.size < 4 ? `${TAP} to edit. Drag to move.` : '';
     const foot = h('div', { className: 'map-foot' }, docked ? h('div', { className: 'map-dock' }, bar) : hint ? h('p', { role: 'status' }, hint) : null, h('div', {}, view.linking !== null ? act('Cancel', () => select(view.linking), 'line') : view.moving ? act('Cancel', () => { const id = view.moving; view.moving = ''; select(id); }, 'line') : view.wipe ? act('Stop deleting', () => { view.wipe = false; select(null); }, 'main')
       : !any ? [] : [act('New topic', () => write(view.cur), 'main'), edit ? null : tray].flat()));
     el.replaceChildren(h('div', { className: `map${view.moving ? ' moving' : ''}${view.linking !== null ? ' linking' : ''}${view.wipe ? ' wiping' : ''}` }, tabs || '', port, foot));
@@ -456,6 +457,9 @@
       const r = port.getBoundingClientRect(), v = globalThis.visualViewport, m = 16, z = view.z, w = port.clientWidth, x = p.x * z + view.x, y = p.y * z + view.y;
       const t = Math.max(120, Math.min(port.clientHeight, (v ? v.offsetTop + v.height : innerHeight) - r.top)), top = 12;
       view.x += x < m ? m - x : x + p.w * z > w - m ? Math.max(w - m - x - p.w * z, m - x) : 0;
+      // If all of it fits across, none of it hangs off the side while something is typed.
+      const l = drawn.x * z + view.x, over = l + drawn.w * z - (w - m);
+      if (edit && drawn.w * z <= w - 2 * m) view.x += l < m ? m - l : over > 0 ? -over : 0;
       view.y += y < top ? top - y : y + p.h * z > t - m ? Math.max(t - m - y - p.h * z, top - y) : 0;
       place();
     }

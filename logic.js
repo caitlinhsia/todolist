@@ -372,7 +372,7 @@
     const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : lapsed(s, i, now) ? 'some' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due < week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
       : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
-      : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'This week'], ['after', 'After this week'], ['some', 'Any time']];
+      : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'Next 7 days'], ['after', 'Later'], ['some', 'Any time']];
     const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
     const zone = i => Math.sign(i.pos || 0);
     // What slipped from an earlier day waits under what's for today, the latest first, unless it matters most.
@@ -388,7 +388,7 @@
     if (!at) return 'That’s gone';
     if (at.key === key) return '';
     if (by === 'date') {
-      if (key === 'week' || key === 'after') return 'Tap it to pick a date';
+      if (key === 'week' || key === 'after') return 'Open it to pick a date';
       if (key === 'some' && i.repeat) return 'It repeats, so it needs a date';
       if (key !== 'today' && s.focus?.id === id) return 'The timer is on this';
     }
