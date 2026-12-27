@@ -98,8 +98,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
  float wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as); // L: a long, low strip, as on a laptop
  float size=max(mix(mix(.56,max(.74,.415*as),wide),as*.30,K),as/2.95),top=mix(mix(.80,.74,wide),mix(.74,.84,L),K),sink=0.;
  // On the Timer the mountain stands in the middle of the ring, and the sun or moon goes down behind it.
- if(Z.w<0.){sink=top;top=1.-Z.x*S/R.y;sink-=top;}vec2 m=vec2(abs((x-(Z.w<0.?0.:.13)*as*wide*(1.-K)-.23*as*L)/(size*2.998)+mix(.512,.507,wide)),(top-q.y)/size+.018);
- float land=0.,far=1.,high=0.,lum=.5;if(m.y>0.){vec4 a=texture2D(M,vec2(m.x,min(m.y,.78)*.6664));vec2 lo=vec2(clamp(m.x,.002,.998)*.5,.6675+min(m.y,.99)*.3325);far=texture2D(M,lo).r;high=texture2D(M,lo+vec2(.5,0.)).r*3.6;land=a.a*step(far,.992)*smoothstep(.004,.05,m.x);lum=dot(a.rgb,vec3(.3,.59,.11));}
+ if(Z.w<0.){sink=top;top=1.-Z.x*S/R.y;sink-=top;}vec2 m=vec2(.03+abs((x-(Z.w<0.?0.:.13)*as*wide*(1.-K)-.23*as*L)/(size*2.998)+mix(.512,.507,wide)-.03),(top-q.y)/size+.018);
+ float land=0.,far=1.,high=0.,lum=.5;if(m.y>0.){vec4 a=texture2D(M,vec2(m.x,min(m.y,.78)*.6664));vec2 lo=vec2(clamp(m.x,.002,.998)*.5,.6675+min(m.y,.99)*.3325);far=texture2D(M,lo).r;high=texture2D(M,lo+vec2(.5,0.)).r*3.6;land=a.a*step(far,.992);lum=dot(a.rgb,vec3(.3,.59,.11));}
  float hz=top-size*.34,up=max(q.y-hz,0.),low=smoothstep(.1,1.,P),r=mix(mix(.016,.021,wide),.030,K);
  float d=length(vec2(x-mix(mix(.150,.36*as,wide),mix(mix(.36,.42,wide),.085,L)*as,K),q.y-mix(mix(.775,.74,wide),.60,K)));
  if(Z.w!=0.){float tall=Z.w>0.?Z.w:R.y/S;r=Y.y/tall;d=length(vec2(gl_FragCoord.x/S-Z.y,down-mix(Y.x,Z.w>0.?Y.x:Z.x+Y.y*1.4,P)))/tall;}
@@ -318,7 +318,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
       if (name === 'peak' && !home && a.width >= 760) far.x = a.width * .81; // beside the mountain, not behind it
       // On a small screen, or with large letters, it's clear of the word above it, even if that puts it on the horizon.
       const above = document.getElementById('settings'), type = above && parseFloat(getComputedStyle(above).fontSize), box = type && above.getBoundingClientRect();
-      if (box) far.y = Math.max(far.y, Math.min(hz, (box.top + box.bottom) / 2 + scrollY + type * .6 + far.r + 2));
+      if (box) far.y = Math.max(far.y, Math.min(hz, (box.top + box.bottom) / 2 + scrollY + type * .75 + far.r + 4));
       c.left = c.top = '0'; c.width = `${a.width}px`; c.height = `${tall}px`;
     } else { c.left = `${b.left - a.left}px`; c.top = `${b.top - a.top}px`; c.width = `${b.width}px`; c.height = `${b.height}px`; far = full(b.width, b.height);
       // On the Timer the sun or moon goes down inside the ring, over the time, with the horizon between them.

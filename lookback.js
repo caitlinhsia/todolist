@@ -50,7 +50,8 @@
   /* The page */
   const TAP = 'Pick a day to see what it held.';
   let picked = '';
-  const name = (key, now, how = 'long') => { const today = L.dayOf(now); return key === today ? 'Today' : how === 'long' && key === L.addDays(dateOf(today).getTime(), -1) ? 'Yesterday' : dateOf(key).toLocaleDateString([], { weekday: how }); };
+  // After midnight the day that's ending goes by its name, since Home already has the new one.
+  const name = (key, now, how = 'long') => { const today = L.dayOf(now), late = today !== L.addDays(now, 0); return late ? dateOf(key).toLocaleDateString([], { weekday: how }) : key === today ? 'Today' : how === 'long' && key === L.addDays(dateOf(today).getTime(), -1) ? 'Yesterday' : dateOf(key).toLocaleDateString([], { weekday: how }); };
   // A dot for each thing finished, and a bar for the minutes. Only days with something in them are here, so there are no gaps to notice.
   function picture(all, now, { esc, cut }) {
     const days = all.filter(d => d.items.length || minutes(d.ms)), top = Math.max(30 * MIN, ...days.map(d => d.ms)), tall = Math.min(MOST, Math.max(1, ...days.map(d => d.items.length)));
