@@ -22,15 +22,16 @@
   }
   const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
+  const within = (ms, what) => Promise.race([what, new Promise((_, no) => setTimeout(() => no(fail('server')), ms))]);
   async function subscribe() {
     let r;
-    try { r = await fetch('api/key'); } catch { throw fail('offline'); }
+    try { r = await fetch('api/key', { signal: soon() }); } catch { throw fail('offline'); }
     if (!r.ok) throw fail('setup');
     const { key } = await r.json();
-    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(fail('server')), 10000))]);
+    const reg = await within(10000, navigator.serviceWorker.ready);
     let sub = await reg.pushManager.getSubscription();
     if (sub && read().key !== key) { await sub.unsubscribe(); sub = null; }
-    try { sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); }
+    try { sub ||= await within(20000, reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) })); }
     catch { throw fail('server'); }
     write({ ...read(), on: true, key });
     return sub;

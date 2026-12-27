@@ -784,10 +784,11 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   };
   // Runs fn once notifications work; otherwise says why not, and changes nothing.
   async function withNotices(fn) {
-    const said = $('said'), busy = on => sheet.querySelectorAll('button,input,select').forEach(b => b.disabled = on);
+    const said = $('said'), busy = on => sheet.querySelectorAll('button:not([data-a=close]),input,select').forEach(b => b.disabled = on);
     try {
       if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); }
-      if (said.isConnected) { busy(false); said.textContent = ''; }
+      if (!sheet.open || !said.isConnected) return false; // closed while waiting, so it isn't wanted any more
+      busy(false); said.textContent = '';
       await fn(said);
       return true;
     } catch (e) {
@@ -1249,8 +1250,9 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     }),
     copy: async () => {
       const text = JSON.stringify(s);
-      try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied. Paste it somewhere safe.'; }
-      catch { $('restore').value = text; $('restore').select(); $('copied').textContent = 'Couldn’t copy. Copy it from the box below.'; }
+      try { await navigator.clipboard.writeText(text); if ($('copied')) $('copied').textContent = 'Copied. Paste it somewhere safe.'; }
+      catch { if (!$('restore')) return; // closed in the meantime
+        $('restore').value = text; $('restore').select(); $('copied').textContent = 'Couldn’t copy. Copy it from the box below.'; }
     },
     restore: () => {
       let next = null;
