@@ -269,7 +269,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   function choose() {
     everything = list().length <= FEW + 2;
     const i = !s.focus && current(), w = (a, m, label) => `<button type="button" data-a="${a}" data-id="${esc(i.id)}" data-m="${m}">${label}</button>`;
-    open(`<form id="choose" class="stackup"><h1 tabindex="-1" autofocus>${s.focus ? 'Switch to' : i ? 'What feels doable?' : 'What are you doing?'}</h1>
+    open(`<form id="choose" class="stackup"><h1 tabindex="-1" autofocus>${s.focus ? 'Switch to' : i ? 'Pick one thing' : 'What are you doing?'}</h1>
       ${i ? `<div class="ways">${w('start', 5, `Just 5 minutes of ${esc(cut(i.text))}`)}${i.tally || i.steps ? '' : w('split', '', 'Make it smaller')}</div>` : ''}
       <label><span class="sr">Find it, or type something new</span><input id="chosen" autocomplete="off" enterkeyhint="go" placeholder="Find it, or type something new"></label>
       <div class="options" id="options">${options('')}</div>
@@ -531,7 +531,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
 
   /* Google: always optional. Nothing joins the list until it's picked. */
   const SERVICES = { classroom: ['Classroom', 'Pick assignments to add. You still hand them in there.'], calendar: ['Calendar', 'Your next event shows on the Timer, and in Plan my day.'], sync: ['Sync', 'The same list on every device, kept in your Google Drive'] };
-  const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. I’ll try again later.', server: 'isn’t answering. I’ll try again later.' };
+  const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. Trying again later.', server: 'isn’t answering. Trying again later.' };
   let problems = {};
   const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e), e.about].filter(Boolean).join(' · '))}</small></span><button class="line" id="o-${esc(e.key)}" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
   // The next event or to-do with a time today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
@@ -958,7 +958,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <fieldset class="picks"><legend>While a timer runs</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
       <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
       <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}><span>Sound effects</span></label>
-      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>To-dos when you add, open or finish them, timers and routines.${touch ? ' A locked or silent phone may stay quiet.' : ''}</small></span></label>` : ''}
+      ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>To-dos, timers and routines.${touch ? ' A locked or silent phone may stay quiet.' : ''}</small></span></label>` : ''}
       <p id="said" role="status"></p>
       ${out(from)}</div>`);
     ambient();
