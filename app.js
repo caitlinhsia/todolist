@@ -157,7 +157,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (ms < 6e4 || wondering(f)) return; // nearly done anyway, or already being asked
     if (s.sound) Sounds.play('pick');
     navigator.vibrate?.([120, 80, 120]);
-    if (Float.isOpen()) { paintFloat(); Float.pulse(); } else toast('Still on it?');
+    if (Float.isOpen()) { paintFloat(); Float.pulse(); } else toast(`${n * s.buzz} min in. Still on it?`);
   }
   const LATE = 10 * 6e4;
   function paintFloat() {
@@ -230,12 +230,15 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   // Rounds, when they're chosen on the Timer.
   const rounds = () => s.sets?.on ? s.sets : null;
   // How long to give something: what today's plan says, or the usual.
-  const setLen = m => { if (s.sets) s.sets = { ...s.sets, on: false }; const i = current(); if (i?.est || (i && L.usual(s, i))) i.est = m; else s.mins = m; if (i?.mins) i.mins = m; };
-  const len = i => i?.mins || i?.est || (i && L.usual(s, i)) || s.mins;
+  const setLen = m => { if (s.sets) s.sets = { ...s.sets, on: false }; const i = current(); if (i?.est || (i && L.usual(s, i))) i.est = m; else s.mins = m; if (i?.mins) i.mins = m; picked = i?.id || 'new'; };
+  // Shortened to end in time for whatever is next today, unless the length was picked just now.
+  let picked = '', shown = null;
+  const len = i => { const m = i?.mins || i?.est || (i && L.usual(s, i)) || s.mins; return picked === (i?.id || 'new') ? m : L.fits(m, nextUp(i), Date.now()); };
   function timer() {
     if (s.focus) return running(Date.now());
     if (s.rest) return resting(Date.now());
     const i = current(), about = i && facts(i), r = rounds(), mins = r ? r.mins : len(i), ms = mins * 6e4;
+    shown = r ? null : { id: i?.id, mins };
     return `<section class="band now${i?.tally ? ' counting' : ''}">
       <div class="clock">${dial(ms, 0, `<p class="ends" id="ends">${endsAt(ms)}</p>`)}
         <button class="length" data-a="lengths" aria-haspopup="dialog"><span class="sr">How long: </span>${r ? Pace.say(r) : `${mins} min`}${icon(DOWN)}</button></div>
@@ -517,12 +520,14 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   const TROUBLE = { blocked: 'wouldn’t share this. A school account may need an admin to allow it.', offline: 'can’t be reached while you’re offline.', busy: 'is busy. I’ll try again later.', server: 'isn’t answering. I’ll try again later.' };
   let problems = {};
   const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e), e.about].filter(Boolean).join(' · '))}</small></span><button class="line" id="o-${esc(e.key)}" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
-  // The next event today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
-  const nextUp = () => Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null;
+  // The next event or to-do with a time today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
+  const nextUp = (i = L.get(s, s.focus?.id) || current()) => L.nextUp(s, i?.id, Date.now(), Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null);
   function soonText(e) {
     const m = Math.ceil((e.at - Date.now()) / 6e4);
-    return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}`;
+    return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}${e.at - Date.now() > 6e4 && !s.rest && s.focus?.since !== null && runs() > e.at ? '. This timer goes past it' : ''}`;
   }
+  // When the timer on screen would end.
+  const runs = () => Date.now() + (s.focus ? L.left(s.focus, Date.now()) : (rounds()?.mins || len(current())) * 6e4);
   const ahead = () => { const e = nextUp(); return e ? `<p class="ahead" id="ahead"${e.at - Date.now() > 10 * 6e4 ? ' data-fades' : ''}>${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
   // Everything on offer, kept out of the way in one folded line under the person's own list.
   let putBack = ''; // what Undo should offer again
@@ -960,7 +965,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   // r: which round this is, when working in rounds. longer: the same thing, carried on past time's up.
   function begin(id, mins, r, longer, was) {
     if (s.sound) Sounds.wake();
-    rang = false; tab = 'timer'; fresh = '';
+    rang = false; tab = 'timer'; fresh = ''; picked = '';
     Remind.clear('i-' + id);
     if (sheet.open) sheet.close();
     let how = '';
@@ -1002,6 +1007,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (ms > -6e4) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
+  let cued = '';
   function tick() {
     // Left open overnight: the new day starts by itself, unless something is going on.
     if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
@@ -1011,10 +1017,13 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     if (!s.focus && s.rest) return tickRest(Date.now());
+    if (!s.focus && shown && tab === 'timer' && !sheet.open && !typing() && !rounds() && shown.id === current()?.id && len(current()) !== shown.mins) return render();
     const f = s.focus, t = Date.now(), end = $('ends'), says = end && (!f ? endsAt((rounds()?.mins || len(current())) * 6e4) : f.since !== null && L.left(f, t) > 0 ? endsAt(L.left(f, t)) : '');
     if (says && end.textContent !== says) end.textContent = says;
     if (!f) return;
-    const ms = L.left(f, t);
+    const ms = L.left(f, t), coming = nextUp();
+    // Said once, five minutes before the next thing, while there's still time to stop.
+    if (coming && f.since !== null && ms > 0 && coming.at - t <= 5 * 6e4 && cued !== coming.title + coming.at) { cued = coming.title + coming.at; if (s.sound) Sounds.play('pick'); navigator.vibrate?.(120); const m = Math.ceil((coming.at - t) / 6e4); say([`${coming.title} in ${m} min`]); toast(`${cut(coming.title)} in ${m} min`, null, '<button data-a="stop">Stop here</button>'); }
     document.title = ms > 0 ? `${Math.ceil(ms / 6e4)} min · Just This` : 'Time’s up · Just This';
     // Between rounds the break starts by itself, from when the round ended.
     const up = ms <= 0 && f.since !== null && Pace.next(f.r);
@@ -1216,10 +1225,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
       // A double tap finishes a repeating thing once, not tomorrow's as well.
       if (d.id === ticked.id && Date.now() - ticked.at < 700) return;
       ticked = { id: d.id, at: Date.now() };
-      const i = L.get(s, d.id), timed = s.focus?.id === d.id;
+      const i = L.get(s, d.id), timed = s.focus?.id === d.id, had = timed ? L.spentOn(s, i, Date.now()) : 0, took = had >= 6e4 ? ` in ${LookBack.minutes(had)}` : '';
       Remind.clear('i-' + i.id);
       if (timed) Voice.quiet();
-      change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done. Next: ${whenDay(L.get(s, d.id))}` : `Done: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
+      change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done${took}. Next: ${whenDay(L.get(s, d.id))}` : `Done${took}: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
       play('done');
       Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);

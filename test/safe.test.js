@@ -56,3 +56,15 @@ test('two devices, random days, some offline: they end the same, with nothing lo
     for (const id of all) assert.ok(L.get(A.s, id), `seed ${seed} lost ${id}`);
   }
 });
+test('what’s next today: a to-do with a time or an event, whichever is sooner', () => {
+  const now = at(2, 14), s = L.empty(now); L.capture(s, 'essay\ncall the bank today 3pm\ndentist tomorrow 9am', now);
+  const bank = s.items.find(i => i.at === '15:00');
+  assert.equal(L.nextUp(s, s.items[0].id, now, null).title, bank.text); assert.equal(L.nextUp(s, bank.id, now, null), null);
+  assert.equal(L.nextUp(s, '', now, { title: 'Class', at: at(2, 14) + 20 * 6e4 }).title, 'Class');
+  assert.equal(L.nextUp(s, '', at(2, 16), null), null);
+});
+test('a timer is shortened to end five minutes before what’s next', () => {
+  const now = at(2), next = m => ({ at: now + m * 6e4 });
+  assert.equal(L.fits(45, next(30), now), 25); assert.equal(L.fits(25, next(33), now), 25); assert.equal(L.fits(15, next(60), now), 15);
+  assert.equal(L.fits(15, next(8), now), 15, 'too close to be worth it'); assert.equal(L.fits(45, null, now), 45);
+});

@@ -624,6 +624,16 @@
     const all = past(s, i).slice(0, 3).map(x => x.spent).sort((a, b) => a - b);
     return all.length ? Math.min(LONGEST, Math.ceil(all[Math.floor((all.length - 1) / 2)] / MIN / 5 - .1) * 5 || 5) : 0;
   }
+  // The next thing today that has a time: a to-do of one's own, or the event given. Not the one being done.
+  function nextUp(s, id, now, event) {
+    const day = dayOf(now), mine = s.items.filter(i => i.id !== id && open(i) && i.at && i.due === day && !rested(i, now)).map(i => ({ title: i.text, at: moment(i) }));
+    return [event, ...mine].filter(e => e && e.at > now).sort((a, b) => a.at - b.at)[0] || null;
+  }
+  // A length that ends five minutes before what's next, in fives. With under ten minutes to go there's no point in shortening it.
+  function fits(mins, next, now) {
+    const room = next ? Math.floor((Math.ceil((next.at - now) / MIN) - 5) / 5) * 5 : mins;
+    return room >= 5 && room < mins ? room : mins;
+  }
   // A repeat that's done for now: its next turn is another day, so it isn't offered yet.
   const early = (i, now) => !!i.repeat && i.due > addDays(now, 0) && i.state !== 'today' && !(i.remind > 0 && i.remind <= now);
   // Something else to do in place of a boring thing: due by today if there is any, chores first, then whatever's shortest.
@@ -767,7 +777,7 @@
     return { jobs, words };
   }
 
-  const api = { moveOn, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
