@@ -25,14 +25,8 @@
   }
   // What a day held, in words: the things themselves, then the time.
   const held = (names, ms) => [names.length && names.slice(0, NAMED).join(', ') + (names.length > NAMED ? ' and more' : ''), minutes(ms) && `${minutes(ms)} focused`].filter(Boolean).join('. ');
-  // One kind sentence, about something real where there is something. Never a number: a number is something to beat.
-  function words(s, now) {
-    const days = week(s, now), last = days.flatMap(d => d.items).sort((a, b) => b.doneAt - a.doneAt)[0];
-    if (last) return { before: 'You finished ', text: last.text, after: '.' };
-    if (days.some(d => minutes(d.ms))) return 'Starting counts, even when it isn’t finished yet.';
-    if (s.items.some(i => i.state === 'done')) return 'Nothing to catch up on. What you finished is still here.';
-    return 'What you finish shows up here.';
-  }
+  // The list below says what was finished, so there's only something to say before there is one.
+  const words = s => s.items.some(i => i.state === 'done' || i.days) ? '' : 'What you finish shows up here.';
   const pure = { week, minutes, held, words };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
@@ -54,15 +48,15 @@
   }
   // row(item), head(title, sub) and fold(key, title, n, names, inside) are the app's own ways of drawing a list, the strip above it and a folded part.
   function render(s, now, { esc, cut, row, strip, fold }) {
-    const days = week(s, now), w = words(s, now), all = s.items.filter(i => i.state === 'done').sort((a, b) => b.doneAt - a.doneAt), first = days[0].key;
+    const days = week(s, now), all = s.items.filter(i => i.state === 'done').sort((a, b) => b.doneAt - a.doneAt), first = days[0].key;
     if (!days.some(d => d.key === picked)) picked = '';
     const older = all.filter(i => L.dayOf(i.doneAt) < first), full = days.some(d => d.items.length || minutes(d.ms)), lists = days.filter(d => d.items.length).reverse(), short = all.length - older.length <= 6;
     past = { older, row, esc };
     const day = (d, k) => { const title = name(d.key, now), ul = `<ul role="list">${d.items.map(i => row(i)).join('')}</ul>`;
       return k && !short ? `<section class="list fold">${fold(`done-${d.key}`, title, 0, d.items.map(i => i.text), ul)}</section>` : `<section class="list"><h2>${esc(title)}</h2>${ul}</section>`; };
-    return `${strip('Done', typeof w === 'string' ? w : `${w.before}“${cut(w.text)}”${w.after}`)}<div id="found">${lists.map(day).join('')
-      }${older.length ? `<section class="list fold"><details id="look-past" ${shown ? 'open' : ''}><summary><span><h2>Earlier</h2><small>Everything from before this week</small></span></summary><div>${shown ? earlier() : ''}</div></details></section>` : ''
-      }${full ? `<section class="list fold">${fold('look', 'The last 7 days', 0, ['What got done, and time focused'], picture(days, now, { esc, cut }))}</section>` : ''}</div>`;
+    return `${strip('Done', words(s))}<div id="found">${lists.map(day).join('')
+      }${older.length ? `<section class="list fold"><details id="look-past" ${shown ? 'open' : ''}><summary><span><h2>Earlier</h2></span></summary><div>${shown ? earlier() : ''}</div></details></section>` : ''
+      }${full ? `<section class="list fold">${fold('look', 'The last 7 days', 0, [], picture(days, now, { esc, cut }))}</section>` : ''}</div>`;
   }
   // Everything from before this week, by month. It's drawn only once it's opened, and a part at a time: after a year there can be thousands.
   const PART = 200;

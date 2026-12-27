@@ -48,17 +48,11 @@ test('it reaches the other device', () => {
   const two = Sync.combine(one.state, one.book, [b.book], NOW + 20 * MIN), there = Sync.combine(b.state, b.book, [two.book], NOW + 21 * MIN);
   assert.equal(L.get(there.state, i.id).days[L.dayOf(NOW)], 15 * MIN);
 });
-test('the words are kind whatever the week held', () => {
+test('there are only words while there is nothing to show', () => {
   const s = L.empty(NOW);
-  const plain = x => typeof x === 'string' ? x : x.before + x.text + x.after, said = [], words = () => { const x = plain(B.words(s, NOW)); said.push(x); return x; };
-  assert.match(words(), /shows up here/);
-  add(s, 'ages ago', { state: 'done', doneAt: NOW - 30 * DAY });
-  assert.match(words(), /Nothing to catch up on/);
-  spend(s, add(s, 'x'), 25, NOW - DAY);
-  assert.match(words(), /Starting counts/);
-  add(s, 'dishes', { state: 'done', doneAt: NOW }); add(s, 'bins', { state: 'done', doneAt: NOW - DAY });
-  assert.match(words(), /dishes/);
-  assert.ok(!said.some(x => /\d/.test(x)), 'never a number to beat');
+  assert.match(B.words(s), /shows up here/);
+  add(s, 'dishes', { state: 'done', doneAt: NOW - 30 * DAY });
+  assert.equal(B.words(s), '');
   assert.equal(B.held(['a', 'b', 'c', 'd'], 25 * MIN), 'a, b, c and more. 25 min focused'); assert.equal(B.held([], 0), '');
   assert.equal(B.minutes(125 * MIN), '2 hr 5 min'); assert.equal(B.minutes(60 * MIN), '1 hr'); assert.equal(B.minutes(20e3), '');
 });

@@ -77,7 +77,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (!Remind.isOn()) return;
     const { jobs, words } = L.notices(s, Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
     Remind.sync(jobs, words).then(() => { warned = false; wait = 0; }, e => {
-      if (!warned) toast(e.why === 'offline' ? 'You’re offline. Reminders will be set when you’re back.' : 'A reminder didn’t get set. I’ll keep trying while this is open.');
+      if (!warned) toast(e.why === 'offline' ? 'You’re offline. Reminders will be set when you’re back.' : 'A reminder didn’t get set. Trying again while this is open.');
       warned = true;
       wait = Math.min(3e5, wait * 2 || 1e4);
       if (!syncTimer) syncTimer = setTimeout(sync, wait);
@@ -278,7 +278,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const counted = i.tally ? w('untally', 'Stop counting') : i.steps ? '' : w('tallyask', 'Count it down', 'Tap once for each one you finish');
     const enough = w('enough', 'How much is enough today?', along(i) ? Pace.words(i, along(i)) : 'Pick a stopping point'), upfront = f && i.tally && i.tally.n < i.tally.of;
     const extras = (upfront ? '' : enough) + counted + w('hear', SOUND, hearing())
-      + (s.voice ? w('unvoice', 'Stop speaking out loud', 'It’s in Settings if you want it back') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
+      + (s.voice ? w('unvoice', 'Stop speaking out loud') : '') + (Float.supported() ? w('float', Float.isOpen() ? 'Close mini player' : 'Mini player', Float.isOpen() ? '' : 'A small window that stays on top') : '');
     open(`<div class="stackup"><h1>${esc(i.text)}</h1><div class="ways">
       ${f ? w('rest', 'Take a break', `${restMins()} minutes, then back to this`) + w('stop', 'Stop for now', 'You can note where you got to') + (upfront ? enough + w('finish', 'Done with all of it') : '') : w('finish', 'Already done')}${w('stuck', 'I’m stuck')}
       ${f ? '' : w('edit', 'Edit') + w('remind', i.remind ? 'Change the reminder' : 'Remind me', remindText(i))}</div>
@@ -365,7 +365,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const opened = new Set();
   let short = null, seeking = false; // seeking: the row for finding and grouping is showing
   const peek = names => esc(names.slice(0, 3).map(x => cut(x)).join(', '));
-  const fold = (key, title, n, names, inside) => `<details data-fold="${esc(key)}"${opened.has(key) ? ' open' : ''}><summary id="f-${esc(key)}"><span><h2>${esc(title)}</h2>${n ? `<span class="n">${n}</span>` : ''}<small>${peek(names)}</small></span></summary>${inside}</details>`;
+  const fold = (key, title, n, names, inside) => `<details data-fold="${esc(key)}"${opened.has(key) ? ' open' : ''}><summary id="f-${esc(key)}"><span><h2>${esc(title)}</h2>${n ? `<span class="n">${n}</span>` : ''}${names.length ? `<small>${peek(names)}</small>` : ''}</span></summary>${inside}</details>`;
   view.addEventListener('toggle', e => { const k = e.target.dataset?.fold; if (k && !drag.busy()) opened[e.target.open ? 'add' : 'delete'](k); }, true);
   const group = (g, k = 0) => {
     const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
@@ -625,7 +625,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label>
       ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e', 'due')}</div>
-      <div class="ways"><button type="button" data-a="split" data-id="${id}">Break it down${!i.tally && stepText(i) ? `<small>${esc(stepText(i))}</small>` : ''}</button><span id="e-spread">${spreadRow(i)}</span><button type="button" data-a="remind" data-id="${id}">${i.remind ? 'Change the reminder' : 'Remind me'}${i.remind ? `<small>${esc(remindText(i))}</small>` : ''}</button></div>
+      <div class="ways onward"><button type="button" data-a="split" data-id="${id}">Break it down${!i.tally && stepText(i) ? `<small>${esc(stepText(i))}</small>` : ''}</button><span id="e-spread">${spreadRow(i)}</span><button type="button" data-a="remind" data-id="${id}">${i.remind ? 'Change the reminder' : 'Remind me'}${i.remind ? `<small>${esc(remindText(i))}</small>` : ''}</button></div>
       <details><summary><span>Priority, time and topic<small id="e-kept">${esc(kept(i))}</small></span></summary><div class="stackup">
         <div class="pills" id="e-rest" data-id="${id}">${fields(i, 'e', 'rest')}</div>
         <div class="pair"><label><span>Time <small id="e-no-at" ${i.at ? 'hidden' : ''}>not set</small></span><input id="e-at" type="time" value="${esc(i.at)}"></label><label>Topic<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
@@ -735,22 +735,22 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const stepBtn = (a, n) => (sheet.querySelector(`.steps [data-a=${a}][data-n="${n}"]`) || $('stepbox')).focus();
 
   function stuck(i) {
-    const w = (k, a, b) => `<button data-a="way" data-k="${k}" data-id="${esc(i.id)}">${a}<small>${b}</small></button>`;
+    const w = (k, a, b) => `<button data-a="way" data-k="${k}" data-id="${esc(i.id)}">${a}${b ? `<small>${b}</small>` : ''}</button>`;
     open(`<div class="stackup"><h1>What’s in the way?</h1><div class="ways">
       ${w('big', 'It’s too big', 'Break it into small steps')}
       ${w('unclear', 'I don’t know what to do', 'Find out one thing first')}
-      ${w('dull', 'It’s boring', 'Four ways to make it easier')}
-      ${w('not', 'Not today', 'Put it back in the list')}</div>
+      ${w('dull', 'It’s boring')}
+      ${w('not', 'Not today')}</div>
       ${out()}</div>`);
   }
   // Boring things need something added, not more willpower. Each of these starts straight away.
   function dull(i) {
     const w = (k, a, b, to = i) => `<button data-a="spice" data-k="${k}" data-id="${esc(to.id)}">${a}<small>${esc(b)}</small></button>`, other = L.swap(s, i.id, Date.now());
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Make it less boring</h1><div class="ways">
-      ${w('race', 'Beat the clock', 'Race a 10 minute timer')}
-      ${w('place', 'Do it somewhere else', 'Another room, for 5 minutes')}
-      ${w('music', 'Put something on', 'Music or a podcast, 5 minutes')}
-      ${other ? w('swap', 'Swap it', `5 minutes of “${cut(other.text)}”`, other) : ''}</div>
+      ${w('race', 'Beat the clock', '10 min')}
+      ${w('place', 'Do it in another room', '5 min')}
+      ${w('music', 'Put on music or a podcast', '5 min')}
+      ${other ? w('swap', `Swap to “${cut(other.text)}”`, '5 min', other) : ''}</div>
       <button class="quiet" data-a="stuck" data-id="${esc(i.id)}">Back</button></div>`);
   }
   function spice(k, id) {
@@ -770,7 +770,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const local = t => { const d = new Date(t); return `${L.ymd(d)}T${d.toTimeString().slice(0, 5)}`; };
   function remind(i) {
     const t = Date.now();
-    open(`<form id="remindform" data-id="${esc(i.id)}"><h1>When should I remind you?</h1><p>${esc(i.text)}</p>
+    open(`<form id="remindform" data-id="${esc(i.id)}"><h1>Remind me</h1><p>${esc(i.text)}</p>
       <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
       <label>Or pick a time<span class="join"><input id="remindat" aria-label="Or pick a time" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
       <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>After 10 minutes, and again at 25</small></span></label>
@@ -853,10 +853,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     // What people change most is in sight, and says how it is now. The rest is under More.
     const way = (a, title, now) => `<button data-a="${a}" data-from="settings">${title}<small${a === 'notify' ? ' id="noted"' : ''}>${now}</small></button>`, google = account();
     const rest = `<div class="sets">${group('name', 'Your name', esc(s.name || 'Not set'), `
-      <label>What should I call you?<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>`)}
+      <label>First name<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>`)}
       ${group('timer', 'Timer', '', `
       <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs, until you tap or move</small></span></label>
-      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start<small>So it’s there when you switch tabs</small></span></label>` : ''}`)}
+      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start</span></label>` : ''}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', google)}
       ${group('backup', 'Your data', '', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
@@ -866,7 +866,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       ${group('help', 'Help', '', `${touch ? `<p>${MIC}</p>` : ''}
       <div class="row"><button class="quiet" data-a="tour">Show me around</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>`)}</div>`;
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Settings</h1>
-      <div class="ways">${way('scenes', 'Look', `${Scene.names[s.scene][0]}. ${shaded()}`)}${way('hear', SOUND, hearing())}${way('notify', 'Notifications', notices())}</div>
+      <div class="ways onward">${way('scenes', 'Look', `${Scene.names[s.scene][0]}. ${shaded()}`)}${way('hear', SOUND, hearing())}${way('notify', 'Notifications', notices())}</div>
       ${Welcome.row()}
       <div class="sets rest-of">${group('more', `Your name, timer, ${google ? 'Google, ' : ''}data and help`, '', rest)}</div>
       <p id="said" role="status"></p>
@@ -880,13 +880,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   function notify() {
     open(`<div class="stackup notify"><h1 tabindex="-1" autofocus>Notifications</h1>
       ${Remind.isOn() ? '' : '<div class="row between off"><span>Off on this device<small>Nothing below arrives until you turn them on</small></span><button class="main" data-a="noticeson">Turn on</button></div>'}
-      <section><div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}><span>Once a day<small>A reminder to pick one thing</small></span></label>
+      <section><div class="row between"><label class="check"><input type="checkbox" id="nudge" ${s.nudge ? 'checked' : ''}><span>Once a day</span></label>
       <label class="sr" for="nudgeat">Time of the daily notification</label><input id="nudgeat" type="time" value="${s.nudge || '09:00'}" ${s.nudge ? '' : 'hidden'}></div></section>
-      <section><label class="between"><span>Through the day<small>A reminder to start something</small></span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <section><label class="between"><span>Through the day</span><select id="every">${EVERY.map(([v, l]) => `<option value="${v}" ${v === s.every ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row" id="hours" ${s.every ? '' : 'hidden'}><label>From<input id="workfrom" type="time" value="${s.from}"></label><label>Until<input id="workto" type="time" value="${s.to}"></label></div></section>
       <section><p><b>For one to-do</b><br>Open it, then Remind me. Or type a time when you add it, like <i>essay fri 3pm</i>.</p></section>
-      <details><summary><span>More<small>While a timer runs, and how blunt to be</small></span></summary><div class="stackup"><label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
-      <label class="between"><span>Buzz while a timer runs<small>A soft sound and a buzz, to bring you back</small></span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <details><summary><span>More</span></summary><div class="stackup"><label class="check"><input type="checkbox" id="midway" ${s.midway ? 'checked' : ''}><span>Notify me halfway through a timer<small>For timers of 10 minutes or more</small></span></label>
+      <label class="between"><span>Buzz while a timer runs</span><select id="buzz">${[[0, 'Off'], [5, 'Every 5 min'], [10, 'Every 10 min'], [15, 'Every 15 min']].map(([v, l]) => `<option value="${v}" ${v === s.buzz ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="blunt" ${s.blunt ? 'checked' : ''}><span>Be blunt with me<small>“Hey! Just begin. Start now.”</small></span></label>
       <div class="row"><button type="button" class="quiet" data-a="testpush">Send a test</button></div>
       </div></details>
@@ -902,7 +902,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     open(`<div class="stackup hears"><h1 tabindex="-1" autofocus>${SOUND}</h1>
       <fieldset class="picks"><legend>While a timer runs</legend>${Object.entries(HEAR).map(([k, label]) => `<label class="check"><input type="radio" name="hum" value="${k}" ${k === hears() ? 'checked' : ''}>${label}</label>`).join('')}</fieldset>
       <label>Volume<input id="loud" type="range" min="1" max="10" value="${s.loud || 5}" ${s.ambient ? '' : 'disabled'}></label>
-      <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}><span>Sound effects<small>When you finish something, or time’s up</small></span></label>
+      <label class="check"><input type="checkbox" id="sound" ${s.sound ? 'checked' : ''}><span>Sound effects</span></label>
       ${Voice.supported() ? `<label class="check"><input type="checkbox" id="voice" ${s.voice ? 'checked' : ''}><span>Speak out loud<small>Your task, halfway, time’s up and routine steps.${touch ? ' A phone that’s locked or on silent may stay quiet.' : ''}</small></span></label>` : ''}
       <p id="said" role="status"></p>
       ${out(from)}</div>`);
@@ -912,8 +912,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const SHADES = [['', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
   const shaded = () => s.shade ? `Always ${s.shade}.` : 'Light by day, dark in the evening.';
   function scenes(from) {
-    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><span class="views" aria-hidden="true">${['light', 'dark'].map(m => `<img src="img/${k}-${m}.webp" width="480" height="280" alt="">`).join('')}</span><span>${label}<small>${about}</small></span></button>`).join('')}</div>
-      <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still<small>If movement distracts you</small></span></label>
+    open(`<div class="stackup"><h1 tabindex="-1" autofocus>Look</h1><div class="shades" role="group" aria-label="Light or dark">${SHADES.map(([k, t]) => `<button data-a="shade" data-k="${k}" aria-pressed="${k === (s.shade || '')}">${t}</button>`).join('')}</div><p id="shaded">${s.shade ? '' : shaded()}</p><div class="scenes" role="group" aria-label="Scene">${Object.entries(Scene.names).map(([k, [label, about]]) => `<button data-a="scene" data-k="${k}" aria-pressed="${k === s.scene}"><span class="views" aria-hidden="true">${['light', 'dark'].map(m => `<img src="img/${k}-${m}.webp" width="480" height="280" alt="">`).join('')}</span><span>${label}<small>${about}</small></span></button>`).join('')}</div>
+      <label class="check"><input type="checkbox" id="still" ${s.still ? 'checked' : ''}><span>Keep the scene still</span></label>
       ${out(from)}</div>`);
     Scene.ready();
   }
@@ -1020,7 +1020,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const news = catchUp(), t = Date.now(), away = t - s.seen, f = s.focus;
     if (s.items.length && s.day !== L.dayOf(t)) { const text = JSON.stringify(L.packed(s)); if (text.length < 6e5) store(DAYOLD, text); else localStorage.removeItem(DAYOLD); } // no second copy of a very long list: it could fill the store
     const turned = L.rollover(s, t);
-    if (turned && s.items.length) welcome = away > 3 * L.DAY ? 'Good to see you. Pick one thing to start.' : 'New day. Pick one thing.';
+    if (turned && s.items.length) welcome = 'Pick one thing to start.';
     s.seen = t;
     save();
     if (turned) toast('');
@@ -1097,7 +1097,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       if (d.k) s.shade = d.k; else delete s.shade;
       save(); look();
       sheet.querySelectorAll('[data-a=shade]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
-      $('shaded').textContent = shaded();
+      $('shaded').textContent = s.shade ? '' : shaded();
     },
     ambient: () => { s.ambient = !s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
@@ -1165,7 +1165,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       scrollTo(0, 0);
     },
     pause: () => { Voice.quiet(); change(() => L.pause(s, Date.now())); },
-    unvoice: () => { Voice.quiet(); change(() => { delete s.voice; }, 'I’ll stay quiet'); },
+    unvoice: () => { Voice.quiet(); change(() => { delete s.voice; }, 'Speaking is off'); },
     stop: () => {
       const i = L.get(s, s.focus.id);
       Voice.quiet();
@@ -1324,7 +1324,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       if (!el.checked) { delete s.voice; Voice.quiet(); }
       else {
         s.voice = true;
-        Voice.test(['I’ll read things out like this']).then(ok => {
+        Voice.test(['This is how it sounds']).then(ok => {
           if (ok) return;
           delete s.voice; save();
           if ($('voice')) { $('voice').checked = false; $('said').textContent = 'This browser has no voice that keeps your words on this device, so I’ve left speaking off.'; $('said').scrollIntoView({ block: 'nearest' }); }

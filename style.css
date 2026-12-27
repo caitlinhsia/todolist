@@ -219,7 +219,7 @@ dialog p,dialog small{color:var(--soft)}
 /* Choices are plain rows, a fine line between them */
 .ways,.sets{display:grid}
 .ways button{text-align:start;padding:13px 28px 13px 0;border-radius:0;font-weight:400;position:relative;outline-offset:-3px}.ways button:focus-visible{z-index:1;outline-offset:5px}
-.ways button::after{content:"";position:absolute;right:7px;top:calc(50% - 4px);width:7px;height:7px;border:solid var(--soft);border-width:1px 1px 0 0;rotate:45deg}
+.onward button::after{content:"";position:absolute;right:7px;top:calc(50% - 4px);width:7px;height:7px;border:solid var(--soft);border-width:1px 1px 0 0;rotate:45deg}
 .ways button+button,.sets details+details{border-top:1px solid var(--rule)}
 .sets summary{outline-offset:-3px}.sets .stackup{padding:4px 0 18px}
 .edit details .stackup{padding:4px 0 16px}

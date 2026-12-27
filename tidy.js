@@ -64,14 +64,14 @@
     // Another tab may have dealt with some of them.
     ids = ids.filter((id, k) => k < done.length || (L.get(s, id) && left(s, L.get(s, id), now)));
     const i = L.get(s, ids[done.length]);
-    if (done.length >= ids.length) return show(`<h1 tabindex="-1">All sorted</h1><p>${more ? 'That’s plenty for now. The rest can wait.' : 'You looked at every one. That was the hard part.'}</p>
+    if (done.length >= ids.length) return show(`<h1 tabindex="-1">All sorted</h1><p>${more ? 'The rest can wait.' : ''}</p>
       <div class="row between"><button type="button" class="main" data-a="close">Back to my list</button>${back()}</div>`);
     const b = (k, label, sub) => `<button type="button" data-a="tidy-pick" data-k="${k}">${label}${sub ? `<small>${A.esc(sub)}</small>` : ''}</button>`;
     let next = '';
     if (i.repeat) { const x = structuredClone(i); L.skip({ items: [x] }, x.id, now); next = long(x.due); }
     const about = A.about(i) || `Added ${new Date(i.made).toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
     show(`<p>${done.length + 1} of ${ids.length}</p><div><h1 class="tidy-what" tabindex="-1">${A.esc(i.text)}</h1><p>${A.esc(about)}</p></div>
-      <div class="ways">${b('today', 'Today')}<button type="button" data-a="tidy-days">Another day</button>${i.repeat ? b('skip', 'Skip this one', `Next: ${next}`) + b('go', 'Stop repeating it', 'Deletes it, and every one to come') : b('whenever', 'Keep for whenever', 'No date, no rush') + b('go', 'Let it go', 'Deletes it')}</div>
+      <div class="ways">${b('today', 'Today')}<button type="button" data-a="tidy-days">Another day</button>${i.repeat ? b('skip', 'Skip this one', `Next: ${next}`) + b('go', 'Stop repeating it', 'Deletes it, and every one to come') : b('whenever', 'Keep for whenever', 'No date') + b('go', 'Let it go', 'Deletes it')}</div>
       <div class="row between"><button type="button" class="quiet" data-a="close">Stop for now</button>${back()}</div>`);
   }
   function pickDay() {
