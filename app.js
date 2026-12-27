@@ -1438,8 +1438,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       change(() => s = next, 'Backup restored');
     }
   };
+  // Once something's ticked off, the next one slides into its place. The second half of a double tap isn't meant for that one.
+  let ticking = { at: 0, x: 0, y: 0 };
+  const twice = e => { const was = ticking; ticking = { at: Date.now(), x: e.clientX, y: e.clientY }; return ticking.at - was.at < 500 && Math.hypot(ticking.x - was.x, ticking.y - was.y) < 24; };
   const tap = e => {
     const b = e.target.closest('[data-a]');
+    if (b?.dataset.a === 'finish' && e.detail && twice(e)) return; // no count: it came from a key
     // Another device may have removed it while this screen was waiting to be redrawn.
     if (b?.dataset.id && !L.get(s, b.dataset.id)) { if (sheet.open) sheet.close(); else render(); }
     else if (b) { if (b.dataset.a !== 'drifted') asking = null; actions[b.dataset.a](b.dataset); } // doing anything else is a yes
