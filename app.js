@@ -1621,7 +1621,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     } else if (f.id === 'tallyform') {
       const id = f.dataset.id, of = Math.round(+$('tallybox').value);
       sheet.close();
-      if (of >= 2 && of <= Tally.MOST) actions.tally({ id, n: of });
+      if (of >= 2 && of <= Tally.MOST) { change(() => { const i = L.get(s, id); i.tally = { of, n: 0 }; i.touched = Date.now(); }); play('pick'); }
     } else if (f.id === 'headform') {
       pour($('head').value);
     } else if (f.id === 'leftoff') {

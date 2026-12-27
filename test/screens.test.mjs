@@ -100,10 +100,16 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'A thought, with N'; await fresh(); await p.click('nav [data-to=done]'); await p.keyboard.press('n'); if (!await p.locator('#jotbox').count()) wrong.push(`${at}: nothing opened`);
     at = 'A map from a note'; await fresh(); await press('note-open', { nid: 'p1', kind: 'page' }); await p.click('[data-a=note-map]'); if (await p.locator('.map-node').count() < 3) wrong.push(`${at}: not made`);
     at = 'Find, with something half typed'; await fresh(); await p.click('nav [data-to=todo]'); await p.fill('#new', 'call mum fri'); await press('seek'); if (!await p.locator('#find').count() || await p.inputValue('#new') !== 'call mum fri') wrong.push(`${at}: didn't open`);
+    at = 'Count it down, with a number'; await fresh(); await press('tallyask', { id: 'b' }); await p.fill('#tallybox', '12'); await p.click('#tallyform .main'); if (JSON.stringify(await p.evaluate(() => JSON.parse(localStorage['just-this']).items.find(i => i.id === 'b').tally)) !== '{"of":12,"n":0}') wrong.push(`${at}: isn't counted`);
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
     at = 'Where late things went'; await fresh(); await press('anytime'); if (await p.evaluate(() => document.body.dataset.tab) !== 'todo' || !await p.locator('#view h1').count()) wrong.push(`${at}: didn't open`);
     at = 'Doing a late one today'; await fresh(); await press('totoday', { id: 'big' }); if (!/In Today/.test(await p.textContent('#toast'))) wrong.push(`${at}: not moved`);
     at = 'A routine under way'; await fresh(); for (const x of [['routine-start', { rid: 'r1' }], ['routine-next'], ['routine-back']]) await press(...x);
     assert.deepEqual(wrong, []);
   } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
+});
+
+test('no code calls an action that was taken out', () => {
+  const code = fs.readFileSync(path.join(here, 'app.js'), 'utf8'), called = [...code.matchAll(/\bactions\.(\w+)\(/g)].map(m => m[1]);
+  assert.deepEqual(called.filter(n => !new RegExp(`^    (?:[\\w, ]+, )?${n}(?::|,)`, 'm').test(code)), []);
 });
