@@ -103,7 +103,7 @@ body:has(footer[hidden]){--foot:0px}
 .doing small{display:block;opacity:.94}
 @media(hover:hover){.doing:hover{border-color:currentColor}}
 .now ::placeholder{color:inherit;opacity:.92}
-.options{display:grid;grid-auto-rows:max-content;gap:2px;max-height:min(46dvh,400px);overflow:auto;margin-inline:-10px;scrollbar-width:thin}
+.options{display:grid;grid-auto-rows:max-content;gap:2px;max-height:min(46dvh,400px);overflow:auto;margin-inline:-12px;scrollbar-width:thin}.options .rest{margin-left:0}
 .options h2{margin:12px 12px 2px;font-size:1rem;color:var(--soft)}.options h2:first-child{margin-top:0}
 .option{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:7px 12px;text-align:start;font-weight:400;line-height:1.35;overflow-wrap:anywhere;border-radius:var(--r);outline-offset:-2px;--ring:var(--soft)}
 .option small{display:block;color:var(--soft)}
@@ -204,7 +204,8 @@ nav [aria-current]::after{content:"";position:absolute;left:50%;bottom:10px;widt
 :is(#toast,.toast){position:fixed;z-index:4;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:1rem}
 #toast:empty{display:none}
 body:has(.strip,.hero) main{padding-bottom:84px}
-body:has(.strip,.hero) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
+/* On a phone a message sits just over the tabs, or on the Timer at the very top, clear of the ring. On a computer it's under the tabs, clear of the week. */
+@media(max-width:759px){body:has(.strip,.hero) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}body:has(.now) #toast{top:calc(8px + env(safe-area-inset-top))}}
 :is(#toast,.toast) span{padding-block:10px;padding-right:10px;overflow-wrap:anywhere}
 :is(#toast,.toast) button{padding-inline:10px}
 
@@ -295,12 +296,12 @@ nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav
 .stepnow small{display:block}
 @media(hover:hover){.stepnow:hover::before{background:currentColor}}
 .task>.quiet{margin-left:-8px}
-.steps{list-style:none;margin:0;padding:0 3px 0 10px;max-height:min(38dvh,300px);overflow:auto}.steps:empty{display:none}
+.steps{list-style:none;margin:0;padding:0 3px 0 11px;max-height:min(38dvh,300px);overflow:auto}.steps:empty{display:none}
 .steps li{gap:4px;--ring:var(--soft)}.steps li>button{flex:none;width:44px;padding:0;font-size:1.25rem;font-weight:400}.steps li>button:not(.tick){color:var(--soft)}
 .steps input{flex:1;min-height:44px;padding-inline:8px;border-color:transparent;background:none}
 .steps .did .tick::before{background:var(--ink);border-color:var(--ink)}.steps .did input{color:var(--soft);text-decoration:line-through}
 #stepadd{gap:0}
-.steps input{text-overflow:ellipsis}@media(max-width:420px){.steps{padding-inline:4px 0}.steps li{gap:0}dialog:has(.steps){padding-inline:16px}}
+.steps input{text-overflow:ellipsis}@media(max-width:420px){.steps{padding-inline:0}.steps li{gap:0}}
 @media(max-width:420px){.upnext .row{flex-wrap:nowrap}}
 .upnext .row button{white-space:nowrap}
 /* Time's up, or a break: no box for stray thoughts, but more to choose from */

@@ -486,7 +486,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i), rest = now.length || mine.length ? now : every.filter(x => x !== i), show = rest.slice(0, 3);
     const [en, ja] = greeting(), about = i && facts(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
+    return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true" title="${en.split(',')[0]}">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${back ? midway(i) : i ? `<div class="upnext">${named(i)}${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
