@@ -35,3 +35,4 @@ dialog:has(.recap){--lit:light-dark(var(--accent),var(--ring));--sea:200px;--col
 /* When the week doesn't fit, Close stays in reach at the bottom. On a short laptop screen the rows sit closer. */
 dialog:has(.recap.long){padding-bottom:0}.recap.long>button{position:sticky;bottom:0;justify-self:stretch;text-align:start;margin-inline:calc(-1*var(--in,20px));padding:22px var(--in,20px) calc(16px + env(safe-area-inset-bottom));border-radius:0;background:linear-gradient(transparent,var(--bg) 45%)}
 @media(min-width:760px) and (max-height:820px){.recap li{padding-block:7px}.recap li>div{row-gap:4px}}
+@media(max-width:379px){.recap.long{--in:14px}}
