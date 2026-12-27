@@ -41,8 +41,10 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S;float hz=Z.x,r=Y.y,
  }else{float w=y-hz,z=60./(w+9.),n=F(vec2((p.x-s.x)*z*.020+T*.03,z*8.+w*.035+T*.10))-.5,foot=max(Z.z-hz,240.);
   c=mix(tone(vec3(.095,.265,.375),vec3(.560,.735,.800)),tone(vec3(.055,.175,.275),vec3(.760,.855,.890)),smoothstep(0.,foot*.26,w));c=mix(c,page,smoothstep(foot*.2,foot*.95,w));
   c+=n*tone(vec3(.10,.15,.17),vec3(.10,.08,.07))*(.25+.75*exp(-w/120.))*(1.-smoothstep(foot*.6,foot,w));
-  float rip=smoothstep(-.10,.20,F(vec2(x*.012+T*.05,y*.34-T*.16))-.47),path=exp(-pow(x/(15.+min(w,700.)*.035),2.));
-  c=mix(c,tone(vec3(.80,.86,.80),sun),path*rip*(.13+.60*exp(-w/42.)+.2*beam())*(Z.w<0.?.6:1.)*(1.-smoothstep(foot*.75,foot,w)));}
+  // The ripples in the light are worked out only where the light falls.
+  float path=exp(-pow(x/(15.+min(w,700.)*.035),2.));
+  if(path>.008){float rip=smoothstep(-.10,.20,F(vec2(x*.012+T*.05,y*.34-T*.16))-.47);
+  c=mix(c,tone(vec3(.80,.86,.80),sun),path*rip*(.13+.60*exp(-w/42.)+.2*beam())*(Z.w<0.?.6:1.)*(1.-smoothstep(foot*.75,foot,w)));}}
  gl_FragColor=vec4(c+(H(gl_FragCoord.xy)-.5)/170.,1.);}`,
     pond: KOI + `// Raindrop rings, only a few at a time: the height of the water here, a little to the right, and a little further up.
 vec3 ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float e=.004*s;vec3 a=vec3(0.);for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 k=vec2(float(i),float(j)),id=g+k;float h=H(id+o),t=fract(T*.07+h*7.),r=t*1.05;vec2 c=f-k-(vec2(H(id+o+3.),H(id+o+7.))-.5)*.7;float l=length(c);
@@ -77,7 +79,15 @@ void main(){vec2 p=gl_FragCoord.xy/R.y;if(C>0.&&length(p-.5)>.506){gl_FragColor=
     peak: SETTLE + `uniform sampler2D M;uniform float S;uniform vec4 Z;uniform vec2 Y;
 void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/S;
  // Above a list the picture keeps to the top of the page, and nearer hills come down it.
- if(Z.w>0.){q.y=1.-down/Z.w;as=R.x/S/Z.w;}
+ // The hills are drawn from the front, and nothing is worked out behind a solid one.
+ vec3 page=tone(vec3(.067,.110,.188),vec3(.925,.937,.957));vec4 hill=vec4(0.);
+ if(Z.w>0.){q.y=1.-down/Z.w;as=R.x/S/Z.w;
+  for(int i=0;i<3;i++){float k=2.-float(i),fall=Z.z-Z.x,top=Z.x+(k<.5?6.:(k<1.5?.24:.46)*fall),px=gl_FragCoord.x/S;if(down<top-34.||hill.a>.999)continue;
+   float h=top-(k<.5?34.:26.)*(F(vec2(px*(.0085-.0016*k)+k*7.3+1.7,k*3.1))-.5)*1.7-2.*V(vec2(px*.09,k)),in1=smoothstep(-.7,.7,down-h);
+   vec3 g=mix(tone(vec3(.130,.198,.312),vec3(.700,.760,.830)),tone(vec3(.078,.125,.210),vec3(.850,.880,.918)),k*.5);
+   hill+=(1.-hill.a)*in1*vec4(mix(g,mix(g,page,k>1.5?1.:.62),smoothstep(0.,k>1.5?fall*.4:fall*.26,down-h)),1.);}
+  if(hill.a>.999){gl_FragColor=vec4(hill.rgb,1.);return;}
+ }
  float wide=step(1.,as),x=(q.x-.5)*as,L=K*smoothstep(2.5,4.,as); // L: a long, low strip, as on a laptop
  float size=max(mix(mix(.56,max(.74,.415*as),wide),as*.30,K),as/2.95),top=mix(mix(.80,.74,wide),mix(.74,.84,L),K),sink=0.;
  // On the Timer the mountain stands in the middle of the ring, and the sun or moon goes down behind it.
@@ -86,7 +96,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
  float hz=top-size*.34,up=max(q.y-hz,0.),low=smoothstep(.1,1.,P),r=mix(mix(.016,.021,wide),.030,K);
  float d=length(vec2(x-mix(mix(.150,.36*as,wide),mix(mix(.36,.42,wide),.085,L)*as,K),q.y-mix(mix(.775,.74,wide),.60,K)));
  if(Z.w!=0.){float tall=Z.w>0.?Z.w:R.y/S;r=Y.y/tall;d=length(vec2(gl_FragCoord.x/S-Z.y,down-mix(Y.x,Z.w>0.?Y.x:Z.x+Y.y*1.4,P)))/tall;}
- vec3 page=tone(vec3(.067,.110,.188),vec3(.925,.937,.957)),sun=mix(tone(vec3(.900,.885,.840),vec3(1.,.975,.930)),tone(vec3(.880,.790,.680),vec3(.905,.560,.430)),low);
+ vec3 sun=mix(tone(vec3(.900,.885,.840),vec3(1.,.975,.930)),tone(vec3(.880,.790,.680),vec3(.905,.560,.430)),low);
  vec3 sky=tone(vec3(.090,.155,.255),vec3(.800,.840,.885)),mist=mix(tone(vec3(.270,.345,.455),vec3(.915,.915,.920)),tone(vec3(.215,.225,.310),vec3(.945,.880,.835)),max(low*.8,D*.6*W));
  vec3 c=mix(mist,sky,smoothstep(.02,.50,up));c+=(sun-c)*(.14+.22*beam())*exp(-d*6.);c=mix(c,sun,disc(d,r));
  if(land>0.){vec3 ridge=mix(tone(vec3(.060,.100,.170),vec3(.520,.585,.670)),tone(vec3(.128,.180,.275),vec3(.790,.828,.872)),smoothstep(.10,.80,far));
@@ -96,10 +106,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
   c=mix(c,mix(ridge,mist,fog*mix(.92,.70,P)),land);}
  float dl=mix(mix(.50,.22,wide),mix(.34,-.1,L),K),dh=mix(mix(.70,.56,wide),mix(.66,.45,L),K);dl-=sink;dh-=sink;
  c=settle(mix(c,page,smoothstep(dh,dl,q.y)),page,q,L);
- if(Z.w>0.)for(int i=0;i<3;i++){float k=float(i),fall=Z.z-Z.x,top=Z.x+(i==0?6.:i==1?.24:.46)*(i==0?1.:fall),px=gl_FragCoord.x/S,
-  h=top-(i==0?34.:26.)*(F(vec2(px*(.0085-.0016*k)+k*7.3+1.7,k*3.1))-.5)*1.7-2.*V(vec2(px*.09,k)),in1=smoothstep(-.7,.7,down-h);
-  vec3 g=mix(tone(vec3(.130,.198,.312),vec3(.700,.760,.830)),tone(vec3(.078,.125,.210),vec3(.850,.880,.918)),k*.5);
-  c=mix(c,mix(g,mix(g,page,i==2?1.:.62),smoothstep(0.,i==2?fall*.4:fall*.26,down-h)),in1);}
+ c=c*(1.-hill.a)+hill.rgb;
  gl_FragColor=vec4(c,1.);}`
   };
   // Where the horizon and the light go when the whole picture is the scene, as on the Timer: in pixels, for one this wide and this tall.
@@ -232,6 +239,9 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
   // The page itself shows first: the first drawing can hold up a slow phone. The 500 ms is for a tab opened behind another, where no frames run.
   function rise() { if (!going) { going = true; stir(); } }
   function sleep(ms) { clearTimeout(nap); nap = setTimeout(ask, ms); }
+  // The streaks of light on the list widen and narrow with the water, in the same frames. An animation of their own would have the phone redraw its screen three times as often.
+  let laps = [];
+  function lap(t) { if (!frozen()) laps.forEach((e, k) => { e.style.transform = `scaleX(${(1 + .06 * Math.sin(t / 1600 + k * 1.7)).toFixed(3)})`; }); }
   function frame(t) {
     asked = 0;
     if (document.hidden || gl?.isContextLost()) return; // coming back stirs it
@@ -246,12 +256,13 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
     if (!area || box.bottom < 0 || box.top > innerHeight) { last = t; dirty = false; return sleep(250); } // scrolled away, or on a page without it
     // Falling behind? Draw fewer pixels: the scenes are soft enough for it not to show. If that isn't enough, draw half as often.
     slow = gap > pace + 16 && gap < 500 ? slow + 1 : Math.max(0, slow - .5);
-    const most = area * Math.min(devicePixelRatio || 1, 1.5) ** 2;
+    const most = area * Math.min(devicePixelRatio || 1, whole ? 1.25 : 1.5) ** 2; // a page-wide picture is mostly soft water
     if (slow > 12) { if (Math.min(budget, most) > 3e5) budget = Math.min(budget, most) * .7; else pace = 79; slow = 0; }
     last = t;
     // Fewer pixels on big screens: the scenes are soft, and it saves battery.
     const scale = Math.sqrt(Math.min(budget, most) / area);
     draw(name, Math.max(1, Math.round(box.width * scale)), Math.max(1, Math.round(box.height * scale)), clock(t), now, strip, beam(), pale, true, far);
+    if (whole) lap(t);
     dirty = false;
     sleep(frozen() ? 20000 : pace - 3 - Math.min(pace - 3, performance.now() - t));
   }
@@ -263,10 +274,10 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
     let drawn = '';
     function step() {
       if (where && !el.isConnected) return gl.getExtension('WEBGL_lose_context')?.loseContext();
-      if (where) w.setTimeout(step, frozen() ? 1000 : 42);
+      if (where) w.setTimeout(step, frozen() || document.hidden ? 1000 : 42);
       if (w.closed || gl.isContextLost() || where && document.hidden) return;
       look(performance.now()); if (document.hidden) { dark = night; pale = light ? 1 : 0; } // the app's own frames stop when its tab is hidden, and evening still comes
-      const scale = Math.min(w.devicePixelRatio || 1, where ? 1.5 : 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), at = Math.round(goal * 400) / 400;
+      const scale = Math.min(w.devicePixelRatio || 1, where ? 1.25 : 2), W = Math.round(el.clientWidth * scale), H = Math.round(el.clientHeight * scale), at = Math.round(goal * 400) / 400;
       const next = [name, W, H, at, dark, pale, dawn, land?.complete, where && !frozen() && performance.now()].join();
       if (!W || !H || next === drawn) return;
       drawn = next;
@@ -289,6 +300,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
     const a = canvas.offsetParent.getBoundingClientRect(), b = at.getBoundingClientRect(), c = canvas.style;
     const words = name !== 'pond' && band.matches('.hero') ? band.querySelector('.upnext') : name !== 'pond' && band.matches('.strip') ? band.lastElementChild : null;
     whole = !!words;
+    laps = whole && name === 'sea' ? [...document.querySelectorAll('#view .glint i')].slice(0, 12) : [];
     if (words) {
       // The horizon runs just over the words. The light falls down the right, where each to-do's own streak is.
       const lit = document.querySelector('#view .glint')?.getBoundingClientRect(), home = band.matches('.hero'), tall = Math.min(a.height, innerHeight * 1.5);

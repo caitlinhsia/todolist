@@ -28,8 +28,6 @@ body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:va
   radial-gradient(closest-side,var(--fade) 40%,transparent) 38% 21px/40% 2px no-repeat;
   filter:drop-shadow(0 0 5px color-mix(in srgb,var(--w) 50%,transparent))}
 .glint.faint i{opacity:.42}
-@media(prefers-reduced-motion:no-preference){html:not([data-still]) .glint i{animation:lap 5s ease-in-out infinite alternate}html:not([data-still]) li:nth-child(even) .glint i{animation-delay:-2.6s}}
-@keyframes lap{from{transform:scaleX(.94)}to{transform:scaleX(1.06)}}
 /* The light says how long, so there the words are only read out. */
 [data-scene=sea] .est{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* The scene is the page, so nothing shades the strip, and the tabs let it through. */
