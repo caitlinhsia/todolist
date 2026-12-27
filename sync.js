@@ -82,6 +82,25 @@
   }
   const routines = (...a) => aside('routines', ...a), stickies = (...a) => aside('stickies', ...a), pages = (...a) => aside('pages', ...a);
 
+  // A note changed on two devices since they last matched: the later one stays, and what the other said is kept as a note of its own.
+  // `sent` is what this device last sent, so whatever differs from it is new here. Named after the note and its time, so it's made only once.
+  function spare(mine, sent, others) {
+    const out = { ...mine }, said = i => i ? same({ ...i, touched: 0, made: 0 }) : '';
+    const lines = x => typeof x === 'string' ? x.split('\n').map(l => l.trim()).filter(Boolean) : x && typeof x === 'object' ? Object.entries(x).filter(([k]) => k !== 'id' && k !== 'kind').flatMap(([, v]) => lines(v)) : [];
+    for (const [id, was] of Object.entries(sent || {})) {
+      const here = mine[id];
+      if (!here || !validId(id) || said(here.item) === said(was?.item)) continue;
+      for (const b of others) {
+        const there = b?.[id];
+        if (!there || !Number.isFinite(there.at) || !(there.at > was.at) || said(there.item) === said(was.item) || said(there.item) === said(here.item)) continue;
+        const [lost, won] = there.at > here.at ? [here, there] : [there, here], name = `${id}-${lost.at.toString(36)}`, has = new Set(won.item ? lines(won.item) : []);
+        if (typeof lost.item?.text !== 'string' || !validId(name) || out[name] || others.some(o => o?.[name]) || lines(lost.item).every(x => has.has(x))) continue;
+        out[name] = { at: lost.at, item: { ...lost.item, id: name, text: `${lost.item.text.slice(0, 100).trim() || 'Note'} (other copy)` } };
+      }
+    }
+    return out;
+  }
+
   // Reminders booked by other devices that nobody needs any more: { cut: [ids], soon }. `soon` when a change is so new that it may still be undone.
   function needless(s, book, others, done, now) {
     // The time says which one is meant: finishing one of a repeat changes the names of the next ones.
@@ -103,7 +122,7 @@
   // Everything besides to-dos that is shared. A new kind only has to be added here.
   const KINDS = ['routines', 'stickies', 'pages'];
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { keepable, needless, note, merge, apply, combine, routines, stickies, pages }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { spare, keepable, needless, note, merge, apply, combine, routines, stickies, pages }; return; }
 
   const { Auth, Google } = root;
   const KEY = 'just-this-sync', FILES = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -138,11 +157,16 @@
     const s = getState(), saw = x => JSON.stringify([x.items, ...KINDS.map(k => x[k])]), before = saw(s), old = read(), now = Date.now();
     let out = combine(s, old.book, books.map(b => b.book), now);
     p = { ...p, book: out.book };
-    for (const k of KINDS) { out = aside(k, out.state, old[k] || {}, books.map(b => b[k]), now); if (Object.keys(out.book).length) p[k] = out.book; }
+    const mine = files.findIndex(f => f.name === mineName), rest = books.filter((b, k) => k !== mine);
+    for (const k of KINDS) {
+      const theirs = books.map(b => b[k]);
+      if (k === 'pages' && mine >= 0 && out.state.pages) theirs.push(spare(note(old.pages || {}, out.state.pages, now, true), books[mine].pages, rest.map(b => b.pages)));
+      out = aside(k, out.state, old[k] || {}, theirs, now); if (Object.keys(out.book).length) p[k] = out.book;
+    }
     write(p);
     const changed = saw(out.state) !== before;
     if (changed) setState(out.state);
-    const mine = files.findIndex(f => f.name === mineName), others = books.filter((b, k) => k !== mine), { Remind } = root;
+    const others = rest, { Remind } = root;
     // Each device's file also names the reminders it has booked, and those of others that it cancelled.
     const old14 = now - 14 * L.DAY, { cut, soon } = needless(out.state, p.book, others, (p.cut || []).map(c => c[0]), now);
     const did = cut.length ? await Remind.cut(cut) : [], cuts = [...(p.cut || []).filter(c => c[1] > old14), ...did.map(id => [id, now])];
