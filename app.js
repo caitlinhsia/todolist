@@ -900,7 +900,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   };
   // Runs fn once notifications work; otherwise says why not, and changes nothing.
   async function withNotices(fn) {
-    const said = $('said'), busy = on => sheet.querySelectorAll('button:not([data-a=close]),input,select').forEach(b => b.disabled = on);
+    const said = $('said'), busy = on => sheet.querySelectorAll('button:not([data-a=close],.back),input,select').forEach(b => b.disabled = on);
     try {
       if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); }
       if (!sheet.open || !said.isConnected) return false; // closed while waiting, so it isn't wanted any more
