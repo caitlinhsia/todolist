@@ -37,6 +37,11 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage['just-this']));
 const version = p => p.evaluate(() => typeof Notes === 'undefined' ? 'live' : 'new');
 const ids = s => s.items.map(i => i.id).sort();
 const settled = p => p.waitForFunction(() => navigator.serviceWorker.controller && document.querySelector('#view > *'));
+// Has the browser look for another version's worker now, and waits until it has finished taking over. Opening the page in the middle of that can leave it hanging.
+const still = async p => {
+  await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+  await until(() => p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r && !r.installing && !r.waiting && r.active?.state === 'activated'; }));
+};
 async function until(what, ms = 15000) { const end = Date.now() + ms; for (;;) { if (await what()) return; if (Date.now() > end) assert.fail('took too long'); await new Promise(r => setTimeout(r, 150)); } }
 // Someone who has used the live version for a while, with it saved on their phone.
 async function person(b, w) {
@@ -65,7 +70,7 @@ test('moving up from the live version, offline, back, and up again', { skip: !re
     await p.reload(); await settled(p);
     w.root = was;
     let n = 0;
-    do { await p.goto(w.at); await settled(p); await p.waitForTimeout(700); } while (await version(p) !== 'live' && ++n < 5);
+    do { await p.goto(w.at); await settled(p); await still(p); } while (await version(p) !== 'live' && ++n < 5);
     assert.ok(n < 5, 'back on the live version');
     assert.deepEqual(ids(await saved(p)), ids(before)); assert.equal((await saved(p)).pages, undefined);
     w.root = here;

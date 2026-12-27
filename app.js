@@ -15,7 +15,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const clone = o => JSON.parse(JSON.stringify(o));
 
-  let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
+  let s, tab = 'home', chosen = {}, query = '', welcome = '', undoTo = null, toastTimer, syncTimer, rang = false, rungAt = 0, idle = { id: '', since: 0, told: false }, buzzed = { id: '', n: 0, at: 0 };
   const play = name => { if (s.sound) { Sounds.wake(); Sounds.play(name); } };
   // Out loud, if that's on. After a chime, it waits for the chime.
   const say = (parts, chimed) => { if (s.voice) Voice.say(parts, chimed && s.sound ? 1500 : 0); };
@@ -210,7 +210,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
-  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>`; };
+  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>${n > 60 ? `<span class="whole" aria-hidden="true">${Math.ceil(n / 60)}<small>min</small></span>` : ''}`; };
+  // Both are there, and quiet.css shows one: whole minutes while the screen is quiet, so nothing changes every second. The last minute counts down.
+  // Only what's inside each is swapped, so one can fade into the other.
+  const setTime = (e, ms) => { const to = document.createElement('template'); to.innerHTML = digits(ms); const a = [...e.children], b = [...to.content.children]; if (a.length !== b.length) e.replaceChildren(...b); else a.forEach((x, n) => { if (x.innerHTML !== b[n].innerHTML) x.innerHTML = b[n].innerHTML; }); };
   // For screen readers, which would read the digits one by one.
   const spoken = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return [m && `${m} minute${m === 1 ? '' : 's'}`, (n % 60 || !m) && `${n % 60} second${n % 60 === 1 ? '' : 's'}`].filter(Boolean).join(' ') + ' left'; };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
@@ -1013,11 +1016,23 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     Sounds.ambient(on ? s.hum || s.scene : '');
   };
   const NOISE = { sea: 'waves', pond: 'rain', peak: 'breeze' };
+  // The end of a timer or a break. One found long afterwards, when the computer wakes, is only shown.
+  // If nobody stirs for a minute, it rings once more. After that it waits quietly.
+  const FRESH = 2 * 6e4;
+  const endOf = f => f.since !== null && f.since + f.total - f.used;
+  function chime(t, end) { if (t - end >= FRESH) return; if (s.sound) Sounds.play('timeup'); rungAt = t; }
+  function again(t) {
+    if (!rungAt || t - rungAt < 6e4) return;
+    const waiting = s.focus ? s.focus.since !== null && L.left(s.focus, t) <= 0 : !!s.rest && restLeft(t) <= 0;
+    if (waiting && s.sound && t - rungAt < FRESH) Sounds.play('timeup');
+    rungAt = 0;
+  }
+  for (const kind of ['pointermove', 'pointerdown', 'keydown']) addEventListener(kind, () => { rungAt = 0; }, { passive: true, capture: true });
   function tickRest(t) {
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
-    if (ms <= 0 && !rang) { rang = true; if (s.sound && ms > -6e4) Sounds.play('timeup'); if (ms > -6e4) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
+    if (ms <= 0 && !rang) { rang = true; chime(t, t + ms); if (ms > -FRESH) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   let cued = '';
   function tick() {
@@ -1027,6 +1042,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     Routines.tick();
     Stickies.quiet();
     ambient();
+    again(Date.now());
     paintFloat();
     { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     if (!s.focus && s.rest) return tickRest(Date.now());
@@ -1041,15 +1057,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     // Between rounds the break starts by itself, from when the round ended.
     const up = ms <= 0 && f.since !== null && Pace.next(f.r);
     if (up) {
-      const end = f.since + f.total - f.used;
-      if (s.sound && t - end < 6e4) Sounds.play('timeup');
-      if (t - end < 6e4) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
+      const end = endOf(f);
+      chime(t, end);
+      if (t - end < FRESH) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
       rang = false;
       L.rest(s, f.id, up.rest, t, end, up); save(); render();
       if (tab !== 'timer') toast('Round done. Time for a break.');
       return;
     }
-    if (ms <= 0 && !rang) { rang = true; if (s.sound) Sounds.play('timeup'); if (ms > -6e4) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
+    if (ms <= 0 && !rang) { const end = endOf(f) || t; rang = true; chime(t, end); if (t - end < FRESH) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
     // Enough minutes for today: said once, when it happens.
     const now = L.get(s, f.id), line = now?.enough && along(now), el = $('enoughline');
     if (line?.met && line.n && Pace.kind(now) === 'mins' && !view.querySelector('.met') && tab === 'timer') { play('done'); render(); return; }
@@ -1058,7 +1074,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / f.total)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / f.total)); }
   }
   // Coming back partway through something: a timer still going opens on the Timer. A paused or finished one waits on Home, with one button to carry on.
   // One still going also asks “Still on it?”, once, and only here: never beside the other.
@@ -1137,7 +1153,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // An Undo still on offer keeps whatever has been written in a note since.
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
-    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
+    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
   let allHere = false;
   const early = () => !allHere && tab !== 'home'; // only Home can be drawn without them
@@ -1662,7 +1678,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   globalThis.visualViewport?.addEventListener('resize', () => { if (document.activeElement?.id === 'freshbox') view.querySelector('#fresh .main')?.scrollIntoView({ block: 'nearest' }); });
   addEventListener('pagehide', () => { if (saveTimer) save(); });
   addEventListener('online', sync);
-  setInterval(tick, 1000);
+  // In a hidden tab, the end still comes on time.
+  const beat = () => {
+    const f = s.focus, end = !document.hidden ? 0 : f ? endOf(f) : s.rest && s.rest.at + s.rest.total;
+    Sounds.at(end > Date.now() ? end : 0, onTime);
+  }, onTime = () => { tick(); beat(); };
+  setInterval(onTime, 1000);
+  document.addEventListener('visibilitychange', beat);
   sheet.addEventListener('close', () => ambient());
   // Safari shows made-up minutes beside a typed hour, so a half-typed time looks finished, and Save would do nothing. This says why, even if the time is folded away.
   sheet.addEventListener('invalid', e => {
