@@ -47,7 +47,7 @@ body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:va
 [data-scene=pond] body{background:linear-gradient(var(--deep),var(--bg) min(78dvh,760px)) no-repeat var(--bg)}
 [data-scene=pond]{--deep:light-dark(#c3d3c5,#27413b)}
 [data-scene=sea]{--orb:light-dark(#d95f41,#fbf2d9);--air:light-dark(#bed5e0,#0b1f36);--low:light-dark(#f1e6dc,#1b4563);--wet:light-dark(#a5c9d5,#17405c)}
-[data-scene=peak]{--orb:light-dark(#d95f41,#fbf2d9);--low:light-dark(#ece9ea,#3a4a63);--wet:light-dark(#c3cddb,#22324f);--air:light-dark(#d3dbe5,#16243c)}
+[data-scene=peak]{--orb:light-dark(#fff8ec,#e3dfd2);--low:light-dark(#ece9ea,#3a4a63);--wet:light-dark(#c3cddb,#22324f);--air:light-dark(#d3dbe5,#16243c)}
 /* A note or a map has the page to itself, with the horizon just under the top line. */
 :is([data-scene=sea],[data-scene=peak]) body[data-tab=map]{--hz:calc(max(8px,env(safe-area-inset-top)) + 50px);background:linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 380px)) no-repeat var(--bg)}
 /* A page that opens over another has the same sky and water, held still: the horizon is over its title, with the light at the right. */
@@ -68,3 +68,4 @@ dialog:has(.recap){position:fixed}dialog .sea{position:absolute;left:0;top:0;wid
 .recap li p,.recap li>span,.recap .often,.recap .more,.recap>p{color:var(--ink)!important}
 :is([data-scene=sea],[data-scene=peak]) .dial::before{inset:26% 4% 12%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 46%,transparent) 35%,transparent)}
 [data-scene=pond] .recap{--w:var(--ring)}
+[data-scene=pond] *{--accent:light-dark(#2f5a3c,#c6d6be)}
