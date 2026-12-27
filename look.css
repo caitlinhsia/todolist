@@ -65,5 +65,6 @@ dialog:has(.recap){position:fixed}dialog .sea{position:absolute;left:0;top:0;wid
 .sea+.recap .sky i{visibility:hidden}
 .recap li p,.recap li>span,.recap .often,.recap .more,.recap>p{color:var(--ink)!important}
 :is([data-scene=sea],[data-scene=peak]) .dial::before{inset:26% 4% 12%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 46%,transparent) 35%,transparent)}
+[data-scene=peak] .dial::before{inset:24% 6% 14%;background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 74%,transparent) 45%,transparent)}
 [data-scene=pond] .recap{--w:var(--ring)}
 [data-scene=pond] *{--accent:light-dark(#2f5a3c,#c6d6be)}

@@ -6,6 +6,8 @@ float H(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.
 // H at the four corners around p, worked out together, then blended.
 float V(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 x=fract(vec2(i.x,i.x+1.)*123.34).xyxy,y=fract(vec2(i.y,i.y+1.)*456.21).xxyy,d=x*(x+45.32)+y*(y+45.32),h=fract((x+d)*(y+d));h.xy=mix(h.xz,h.yw,f.x);return mix(h.x,h.y,f.y);}
 float F(vec2 p){float s=0.,a=.53;for(int i=0;i<4;i++){s+=a*V(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+// F with half the detail, for half the work.
+float E(vec2 p){return .64*V(p)+.36*V(mat2(1.6,1.2,-1.2,1.6)*p+3.1);}
 // Painted like a woodblock print: a few flat tones that shade into each other, one plain sun or moon, and no sparkle.
 // W is 1 while the page is light, in the daytime. N is night, D is early morning, both 0 to 1.
 vec3 tone(vec3 night,vec3 day){return mix(night,day,W);}
@@ -38,13 +40,16 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/S;float hz=Z.x,r=Y.y,
   c=mix(tone(vec3(.045,.120,.210),vec3(.745,.835,.880)),tone(vec3(.105,.270,.390),mix(vec3(.945,.930,.900),vec3(.955,.860,.790),max(D*.7,low))),smoothstep(.1,1.,t));
   float veil=F(vec2(p.x*.0045-T*.006,y*.03+T*.003));c=mix(c,tone(c*1.35,vec3(.965,.960,.950)),smoothstep(.45,.85,veil)*.45*t);
   c+=(sun-c)*(tone(vec3(.42),vec3(.30)).x+.25*beam())*exp(-d/58.);c=mix(c,sun,smoothstep(r+.7,r-.7,d));
- }else{float w=y-hz,z=60./(w+9.),n=F(vec2((p.x-s.x)*z*.020+T*.03,z*8.+w*.035+T*.10))-.5,foot=max(Z.z-hz,240.);
-  c=mix(tone(vec3(.095,.265,.375),vec3(.560,.735,.800)),tone(vec3(.055,.175,.275),vec3(.760,.855,.890)),smoothstep(0.,foot*.26,w));c=mix(c,page,smoothstep(foot*.2,foot*.95,w));
-  c+=n*tone(vec3(.10,.15,.17),vec3(.10,.08,.07))*(.25+.75*exp(-w/120.))*(1.-smoothstep(foot*.6,foot,w));
-  // The ripples in the light are worked out only where the light falls.
-  float path=exp(-pow(x/(15.+min(w,700.)*.035),2.));
-  if(path>.008){float rip=smoothstep(-.10,.20,F(vec2(x*.012+T*.05,y*.34-T*.16))-.47);
-  c=mix(c,tone(vec3(.80,.86,.80),sun),path*rip*(.13+.60*exp(-w/42.)+.2*beam())*(Z.w<0.?.6:1.)*(1.-smoothstep(foot*.75,foot,w)));}}
+ }else{
+  // Waves, small and close together at the horizon and wider towards you. n is the swell, m the ripples on it.
+  float w=y-hz,foot=max(Z.z-hz,240.),e=log(w+9.);vec2 u=vec2(x*3.2/(w+60.),e*15.-T*.16);
+  float n=F(u+vec2(T*.03,0.)),m=E(u*vec2(2.7,2.1)+vec2(-T*.10,-T*.12)),wave=n*.58+m*.42-.48,rest=1.-smoothstep(foot*.55,foot,w);
+  c=mix(tone(vec3(.095,.265,.375),vec3(.545,.725,.795)),tone(vec3(.055,.175,.275),vec3(.760,.855,.890)),smoothstep(0.,foot*.26,w));c=mix(c,page,smoothstep(foot*.2,foot*.95,w));
+  // The sky caught on the crests, and the dark behind them.
+  c+=(smoothstep(.00,.24,wave)*tone(vec3(.115,.170,.190),vec3(.165,.120,.100))-smoothstep(.02,-.22,wave)*tone(vec3(.030,.075,.095),vec3(.170,.115,.095)))*(.24+.76*exp(-w/95.))*rest;
+  // The light breaks up on the ripples: whole near the horizon, then in pieces.
+  float path=exp(-pow(x/(17.+min(w,700.)*.060),2.)),bits=smoothstep(.50,.62,m*.62+n*.38+.05*exp(-w/60.));
+  c=mix(c,tone(vec3(.86,.90,.82),sun),path*bits*(.20+.66*exp(-w/75.)+.2*beam())*(Z.w<0.?.75:1.)*(1.-smoothstep(foot*.75,foot,w)));}
  gl_FragColor=vec4(c+(H(gl_FragCoord.xy)-.5)/170.,1.);}`,
     pond: KOI + `// Raindrop rings, only a few at a time: the height of the water here, a little to the right, and a little further up.
 vec3 ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float e=.004*s;vec3 a=vec3(0.);for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 k=vec2(float(i),float(j)),id=g+k;float h=H(id+o),t=fract(T*.07+h*7.),r=t*1.05;vec2 c=f-k-(vec2(H(id+o+3.),H(id+o+7.))-.5)*.7;float l=length(c);
@@ -85,6 +90,8 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
   for(int i=0;i<3;i++){float k=2.-float(i),fall=Z.z-Z.x,top=Z.x+(k<.5?6.:(k<1.5?.24:.46)*fall),px=gl_FragCoord.x/S;if(down<top-34.||hill.a>.999)continue;
    float h=top-(k<.5?34.:26.)*(F(vec2(px*(.0085-.0016*k)+k*7.3+1.7,k*3.1))-.5)*1.7-2.*V(vec2(px*.09,k)),in1=smoothstep(-.7,.7,down-h);
    vec3 g=mix(tone(vec3(.130,.198,.312),vec3(.700,.760,.830)),tone(vec3(.078,.125,.210),vec3(.850,.880,.918)),k*.5);
+   // A little of the picture's own slopes and trees on them.
+   vec3 b=texture2D(M,vec2(abs(mod(px/1100.+k*.37+.2,2.)-1.),.150+.0014*max(down-h,0.)+.03*k)).rgb;g+=(dot(b,vec3(.3,.59,.11))-.42)*tone(vec3(.10,.13,.17),vec3(.20,.18,.15))*smoothstep(0.,14.,down-h)*exp(-max(down-h,0.)/170.);
    hill+=(1.-hill.a)*in1*vec4(mix(g,mix(g,page,k>1.5?1.:.62),smoothstep(0.,k>1.5?fall*.4:fall*.26,down-h)),1.);}
   if(hill.a>.999){gl_FragColor=vec4(hill.rgb,1.);return;}
  }
@@ -100,9 +107,11 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
  vec3 sky=tone(vec3(.090,.155,.255),vec3(.800,.840,.885)),mist=mix(tone(vec3(.270,.345,.455),vec3(.915,.915,.920)),tone(vec3(.215,.225,.310),vec3(.945,.880,.835)),max(low*.8,D*.6*W));
  vec3 c=mix(mist,sky,smoothstep(.02,.50,up));c+=(sun-c)*(.14+.22*beam())*exp(-d*6.);c=mix(c,sun,disc(d,r));
  if(land>0.){vec3 ridge=mix(tone(vec3(.060,.100,.170),vec3(.520,.585,.670)),tone(vec3(.128,.180,.275),vec3(.790,.828,.872)),smoothstep(.10,.80,far));
-  ridge+=(lum-.45)*tone(vec3(.05),vec3(.10))*smoothstep(.95,.35,far);
+  // Snow and rock, from the picture: clear up close, softer further away.
+  float snow=smoothstep(.30,.86,lum),near=smoothstep(1.05,.25,far);
+  ridge=mix(ridge,mix(tone(vec3(.045,.078,.140),vec3(.400,.455,.545)),tone(vec3(.500,.575,.680),vec3(.985,.985,.990)),snow),mix(.45,.88,near));
   // Mist in the valleys, thick at the foot of each ridge. It drifts slowly and clears as time passes.
-  float n=F(vec2(x*2.2/size-T*.008,q.y*5./size+far*4.+T*.003))-.5,fog=smoothstep(mix(1.35,.45,P)+n*.9,-.05,high);
+  float n=F(vec2(x*2.2/size-T*.008,q.y*5./size+far*4.+T*.003))-.5,fog=smoothstep(mix(.95,.40,P)+n*.8,-.05,high);
   c=mix(c,mix(ridge,mist,fog*mix(.92,.70,P)),land);}
  float dl=mix(mix(.50,.22,wide),mix(.34,-.1,L),K),dh=mix(mix(.70,.56,wide),mix(.66,.45,L),K);dl-=sink;dh-=sink;
  c=settle(mix(c,page,smoothstep(dh,dl,q.y)),page,q,L);

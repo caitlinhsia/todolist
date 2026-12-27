@@ -226,9 +226,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // For screen readers, which would read the digits one by one.
   const spoken = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return [m && `${m} minute${m === 1 ? '' : 's'}`, (n % 60 || !m) && `${n % 60} second${n % 60 === 1 ? '' : 's'}`].filter(Boolean).join(' ') + ' left'; };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
-  // The dial: a countdown inside one fine ring, which fades clockwise from the top as the time goes.
+  // The dial: a countdown inside sixty fine lines, one for each minute on a clock. They fade one by one, clockwise from the top, as the time goes.
+  const MARKS = [...Array(60)].map((_, n) => { const a = n * Math.PI / 30, at = r => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`; return `M${at(n % 5 ? 90.5 : 88.5)}L${at(97.5)}`; }).join('');
   const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}
-    <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><circle class="mark" cx="100" cy="100" r="94"/><circle class="mark lit" cx="100" cy="100" r="94" mask="url(#kept)"/></svg>
+    <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><path class="mark" d="${MARKS}"/><path class="mark lit" d="${MARKS}" mask="url(#kept)"/></svg>
     <p class="time${long(ms)}" id="time" role="timer" aria-label="${spoken(ms)}" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
   const endsAt = ms => `Ends ${clock(Date.now() + ms)}`;
   const icon = d => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
