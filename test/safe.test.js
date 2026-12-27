@@ -69,11 +69,32 @@ test('a timer is shortened to end five minutes before what’s next', () => {
   assert.equal(L.fits(15, next(8), now), 15, 'too close to be worth it'); assert.equal(L.fits(45, null, now), 45);
 });
 
-test('a repeat that has been begun is left where it is, with all its progress', () => {
-  for (const begin of [i => { i.spent = 20 * 6e4; }, i => { i.left = 'page 4'; }, i => { i.tally = { of: 60, n: 45 }; }, i => L.setSteps(i, [{ text: 'a', done: true }, { text: 'b', done: false }])]) {
-    const s = L.empty(at(1)); L.capture(s, 'weekly report every mon', at(1)); const i = s.items[0]; L.rollover(s, at(1)); begin(i); const was = copy(i);
-    for (const d of [2, 4, 5, 12]) L.rollover(s, at(d));
-    for (const k of ['due', 'spent', 'left', 'tally', 'steps']) assert.deepEqual(copy(s.items[0])[k], was[k], k);
+const BEGIN = { spent: i => { i.spent = 20 * 6e4; i.days = { '2026-06-04': 20 * 6e4 }; }, left: i => { i.left = 'page 4'; }, tally: i => { i.tally = { of: 60, n: 45 }; }, steps: i => L.setSteps(i, [{ text: 'a', done: true }, { text: 'b', done: false }]) };
+const started = (text, due, d, begin) => { const s = L.empty(at(1)); L.capture(s, text, at(1)); const i = s.items[0]; i.due = `2026-06-0${due}`; i.touched = at(d); begin(i); s.day = L.dayOf(at(d)); return s; };
+test('a weekly one that has been begun keeps its progress until its next turn, then starts afresh', () => {
+  for (const [k, begin] of Object.entries(BEGIN)) {
+    const s = started('weekly report every mon', 1, 4, begin), i = s.items[0], was = copy(i);
+    for (const d of [5, 6, 7]) { L.rollover(s, at(d)); assert.deepEqual([i.due, copy(i)[k]], ['2026-06-01', was[k]], `${k}, day ${d}`); }
+    L.rollover(s, at(8)); assert.equal(i.due, '2026-06-08'); assert.ok(!i.spent && !i.tally?.n && !i.steps?.some(x => x.done));
+    assert.equal(i.left, was.left, 'a note is theirs');
+  }
+});
+test('a daily one with steps, a count or a note waits a day, then is today’s, however long they were away', () => {
+  for (const [k, begin] of Object.entries(BEGIN)) if (k !== 'spent') {
+    const s = started('practice piano every day', 4, 4, begin), i = s.items[0];
+    L.rollover(s, at(5)); assert.equal(i.due, '2026-06-04');
+    const away = L.clean(copy(L.packed(s)), at(15)); L.rollover(away, at(15)); assert.equal(away.items[0].due, '2026-06-15');
+    L.rollover(s, at(6)); assert.equal(i.due, '2026-06-06'); L.rollover(s, at(7)); assert.equal(i.due, '2026-06-07');
+  }
+});
+test('worked on again, it waits again, and a clock that was wrong doesn’t hold it for months', () => {
+  const s = started('practice piano every day', 4, 4, BEGIN.steps), i = s.items[0]; L.rollover(s, at(5)); i.days = { '2026-06-05': 6e5 };
+  L.rollover(s, at(6)); assert.equal(i.due, '2026-06-04'); i.touched = at(5, 10, 11); L.rollover(s, at(7)); assert.equal(i.due, '2026-06-07');
+});
+test('progress comes back with the date when the clock is put right', () => {
+  for (const [k, begin] of Object.entries(BEGIN)) {
+    const s = started('practice piano every day', 4, 4, begin), was = copy(s.items[0]); L.rollover(s, at(5, 10, 11)); assert.notEqual(s.items[0].due, was.due);
+    const back = L.clean(copy(L.packed(s)), at(4, 12)); L.rollover(back, at(4, 12)); assert.equal(back.items[0].due, was.due); assert.deepEqual(copy(back.items[0])[k], was[k], k);
   }
 });
 test('time spent doesn’t keep a daily one in the past, and its minutes are kept', () => {

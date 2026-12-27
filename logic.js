@@ -141,9 +141,9 @@
     if (raw.shown === true) s.shown = true; // the buttons stay while a timer runs
     s.name = str(raw.name).slice(0, 40);
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
-    const threes = r => Array.isArray(r) ? r.filter(x => Array.isArray(x) && x.length === 3 && typeof x[0] === 'string' && W.valid(x[1]) && W.valid(x[2])).slice(0, 1000) : [], slid = threes(raw.slid), hops = threes(raw.hops);
+    const threes = (r, more) => Array.isArray(r) ? r.filter(x => Array.isArray(x) && (x.length === 3 || (more && x.length === 4 && num(x[3]?.spent, -1) >= 0)) && typeof x[0] === 'string' && W.valid(x[1]) && W.valid(x[2])).slice(0, 1000) : [], slid = threes(raw.slid), hops = threes(raw.hops, true);
     if (slid.length) s.slid = slid;
-    if (hops.length) s.hops = hops; // the repeats that last moved on by themselves: [id, from, to]
+    if (hops.length) s.hops = hops; // the repeats that last moved on by themselves: [id, from, to, any progress it had]
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (Array.isArray(raw.gone) && raw.gone.length) s.gone = raw.gone.filter(x => typeof x === 'string').slice(-1000);
@@ -546,23 +546,27 @@
   // A new day starts clean. Unfinished things go back to Later and are offered first.
   // A repeat that was missed is only ever about now: today's, if it falls today, or else the next one. No trail of days it didn't happen.
   // One from the last two days still waits, and so does anything that comes round less than once a week, like the rent.
-  // Begun, so it's never moved by itself: the steps, count, time and note would go with it.
+  // Begun: it has steps, a count, time or a note that moving on would start afresh.
   // Time alone doesn't hold back one that comes round again in a day or so: its minutes are kept by day, and today's is what matters.
   const often = r => r.unit === 'day' ? r.n <= 2 : r.days?.length > 1;
   const begun = i => (i.spent >= MIN && !often(i.repeat)) || !!i.left || i.tally?.n > 0 || !!i.steps?.some(x => x.done);
+  // The last day something was done with it. A day still to come is from a clock that was wrong.
+  const lastOn = (i, today) => [dayOf(i.touched), ...Object.keys(i.days || {})].filter(d => d <= today).sort().at(-1) || '';
   function moveOn(s, now) {
     const today = dayOf(now), noon = d => W.date(d).getTime() + DAY / 2;
     for (const i of s.items) {
       const r = i.repeat;
-      if (!r || !open(i) || !i.due || i.due >= today || i.remind > now || begun(i) || s.focus?.id === i.id || !(r.unit === 'day' ? r.n <= 7 : r.unit === 'week' && r.n === 1)) continue;
+      if (!r || !open(i) || !i.due || i.due >= today || i.remind > now || s.focus?.id === i.id || !(r.unit === 'day' ? r.n <= 7 : r.unit === 'week' && r.n === 1)) continue;
       let last = i.base || i.due, next = W.next(r, last, noon(last));
       while (next <= today) { last = next; next = W.next(r, last, noon(last)); }
+      // What's begun stays until its next turn has come, and through the day after it was last worked on.
+      if (begun(i) && (last === (i.base || i.due) || lastOn(i, today) >= addDays(noon(today), -1))) continue;
       const recent = [last, i.due].sort().at(-1) >= addDays(noon(today), -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : next;
       if (due === i.due) continue;
       const was = { ...i }, had = rung(i);
-      (s.hops ||= []).push([i.id, i.base || i.due, due]);
+      (s.hops ||= []).push([i.id, i.base || i.due, due, ...(i.spent || i.tally?.n || i.steps?.some(x => x.done) ? [{ spent: i.spent, ...(i.steps && { steps: i.steps }), ...(i.tally && { tally: i.tally }) }] : [])]);
       delete i.base; delete i.pos; delete i.mins;
-      Object.assign(i, { due, state: 'later', carried: false, spent: 0, left: '' });
+      Object.assign(i, { due, state: 'later', carried: false, spent: 0 }); // a note stays: it's their own words
       if (had) ring(i, ringOn(was, due), now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       if (i.tally) i.tally = { of: i.tally.of, n: 0 };
@@ -570,11 +574,12 @@
   }
   // It's an earlier day than it was: the clock was wrong, or someone flew west. What moved on by itself goes back, or it would be away until that day came round.
   function moveBack(s, now) {
-    for (const [id, from, to] of s.hops || []) {
+    for (const [id, from, to, kept] of s.hops || []) {
       const i = get(s, id);
       if (!i?.repeat || !open(i) || i.due !== to || to <= dayOf(now)) continue;
-      const was = { ...i }, had = rung(i);
+      const was = { ...i }, had = rung(i), { steps, ...rest } = kept || {};
       i.due = from;
+      if (kept && !(i.spent >= MIN || i.tally?.n > 0 || i.steps?.some(x => x.done))) { Object.assign(i, rest); if (steps) setSteps(i, steps); }
       if (had) ring(i, ringOn(was, from), now);
     }
   }
