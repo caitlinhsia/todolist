@@ -52,11 +52,13 @@ vec3 ring(vec2 p,float s,float o){vec2 g=floor(p*s),f=fract(p*s)-.5;float e=.004
 vec4 koi(vec2 p,float k,vec2 o,vec2 h,float z){vec2 d=(p-o)/z;
  float u=dot(d,h),v=dot(d,vec2(-h.y,h.x));if(abs(u)>.75||abs(v)>.3)return vec4(0.);
  v+=.045*sin(u*5.5+T*(1.2+.3*H(vec2(k,2.)))+k*3.)*smoothstep(.38,-.5,u);
- float s=1.6/(z*R.y),x=clamp((u+.40)/.88,0.,1.),w=.150*pow(x,.80)*sqrt(1.-x);
+ float s=1.6/(z*R.y),x=clamp((u+.40)/.88,0.,1.),w=.178*pow(x,.80)*sqrt(1.-x);
  float body=smoothstep(s,-s,abs(v)-w)*step(-.40,u)*step(u,.48),t=-.30-u,tail=smoothstep(s,-s,abs(v)-.012-t*.30)*smoothstep(0.,.05,t)*smoothstep(.30,.10,t);
  float a=max(body,tail*.55);if(a<=0.)return vec4(0.);
- float n=V(vec2(u*4.5+k*7.,v*4.+k*3.));vec3 white=vec3(.86,.87,.82),red=vec3(.76,.36,.25);
- return vec4(mix(white,red,smoothstep(.46,.62,n)*step(k,1.5)*body),a);}
+ float n=V(vec2(u*4.5+k*7.,v*4.+k*3.));vec3 white=vec3(.93,.92,.86),red=vec3(.85,.40,.26);
+ return vec4(mix(white,red,smoothstep(.44,.52,n)*step(k,1.5)*body),a);}
+// A lily leaf, lying still: one flat tone with a notch, its middle at c. Returns how solid it is.
+float leaf(vec2 p,vec2 c,float r,float a){vec2 d=p-c;float l=length(d),s=1.2/R.y;if(l>r+s)return 0.;float n=abs(mod(atan(d.y,d.x)-a+3.1416,6.2832)-3.1416);return smoothstep(s,-s,l-r)*smoothstep(-s,s,(n-.24)*l);}
 void main(){vec2 p=gl_FragCoord.xy/R.y;if(C>0.&&length(p-.5)>.506){gl_FragColor=vec4(.090,.190,.185,1.);return;} // outside the round window
  vec3 a=ring(p*1.5,1.7,0.);vec2 n=(a.yz-a.x)*.36;float A=R.x/R.y;
  // Finished: one ring, spreading from the middle.
@@ -64,10 +66,12 @@ void main(){vec2 p=gl_FragCoord.xy/R.y;if(C>0.&&length(p-.5)>.506){gl_FragColor=
  // Still water: one deep green, with a slow, wide sheen of sky.
  vec3 c=mix(vec3(.085,.185,.180),vec3(.225,.345,.325),smoothstep(.30,.78,F(p*vec2(1.1,1.7)+n*.5+vec2(T*.006,T*.004))));
  vec2 r=p+n*.10;
- for(int i=0;i<3;i++){float k=float(i),z=.27+.05*H(vec2(k,4.));vec4 w=i==0?k0:i==1?k1:k2;if(length(r-w.xy)>z)continue;c*=1.-.22*koi(r+vec2(-.012,.022),k,w.xy,w.zw,z).a;vec4 f=koi(r,k,w.xy,w.zw,z);c=mix(c,mix(f.rgb,c,.22),f.a);}
- // Morning: a little warm light. Night: darker, with the moon lying in the water as a plain disc.
- c+=vec3(.035,.018,0.)*D;c=mix(c,c*vec3(.50,.58,.70),N);
- float ml=length(p-vec2(A*.66,.67)+n*.07);c=mix(c,vec3(.80,.80,.73),N*.62*disc(ml,.052));
+ // Morning: a little warm light. Night: darker.
+ c+=vec3(.035,.018,0.)*D;c=mix(c,c*vec3(.50,.58,.70),N);vec3 lit=mix(vec3(1.),vec3(.70,.74,.80),N);
+ for(int i=0;i<3;i++){float k=float(i),z=.29+.05*H(vec2(k,4.));vec4 w=i==0?k0:i==1?k1:k2;if(length(r-w.xy)>z)continue;c*=1.-.22*koi(r+vec2(-.012,.022),k,w.xy,w.zw,z).a;vec4 f=koi(r,k,w.xy,w.zw,z);c=mix(c,mix(f.rgb*lit,c,.14),f.a);}
+ // Four leaves by the edges, clear of the time. The koi pass under them.
+ for(int i=0;i<4;i++){vec4 l=i==0?vec4(-.31,.27,.105,-.6):i==1?vec4(-.155,.375,.055,1.9):i==2?vec4(.375,-.255,.105,2.4):vec4(.215,-.385,.050,-1.2);
+  vec2 m=vec2(A*.5+l.x*max(1.,A*.85),.5+l.y);if(length(p-m)>l.z+.03)continue;c*=1.-.25*leaf(p,m+vec2(.007,-.010),l.z,l.w);c=mix(c,mix(vec3(.40,.53,.38),vec3(.33,.46,.35),step(1.,mod(float(i),2.)))*mix(vec3(1.),vec3(.46,.56,.64),N),leaf(p,m,l.z,l.w));}
  c+=vec3(.70,.82,.78)*((n.x+n.y)*mix(.85,.45,N)+max(wave,0.)*.35);
  gl_FragColor=vec4(mix(c,vec3(.075,.165,.165),.35*smoothstep(.25,.52,od)),1.);}`,
     // The land is a picture (img/mountain.webp): on top, how solid it is and its light and dark, then how far away and how high each point is. Only its shapes are used: each ridge is one tone, paler with distance, standing in mist.
@@ -276,7 +280,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,wide=step(1.,as),x=(q.x-.5
   document.fonts?.ready.then(place);
 
   root.Scene = {
-    names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi in still water, with a little rain'], peak: ['Mountain', 'The mist clears as you work'] },
+    names: { sea: ['Sea', 'The sun or moon sets as time passes'], pond: ['Koi pond', 'Koi and lily leaves, with a little rain'], peak: ['Mountain', 'The mist clears as you work'] },
     set(k) { name = k; html.dataset.scene = k; looked = -1e9; look(performance.now()); lighten(); place(); going = true; ask(); },
     // 'light' or 'dark' all day and night. Nothing: whichever suits the hour.
     shade(to = '') { if (shade !== to) { shade = to; looked = -1e9; look(performance.now()); lighten(); } },

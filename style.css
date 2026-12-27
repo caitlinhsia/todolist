@@ -94,7 +94,7 @@ body:has(footer[hidden]){--foot:0px}
 [data-scene=pond] .pane{display:block}
 /* The pond itself is the dial's face. */
 [data-scene=pond] .dial{color:#fff}[data-scene=pond] .dial::before{content:none}
-[data-scene=pond] .dial .pane{position:absolute;z-index:-1;inset:9%;border-radius:50%;background:radial-gradient(closest-side,#0b1f1dcc 60%,#0b1f1d80 85%,#0b1f1d40)}
+[data-scene=pond] .dial .pane{position:absolute;z-index:-1;inset:9%;border-radius:50%;background:radial-gradient(closest-side,#0b1f1da3 60%,#0b1f1d4d 88%,#0b1f1d1a)}
 .task{width:min(440px,100%);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:start}
 .task h1{font-size:1.125rem;font-weight:400;letter-spacing:0;line-height:1.35}.going .task h1{font-size:clamp(1.3125rem,2vw,1.625rem)}
 .task p{text-wrap:pretty}
