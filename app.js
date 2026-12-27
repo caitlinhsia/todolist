@@ -477,7 +477,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <div class="row">${act('carry', i, 'Carry on', 'main')}${s.focus ? '<button class="line" data-a="stop">Stop for now</button>' : '<button class="line" data-a="choose">Something else</button>'}</div></div>`;
   }
   // One line at most, so Home never fills up with them. What belongs to this hour comes first. The rest wait, and aren't counted as shown until they are.
-  const aside = () => !s.focus && !s.rest && Routines.offer() || slid() || spreadOffer();
+  const aside = () => !s.focus && !s.rest && Routines.offer() || weekLine() || slid() || spreadOffer();
+  // Your week, once it's over. Opened once, it's gone from here, and by Tuesday either way.
+  const lately = () => { const w = !s.focus && !s.rest && LookBack.recap(s, Date.now()); return w && w.key !== s.recap ? w : null; };
+  const weekLine = () => lately() ? '<section class="part spread" id="recap"><p>Your week<small>What you got done</small></p><button class="line" data-a="recap" aria-label="See your week">See it</button></section>' : '';
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, mid = L.get(s, resume), back = mid && mid.state !== 'done' && (!f || f.id === mid.id), i = back ? mid : f ? L.get(s, f.id) : current();
     const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i);
@@ -1334,6 +1337,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Now a note'),
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
+    recap: () => { const w = lately(); if (!w) return; open(LookBack.recapSheet(w, esc)); s.recap = w.key; save(); render(); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),
