@@ -131,7 +131,7 @@
   }
   // Making a sound takes seconds on a slow phone, so this same file does it again off to the side, in a worker, and the page never waits.
   if (typeof document === 'undefined' && typeof importScripts === 'function') {
-    root.onmessage = e => { const m = make(e.data); root.postMessage(m, m.out.map(o => o.buffer)); };
+    root.onmessage = e => { if (e.data > 0) return setTimeout(() => root.postMessage(0), e.data); const m = make(e.data); root.postMessage(m, m.out.map(o => o.buffer)); };
     return;
   }
   const made = name => new Promise(done => {
@@ -139,14 +139,26 @@
     const end = m => { w?.terminate(); done(m || make(name)); }; // no worker: made here after all
     try { w = new Worker('sounds.js'); w.onmessage = e => end(e.data); w.onerror = () => end(); w.postMessage(name); } catch { end(); }
   });
+  // Calls back at a set time. Browsers slow a hidden tab's own clock to about once a minute, but not a worker's. 0 calls it off.
+  let bell = null, due = 0;
+  function at(when, what) {
+    if (when === due) return;
+    due = when; bell?.terminate(); bell = null;
+    if (!when) return;
+    try { bell = new Worker('sounds.js'); bell.onmessage = () => { at(0); what(); }; bell.postMessage(Math.max(1, when - Date.now() + 20)); } catch {}
+  }
   function build({ out, level }) {
-    const buf = ctx.createBuffer(2, out[0].length, RATE), from = ctx.createBufferSource(), gain = ctx.createGain();
+    const buf = ctx.createBuffer(2, out[0].length, RATE), gain = ctx.createGain();
     out.forEach((o, c) => buf.copyToChannel(o, c));
-    from.buffer = buf; from.loop = true;
     gain.gain.value = 0;
-    from.connect(gain).connect(ctx.destination);
-    from.start();
-    return { gain: gain.gain, level };
+    gain.connect(ctx.destination);
+    let from = null, ending;
+    return {
+      gain: gain.gain, level,
+      run() { clearTimeout(ending); if (from) return; from = ctx.createBufferSource(); from.buffer = buf; from.loop = true; from.connect(gain); from.start(); },
+      // Once it has faded away it stops, so the phone isn't kept busy playing silence.
+      rest() { clearTimeout(ending); ending = setTimeout(() => { from?.stop(); from?.disconnect(); from = null; }, 5000); }
+    };
   }
   const built = {}, coming = {};
   let playing = '', wanted = '', turned = 1, ducked = false, settled = 1, stopped = false;
@@ -196,11 +208,12 @@
     if (name === playing || (name && !built[name])) return;
     try {
       const t = ctx.currentTime;
-      if (playing) built[playing].gain.setTargetAtTime(0, t, .4);
+      if (playing) { built[playing].gain.setTargetAtTime(0, t, .4); built[playing].rest(); }
+      if (name) built[name].run();
       if (name) built[name].gain.setTargetAtTime(level(name), t, 1);
       playing = name; stopped = false;
     } catch {}
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { make, strength, near, MOST, names: Object.keys(scenes) }; return; }
-  root.Sounds = { ambient, volume, near, settle, duck, wake, play };
+  root.Sounds = { at, ambient, volume, near, settle, duck, wake, play };
 })(globalThis);

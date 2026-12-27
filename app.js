@@ -1522,7 +1522,13 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   globalThis.visualViewport?.addEventListener('resize', () => { if (document.activeElement?.id === 'freshbox') view.querySelector('#fresh .main')?.scrollIntoView({ block: 'nearest' }); });
   addEventListener('pagehide', () => { if (saveTimer) save(); });
   addEventListener('online', sync);
-  setInterval(tick, 1000);
+  // In a hidden tab, the end still comes on time.
+  const beat = () => {
+    const f = s.focus, end = !document.hidden ? 0 : f ? endOf(f) : s.rest && s.rest.at + s.rest.total;
+    Sounds.at(end > Date.now() ? end : 0, onTime);
+  }, onTime = () => { tick(); beat(); };
+  setInterval(onTime, 1000);
+  document.addEventListener('visibilitychange', beat);
   sheet.addEventListener('close', () => ambient());
   // Safari shows made-up minutes beside a typed hour, so a half-typed time looks finished, and Save would do nothing. This says why, even if the time is folded away.
   sheet.addEventListener('invalid', e => {
