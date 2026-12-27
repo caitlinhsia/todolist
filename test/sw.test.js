@@ -166,3 +166,17 @@ test('general nudges keep quiet beside a to-do, or while the last one is unanswe
   await p.push({ key: 'i-a', at: Date.now() }); assert.equal(closed, 1); assert.equal(p.shown[2].silent, false); up.length = 0;
   await p.push({ key: 'daily', at: Date.now() }); assert.equal(p.shown[3].silent, true, 'just after one about a to-do');
 });
+
+test('Done or Later on the first of several leaves the check-in of the others, without the first', async () => {
+  const now = Date.now(), at = now - 1000, then = now + 9e5;
+  const words = { 'i-a': { title: 'A, and 2 more', body: 'Go. Then: C, D.', then: 'Then: C, D.', alone: { title: 'A', body: 'Go.' }, stay: true, at, next: { key: 'i-c', title: 'C', at } },
+    'f1-a': { title: 'A, and 2 more', body: 'Last. Then: C, D.', then: 'Then: C, D.', alone: { title: 'A', body: 'Last.' }, stay: true, at: then, next: { key: 'f1-c', title: 'C, and 1 more', body: 'Last. Then: D.', then: 'Then: D.', at: then, next: { key: 'f1-d', title: 'D', body: 'Last.', at: then } } } };
+  for (const act of ['done', 'later']) {
+    const p = phone({ words, ids: { 'i-a': 'c:0', 'f1-a': 'c:1' } }); await p.click(act, { key: 'i-a', at });
+    const mine = p.sent.filter(j => j.key === 'f1-c'); assert.deepEqual(mine.map(j => j.at), [then], act); assert.deepEqual(p.file('words')['f1-c'].title, 'C, and 1 more');
+    assert.equal(p.file('ids')['f1-c'], `c:jt-${mine[0].id}`); const [x] = p.left(); assert.equal(!!x.to, act === 'later');
+    if (act === 'later') { const w = p.file('words'); assert.deepEqual([w['i-a'].title, w['i-a'].body, w['f1-a'].body, w['f1-a'].next], ['A', 'Go.', 'Last.', undefined]); }
+    else assert.equal(p.sent.length, 1);
+    assert.ok(!/title|body/.test(JSON.stringify(p.sent)), 'no words are sent');
+  }
+});

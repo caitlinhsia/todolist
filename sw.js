@@ -153,20 +153,29 @@ async function catchUp() {
 self.addEventListener('sync', e => { if (e.tag === 'remind') e.waitUntil(navigator.locks ? navigator.locks.request('just-this-push', catchUp) : catchUp()); });
 // From remind.js, for one that couldn't be sent off in time while the app was open.
 self.addEventListener('message', e => { if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); });
+// What one says about its own to-do only.
+const bare = w => { const { next, then, alone, ...own } = w || {}; return { ...own, ...alone }; };
 // Done or Later, pressed on the notification. The list can't be reached from here, so what was pressed is left for the app, and the reminders are put right straight away.
 async function press(key, act, at) {
   const box = await caches.open('reminders'), file = async n => { try { return await (await box.match(n)).json(); } catch { return null; } };
   const id = ABOUT.exec(key)[1], on = Date.now(), all = await file('words') || {}, ids = await file('ids') || {}, say = all[key] || all[`i-${id}`];
   const old = ['i', 'f1', 'f2'].map(k => `${k}-${id}`), was = old.map(k => all[k]), book = [], cancel = [];
   if (act === 'later') for (const [k, mins] of [[0, 10], ...(say?.stay ? [[1, 25]] : [])]) book.push({ key: old[k], at: on + mins * MIN, id: `sw-${crypto.randomUUID()}` });
+  const to = book[0]?.at || 0, words = Object.fromEntries(book.map((j, k) => [j.key, { title: 'Just This', body: 'You asked for a reminder.', ...bare(say), ...bare(was[k]), at: j.at }]));
+  // A check-in that also spoke for others: they're booked again without this one.
+  for (const k of old) {
+    const { key: other, ...rest } = all[k]?.next || {};
+    if (!other || !(rest.at > on) || all[k].at > (at || on) + 26 * MIN) continue;
+    book.push({ key: other, at: rest.at, id: `sw-${crypto.randomUUID()}` }); words[other] = rest;
+  }
   // Written down first, in case the browser stops this halfway.
-  await box.put(`press-${on}-${id}`, new Response(JSON.stringify({ key, act, at: at || on, on, to: book[0]?.at || 0, book })));
+  await box.put(`press-${on}-${id}`, new Response(JSON.stringify({ key, act, at: at || on, on, to, book })));
   for (const k of old) {
     if (all[k]?.at > (at || on) + 26 * MIN) continue; // a check-in for its next date
     if (ids[k]) cancel.push(ids[k]);
     delete all[k]; delete ids[k];
   }
-  book.forEach((j, k) => { all[j.key] = { title: 'Just This', body: 'You asked for a reminder.', ...say, ...was[k], at: j.at }; ids[j.key] = `c:jt-${j.id}`; });
+  book.forEach(j => { all[j.key] = words[j.key]; ids[j.key] = `c:jt-${j.id}`; });
   await Promise.all([box.put('words', new Response(JSON.stringify(all))), box.put('ids', new Response(JSON.stringify(ids)))]);
   for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ pressed: true });
   const ask = async (method, body) => { const r = await fetch('api/remind', { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout?.(15000) }); if (!r.ok) throw Error(r.status); };
@@ -182,7 +191,7 @@ async function press(key, act, at) {
       await self.registration.sync.register('remind');
     } catch {
       // Saying so beats a reminder that quietly never comes.
-      await self.registration.showNotification(say?.title || 'Just This', { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${id}`, icon: 'icons/icon-192.png', data: { key, at } });
+      await self.registration.showNotification(words[left[0].key].title, { body: 'I couldn’t set that. Tap to pick a time.', tag: `i-${ABOUT.exec(left[0].key)[1]}`, icon: 'icons/icon-192.png', data: { key: left[0].key, at } });
     }
   }
   await gone;

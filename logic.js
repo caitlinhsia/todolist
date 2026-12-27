@@ -725,16 +725,24 @@
   }
 
   // Several at the same minute arrive as one, about the first of them: high priority, then what has a time of its own. The rest are named in it.
-  function together(s, jobs, words) {
+  // Check-ins only join check-ins, and one still to come never joins one that has rung.
+  // `alone` is what the first says by itself, and `next` is what the rest become without it, for sw.js to book when the first is answered.
+  function together(s, jobs, words, now) {
     const at = new Map(), i = key => get(s, idOf(key)), short = t => t.length > 40 ? `${t.slice(0, 39).trim()}…` : t;
-    for (const key in words) if (idOf(key)) { const m = Math.floor(words[key].at / MIN); at.set(m, [...(at.get(m) || []), key]); }
+    for (const key in words) if (idOf(key)) { const m = `${Math.floor(words[key].at / MIN)} ${key[0] === 'f'} ${words[key].at > now}`; at.set(m, [...(at.get(m) || []), key]); }
     const gone = new Set();
     for (const keys of at.values()) {
       if (keys.length < 2) continue;
-      const [first, ...rest] = keys.sort((a, b) => (i(a).pri || 9) - (i(b).pri || 9) || !!i(b).at - !!i(a).at || i(a).made - i(b).made), names = rest.map(k => short(i(k).text));
-      const then = `Then: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`;
-      words[first] = { ...words[first], title: `${words[first].title}, and ${rest.length} more`, body: `${words[first].body} ${then}`, then };
-      for (const k of rest) { gone.add(k); delete words[k]; }
+      keys.sort((a, b) => (i(a).pri || 9) - (i(b).pri || 9) || !!i(b).at - !!i(a).at || i(a).made - i(b).made);
+      let next = null;
+      for (let k = keys.length - 1; k >= 0; k--) {
+        const own = words[keys[k]], names = keys.slice(k + 1).map(x => short(i(x).text));
+        const then = `Then: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`;
+        next = { key: keys[k], ...own, ...(next && { title: `${own.title}, and ${names.length} more`, body: `${own.body} ${then}`, then, alone: { title: own.title, body: own.body }, next }) };
+      }
+      const { key, ...first } = next;
+      for (const k of keys) { gone.add(k); delete words[k]; }
+      gone.delete(key); words[key] = first;
     }
     return jobs.filter(j => !gone.has(j.key));
   }
@@ -784,14 +792,14 @@
       if (over > now) jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }
-    // Nothing left to do is no reason to be told to do something.
-    if (s.every && s.items.some(i => open(i) && !rested(i, now) && !early(i, now))) {
+    // Nothing left to do is no reason to be told to do something. What's only resting until tomorrow counts: nothing would book these again with the app closed.
+    if (s.every && s.items.some(open)) {
       // Starts counting again from when the timer ends, so it stays quiet during one and just after.
       const f = s.focus, after = f && f.since !== null ? f.since + f.total - f.used : over, top = inState(s, 'today').find(i => !rested(i, now));
       jobs.push({ key: 'work', every: s.every, from: s.from, to: s.to, tz, after, sig: `work ${s.every} ${s.from} ${s.to} ${tz} ${after}` });
       words.work = { title: top ? top.text : 'Time to get something done', body: s.blunt ? 'Hey! Just begin. Start 5 minutes.' : 'Got 5 minutes for this?', start: !!top };
     }
-    return { jobs: apart ? jobs : together(s, jobs, words), words };
+    return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
   const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };

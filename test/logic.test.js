@@ -357,3 +357,14 @@ test('nudges through the day stop when nothing is left to do', () => {
   const s = setup('essay'), t = at(1), has = () => L.notices(s, t, 'UTC').jobs.some(j => j.key === 'work'); s.every = 60;
   assert.ok(has()); L.move(s, s.items[0].id, 'done', t); assert.ok(!has());
 });
+
+test('joining never mixes a check-in with another reminder, or one to come with one that has rung', () => {
+  const s = setup('a', 'b', 'c'), [a, b, c] = s.items, t = at(1), nine = t + 36e5, keys = now => L.notices(s, now).jobs.map(j => j.key).sort();
+  a.remind = c.remind = nine; a.follow = c.follow = true; b.remind = nine + 15 * 6e4;
+  assert.deepEqual(keys(t), ['f1-' + a.id, 'i-' + a.id, 'i-' + b.id].sort());
+  const w = L.notices(s, t).words['f1-' + a.id]; assert.equal(w.next.key, 'f1-' + c.id); assert.equal(w.next.title, 'c'); assert.equal(w.alone.title, 'a');
+  a.follow = c.follow = false; a.remind = nine + 5000; c.remind = nine + 4e4; assert.ok(keys(nine + 2e4).includes('i-' + c.id));
+});
+test('nudges through the day stay booked while what is left only rests until tomorrow', () => {
+  const s = setup('essay'), t = at(1); s.every = 60; s.items[0].off = L.dayOf(t); assert.ok(L.notices(s, t, 'UTC').jobs.some(j => j.key === 'work'));
+});

@@ -81,10 +81,10 @@
     // The time says which one is meant: finishing one of a repeat changes the names of the next ones.
     const all = L.notices({ ...s, focus: null }, now, '', true).jobs, wanted = new Set(all.map(j => `${L.idOf(j.key)}@${j.at}`)), cut = [];
     // One that also speaks for others at the same minute stays, unless that device has those booked too.
-    const min = at => Math.floor(at / 6e4), alone = (b, at) => all.every(j => min(j.at) !== min(at) || b.rings[j.key]?.at === j.at);
+    const min = at => Math.floor(at / 6e4), alone = (b, at) => all.every(j => min(j.at) !== min(at) || [j.key, `+${j.key}`].some(k => b.rings[k]?.at === j.at));
     let soon = false;
     for (const b of others) for (const [key, r] of Object.entries(b?.rings || {})) {
-      const id = L.idOf(key);
+      const id = L.idOf(key.replace(/^\+/, ''));
       if (!id || typeof r?.id !== 'string' || !(r.at > now) || !book[id] || done.includes(r.id) || wanted.has(`${id}@${r.at}`) || !alone(b, r.at)) continue;
       if (book[id].at > now - SETTLE) soon = true; else cut.push(r.id);
     }
