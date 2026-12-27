@@ -19,3 +19,19 @@
 @media(forced-colors:active){.look i{background:CanvasText;forced-color-adjust:none}}
 /* The same soft colour as the Timer's marks */
 .look{--quiet:color-mix(in srgb,var(--ring) 74%,var(--bg))}
+/* Your week: the sky down to the horizon, then the water. By day the sun is red, and so is its light. */
+dialog:has(.recap){--lit:light-dark(var(--accent),var(--ring));--sea:200px;--col:96px;--far:color-mix(in srgb,var(--bg) 74%,var(--soft));--near:color-mix(in srgb,var(--bg) 88%,var(--soft));padding-top:max(56px,calc(env(safe-area-inset-top) + 40px));
+  background:linear-gradient(var(--bg),var(--far) var(--sea),var(--near) var(--sea),var(--bg) calc(var(--sea) + 200px)) no-repeat var(--bg)}
+.recap{position:relative;display:grid;justify-items:start}.recap h1{font-weight:300;font-size:1.9rem;line-height:1.2;margin:0}.recap>p{margin:4px 0 0}
+.sky{position:absolute;right:0;top:calc(var(--sea) - max(56px,env(safe-area-inset-top) + 40px) - 72px);width:var(--col);display:grid;justify-items:center}
+.sky i{width:42px;height:42px;border-radius:50%;background:var(--lit);box-shadow:0 0 70px 22px color-mix(in srgb,var(--lit) 16%,transparent)}
+.recap ul{width:100%;margin:calc(var(--sea) - max(56px,env(safe-area-inset-top) + 40px) - 1.9rem*1.2 - 1.6rem + 6px) 0 0;padding:0}
+.recap li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0;align-items:start;padding:14px 0;border:0;line-height:1.4}.recap li>span,.recap .more,.recap .often{color:var(--soft)}
+.recap li>div{display:grid;grid-template-columns:minmax(0,1fr) var(--col);gap:4px 14px}.recap li p{margin:0;overflow-wrap:anywhere}.recap .more{grid-column:1/-1}
+.recap b{height:1.4em;display:grid;place-items:center}.recap b i{height:3px;border-radius:50%;background:var(--lit);box-shadow:0 0 9px 1px color-mix(in srgb,var(--lit) 34%,transparent)}
+.recap .often{margin-top:14px}.recap>button{margin-top:26px;padding-inline:0}
+:root:not([data-light])[data-scene=sea] dialog:has(.recap){--far:#244a5f;--near:#123550}
+@media(min-width:760px){dialog:has(.recap){--sea:270px;--col:190px;--in:max(var(--side,20px),calc((100vw - 600px)/2));padding-top:92px}.recap h1{font-size:2.4rem}.sky{top:106px}
+  .recap ul{margin-top:calc(270px - 92px - 2.4rem*1.2 - 1.6rem + 6px)}.recap li{grid-template-columns:76px minmax(0,1fr)}}
+@media(max-width:19.9em){.recap li,.recap li>div{grid-template-columns:minmax(0,1fr)}.recap b{place-items:center start}.sky{display:none}}
+@media(forced-colors:active){.recap i{background:CanvasText;forced-color-adjust:none}}

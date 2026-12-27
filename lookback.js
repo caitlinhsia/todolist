@@ -27,7 +27,24 @@
   const held = (names, ms) => [names.length && names.slice(0, NAMED).join(', ') + (names.length > NAMED ? ' and more' : ''), minutes(ms) && `${minutes(ms)} focused`].filter(Boolean).join('. ');
   // The list below says what was finished, so there's only something to say before there is one.
   const words = s => s.items.some(i => i.state === 'done' || i.days) ? '' : 'What you finish shows up here.';
-  const pure = { week, minutes, held, words };
+  // Your week, as one picture. It's there on Sunday, and on Monday for a Sunday that was missed. Monday to Sunday, or null if there's little to show.
+  // { key, days: [{ key, items, more }], often }. key is that Sunday. often is what was done on most days, named once so the rest can be seen.
+  const LITTLE = 3, OFTEN = 4;
+  function recap(s, now) {
+    const today = dateOf(L.dayOf(now)), back = today.getDay();
+    if (back > 1) return null;
+    const keys = Array.from({ length: 7 }, (_, k) => L.addDays(today.getTime(), k - 6 - back)), by = new Map(keys.map(k => [k, []])), on = new Map(), same = i => i.text.trim().toLowerCase();
+    for (const i of s.items) if (i.state === 'done') by.get(L.dayOf(i.doneAt))?.push(i);
+    for (const items of by.values()) for (const t of new Set(items.map(same))) on.set(t, (on.get(t) || 0) + 1);
+    const often = new Map(), rest = i => on.get(same(i)) < OFTEN || void often.set(same(i), i.text);
+    const days = keys.map(key => ({ key, all: by.get(key).filter(rest) })).filter(d => d.all.length), most = days.length > 4 ? 2 : 3;
+    if (days.length < 2 || days.reduce((n, d) => n + d.all.length, 0) < LITTLE) return null;
+    // On a full day, what took longest is what's named.
+    return { key: keys[6], often: [...often.values()].slice(0, 2), days: days.map(({ key, all }) => { const items = [...all].sort((a, b) => (b.spent || 0) - (a.spent || 0) || a.doneAt - b.doneAt).slice(0, most).sort((a, b) => a.doneAt - b.doneAt); return { key, items, more: all.length - items.length }; }) };
+  }
+  // How long its line of light is, in percent: the longest thing is the whole width, unless that was under half an hour. Never too short to see.
+  const reach = (ms, top) => Math.round(Math.max(14, Math.min(1, (ms || 0) / Math.max(top, 30 * MIN)) * 100));
+  const pure = { week, minutes, held, words, recap, reach };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page */
@@ -57,6 +74,13 @@
     return `${strip('Done', words(s))}<div id="found">${lists.map(day).join('')
       }${older.length ? `<section class="list fold"><details id="look-past" ${shown ? 'open' : ''}><summary><span><h2>Earlier</h2></span></summary><div>${shown ? earlier() : ''}</div></details></section>` : ''
       }${full ? `<section class="list fold">${fold('look', 'The last 7 days', 0, [], picture(days, now, { esc, cut }))}</section>` : ''}</div>`;
+  }
+  // The light of a low sun or moon on the water: a line for each thing finished.
+  function recapSheet(w, esc) {
+    const top = Math.max(...w.days.flatMap(d => d.items.map(i => i.spent || 0)));
+    return `<div class="recap"><div class="sky" aria-hidden="true"><i></i></div><h1 tabindex="-1" autofocus>Your week</h1><p>What you got done</p>
+      <ul role="list">${w.days.map(d => `<li><span>${esc(dateOf(d.key).toLocaleDateString([], { weekday: 'short' }))}</span><div>${d.items.map(i => `<p>${esc(i.text)}</p><b aria-hidden="true"><i style="width:${reach(i.spent, top)}%"></i></b>`).join('')}${d.more ? `<p class="more">and ${d.more} more</p>` : ''}</div></li>`).join('')}</ul>
+      ${w.often.length ? `<p class="often">Most days: ${esc(w.often.join(', '))}</p>` : ''}<button type="button" class="line" data-a="close">Close</button></div>`;
   }
   // Everything from before this week, by month. It's drawn only once it's opened, and a part at a time: after a year there can be thousands.
   const PART = 200;
@@ -92,5 +116,5 @@
     if (p && e.pointerType === 'mouse') { const say = b ? b.dataset.say : document.querySelector('.look-days [aria-pressed=true]')?.dataset.say || TAP; if (p.textContent !== say) p.textContent = say; }
   };
   document.addEventListener('pointerover', over);
-  root.LookBack = { ...pure, render, pick, more };
+  root.LookBack = { ...pure, render, pick, more, recapSheet };
 })(globalThis);
