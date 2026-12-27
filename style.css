@@ -319,6 +319,8 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 .option small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 @media(max-width:350px){.upnext .row{flex-wrap:wrap}}
 @media(max-height:600px) and (max-width:559px){[data-tab=timer] footer{position:static}}
+/* On its side there isn't room to float it: it comes after the buttons, not on top of them. */
+@media(max-height:500px) and (min-width:560px) and (max-width:759px){[data-tab=timer] footer{position:static;background:none}[data-tab=timer] .now.going{padding-bottom:12px}}
 @media(max-width:420px){#e-plan{gap:4px 16px}}
 .ways small{white-space:normal}.line,.main{white-space:nowrap}
 /* A switch and its time, or a label and its menu: side by side if they fit, never squashed */
