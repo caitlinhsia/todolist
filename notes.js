@@ -120,34 +120,34 @@
   /* The list */
   function maps() {
     const s = A.s(), short = A.alone();
-    return root.MindMap.maps(s.items, s.hub).map(m => { const on = L().onMap(s, m.id), own = m.id && L().get(s, m.id); return { id: m.id, kind: 'map', name: m.name || 'New map', about: on.filter(i => (i.parent || '') === m.id).slice(0, 4).map(i => i.text).join('\n') || 'Empty so far', touched: Math.max(0, own?.touched || 0, ...on.map(i => i.touched || 0)), art: on.length ? root.MindMap.sketch(own ? [own, ...on] : on.filter(i => !i.hub), false) : '', topics: on.filter(i => i.state === 'note' && !short(i)).map(i => i.text) }; });
+    return root.MindMap.maps(s.items, s.hub).map(m => { const on = L().onMap(s, m.id), own = m.id && L().get(s, m.id); return { id: m.id, kind: 'map', name: m.name || 'New map', touched: Math.max(0, own?.touched || 0, ...on.map(i => i.touched || 0)), topics: on.filter(i => i.state === 'note' && !short(i)).flatMap(i => [i.text, i.about].filter(Boolean)) }; });
   }
   function entries() {
-    const s = all().map(p => ({ id: p.id, kind: p.kind, name: title(p), about: lines(p).filter(x => x !== title(p)).slice(0, 4).join('\n'), touched: p.touched, p }));
+    const s = all().map(p => ({ id: p.id, kind: p.kind, name: title(p), touched: p.touched, p }));
     return [...s, ...maps()].sort((a, b) => b.touched - a.touched);
   }
-  const card = e => `<li class="n-card"><button type="button" class="n-open" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}">${e.art ? `<span class="n-art">${e.art}</span>` : ''}<b>${A.esc(e.name)}</b>${e.about ? `<span class="n-about">${A.esc(e.about)}</span>` : ''}<small>${[e.kind === 'page' ? '' : KINDS[e.kind][0], e.touched ? day(e.touched) : 'New'].filter(Boolean).join('\u00a0· ')}</small></button></li>`;
+  const card = e => `<li class="n-card"><button type="button" class="n-open" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><b>${A.esc(e.name)}</b>${e.kind === 'map' ? `${pic('map')}<span class="sr">, mind map</span>` : ''}</button></li>`;
   // Notes with these words, for the search here and the one on To do. The to-dos on a map are found as to-dos.
   function search(q) {
-    const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || e.about }));
+    const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || '' }));
     return hits.length ? `<section class="list n-hits"><h2>Notes <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(e => `<li><button type="button" class="item" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><span class="clip">${A.esc(e.name)}</span><small>${A.esc([KINDS[e.kind][0], e.line].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul></section>` : '';
   }
-  // With a lot of notes, each takes less room, and the older ones wait behind one line until the app is closed.
-  const FULL = 6, FIRST_FEW = 10;
+  // By when each was last changed, newest first.
+  const age = t => { const now = Date.now(), d = L().dayOf(t || now); return d >= L().dayOf(now) ? 'Today' : d >= L().dayOf(now - 7 * 864e5) ? 'Previous 7 days' : 'Older'; };
+  const groups = list => ['Today', 'Previous 7 days', 'Older'].map(g => [g, list.filter(e => age(e.touched) === g)]).filter(([, some]) => some.length).map(([g, some]) => `<h2>${g}</h2><ul class="n-cards" role="list">${some.map(card).join('')}</ul>`).join('');
+  // With a lot of notes, the older ones wait behind one line until the app is closed.
+  const FIRST_FEW = 14;
   let every = false;
   const shownAs = list => {
     if (find.trim()) return A.found(find.trim(), true);
     const some = every || list.length <= FIRST_FEW + 2 ? list : list.slice(0, FIRST_FEW), rest = list.length - some.length;
-    return `<section class="list n-list">${list.length ? `<ul class="n-cards${list.length > FULL ? ' n-many' : ''}" role="list">${some.map(card).join('')}</ul>` : ''}${rest ? `<button type="button" class="quiet rest" data-a="note-rest">Show ${rest} more</button>` : ''}</section>${A.loose()}`;
+    return `<section class="list n-list">${groups(some)}${rest ? `<button type="button" class="quiet rest" data-a="note-rest">Show ${rest} more</button>` : ''}</section>${A.loose()}`;
   };
   function list() {
     const every = entries(), many = every.length > 3 || (every.length && A.s().items.length > 5);
     if (!many) find = '';
-    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new">New note</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${shownAs(every)}</div>`;
+    return `${A.strip('Notes', every.length ? '' : 'For anything you want to keep.')}<section class="list top n-list"><div class="n-top"><button type="button" class="main" id="n-new" data-a="note-new">New note</button><button type="button" class="quiet" data-a="note-make" data-kind="map">New map</button>${many ? `<label class="n-find"><span class="sr">Find a note or a to-do</span><input id="n-find" type="search" value="${A.esc(find)}" placeholder="Find…" autocomplete="off"></label>` : ''}</div></section><div id="n-all">${shownAs(every)}</div>`;
   }
-  // A new note is a blank page, ready to write on. Until something's written, it can be something else instead.
-  const ways = ks => `<div class="ways n-kinds">${ks.map(k => `<button type="button" data-a="note-make" data-kind="${k}">${pic(k)}<span>${KINDS[k][0]}<small>${KINDS[k][1]}</small></span></button>`).join('')}</div>`;
-  const others = () => `<div class="n-else">${ways(['map'])}<details class="n-rest"><summary><span>More layouts</span></summary>${ways(Object.keys(KINDS).filter(k => k !== 'page' && k !== 'map'))}</details></div>`;
 
   /* One note */
   const area = (f, label, value, more = {}) => `<label class="n-field ${more.cls || ''}"><span class="${more.say ? 'n-say' : 'sr'}">${label}</span><textarea id="n-${f}" data-f="${f}" rows="${more.rows || 1}" maxlength="${more.max || LONG}" placeholder="${more.ph || ''}">${A.esc(value || '')}</textarea></label>`;
@@ -188,7 +188,7 @@
     return `<section class="list n-note n-is-${p.kind}${blank(p) ? ' n-fresh' : ''}"><h1 class="sr" tabindex="-1">${KINDS[p.kind][0]}</h1><div class="n-bar">${top}<span class="row"><span id="n-best">${best(p)}</span>${bare(p) ? '' : '<button type="button" class="quiet" id="n-menu" data-a="note-menu" aria-haspopup="dialog">More</button>'}</span></div>
       <label class="n-title"><span class="sr">Title</span><textarea id="n-text" data-f="text" rows="1" maxlength="${TITLE}" placeholder="Title">${A.esc(p.text)}</textarea></label>
       ${BODY[p.kind](p, rowsOf(p))}
-      ${bare(p) ? others() : ''}<div class="row n-del">${bare(p) && root.Voice.supported() ? '<button type="button" class="quiet" data-a="note-read">Read it to me</button>' : ''}<button type="button" class="quiet" data-a="note-drop" data-nid="${p.id}" data-kind="${p.kind}">Delete this note</button></div></section>`;
+      <div class="row n-del">${bare(p) && root.Voice.supported() ? '<button type="button" class="quiet" data-a="note-read">Read it to me</button>' : ''}<button type="button" class="quiet" data-a="note-drop" data-nid="${p.id}" data-kind="${p.kind}">Delete this note</button></div></section>`;
   }
   const way = (a, label, sub = '', k = '') => `<button type="button" data-a="${a}"${k}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
   // Everything else a note can do.
@@ -240,6 +240,8 @@
   function screen() {
     // The map made from a note has gone, most likely undone: back to the note.
     if (source && !L().get(A.s(), map)) { const id = source; shut(); cur = id; }
+    // So has one that was deleted: back to the list.
+    if (map !== null && map !== 'new' && !(map ? L().get(A.s(), map) : root.MindMap.maps(A.s().items, A.s().hub).some(m => !m.id))) shut();
     if (map !== null) return `<div class="n-bar n-over">${top}</div><h1 class="sr" tabindex="-1">Mind map</h1><div id="map"></div>`;
     const p = cur && page();
     if (!p) { shut(); return list(); }
@@ -343,5 +345,5 @@
     'note-stop': () => { deal = null; to('n-go'); },
     'note-todo': d => { const x = picks(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; A.todo(x); b.textContent = 'Added'; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', 'Added'); }
   };
-  root.Notes = { ...pure, actions, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
+  root.Notes = { ...pure, actions, at: id => { map = id; }, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
 })(globalThis);

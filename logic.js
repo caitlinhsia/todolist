@@ -104,6 +104,8 @@
         // Spread over the days until it's due, or offered to be.
         ...(P.spreads(r.spread) && { spread: P.spreads(r.spread) }),
         ...(P.tidy(r.enough, dayOf(now)) && { enough: P.tidy(r.enough, dayOf(now)) }), ...(r.off === dayOf(now) && r.state === 'later' && { off: r.off }),
+        // Its colour on the map, 1 to 6, and a few words explaining it. Neither is there until it's chosen or written.
+        ...([1, 2, 3, 4, 5, 6].includes(r.hue) && { hue: r.hue }), ...(str(r.about).trim() && { about: r.about.trim().slice(0, 200) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(r.apart === true && r.state === 'note' && { apart: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
