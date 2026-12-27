@@ -40,6 +40,12 @@
     }
     return out;
   }
+  // Today planned on two devices apart: the later plan stays whole. One plan's things were all touched at the same moment.
+  function chosen(today) {
+    const plan = today.filter(i => i.mins), many = plan.filter(i => plan.some(x => x !== i && x.touched === i.touched));
+    const last = Math.max(...(many.length ? many : plan).map(i => i.touched)), rank = i => !i.mins ? 3 : i.touched === last ? 0 : i.touched > last ? 1 : 2;
+    return [...today].sort((a, b) => rank(a) - rank(b) || (a.mins && b.mins ? b.touched - a.touched || (a.id < b.id ? -1 : 1) : 0));
+  }
   // Brings the list up to date with the book. Settings and the running timer stay as they are on this device.
   function apply(s, book, now) {
     const seen = new Set(), items = [];
@@ -53,7 +59,7 @@
     for (const i of s.items) { seen.add(i.id); if (book[i.id]) adopt(i.id, i); else items.push(i); }
     for (const id in book) if (!seen.has(id)) adopt(id);
     const next = L.clean({ ...s, items }, now);
-    for (const i of L.inState(next, 'today').slice(L.MAX_TODAY)) { i.state = 'later'; i.carried = true; }
+    for (const i of chosen(L.inState(next, 'today')).slice(L.MAX_TODAY)) { i.state = 'later'; i.carried = true; delete i.mins; delete i.pos; }
     return next;
   }
   // One round: mine, plus everyone else's.

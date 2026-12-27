@@ -78,7 +78,13 @@
   let A, showing = false, ended = '', rung = '', tapped = 0;
   const half = root.Voice.halfway();
   const today = () => root.Logic.dayOf(Date.now());
-  const active = () => under(A.s().run, A.s().routines, today());
+  // One that's on screen when the day turns, at 4am, carries on. One left open overnight doesn't.
+  const LATE = 120 * MIN;
+  function active() {
+    const s = A.s(), day = today();
+    if (showing && !ended && s.run && s.run.day !== day && s.run.since !== null && Date.now() - s.run.since < LATE) s.run = { ...s.run, day };
+    return under(s.run, s.routines, day);
+  }
   const count = r => `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`;
 
   // How far along, without reading: what's behind you is filled in, and where you are is outlined. Skipped steps look the same as done ones.

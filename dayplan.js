@@ -27,8 +27,11 @@
   // The nearest of the lengths on offer.
   const near = mins => LENGTHS.reduce((a, b) => Math.abs(b - mins) < Math.abs(a - mins) ? b : a);
   function toggle(picks, id, mins) {
+    // A fourth takes the third one's place. Tapped again, it gives it back.
+    const out = picks[MOST - 1];
+    if (out?.id === id && out.out) return [...picks.slice(0, MOST - 1), out.out];
     if (picks.some(p => p.id === id)) return picks.filter(p => p.id !== id);
-    return [...picks.slice(0, MOST - 1), { id, mins }]; // a fourth takes the third one's place
+    return [...picks.slice(0, MOST - 1), { id, mins, ...(out && { out: { id: out.id, mins: out.mins } }) }];
   }
   // The day as shapes: how much of the bar each thing gets, out of 100. Nothing is too thin to see its number.
   function shapes(picks, least = Math.min(9, 60 / picks.length)) {

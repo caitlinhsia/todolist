@@ -19,6 +19,26 @@ test('up to three, in the order tapped', () => {
   assert.equal(toggle(toggle(p, 'a'), 'a', 5).map(x => x.id).join(''), 'bda');
   assert.deepEqual([1, 10, 15, 25, 45, 400].map(near), [5, 5, 15, 30, 30, 60]);
 });
+test('a fourth tapped twice gives the third its place back', () => {
+  let p = []; for (const id of 'abcdd') p = toggle(p, id, 15);
+  assert.deepEqual(p, [{ id: 'a', mins: 15 }, { id: 'b', mins: 15 }, { id: 'c', mins: 15 }]);
+  assert.equal(toggle(p, 'c').length, 2);
+});
+test('planned on two devices apart, the later plan stays whole on both', () => {
+  const S = require('../sync.js'), copy = x => JSON.parse(JSON.stringify(x)), t = now + 6e4;
+  for (const edit of [0, 1]) {
+    let a = make('a', 'b', 'c', 'd', 'e', 'f', 'g'), A = S.note({}, a.items, t), b = copy(a), B = copy(A);
+    const p = (s, names, when) => L.planDay(s, names.split('').map(n => ({ id: by(s, n).id, mins: 15 })), when);
+    p(a, 'abc', t + 1e3); p(b, 'def', t + 2e3);
+    if (edit) by(a, 'a').touched = t + 3e3;
+    A = S.note(A, a.items, t + 3e3); B = S.note(B, b.items, t + 3e3);
+    for (let k = 0; k < 3; k++) {
+      const x = S.combine(copy(a), A, [B], t + 4e3 + k), y = S.combine(copy(b), B, [A], t + 4e3 + k);
+      a = x.state; A = x.book; b = y.state; B = y.book;
+      for (const s of [a, b]) { assert.deepEqual(list(s).slice(0, 3), ['d', 'e', 'f']); assert.equal(s.items.filter(i => i.mins || i.pos).length, 3); }
+    }
+  }
+});
 test('the plan becomes today, in order, with the first one next', () => {
   const s = make('a', 'b p1', 'c', 'old today', 'essay fri 5pm');
   L.move(s, by(s, 'c').id, 'today', now);
