@@ -1,0 +1,63 @@
+/* Home. One thing leads: its name is the largest and boldest on the page, and Start is the only thing with a shape of its own. Everything else is quieter words. */
+body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:var(--ring)}.hero,.home{--col:96px}.hero{--big:clamp(2rem,3.6vw,2.75rem)}
+.hero .upnext{width:100%;max-width:none}
+.hero .upnext h2{font-size:var(--big);font-weight:500;line-height:1.22;max-width:620px}
+.hero .named .tick{margin-top:max(-4px,calc((var(--big)*1.22 - 44px)/2))}.hero .named.p0{--ring:color-mix(in srgb,currentColor 75%,transparent)}.hero .named .tick::before{width:26px;height:26px;border-width:1.5px}
+.hello h1{font-size:1.0625rem;font-weight:500}.hello p{font-size:1rem}
+.under{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;min-height:28px;margin-top:6px}.under p{margin:0}
+.named~.under{padding-left:37px}
+/* Start: the sun or moon, with a play mark cut in it */
+.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer]){display:inline-flex;align-items:center;gap:14px;flex:none;max-width:100%;min-height:54px;font-size:1.1875rem;text-decoration:none;position:relative}
+.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::before{content:"";flex:none;width:52px;height:52px;border-radius:50%;background:var(--sun)}
+.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::after{content:"";position:absolute;left:20px;top:50%;width:15px;height:18px;translate:0 -50%;background:var(--bg);clip-path:polygon(0 0,100% 50%,0 100%)}
+.hero .row{flex-wrap:wrap!important}.hero .row .line:not(:hover){text-decoration:none!important}
+/* Somewhere to add, in line with the list under it. It becomes a line to write on once it's used. */
+#add{position:relative}#add input{padding-left:33px}
+#add input:placeholder-shown:not(:focus){border-color:transparent}
+#add::before{content:"";position:absolute;left:0;top:calc(50% - 11px);width:22px;height:22px;background:linear-gradient(var(--soft),var(--soft)) center/17px 1.5px no-repeat,linear-gradient(var(--soft),var(--soft)) center/1.5px 17px no-repeat;pointer-events:none}
+.home .due [aria-pressed=true]{text-decoration:none}
+/* Streaks of light, one for each to-do: the longer it takes, the longer the light. Only on the sea. */
+.lit{display:none}
+[data-scene=sea] .lit,.recap{--w:light-dark(#c8512f,#fff1cc);--fade:color-mix(in srgb,var(--w) 72%,transparent)}
+[data-scene=sea] .lit{flex:none;display:grid;place-items:center;width:var(--col,64px);height:26px}
+:is(.lit,.recap b) i{display:block;height:23px;border-radius:0;box-shadow:none;background:
+  radial-gradient(closest-side,var(--fade) 40%,transparent) 62% 0/34% 2px no-repeat,
+  radial-gradient(closest-side,var(--fade) 50%,transparent) 30% 4.5px/66% 2.5px no-repeat,
+  radial-gradient(closest-side,var(--w) 62%,transparent) 50% 9.5px/100% 3.5px no-repeat,
+  radial-gradient(closest-side,var(--w) 50%,transparent) 74% 15px/72% 2.5px no-repeat,
+  radial-gradient(closest-side,var(--fade) 40%,transparent) 38% 21px/40% 2px no-repeat;
+  filter:drop-shadow(0 0 5px color-mix(in srgb,var(--w) 50%,transparent))}
+.lit.faint i{opacity:.42}
+@media(prefers-reduced-motion:no-preference){html:not([data-still]) .lit i{animation:lap 5s ease-in-out infinite alternate}html:not([data-still]) li:nth-child(even) .lit i{animation-delay:-2.6s}}
+@keyframes lap{from{transform:scaleX(.94)}to{transform:scaleX(1.06)}}
+/* The light says how long, so there the words are only read out. */
+[data-scene=sea] .est{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* The scene is the page, so nothing shades the strip, and the tabs let it through. */
+:is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:none}
+:is([data-scene=sea],[data-scene=peak]) .hero{justify-content:flex-start;gap:clamp(76px,16.5dvh,150px);min-height:0;padding-bottom:12px}
+.home{gap:18px;padding-top:0}
+.strip h1{font-weight:500}
+@media(max-width:759px){:is([data-scene=sea],[data-scene=peak]) nav{background:linear-gradient(transparent,var(--bg) 34%)}}
+@media(min-width:760px){.list{--col:110px}.hero,.home{--col:150px}:is([data-scene=sea],[data-scene=peak]) .hero{gap:clamp(90px,20dvh,210px)}:is([data-scene=sea],[data-scene=peak]) .hero .ja{font-size:.9375rem;letter-spacing:.2em;right:calc(max(var(--side),calc((100vw - 760px)/2)) + 170px)}}
+@media(max-width:19.9em){[data-scene=sea] .lit{display:none}[data-scene=sea] .est{all:unset}}
+@media(forced-colors:active){.lit{display:none!important}[data-scene=sea] .est{all:unset}.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::before{background:ButtonText;forced-color-adjust:none}.row .main:is(#fresh *,[data-a=start],[data-a=carry],[data-a=pause],[data-to=timer])::after{background:ButtonFace;forced-color-adjust:none}}
+@media(min-width:760px) and (max-height:779px){[data-scene] .hero .ja{display:none}}
+/* The pond keeps its round window, clear of the words, over water that's lighter at the top. */
+[data-scene=pond] .hero{gap:clamp(56px,11dvh,104px);min-height:0;padding-bottom:12px}
+[data-scene=pond] body{background:linear-gradient(var(--deep),var(--bg) min(78dvh,760px)) no-repeat var(--bg)}
+[data-scene=pond]{--deep:light-dark(#c3d3c5,#27413b)}
+/* The shade behind the time fades out before the ring, so the sun or moon beside it stays bright. */
+:is([data-scene=sea],[data-scene=peak]) .dial::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--bg) 42%,transparent) 55%,transparent)}
+/* A page that opens over another has the same sky and water, held still: the horizon is over its title, with the light at the right. */
+dialog:not(:has(.recap)){--hz:calc(max(20px,env(safe-area-inset-top)) + 46px);padding-top:calc(var(--hz) + 26px)}
+[data-scene=pond] dialog{background:linear-gradient(var(--deep),var(--bg) 70dvh) no-repeat var(--bg)}
+[data-scene=sea] dialog:not(:has(.recap)),[data-scene=peak] dialog{--orb:light-dark(#d95f41,#fbf2d9);--air:light-dark(#bed5e0,#0b1f36);--low:light-dark(#f1e6dc,#1b4563);--wet:light-dark(#a5c9d5,#17405c);
+  background:radial-gradient(circle 13px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),var(--orb) 12.4px,transparent 13px) no-repeat local,
+    radial-gradient(circle 70px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),color-mix(in srgb,var(--orb) 32%,transparent),transparent) 0 0/100% var(--hz) no-repeat local,
+    linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 340px)) no-repeat local var(--bg)}
+[data-scene=peak] dialog:not(:has(.recap)){--low:light-dark(#ece9ea,#3a4a63);--wet:light-dark(#c3cddb,#22324f);--air:light-dark(#d3dbe5,#16243c)}
+@media(min-width:760px){dialog:not(:has(.recap)){--hz:max(76px,11dvh)}}
+dialog h1,.recap h1{font-weight:500}
+:is([data-scene=sea],[data-scene=peak]) .now::before{background:linear-gradient(color-mix(in srgb,var(--bg) 34%,transparent),transparent 64px,transparent 52%,color-mix(in srgb,var(--bg) 62%,transparent) 80%)}
+:root[data-scene=sea]:not([data-light]) dialog:has(.recap){--far:#1b4563;--near:#17405c}
+:root[data-scene=sea][data-light] dialog:has(.recap){--far:#f1e6dc;--near:#a5c9d5}
