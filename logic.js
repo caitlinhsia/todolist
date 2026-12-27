@@ -141,8 +141,9 @@
     if (raw.shown === true) s.shown = true; // the buttons stay while a timer runs
     s.name = str(raw.name).slice(0, 40);
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
-    const slid = Array.isArray(raw.slid) ? raw.slid.filter(x => Array.isArray(x) && x.length === 3 && x.every(y => typeof y === 'string') && W.valid(x[1])).slice(0, 1000) : [];
+    const threes = r => Array.isArray(r) ? r.filter(x => Array.isArray(x) && x.length === 3 && typeof x[0] === 'string' && W.valid(x[1]) && W.valid(x[2])).slice(0, 1000) : [], slid = threes(raw.slid), hops = threes(raw.hops);
     if (slid.length) s.slid = slid;
+    if (hops.length) s.hops = hops; // the repeats that last moved on by themselves: [id, from, to]
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
     s.hub = str(raw.hub).slice(0, 40);
     if (Array.isArray(raw.gone) && raw.gone.length) s.gone = raw.gone.filter(x => typeof x === 'string').slice(-1000);
@@ -552,11 +553,22 @@
       const recent = [last, i.due].sort().at(-1) >= addDays(now, -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : next;
       if (due === i.due) continue;
       const was = { ...i }, had = rung(i);
+      (s.hops ||= []).push([i.id, i.base || i.due, due]);
       delete i.base; delete i.pos; delete i.mins;
       Object.assign(i, { due, state: 'later', carried: false, spent: 0, left: '' });
       if (had) ring(i, ringOn(was, due), now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       if (i.tally) i.tally = { of: i.tally.of, n: 0 };
+    }
+  }
+  // It's an earlier day than it was: the clock was wrong, or someone flew west. What moved on by itself goes back, or it would be away until that day came round.
+  function moveBack(s, now) {
+    for (const [id, from, to] of s.hops || []) {
+      const i = get(s, id);
+      if (!i?.repeat || !open(i) || i.due !== to || to <= dayOf(now)) continue;
+      const was = { ...i }, had = rung(i);
+      i.due = from;
+      if (had) ring(i, ringOn(was, from), now);
     }
   }
   function rollover(s, now) {
@@ -567,6 +579,8 @@
     for (const i of s.items) { delete i.enough; delete i.off; }
     // A plan is only for its own day.
     for (const i of inState(s, 'today')) { i.state = 'later'; i.carried = true; if (i.mins) { delete i.mins; delete i.pos; } }
+    if (s.day > dayOf(now)) moveBack(s, now);
+    delete s.hops;
     moveOn(s, now);
     s.day = dayOf(now);
     return true;
@@ -753,7 +767,7 @@
     return { jobs, words };
   }
 
-  const api = { slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { moveOn, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

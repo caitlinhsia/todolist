@@ -55,6 +55,7 @@
     for (const i of s.items) { seen.add(i.id); if (book[i.id]) adopt(i.id, i); else items.push(i); }
     for (const id in book) if (!seen.has(id)) adopt(id);
     const next = L.clean({ ...s, items }, now);
+    L.moveOn(next, now); // a device that has been offline may know only an old date
     for (const i of L.inState(next, 'today').slice(L.MAX_TODAY)) { i.state = 'later'; i.carried = true; }
     return next;
   }
