@@ -1,9 +1,9 @@
 /* Each scene brings its own colours and arrangement. The lettering and the controls are the same everywhere:
-   set like a printed page. One light typeface, and words instead of shapes: the main thing to do is underlined in the one accent colour,
+   set like a printed page. One light serif, Newsreader: its fine cut (300) for titles and the timer, a sturdier one for everything small, and words instead of shapes: the main thing to do is underlined in the one accent colour,
    everything beside it is plain. No cards, glows or shadows; the scene is the only decoration. */
-@font-face{font-family:Kaku;src:url(fonts/kaku-300.woff2) format('woff2');font-weight:300;font-display:swap}
-@font-face{font-family:Kaku;src:url(fonts/kaku-400.woff2) format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:Kaku;src:url(fonts/kaku-500.woff2) format('woff2');font-weight:500 600;font-display:swap}
+@font-face{font-family:News;src:url(fonts/news-300.woff2) format('woff2');font-weight:300;font-display:swap;ascent-override:115%;descent-override:29%;line-gap-override:0%}
+@font-face{font-family:News;src:url(fonts/news-400.woff2) format('woff2');font-weight:400;font-display:swap;ascent-override:115%;descent-override:29%;line-gap-override:0%}
+@font-face{font-family:News;src:url(fonts/news-500.woff2) format('woff2');font-weight:500 600;font-display:swap;ascent-override:115%;descent-override:29%;line-gap-override:0%}
 @font-face{font-family:KakuJa;src:url(fonts/kaku-ja.woff2) format('woff2');font-display:swap}
 :root,[data-scene=sea]{color-scheme:dark;
   --bg:#0a2137;--ink:#f1f5f8;--soft:#b3c6d6;--field:#12304c;--line:#2d4c69;--btn:#f3ecdf;--onbtn:#12304c;--red:#ff8a6e;--face:#12304c;--tick:#f1f5f8;
@@ -20,7 +20,7 @@
 html{background:var(--bg)}
 html,body{min-height:100%}
 body{--side:max(20px,min(4.6vw,68px),env(safe-area-inset-left),env(safe-area-inset-right));--foot:66px;--nav:58px;
-  margin:0;position:relative;background:var(--bg);color:var(--ink);font:1.0625rem/1.55 Kaku,KakuJa,"Hiragino Sans","Yu Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip;display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom))}
+  margin:0;position:relative;background:var(--bg);color:var(--ink);font:1.0625rem/1.55 News,KakuJa,"Hiragino Mincho ProN","Yu Mincho",Georgia,"Times New Roman",serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip;display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom))}
 [data-tab=map] header{color:var(--ink)}[data-tab=map] #scene{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 h1,h2,p,ul{margin:0;padding:0;font-weight:400}ul{list-style:none}
@@ -87,7 +87,7 @@ body:has(footer[hidden]){--foot:0px}
 .marks .kept{stroke:#fff;stroke-width:16;transform:rotate(-93deg);stroke-dasharray:60.4 200;stroke-dashoffset:calc(var(--gone)*-60px + .35px)}
 :root,[data-scene=sea]{--ring:#fbf1e0;--track:#ffffff3d}[data-scene=peak]{--ring:#fbe6df;--track:#ffffff3d}[data-scene=pond]{--ring:light-dark(#2f5a3c,#c6d6be);--track:light-dark(#1d2d2a3d,#e7ede433)}
 .time{font-size:27cqi;font-weight:300;line-height:1;white-space:nowrap;letter-spacing:-.02em;translate:0 -6%}.time.long{font-size:23cqi}
-.time i{display:inline-block;width:.56em;text-align:center;font-style:normal}.time b{display:inline-block;width:.28em;text-align:center;font-weight:300}
+.time i{display:inline-block;width:.585em;text-align:center;font-style:normal}.time b{display:inline-block;width:.28em;text-align:center;font-weight:300}
 .ends{position:absolute;top:66%}
 .hush{position:absolute;top:75%;width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}

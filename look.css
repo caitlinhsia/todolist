@@ -1,7 +1,7 @@
 /* Home. One thing leads: its name is the largest and boldest on the page, and Start is the only thing with a shape of its own. Everything else is quieter words. */
 body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:var(--ring)}.hero,.home{--col:96px}.hero{--big:clamp(2rem,3.6vw,2.75rem)}
 .hero .upnext{width:100%;max-width:none}
-.hero .upnext h2{font-size:var(--big);font-weight:500;line-height:1.22;max-width:620px}
+.hero .upnext h2{font-size:var(--big);font-weight:300;line-height:1.22;max-width:620px}
 .hero .named .tick{margin-top:max(-4px,calc((var(--big)*1.22 - 44px)/2))}.hero .named.p0{--ring:color-mix(in srgb,currentColor 75%,transparent)}.hero .named .tick::before{width:26px;height:26px;border-width:1.5px}
 .hello h1{font-size:1.0625rem;font-weight:500}.hello p{font-size:1rem}
 .under{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;min-height:28px;margin-top:6px}.under p{margin:0}
@@ -34,7 +34,7 @@ body{--sun:light-dark(var(--accent),var(--ring))}[data-scene=pond] body{--sun:va
 [data-scene] :is(.strip,.hero)::after{content:none}
 [data-scene] .hero{justify-content:flex-start;gap:clamp(76px,16.5dvh,150px);min-height:0;padding-bottom:12px}
 .home{gap:18px;padding-top:0}
-.strip h1{font-weight:500}
+.strip h1{font-weight:300}
 @media(max-width:759px){[data-scene] nav{background:linear-gradient(transparent,var(--bg) 34%)}}
 @media(min-width:760px){.list{--col:110px}.hero,.home{--col:150px}[data-scene] .hero{gap:clamp(90px,20dvh,210px)}[data-scene] .hero .ja{font-size:.9375rem;letter-spacing:.2em;right:calc(max(var(--side),calc((100vw - 760px)/2)) + 170px)}}
 @media(max-width:19.9em){[data-scene=sea] .glint{display:none}[data-scene=sea] .est{all:unset}}
@@ -58,7 +58,7 @@ dialog:not(:has(.recap)){--hz:calc(max(20px,env(safe-area-inset-top)) + 46px);pa
     radial-gradient(circle 70px at calc(100% - var(--in) - 32px) calc(var(--hz) - 25px),color-mix(in srgb,var(--orb) 32%,transparent),color-mix(in srgb,var(--orb) 9%,transparent) 50%,transparent) 0 0/100% var(--hz) no-repeat local,
     linear-gradient(var(--air),var(--low) var(--hz),var(--wet) var(--hz),var(--bg) calc(var(--hz) + 340px)) no-repeat local var(--bg)}
 @media(min-width:760px){dialog:not(:has(.recap)){--hz:max(76px,11dvh)}}
-dialog h1,.recap h1{font-weight:500}
+dialog h1,.recap h1{font-weight:300}
 [data-scene] .now::before{background:linear-gradient(color-mix(in srgb,var(--bg) 34%,transparent),transparent 64px,transparent 52%,color-mix(in srgb,var(--bg) 62%,transparent) 80%)}
 :root[data-scene=sea]:not([data-light]) dialog:has(.recap){--far:#1b4563;--near:#17405c}
 :root[data-scene=sea][data-light] dialog:has(.recap){--far:#f1e6dc;--near:#a5c9d5}
