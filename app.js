@@ -1457,7 +1457,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     mark();
   };
   // Sound needs a tap first, including after a reload in the middle of a timer.
-  document.addEventListener('pointerup', () => { if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); } });
+  for (const kind of ['pointerup', 'keydown']) document.addEventListener(kind, () => {
+    if (s.ambient) { Sounds.wake(); setTimeout(ambient, 150); }
+    else if (s.sound && (s.focus || s.rest)) Sounds.wake(); // or its end would be silent
+  });
   document.addEventListener('click', tap);
   document.addEventListener('keydown', e => {
     const row = e.altKey && !e.ctrlKey && !e.metaKey && /^Arrow(Up|Down)$/.test(e.key) && !query && tab !== 'notes' && !sheet.open && document.activeElement?.closest('.todo[data-id]');

@@ -31,7 +31,7 @@ async function going(b, url, left, rounds) {
   L.bringUp(s, i.id, t); L.start(s, i.id, 15, t, rounds ? P.begin(P.USUAL) : undefined); s.focus.since = t - s.focus.total + left; s.sound = true; s.ambient = false;
   await p.evaluate(x => { localStorage.setItem('just-this', x); localStorage.setItem('just-this-spare', x); }, JSON.stringify(s));
   await p.reload(); await p.waitForSelector('#time');
-  await p.mouse.click(5, 700); await p.evaluate(() => Sounds.wake()); // sound is only allowed after a tap
+  await p.mouse.click(5, 700); // sound is only allowed after a tap, and any tap will do
   return { p, wrong, end: t + left, over: () => p.evaluate(() => document.title), rung: () => p.evaluate(() => rung) };
 }
 
