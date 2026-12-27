@@ -13,7 +13,9 @@ const pw = (() => { for (const p of ['playwright', '/opt/node-tools/node_modules
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
 test('the mini player shows the step to do now, and keeps up with the app', { skip: !pw, timeout: 60000 }, async () => {
+  let cut = false; // from here on, stylesheets and fonts can't be had from the network
   const srv = http.createServer((q, a) => {
+    if (cut && /\.(css|woff2)$/.test(q.url)) return q.socket.destroy();
     const f = path.join(here, new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
     if (!fs.existsSync(f)) { a.writeHead(404); return a.end(); }
     a.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); a.end(fs.readFileSync(f));
@@ -37,10 +39,15 @@ test('the mini player shows the step to do now, and keeps up with the app', { sk
     L.bringUp(s, i.id, t); L.setSteps(i, [{ text: 'Open the notes' }, { text: 'Write one line' }, { text: 'Read it' }]); s.sound = false; s.still = true;
     await p.evaluate(x => { localStorage.setItem('just-this', x); localStorage.setItem('just-this-spare', x); }, JSON.stringify(s));
     await p.reload(); await p.click('nav [data-tab=timer], nav button:has-text("Timer")');
+    // The real window isn't looked after by the service worker, so it has to be dressed in what the app already has.
+    await p.waitForFunction(() => [...document.querySelectorAll('link[data-later]')].every(l => l.sheet)); cut = true;
     const open = p.waitForEvent('popup'); await p.click('#view button.main:has-text("Start")'); const w = await open;
     const says = text => w.waitForFunction(x => document.querySelector('h1')?.textContent === x, text, { timeout: 5000 });
     await says('Open the notes'); assert.equal(await w.textContent('.count'), 'Step 1 of 3');
     assert.equal(await w.evaluate(() => getComputedStyle(document.querySelector('.do')).opacity), '1', 'its button is in sight without pointing at it');
+    const look = x => x.evaluate(() => getComputedStyle(document.body).getPropertyValue('--bg') + getComputedStyle(document.body).color);
+    assert.equal(await look(w), await look(p), 'the colours of the app');
+    assert.equal(await w.evaluate(() => getComputedStyle(document.querySelector('.mark')).fill), 'none', 'a fine ring, not a black disc');
     await w.click('[data-a=ticked]'); await says('Write one line'); assert.match(await p.innerText('#view'), /Write one line/, 'ticked there, and here');
     await p.click('#stepnow'); await says('Read it'); assert.equal(await w.textContent('.count'), 'Step 3 of 3');
     await w.click('[data-a=ticked]'); await says('Essay'); assert.equal(await w.textContent('.count'), 'All steps done');

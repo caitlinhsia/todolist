@@ -70,6 +70,32 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
   .counting .count{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(max-height:99px){.say .note,.mini:not(.counting) .say:has(h1:not(:empty)) .count,.counting .say h1{display:none}.say h1{-webkit-line-clamp:2;line-height:1.2}.do button{min-height:32px;padding-block:3px}}`;
 
+  // The rules the app already has, handed over. The service worker doesn't look after this window, so a stylesheet or a font it asked for itself
+  // would come from the network every time, and offline, or on a poor connection, it would open with no style at all.
+  function borrow(file, doc) {
+    const href = new URL(file, location.href).href, from = [...document.styleSheets].find(x => x.href === href);
+    let rules;
+    try { rules = [...from.cssRules]; } catch { // not here, or not readable
+      const css = doc.createElement('link');
+      css.rel = 'stylesheet'; css.href = href;
+      return doc.head.append(css);
+    }
+    const css = doc.createElement('style'), faces = rules.filter(r => r instanceof CSSFontFaceRule);
+    css.textContent = rules.filter(r => !faces.includes(r)).map(r => r.cssText).join('\n');
+    doc.head.append(css);
+    for (const { style } of faces) lend(style, href, doc);
+  }
+  // Fetched by the app, so it comes from the saved set. A font that can't be had leaves the next one in line.
+  async function lend(style, href, doc) {
+    try {
+      const get = k => style.getPropertyValue(k), r = await fetch(new URL(/url\(["']?([^"')]+)/.exec(get('src'))[1], href));
+      if (!r.ok) return;
+      const more = { weight: 'font-weight', display: 'font-display', ascentOverride: 'ascent-override', descentOverride: 'descent-override', lineGapOverride: 'line-gap-override' };
+      const face = new doc.defaultView.FontFace(get('font-family').replace(/["']/g, ''), await r.arrayBuffer(), Object.fromEntries(Object.entries(more).map(([k, v]) => [k, get(v)]).filter(([, v]) => v)));
+      doc.fonts.add(face);
+    } catch {}
+  }
+
   // Call from a tap: browsers only open the window then.
   async function open({ tap, tick, closed }) {
     if (isOpen()) return;
@@ -78,7 +104,7 @@ body.mini{--ringed:min(100vh - 36px,36vw,300px);height:100vh;min-height:0;paddin
     try { w = await (opening = documentPictureInPicture.requestWindow({ width: 340, height: 176 })); } finally { opening = null; }
     win = w; shown = {};
     const doc = w.document, look = doc.createElement('style');
-    for (const f of ['style.css', 'light.css']) { const css = doc.createElement('link'); css.rel = 'stylesheet'; css.href = new URL(f, location.href).href; doc.head.append(css); }
+    for (const f of ['style.css', 'light.css']) borrow(f, doc);
     look.textContent = LOOK;
     doc.head.append(look);
     doc.title = 'Just This';
