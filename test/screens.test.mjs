@@ -84,6 +84,10 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     if (await h.evaluate(() => document.body.dataset.tab) !== 'home') wrong.push(`${at}: a press didn't wait`);
     come(); await h.waitForFunction(() => document.body.dataset.tab === 'todo', null, { timeout: 5000 }).catch(() => wrong.push(`${at}: a press was lost`));
     if (!/Call Sam/.test(await h.evaluate(() => localStorage['just-this']))) wrong.push(`${at}: what was typed was lost`);
+    at = 'Undo'; const cx4 = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), u = await cx4.newPage(); u.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    await u.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, still: false }));
+    await u.goto(url); await whole(u); await u.click('nav [data-to=todo]'); await u.click('#t-a'); await u.focus('#toast [data-a=undo]'); await u.keyboard.press('Enter'); await u.waitForTimeout(300);
+    if (!await u.evaluate(() => document.querySelector('#view').contains(document.activeElement))) wrong.push(`${at}: the keyboard lost its place`);
     at = 'The look around'; await fresh(); await press('tour'); if (!await p.locator('dialog[open]').count()) wrong.push(`${at}: nothing opened`);
     for (const k of KINDS) { at = `A new note, ${k}`; await fresh(); await p.click('nav [data-to=notes]'); await press('note-new'); await p.evaluate(k => document.querySelector(`#sheet [data-kind=${k}]`).click(), k); await p.waitForTimeout(50); if (await p.evaluate(() => document.body.dataset.tab) !== 'map') wrong.push(`${at}: didn't open`); }
     for (const t of ['home', 'todo', 'timer', 'notes', 'done']) { at = `The ${t} tab`; await fresh(); await p.click(`nav [data-to=${t}]`); if (!await p.locator('#view h1').count()) wrong.push(`${at}: empty`); }

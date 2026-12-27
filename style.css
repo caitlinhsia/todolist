@@ -46,8 +46,8 @@ button:active:enabled{opacity:.62}
 .stackup>.main{justify-self:start}
 .quiet{padding-inline:8px;font-weight:400}
 /* A hairline under the words says they can be pressed. Those at the very top, and in the map's own bar, are known by their place. */
-:is(.line,.quiet,#toast button):not(header *,.map-menu *,.map-tools *){text-decoration:underline 1px color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:.42em;text-decoration-skip-ink:none}
-@media(hover:hover){:is(.line,.quiet,#toast button):hover:enabled{text-decoration-color:currentColor}}
+:is(.line,.quiet,:is(#toast,.toast) button):not(header *,.map-menu *,.map-tools *){text-decoration:underline 1px color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:.42em;text-decoration-skip-ink:none}
+@media(hover:hover){:is(.line,.quiet,:is(#toast,.toast) button):hover:enabled{text-decoration-color:currentColor}}
 /* Words line up with the edge and with each other, and are kept apart by space alone. */
 .row>:is(.line,.quiet,.main){padding-inline:0;min-width:44px;margin-inline:0;text-align:start}
 .row:not(.between){gap:4px 26px}.row.between>:is(.line,.quiet):last-child{text-align:end}
@@ -201,12 +201,12 @@ nav{position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-auto-flow:column;g
 nav button{position:relative;color:var(--soft);font-weight:400;padding-inline:4px}
 nav [aria-current]{color:var(--ink);font-weight:500}
 nav [aria-current]::after{content:"";position:absolute;left:50%;bottom:10px;width:20px;height:1px;margin-left:-10px;background:currentColor}
-#toast{position:fixed;z-index:4;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:1rem}
+:is(#toast,.toast){position:fixed;z-index:4;top:calc(56px + env(safe-area-inset-top));left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:var(--r);padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;font-size:1rem}
 #toast:empty{display:none}
 body:has(.strip,.hero) main{padding-bottom:84px}
 body:has(.strip,.hero) #toast{top:auto;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
-#toast span{padding-block:10px;padding-right:10px;overflow-wrap:anywhere}
-#toast button{padding-inline:10px}
+:is(#toast,.toast) span{padding-block:10px;padding-right:10px;overflow-wrap:anywhere}
+:is(#toast,.toast) button{padding-inline:10px}
 
 /* A sheet is a page of its own, with nothing showing behind it */
 dialog{border:0;border-radius:0;background:var(--bg);color:var(--ink);width:100%;max-width:none;height:100dvh;max-height:none;margin:0;overflow:auto;
@@ -411,7 +411,7 @@ kbd{font:inherit;font-weight:500}
 .tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 @media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}
 @media(max-width:350px){header i{display:none}}
-#toast button{white-space:nowrap;flex:none}@media(max-width:759px){#toast{padding:2px 6px 2px 14px;gap:2px}#toast span{padding-right:4px}#toast button{padding-inline:8px}}
+:is(#toast,.toast) button{white-space:nowrap;flex:none}@media(max-width:759px){:is(#toast,.toast){padding:2px 6px 2px 14px;gap:2px}:is(#toast,.toast) span{padding-right:4px}:is(#toast,.toast) button{padding-inline:8px}}
 /* The tabs sit beside the name here, and there isn't room for both */
 @media(min-width:760px) and (max-width:899px){header i{display:none}}
 .notify .between{flex-wrap:wrap}.notify .between>:first-child{flex:1 1 9em}

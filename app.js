@@ -99,8 +99,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Keep', 'Logic', 
   function toast(msg, before, extra = '') {
     clearTimeout(toastTimer);
     undoTo = before || null;
-    if (!msg) return Motion.out(toastBox, () => { toastBox.innerHTML = ''; });
-    Motion.stay(toastBox);
+    if (!msg) return Motion.out(toastBox);
     toastBox.innerHTML = `<span>${esc(msg)}</span>${extra}${before ? '<button data-a="undo">Undo</button>' : ''}`;
     toastTimer = setTimeout(() => toast(''), 8000);
   }

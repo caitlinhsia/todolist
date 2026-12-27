@@ -71,13 +71,11 @@
     ring,
     // One sheet giving way to another: the new words fade in.
     turn(e) { if (!calm()) for (const c of e.children) c.animate(IN, { duration: TIME, easing: OUT }); },
-    // Something small that goes: it fades, then it's taken away.
-    out(e, done) {
-      e.getAnimations().forEach(a => a.cancel());
-      if (calm() || !e.firstChild) return done();
-      e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GONE, easing: OUT }).finished.then(done, () => {});
+    // The message at the bottom goes at once, so nothing in it can still be pressed or hold the focus. A copy of it fades.
+    out(e) {
+      if (!calm() && e.firstChild) ghost(e, e.getBoundingClientRect(), { translate: 'none', maxWidth: 'none', bottom: 'auto', animation: 'none' }).classList.add(e.id);
+      e.textContent = '';
     },
-    stay(e) { e.getAnimations().forEach(a => a.cancel()); },
     // A change made in place, without a new page.
     shift(view, change) {
       const were = calm() ? [] : shown(view).map(e => [e, e.getBoundingClientRect()]);
