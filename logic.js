@@ -27,6 +27,9 @@
 
   const spots = r => { const out = {}; for (const k of ['w', 'n']) if (Array.isArray(r?.[k]) && r[k].length === 2 && r[k].every(x => Number.isFinite(x) && Math.abs(x) < 2e4)) out[k] = [r[k][0], r[k][1]]; return out.w || out.n ? out : null; };
 
+  // The sections of a list, each once.
+  const parts = list => { const ids = new Set(); return (Array.isArray(list) ? list : []).filter(x => x && typeof x.id === 'string' && /^[\w-]{1,60}$/.test(x.id) && typeof x.text === 'string' && x.text.trim() && !ids.has(x.id) && ids.add(x.id)).slice(0, 200).map(x => ({ id: x.id, text: x.text.trim().slice(0, 60), ...(x.shut === true && { shut: true }) })); };
+
   // Small steps: [{ text, done }]. `step` always says the current one, so everything that shows a first step shows the right one.
   // The list is replaced, never changed in place: copies of a to-do may share it.
   const MAX_STEPS = 50;
@@ -107,7 +110,10 @@
         // Its colour on the map, 1 to 6, and a few words explaining it. Neither is there until it's chosen or written.
         ...([1, 2, 3, 4, 5, 6].includes(r.hue) && { hue: r.hue }), ...(str(r.about).trim() && { about: r.about.trim().slice(0, 200) }),
         ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(r.apart === true && r.state === 'note' && { apart: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
-        ...(Array.isArray(r.links) && r.links.length && { links: r.links })
+        ...(Array.isArray(r.links) && r.links.length && { links: r.links }),
+        // Lists (lists.js): what a list is for and its sections, then which section something is in, its place there, and its details.
+        ...(r.state === 'note' && ['do', 'keep'].includes(r.list) && { list: r.list }), ...(r.state === 'note' && parts(r.secs).length && { secs: parts(r.secs) }),
+        ...(/^[\w-]{1,60}$/.test(str(r.sec)) && { sec: r.sec }), ...(r.kept === true && r.state === 'note' && { kept: true }), ...(Number.isFinite(r.ord) && { ord: r.ord }), ...(str(r.desc).trim() && { desc: r.desc.slice(0, 16000) })
       });
     }
     for (const i of s.items) if (i.steps) setSteps(i, i.steps);
@@ -311,16 +317,16 @@
   function moment(i) { if (!i.due || !i.at) return 0; const [y, m, d] = i.due.split('-').map(Number), [h, n] = i.at.split(':').map(Number); return new Date(y, m - 1, d, h, n).getTime(); }
 
   // Topics are notes that other things hang from. They come from "#school" or the map.
-  const topics = s => { const up = new Set(s.items.filter(i => i.state !== 'done').map(i => i.parent)); return s.items.filter(i => i.state === 'note' && up.has(i.id)); };
+  const topics = s => { const up = new Set(s.items.filter(i => i.state !== 'done').map(i => i.parent)); return s.items.filter(i => i.state === 'note' && !i.kept && up.has(i.id)); };
   function topic(s, name, now) {
-    const same = s.items.find(i => i.state === 'note' && i.text.toLowerCase() === name.toLowerCase());
+    const same = s.items.find(i => i.state === 'note' && !i.kept && i.text.toLowerCase() === name.toLowerCase());
     if (same) return same;
     const [i] = add(s, name, now);
     i.state = 'note';
     return i;
   }
   // The topic a thing belongs to, however deep it is.
-  function topicOf(s, i) { let p = i; for (let k = 0; k < 50 && p?.parent; k++) { p = get(s, p.parent); if (p?.state === 'note') return p; } return null; }
+  function topicOf(s, i) { let p = i; for (let k = 0; k < 50 && p?.parent; k++) { p = get(s, p.parent); if (p?.state === 'note' && !p.kept) return p; } return null; }
   function remove(s, id) {
     const i = get(s, id);
     if (!i) return;
@@ -349,7 +355,8 @@
   function onMap(s, id) {
     const kids = new Map(), out = new Set();
     for (const i of s.items) kids.set(i.parent, [...(kids.get(i.parent) || []), i]);
-    const walk = i => { if (out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(walk); };
+    const walk = i => { if (out.has(i) || i.kept || i.list === 'keep') return; // lists of notes aren't on it
+      out.add(i); (kids.get(i.id) || []).forEach(walk); };
     for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && ((i.state === 'note' && !i.apart) || i.onmap || kids.has(i.id)))) walk(i);
     return [...out];
   }
@@ -377,7 +384,7 @@
     const all = s.items.filter(i => ['inbox', 'today', 'later'].includes(i.state));
     const key = by === 'pri' ? i => 'p' + i.pri : by === 'topic' ? i => topicOf(s, i)?.id || '' : i => i.off === dayOf(now) || (s.focus?.id !== i.id && reached(i, now)) ? 'tom' : lapsed(s, i, now) ? 'some' : s.focus?.id === i.id || spreading(i) || (i.state === 'today' && i.mins) || (i.due ? i.due <= today : i.state === 'today') ? 'today' : !i.due ? 'some' : i.due === tom ? 'tom' : i.due <= week ? 'week' : 'after';
     const order = by === 'pri' ? [['p1', 'High'], ['p2', 'Medium'], ['p3', 'Low'], ['p0', 'No priority']]
-      : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No topic']])
+      : by === 'topic' ? [...new Set(all.map(i => topicOf(s, i)))].filter(Boolean).map(t => [t.id, t.text]).sort((a, b) => a[1].localeCompare(b[1])).concat([['', 'No list']])
       : [['today', 'Today'], ['tom', 'Tomorrow'], ['week', 'Next 7 days'], ['after', 'Later'], ['some', 'Any time']];
     const when = i => (i.due && i.due > today ? i.due : i.due || (i.state === 'today' ? today : '9')) + (i.at || '99');
     const zone = i => Math.sign(i.pos || 0);

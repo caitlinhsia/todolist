@@ -7,7 +7,8 @@
   const hue = (i, up = 'p') => i.hue ? i.hue - 1 : up;
   // { topics: [{ item, kids, colour }], hubs: [{ item, kids }], loose: [items] }. topics are the first map's. Missing parents and loops are treated as no parent.
   // slots: each topic's own number, for its side, so nothing swaps about when others come and go.
-  function tree(items, { done = false, slots = {} } = {}) {
+  function tree(all, { done = false, slots = {} } = {}) {
+    const items = all.filter(i => !i.kept && i.list !== 'keep'); // lists of notes stay lists (lists.js)
     const by = new Map(items.map(i => [i.id, i])), up = new Map();
     for (const i of items) {
       let p = by.has(i.parent) ? i.parent : '';

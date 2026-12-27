@@ -324,3 +324,21 @@ test('one press deletes a to-do from its row, several go together, and Undo brin
   await t.back(); assert.deepEqual([await t.tab(), await p.locator('.pickbar').count()], ['todo', 0]);
   await p.click('#select'); await p.click('#pick-all'); await p.click('#pick-drop'); assert.deepEqual(await ids(), []); await undo(); assert.deepEqual(await ids(), all);
 }));
+
+test('a list opens whole, with sections that can be filled, folded, moved and undone', opts, () => app({ items: [...some(2), it('l', 'School', { state: 'note', list: 'do', secs: [{ id: 'a', text: 'History' }, { id: 'b', text: 'Biology' }] }), it('x', 'Essay', { state: 'inbox', parent: 'l', sec: 'a', desc: 'Two pages', steps: [{ text: 'Open it', done: false }] }), it('k', 'Gifts', { state: 'note', list: 'keep' }), it('g', 'Scarf', { state: 'note', kept: true, parent: 'k' })] }, async t => {
+  const { p } = t, get = async id => (await t.saved()).items.find(i => i.id === id), text = () => p.innerText('#view');
+  await t.to('todo'); assert.doesNotMatch(await text(), /Scarf/); await p.click('#as-lists'); await p.click('#l-l');
+  assert.match(await text(), /History[\s\S]*Essay[\s\S]*Two pages[\s\S]*Open it[\s\S]*Biology/);
+  await p.click('#ls-x-0'); assert.equal((await get('x')).steps[0].done, true);
+  await p.fill('#la-b', 'Lab p1'); await p.press('#la-b', 'Enter'); await p.keyboard.type('Quiz'); await p.keyboard.press('Enter');
+  assert.deepEqual((await t.saved()).items.filter(i => i.sec === 'b').map(i => [i.text, i.pri || 0, i.parent]), [['Lab', 1, 'l'], ['Quiz', 0, 'l']]);
+  await p.click('#f-a'); await p.waitForTimeout(100); await t.again(); await t.to('todo'); await p.click('#as-lists'); await p.click('#l-l'); assert.equal(await p.locator('details[data-sec=a]').getAttribute('open'), null, 'still folded');
+  await p.focus('#o-' + (await t.saved()).items.find(i => i.text === 'Lab').id); await p.keyboard.press('Alt+ArrowUp'); assert.equal((await t.saved()).items.find(i => i.text === 'Lab').sec, 'a');
+  await p.click('#sm-b'); await p.fill('#sec-name', 'Science'); await p.click('#secform .main'); assert.match(await text(), /Science/);
+  await p.click('#sec-new'); await p.fill('#sec-name', 'Later'); await p.press('#sec-name', 'Enter'); assert.equal((await get('l')).secs.length, 3);
+  await p.click('#l-more'); await p.click('[data-a=listdrop]'); assert.equal(await get('x'), undefined); await p.click('#toast [data-a=undo]'); assert.ok(await get('x'));
+  await p.click('#l-l'); await t.back(); assert.equal(await p.locator('#l-new').count(), 1); // Back goes to the names of the lists
+  await p.click('#l-k'); await p.fill('#la-', 'Call Mom tmr'); await p.press('#la-', 'Enter'); const n = (await t.saved()).items.at(-1); assert.deepEqual([n.text, n.state, n.due || ''], ['Call Mom tmr', 'note', '']);
+  await p.focus('#o-g'); await p.keyboard.press('d'); assert.equal((await get('g')).state, 'note', 'a note can’t be finished by a key');
+  await t.to('home'); assert.doesNotMatch(await text(), /Scarf|Call Mom/);
+}));
