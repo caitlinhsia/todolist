@@ -388,7 +388,7 @@ input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:colo
 input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--soft)}
 input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--soft)}
 input[type=range]:disabled{opacity:.4;cursor:default}
-@media(forced-colors:active){input[type=range]{appearance:auto}}
+@media(forced-colors:active){input[type=range]{appearance:auto;outline:1px solid CanvasText}input[type=range]::-moz-range-thumb{background:ButtonText}.stepnow{background:ButtonFace}}
 .keys{margin:0;display:grid}.keys div{display:grid;grid-template-columns:72px 1fr;align-items:center;min-height:44px}.keys div+div{border-top:1px solid var(--rule)}.keys dd{margin:0}
 kbd{font:inherit;font-weight:500}
 /* A heading, with where it leads on the same line */
