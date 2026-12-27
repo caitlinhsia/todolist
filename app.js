@@ -1209,6 +1209,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     L.move(s, id, 'later', now);
     if (p.due && !i.due) { L.plan(i, { due: p.due, at: p.at, repeat: p.repeat }, now); alarm([i]); }
   }
+  const typeFirst = () => { $('freshbox')?.focus(); toast('Type what you’re doing first'); };
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   Stickies.use({ half: typed, s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
@@ -1277,7 +1278,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
     // With rounds on, each to-do is a whole set of them. What's kept is the usual length, for when rounds are off again.
-    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; also = true; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }); },
+    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }); },
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();
@@ -1350,7 +1351,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
     recap: () => { const w = LookBack.recap(s, Date.now()); if (!w) return; open(LookBack.recapSheet(w, esc));
-      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); if (s.scene === 'pond') c.remove(); else Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } s.recap = w.key; save(); render(); },
+      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); if (s.scene === 'pond') c.remove(); else Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.width ? b.left + b.width / 2 - a().left : c.clientWidth - 48, foot: c.clientHeight, band: hz * 1.3, y: hz * (s.scene !== 'peak' ? .62 : c.clientWidth < 760 ? .36 : .15), r: 25 }; }); } s.recap = w.key; save(); render(); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),
@@ -1369,7 +1370,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
         return breakDown(made);
       }
       const i = L.get(s, d.id);
-      if (i) breakDown(i); else $('freshbox')?.focus();
+      if (i) breakDown(i); else typeFirst();
     },
     roundsedit: () => roundsForm(),
     spread: d => spreadSheet(L.get(s, d.id)),
@@ -1611,7 +1612,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       // Straight to begin(), with nothing waited for: the mini player may only open right after a press.
       let id = current()?.id;
       if (text.trim()) change(() => { const [i] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([i]); id = i.id; });
-      if (id) go(id); else $('freshbox').focus();
+      if (id) go(id); else typeFirst();
     } else if (f.id === 'choose') {
       const text = $('chosen').value.trim(), same = list().find(i => i.text.toLowerCase() === text.toLowerCase());
       if (same) return s.focus && s.focus.id !== same.id ? go(same.id) : actions['take-up']({ id: same.id });

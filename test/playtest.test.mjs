@@ -199,3 +199,12 @@ test('with rounds on, a plan counts a whole set for each to-do', opts, () => app
   assert.deepEqual(await long(), ['115', '115']); await p.click('#dp-go');
   assert.deepEqual((await t.saved()).items.map(i => i.mins), [15, 15], 'the usual length, for when rounds are off'); await plan(); assert.deepEqual(await long(), ['115', '115']);
 }));
+
+test('Start with nothing typed says what to do, and at midnight Done names the day that’s ending', opts, async () => {
+  await app({ items: [] }, async t => { await t.to('timer'); await t.p.click('#fresh .main'); assert.match(await t.p.textContent('#toast'), /Type what you’re doing first/); assert.equal(await t.p.evaluate(() => document.activeElement.id), 'freshbox'); });
+  const at = new Date(2026, 11, 28, 0, 5).getTime();
+  await app({ seen: at, items: [it('d', 'Essay', { state: 'done', doneAt: at - 36e5 })] }, async t => {
+    await t.p.clock.setFixedTime(at); await t.p.reload(); await t.ready(); await t.to('done');
+    assert.equal(await t.p.locator('#found h2').first().textContent(), 'Sunday');
+  });
+});
