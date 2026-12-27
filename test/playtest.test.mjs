@@ -220,7 +220,7 @@ test('Your week can always be closed without scrolling', opts, () => {
 /* Notes and the map */
 const idea = (id, text, more) => it(id, text, { state: 'note', ...more });
 const two = () => [idea('bio', 'Biology', { hub: true }), idea('cell', 'Cell parts', { parent: 'bio' }), it('lab', 'Label the diagram', { parent: 'cell', state: 'inbox' }), idea('chem', 'Chemistry', { hub: true }), idea('atom', 'Atoms', { parent: 'chem', links: [{ to: 'cell' }] })];
-const openMap = async (t, name) => { await t.to('notes'); await t.p.click(`.n-open:has-text("${name}")`); await t.p.waitForSelector('button.map-node'); }, press = (p, name) => p.click(`.map-menu button:text-is("${name}")`);
+const openMap = async (t, name) => { await t.to('notes'); if (await t.p.locator('#n-back').count()) await t.p.click('#n-back'); await t.p.click(`.n-open:has-text("${name}")`); await t.p.waitForSelector('button.map-node'); }, press = (p, name) => p.click(`.map-menu button:text-is("${name}")`);
 
 test('what’s added under a topic is an idea, and only becomes a to-do when asked', opts, () => app({ items: two() }, async t => {
   const { p } = t, was = (await t.saved()).items.find(i => i.id === 'lab'), of = async text => (await t.saved()).items.find(i => i.text === text);
@@ -229,7 +229,7 @@ test('what’s added under a topic is an idea, and only becomes a to-do when ask
   await p.click('#map-n-lab'); await press(p, 'Add'); await p.fill('#map-type', 'Find a pencil'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
   assert.equal((await of('Find a pencil')).state, 'inbox', 'part of a to-do is a to-do');
   await t.to('todo'); assert.doesNotMatch(await p.textContent('#view'), /membrane|lipids/); assert.match(await p.textContent('#view'), /Label the diagram/);
-  await openMap(t, 'Biology'); await p.click(`#map-n-${m.id}`); await press(p, 'Make it a to-do'); await p.waitForTimeout(400);
+  await openMap(t, 'Biology'); await p.click(`#map-n-${m.id}`); await press(p, 'More'); await press(p, 'Make it a to-do'); await p.waitForTimeout(400);
   const now = await of('membrane'); assert.notEqual(now.state, 'note'); assert.equal(now.parent, 'cell'); assert.equal(await p.locator('.m-task').count(), 3);
   await t.again(); assert.equal((await of('lipids')).parent, m.id); assert.deepEqual({ ...(await of('Label the diagram')), touched: 0 }, { ...was, touched: 0 }, 'one from before is as it was');
 }));
@@ -249,7 +249,7 @@ test('each map is its own page, and a connection to another map can be followed 
   await p.click('[data-a=note-make][data-kind=map]'); await p.fill('#map-type', 'French'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
   assert.deepEqual(await names(), ['French']); assert.equal((await t.saved()).items.length, 6);
   // Deleting it goes back to the list, and leaves the others alone.
-  await p.click('.map-node.middle'); await press(p, 'Delete this map'); await p.waitForTimeout(400); assert.equal(await p.locator('#n-new').count(), 1); assert.equal((await t.saved()).items.length, 5);
+  await press(p, 'Delete this map'); await p.waitForTimeout(400); assert.equal(await p.locator('#n-new').count(), 1); assert.equal((await t.saved()).items.length, 5);
 }));
 
 test('a topic can have its own colour and a small detail, and what’s under it follows the colour', opts, () => app({ items: two() }, async t => {
