@@ -91,7 +91,7 @@ void main(){vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y,down=(R.y-gl_FragCoord.y)/
    float h=top-(k<.5?34.:26.)*(F(vec2(px*(.0085-.0016*k)+k*7.3+1.7,k*3.1))-.5)*1.7-2.*V(vec2(px*.09,k)),in1=smoothstep(-.7,.7,down-h);
    vec3 g=mix(tone(vec3(.130,.198,.312),vec3(.700,.760,.830)),tone(vec3(.078,.125,.210),vec3(.850,.880,.918)),k*.5);
    // A little of the picture's own slopes and trees on them.
-   vec3 b=texture2D(M,vec2(abs(mod(px/1100.+k*.37+.2,2.)-1.),.150+.0014*max(down-h,0.)+.03*k)).rgb;g+=(dot(b,vec3(.3,.59,.11))-.42)*tone(vec3(.10,.13,.17),vec3(.20,.18,.15))*smoothstep(0.,14.,down-h)*exp(-max(down-h,0.)/170.);
+   vec3 b=texture2D(M,vec2(abs(mod(px/1100.+k*.37+.2,2.)-1.),.150+.0014*max(down-h,0.)+.03*k)).rgb;g+=(dot(b,vec3(.3,.59,.11))-.42)*tone(vec3(.08,.10,.13),vec3(.10,.09,.075))*smoothstep(0.,14.,down-h)*exp(-max(down-h,0.)/170.);
    hill+=(1.-hill.a)*in1*vec4(mix(g,mix(g,page,k>1.5?1.:.62),smoothstep(0.,k>1.5?fall*.4:fall*.26,down-h)),1.);}
   if(hill.a>.999){gl_FragColor=vec4(hill.rgb,1.);return;}
  }
