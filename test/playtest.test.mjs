@@ -116,3 +116,12 @@ test('the main to-do can be ticked off on Home, and Plan my day shows there are 
   assert.equal(await p.evaluate(() => { const u = document.getElementById('dp-list'); return u.scrollHeight - u.clientHeight; }), 0);
   const go = await p.locator('#dp-go').boundingBox(); assert.ok(go.y + go.height <= 844, 'the button stays in reach');
 }));
+
+test('a map from before isn’t listed twice, and a short note stays off the map', opts, () => app({ v: 1, items: [it('s', 'School', { state: 'note' }), it('c', 'chem', { state: 'note' }), it('x', 'Locker code')] }, async t => {
+  const { p } = t; await t.to('notes');
+  assert.equal(await p.locator('.n-card').count(), 1); assert.doesNotMatch(await p.textContent('#n-all'), /Short notes/);
+  await t.to('todo'); await p.click('.todo .item'); await p.evaluate(() => { const b = document.createElement('button'); Object.assign(b.dataset, { a: 'note', id: 'x' }); document.body.append(b); b.click(); b.remove(); });
+  await t.to('notes'); assert.match(await p.textContent('#n-all'), /Short notes[^]*Locker code/);
+  await t.again(); await t.to('notes'); assert.match(await p.textContent('#n-all'), /Short notes[^]*Locker code/);
+  await p.click('.n-open'); assert.deepEqual((await p.locator('.map-node.top').allTextContents()).sort(), ['School', 'chem']);
+}));

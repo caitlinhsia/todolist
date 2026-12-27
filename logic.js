@@ -104,7 +104,7 @@
         // Spread over the days until it's due, or offered to be.
         ...(P.spreads(r.spread) && { spread: P.spreads(r.spread) }),
         ...(P.tidy(r.enough, dayOf(now)) && { enough: P.tidy(r.enough, dayOf(now)) }), ...(r.off === dayOf(now) && r.state === 'later' && { off: r.off }),
-        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
+        ...(r.hub === true && r.state === 'note' && { hub: true }), ...(r.onmap === true && { onmap: true }), ...(r.apart === true && r.state === 'note' && { apart: true }), ...(spots(r.spot) && { spot: spots(r.spot) }),
         ...(Array.isArray(r.links) && r.links.length && { links: r.links })
       });
     }
@@ -344,7 +344,7 @@
     const kids = new Map(), out = new Set();
     for (const i of s.items) kids.set(i.parent, [...(kids.get(i.parent) || []), i]);
     const walk = i => { if (out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(walk); };
-    for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && (i.state === 'note' || i.onmap || kids.has(i.id)))) walk(i);
+    for (const i of kids.get(id) || []) if (id || (!(i.hub && i.state === 'note') && ((i.state === 'note' && !i.apart) || i.onmap || kids.has(i.id)))) walk(i);
     return [...out];
   }
   // Off the map, but not deleted.

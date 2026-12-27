@@ -534,7 +534,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
 
   /* Notes, and the maps among them */
   // To-dos that were made into notes, from before there were pages. The ones on a map are there.
-  const alone = (up = new Set(L.topics(s).map(i => i.id))) => i => i.state === 'note' && !up.has(i.id) && !i.hub && !i.parent && !i.onmap;
+  const alone = (up = new Set(L.topics(s).map(i => i.id))) => i => i.state === 'note' && !!i.apart && !up.has(i.id) && !i.hub && !i.parent;
   const loose = () => section('Short notes', '', s.items.filter(alone()).reverse());
   const notes = () => Notes.screen();
   const mapTools = { logic: L, task: id => asTask(id), get items() { return s.items; }, get hub() { return s.hub; }, change, finish: id => actions.finish({ id }),
@@ -1329,7 +1329,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       if (tab === 'timer') scrollTo(0, 0);
     },
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
-    note: d => send(d.id, 'note', 'Now a note'),
+    note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
