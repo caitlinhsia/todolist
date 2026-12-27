@@ -39,7 +39,7 @@ test('notes reach the other device, with edits and deletes, and leave the rest a
   assert.ok(!('pages' in Sync.pages(L.empty(NOW), {}, [undefined, {}], NOW).state));
 });
 test('a mind map starts from the main points of a note', () => {
-  assert.deepEqual(N.points({ kind: 'steps', text: 'Law', rows: [{ a: 'Write it', q: 'May' }, {}, { a: 'Vote' }, { a: 'Vote' }] }), ['Write it', 'May', 'Vote']);
+  assert.deepEqual(N.points({ kind: 'steps', text: 'Law', rows: [{ a: 'Write it', q: 'May' }, {}, { a: 'Vote' }, { a: 'Vote' }] }), ['Write it', 'May', 'Vote', 'Vote']);
   assert.deepEqual(N.points(p), ['dog', 'perro', 'cat']);
   assert.deepEqual(N.points({ kind: 'page', text: '', a: '- Osmosis\n- Water moves' }), ['Water moves'], 'the first line is already the middle');
   const many = N.points({ kind: 'page', text: 'T', a: Array.from({ length: 40 }, (_, k) => `${k} ${'word '.repeat(30)}`).join('\n') });
@@ -54,6 +54,15 @@ test('a messy thought is taken apart where it pauses, and what belongs together 
   assert.deepEqual(N.branches({ kind: 'page', text: '', a: 'Trip:\n- train\n- cat' }).map(x => x.text), ['train', 'cat']);
   assert.deepEqual(N.branches({ kind: 'page', text: '', a: 'Food: milk, eggs\nring the vet' }).map(x => x.text), ['milk', 'eggs', 'ring the vet']);
   assert.deepEqual(N.branches({ kind: 'page', text: '', a: '' }), []);
+});
+test('dates stay whole, repeated steps stay, and what is set in twice hangs twice as deep', () => {
+  assert.deepEqual(N.branches({ kind: 'steps', text: 'Soup', rows: ['Stir', 'Wait', 'Stir', 'Serve'].map(a => ({ a })) }).map(b => b.text), ['Stir', 'Wait', 'Stir', 'Serve']);
+  const of = a => N.points({ kind: 'page', text: 'T', a });
+  assert.deepEqual(of('Rent goes up on March 3, 2027 and I need to tell Sam and the bank'), ['Rent goes up on March 3, 2027 and I need to tell Sam and the bank']);
+  assert.deepEqual(of('see the dentist on Friday, March 5, then call the bank about the card, Friday, 3pm'), ['see the dentist on Friday, March 5', 'call the bank about the card', 'Friday, 3pm']);
+  assert.deepEqual(of('牛乳を買う。母に電話、猫の餌'), ['牛乳を買う', '母に電話', '猫の餌']);
+  const deep = N.branches({ kind: 'page', text: 'T', a: 'Trip\n  Pack\n    socks\n    charger\n  Tickets\nHome' });
+  assert.deepEqual(deep, [{ text: 'Trip', kids: [{ text: 'Pack', kids: [{ text: 'socks', kids: [] }, { text: 'charger', kids: [] }] }, { text: 'Tickets', kids: [] }] }, { text: 'Home', kids: [] }]);
 });
 test('no word of a note is lost on the way to a map', () => {
   const long = 'and '.repeat(40) + 'so on', said = b => b.flatMap(x => [x.text, ...x.kids.map(k => k.text)]).join(' ');

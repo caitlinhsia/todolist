@@ -52,15 +52,16 @@
   // What a mind map made from a note starts with: its main points, short enough to sit in a bubble.
   const short = (x, n) => x.length <= n ? x : `${x.slice(0, n).replace(/\s+\S*$/, '')}…`;
   // Thoughts often come out as one long run, so a long line, or the only one, is taken apart where it pauses. Short lines are left as they are.
-  const pause = x => x.split(/,\s+(?:(?:and|then)\s+)*/i), ends = x => x.replace(/[\s.,;]+$/, '').trim();
-  const thoughts = all => all.flatMap(l => all.length > 1 && l.length <= 60 ? [l] : l.split(/(?<=[.!?;])(?<!\b(?:e\.g|i\.e|dr|mr|mrs|ms|st|vs)\.)\s+/i).flatMap(x => all.length > 1 && x.length <= 60 ? [x] : pause(x)).map(ends)).filter(Boolean);
+  // Not inside a date: "March 3, 2027", "Friday, March 3", "Friday, 3pm".
+  const pause = x => x.split(/,\s+(?!(?:19|20)\d\d\b|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\d{1,2}(?::\d\d)?\s*[ap]\.?m\b)(?:(?:and|then)\s+)*|[、，]\s*/i), ends = x => x.replace(/[\s.,;。、，]+$/, '').trim();
+  const thoughts = all => all.flatMap(l => all.length > 1 && l.length <= 60 ? [l] : l.split(/(?<=[.!?;])(?<!\b(?:e\.g|i\.e|dr|mr|mrs|ms|st|vs)\.)\s+|(?<=[。！？])\s*/i).flatMap(x => all.length > 1 && x.length <= 60 ? [x] : pause(x)).map(ends)).filter(Boolean);
   // "Food: milk, eggs" is a name, then what's listed under it.
   const listed = x => { const [, name, rest] = /^([^:]{2,40}):\s+(.+)$/.exec(x) || [], parts = name ? pause(rest).map(ends).filter(Boolean) : []; return parts.length > 1 ? [name, ...parts] : null; };
   // [{ text, kids }]. What's set in under a line, or listed after a colon, hangs from it. In the other layouts, what's written beside something does.
   // Every word is kept, however long. Something said twice in one place is there once.
   function branches(p) {
     const main = { cornell: 'q', cards: 'q', compare: 'q', steps: 'a' }[p.kind], out = [], top = { text: title(p), kids: out };
-    const add = (to, x) => { const text = x.replace(/\s+/g, ' ').trim(); if (!text) return null; if (to === out && text === top.text) return top; let b = to.find(b => b.text === text); if (!b) to.push(b = { text, kids: [] }); return b; };
+    const add = (to, x) => { const text = x.replace(/\s+/g, ' ').trim(); if (!text) return null; if (to === out && text === top.text) return top; let b = p.kind !== 'steps' && to.find(b => b.text === text); if (!b) to.push(b = { text, kids: [] }); return b; };
     const apart = x => thoughts(str(x).split('\n').flatMap(l => lines({ a: l })));
     if (main) {
       for (const r of p.rows || []) {
@@ -72,19 +73,25 @@
       return out;
     }
     const few = lines(p).length;
-    let head = null, open = false;
+    let open = false, over = []; // what a set-in line could hang from, outermost first, with how far in each is
+    const last = b => { over = b ? [[-1, b]] : []; };
     for (const l of [p.a, p.sum].flatMap(x => str(x).split('\n'))) {
       const [x] = lines({ a: l });
       if (!x) { open = false; continue; }
-      const set = /^(?:\s{2,}|\t)/.test(l), deep = head && (set || (open && /^\s*[-*•–]\s/.test(l))), list = !deep && listed(x);
-      if (list) { const [name, ...parts] = list, b = add(out, name); parts.forEach(y => add(b.kids, y)); head = null; continue; }
-      if (deep) { add(head.kids, ends(x) || x); continue; }
+      const set = /^(?:\s{2,}|\t)/.test(l), deep = over.length && (set || (open && /^\s*[-*•–]\s/.test(l))), list = !deep && listed(x);
+      if (list) { const [name, ...parts] = list, b = add(out, name); parts.forEach(y => add(b.kids, y)); last(null); continue; }
+      if (deep) {
+        const far = /^\s*/.exec(l)[0].replace(/\t/g, '  ').length;
+        while (over.length > 1 && over.at(-1)[0] >= far) over.pop();
+        over.push([far, add(over.at(-1)[1].kids, ends(x) || x)]);
+        continue;
+      }
       open = /:$/.test(x);
-      head = (few > 1 && x.length <= 60 ? [x.replace(/:$/, '')] : thoughts([x])).map(y => add(out, y)).at(-1) || null;
+      last((few > 1 && x.length <= 60 ? [x.replace(/:$/, '')] : thoughts([x])).map(y => add(out, y)).at(-1));
     }
     return out;
   }
-  const points = p => branches(p).flatMap(b => [b.text, ...b.kids.map(k => k.text)]);
+  const points = p => { const all = bs => bs.flatMap(b => [b.text, ...all(b.kids)]); return all(branches(p)); };
   // A note as it's read out: sentence by sentence, since the voice takes a little at a time.
   function aloud(p) {
     const own = p.kind === 'steps' ? (p.rows || []).filter(r => str(r.a).trim()).flatMap((r, k) => [`Step ${k + 1}`, r.a, r.q]) : p.kind === 'compare' ? (p.rows || []).flatMap(r => [r.q, ...(p.cols || []).map((c, j) => str(r['abc'[j]]).trim() && `${c.trim() || THINGS[j]}: ${r['abc'[j]]}`)]).concat(p.sum) : lines(p);
@@ -211,7 +218,8 @@
     A.change(s => {
       const note = (text, parent) => { const [i] = L().add(s, text, now++); if (i) { i.state = 'note'; i.parent = parent; } return i; };
       hub = note(title(p), ''); if (!hub) return;
-      hub.hub = true; from.forEach(b => { const i = note(b.text, hub.id); if (i) b.kids.forEach(k => note(k.text, i.id)); });
+      hub.hub = true; const hang = (bs, id) => bs.forEach(b => { const i = note(b.text, id); if (i) hang(b.kids, i.id); });
+      hang(from, hub.id);
     }, 'Made a map');
     if (hub) { openMap(hub.id); source = p.id; }
   }

@@ -44,11 +44,11 @@
     for (const { id } of list) { const x = raw && Object.hasOwn(raw, id) && raw[id]; if (x && typeof x.day === 'string' && Number.isInteger(x.at) && x.at >= 0 && x.at < 1440) out[id] = { day: x.day, at: x.at }; }
     return Object.keys(out).length ? out : null;
   }
-  // The one that's usually started around now, if it hasn't been today.
-  const NEAR = 120;
+  // The one that's usually started around now, if it hasn't been today. One that's not been used for two weeks isn't offered any more.
+  const NEAR = 120, RECENT = 14 * 864e5;
   function due(s, day, now) {
     const d = new Date(now), at = d.getHours() * 60 + d.getMinutes(), off = r => { const x = Math.abs(s.ran[r.id].at - at); return Math.min(x, 1440 - x); };
-    return (s.routines || []).filter(r => s.ran?.[r.id] && s.ran[r.id].day !== day && off(r) <= NEAR).sort((a, b) => off(a) - off(b))[0] || null;
+    return (s.routines || []).filter(r => s.ran?.[r.id] && s.ran[r.id].day !== day && Date.parse(day) - Date.parse(s.ran[r.id].day) <= RECENT && off(r) <= NEAR).sort((a, b) => off(a) - off(b))[0] || null;
   }
   // On to another step. Returns false when that was the last one.
   function go(s, by, now) {

@@ -284,7 +284,7 @@
     const label = t => { view.edit = { tie: t.key, text: t.text }; view.want = 'map-type'; again(); };
     const joined = id => { const to = ties.filter(t => t.a === id || t.b === id).map(t => textOf(t.a === id ? t.b : t.a) + (t.text ? ` (${t.text})` : '')); return to.length ? h('span', { className: 'sr' }, `, connected to ${to.join(' and ')}`) : null; };
     // It keeps its place on the map.
-    const task = id => { view.menu = ''; view.want = `map-n-${id}`; change(s => { o.logic.move(s, id, 'later', Date.now()); const x = s.items.find(x => x.id === id); if (!x.parent) x.onmap = true; }, `Now a to-do: ${cut(textOf(id))}`); };
+    const task = id => { view.menu = ''; view.want = `map-n-${id}`; change(s => { o.task(id); const x = s.items.find(x => x.id === id); if (!x.parent) x.onmap = true; }, `Now a to-do: ${cut(textOf(id))}`); };
     const isOn = id => o.logic.onMap({ items }, id).filter(i => i.state !== 'done');
     const wipe = (id, todos) => {
       const left = maps.find(m => m.id !== id);

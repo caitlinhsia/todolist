@@ -111,6 +111,9 @@
     const lasts = !not.includes('long');
     if (lasts) take(`for\\s+(half\\s+an|an?|\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => length(m[1], m[2]));
     if (!not.includes('date')) {
+      // Right beside a time, a short name is a day wherever it is: "essay fri 3pm about bees".
+      const TIME = '(?:at\\s+|@\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
+      if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
       let bare = false, part = ''; // a time with no am or pm, and a part of the day that settles which
       const clock = (h, m, half) => {
         h = +h; m = +(m || 0);

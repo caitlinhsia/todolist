@@ -183,3 +183,11 @@ test('said to a phone rather than typed', () => {
   assert.equal(p('Set up one on one with Lee at two thirty tomorrow')[0], 'Set up one on one with Lee');
   assert.equal(W.parse('call at three tomorrow', now, { not: ['date'] }).text, 'call at three tomorrow');
 });
+test('a short day beside a time counts, wherever it is', () => {
+  const now = new Date(2026, 11, 28, 10).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at]; };
+  assert.deepEqual(p('Essay fri 3pm about bees'), ['Essay about bees', '2027-01-01', '15:00']);
+  assert.deepEqual(p('Essay 3pm fri about bees'), ['Essay about bees', '2027-01-01', '15:00']);
+  assert.deepEqual(p('wed at 3:30pm dentist'), ['dentist', '2026-12-30', '15:30']);
+  assert.equal(p('see mon ami 3pm')[0], 'see mon ami'); assert.equal(p('sit in the sun 3pm')[0], 'sit in the sun'); assert.equal(p('SAT 3pm room 4')[0], 'SAT room 4');
+  assert.equal(W.parse('call fri 3pm', now, { not: ['date'] }).text, 'call fri 3pm');
+});

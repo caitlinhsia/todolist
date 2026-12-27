@@ -66,7 +66,7 @@ test('offered again around the hour it was last started, once a day, and never a
   const s = with1(), day = n => L.dayOf(NOW + n * DAY), due = (n, min = 0) => R.due(s, day(n), NOW + n * DAY + min * MIN)?.id;
   assert.equal(due(0), undefined, 'not before it has ever been started');
   R.start(s, 'r1', day(0), NOW); assert.equal(due(0, 30), undefined);
-  assert.equal(due(1, 20), 'r1'); assert.equal(due(1, -120), 'r1'); assert.equal(due(1, 121), undefined); assert.equal(due(5), 'r1');
+  assert.equal(due(1, 20), 'r1'); assert.equal(due(1, -120), 'r1'); assert.equal(due(1, 121), undefined); assert.equal(due(5), 'r1'); assert.equal(due(14), 'r1'); assert.equal(due(15), undefined);
   const c = L.clean(JSON.parse(JSON.stringify(s)), NOW + DAY); assert.deepEqual(c.ran, s.ran);
   assert.ok(!('ran' in L.clean({ ...s, ran: { r1: { day: 5, at: 'x' }, gone: { day: day(0), at: 5 } } }, NOW)));
   R.remove(s, 'r1'); assert.deepEqual(s.ran, {});
