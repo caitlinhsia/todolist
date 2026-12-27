@@ -378,16 +378,21 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     return i || { due: '', at: '', pri: 0, repeat: null, ...chosen };
   }
   const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? REPEATS[v] : null };
-  function about(i, g) {
+  function about(i, g, apart) {
     const topic = s.by === 'topic' ? '' : L.topicOf(s, i)?.text, near = g === 'today' || g === 'tom';
-    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? g === 'today' && i.due > L.addDays(Date.now(), 0) ? dueText(i) : dayText(i.due) : '', past(i) ? `From ${atText(i)}` : atText(i), i.est ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
+    return [i.pri && s.by !== 'pri' ? `${PRI[i.pri]} priority` : '', i.due && !(near && (i.due === L.addDays(Date.now(), g === 'today' ? 0 : 1))) ? g === 'today' && i.due > L.addDays(Date.now(), 0) ? dueText(i) : dayText(i.due) : '', past(i) ? `From ${atText(i)}` : atText(i), i.est && !apart ? lasting(i.est) : '', When.repeatText(i.repeat, i.base || i.due), topic, i.remind && i.remind !== L.moment(i) ? remindText(i) : '', i.left ? `You left off: ${i.left}` : stepText(i)].filter(Boolean).join(' · ');
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   // Work on it comes with the mouse or the keyboard. On a phone, a tap opens the to-do, and Start is there.
   // Whether a timer is on, and when it ends, wherever the to-do it's for is shown.
   const timing = (f, t = Date.now()) => L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t));
   const underway = () => { const f = s.focus, i = f && L.get(s, f.id); return i ? `<div class="row between running"><span>${esc(cut(i.text))}<small>${timing(f)}</small></span><button class="line" data-a="go" data-to="timer">Back to it</button></div>` : ''; };
-  const todoRow = (i, g) => { const sub = [s.focus?.id === i.id ? s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'Timer on' : timing(s.focus) : '', about(i, g)].filter(Boolean).join(' · '); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  // On the sea, how long something takes is a streak of light on the water: 5 minutes is short, an hour is the whole width. Without a length it's a faint glint.
+  const lit = i => shine(i.mins || i.est || L.usual(s, i));
+  const shine = m => `<b class="lit${m ? '' : ' faint'}" aria-hidden="true"><i style="width:${m ? Math.round(100 * Math.max(.14, Math.sqrt(Math.min(m, 60) / 60))) : 14}%"></i></b>`;
+  // The same length in words. On the sea it's only read out, because the light shows it.
+  const took = (m, more) => m ? `<span class="est">${more ? ' · ' : ''}${lasting(m)}</span>` : '';
+  const todoRow = (i, g) => { const sub = [s.focus?.id === i.id ? s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'Timer on' : timing(s.focus) : '', about(i, g, true)].filter(Boolean).join(' · '); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub || i.est ? `<small>${esc(sub)}${took(i.est, sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button>${lit(i)}</li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   // On a longer list only the first group is open. The others are a line each, saying what's in them, and stay as they're left until the app is closed.
@@ -401,7 +406,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const group = (g, k = 0) => {
     const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
     const folds = k > 0 && !short && g.items.length, find = !k && !seeking && g.items.length && L.groups(s, Date.now()).reduce((n, x) => n + x.items.length, 0) > 5;
-    const rows = `<ul role="list">${items.map(i => todoRow(i, g.key, !k)).join('')}</ul>${few ? `<button class="quiet rest" data-a="unfold" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}`;
+    const rows = `<ul role="list">${items.map(i => todoRow(i, g.key)).join('')}</ul>${few ? `<button class="quiet rest" data-a="unfold" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}`;
     if (folds) return `<section class="list fold" data-group="${esc(g.key)}">${fold(g.key, g.title, g.key === 'some' ? 0 : g.items.length, [...g.items].sort((a, b) => (b.pri === 1) - (a.pri === 1)).map(i => i.text), rows)}</section>`;
     return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)}${k || few ? ` <span class="n">${g.items.length}</span>` : ''}${find ? `<button class="quiet" id="seek" data-a="seek">${s.by === 'date' ? 'Find or sort' : BY.find(b => b[0] === s.by)[1]}</button>` : ''}</h2>${rows}</section>`;
   };
@@ -475,7 +480,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const named = i => `<div class="named p${i.pri}"><button class="tick" id="h-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><h2>${esc(i.text)}</h2></div>`;
   function midway(i) {
     const at = [i.left ? `You left off: ${i.left}` : stepText(i), sofar(i)].filter(Boolean).join(' · ');
-    return `<div class="upnext"><p>You were doing</p>${named(i)}${at ? `<p>${esc(at)}</p>` : ''}
+    return `<div class="upnext"><p>You were doing</p>${named(i)}<div class="under"><p>${esc(at)}</p>${lit(i)}</div>
       <div class="row">${act('carry', i, 'Carry on', 'main')}${s.focus ? '<button class="line" data-a="stop">Stop for now</button>' : '<button class="line" data-a="choose">Something else</button>'}</div></div>`;
   }
   // One line at most, so Home never fills up with them. What belongs to this hour comes first. The rest wait, and aren't counted as shown until they are.
@@ -490,7 +495,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true" title="${en.split(',')[0]}">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
-      ${back ? midway(i) : i ? `<div class="upnext">${named(i)}${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
+      ${back ? midway(i) : i ? `<div class="upnext">${named(i)}<div class="under">${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : '<p></p>'}${lit(i)}</div>
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
@@ -618,7 +623,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
 
   /* Done */
-  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, fold, row: i => `<li><span class="slot">${face(i)}</span><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${spentText(i.spent) ? `<small>${spentText(i.spent)}</small>` : ''}</button></li>` });
+  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, fold, row: i => `<li><span class="slot">${face(i)}</span><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${spentText(i.spent) ? `<small><span class="est">${spentText(i.spent)}</span></small>` : ''}</button>${i.spent >= 6e4 ? shine(i.spent / 6e4) : ''}</li>` });
 
   let scene = '';
   function look() {
