@@ -18,6 +18,7 @@ const save = {
   v: 1, seen: now, scene: 'sea', mins: 15, sound: false, still: true,
   items: [
     it('a', 'Math homework', { step: 'Open the book', pri: 1 }), it('t', 'Grade 40 worksheets', { tally: { of: 40, n: 7 } }), it('big', 'Read 60 pages', { state: 'later', due: on(5), tally: { of: 60, n: 0 } }),
+    it('r', 'Read chapter 4', { parent: 'n' }), // under a topic, and on Home
     it('b', 'History essay', { state: 'later', due: on(4), at: '15:00' }), it('old', 'Clean my room', { state: 'inbox', made: now - 40 * DAY, touched: now - 40 * DAY }),
     it('n', 'Biology', { state: 'note' }), it('n1', 'Cells', { state: 'note', parent: 'n' }), it('d', 'Email the coach', { state: 'done', doneAt: now - 36e5 })
   ],

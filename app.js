@@ -146,8 +146,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
 
   /* Pieces */
   // A thing's picture, in its topic's colour. The colours are worked out once for each drawing of the page.
-  let tints = null;
-  const face = i => { const t = i && L.topicOf(s, i); return i ? Pictures.draw(i.text, t?.text, t ? (tints ||= MindMap.colours(s.items)).get(i.id) : undefined) : ''; };
+  let tints = null, untinted = false; // untinted: Home was drawn before map.js, which gives a topic its colour, was here
+  const tint = i => { if (!globalThis.MindMap) untinted = true; else return (tints ||= MindMap.colours(s.items)).get(i.id); };
+  const face = i => { const t = i && L.topicOf(s, i); return i ? Pictures.draw(i.text, t?.text, t ? tint(i) : undefined) : ''; };
   const li = (i, btn = '') => `<li><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${hint(i) ? `<small>${esc(hint(i))}</small>` : ''}</button>${btn}</li>`;
   const act = (a, i, label, cls = 'line') => `<button class="${cls}" data-a="${a}" data-id="${esc(i.id)}" aria-label="${esc(label + ': ' + i.text)}">${label}</button>`;
   const section = (title, sub, items, btn) => items.length ? `<section class="list"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}<ul>${items.map(i => li(i, btn?.(i))).join('')}</ul></section>` : '';
@@ -1780,7 +1781,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   };
   arrived.then(() => {
     allHere = true;
-    if (!plain) render();
+    if (!plain || (untinted && !typing())) render();
     takePresses();
     Stickies.recover(); Routines.recover();
     const asked = new URLSearchParams(location.search), from = asked.get('r');
