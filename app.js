@@ -626,7 +626,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
 
   /* Done */
-  // How long it took: in words, and on the sea as a line of light right after them. Nothing if it wasn't timed.
+  // How long it took: in words, and as a line of light right after them, in every scene. Nothing if it wasn't timed.
   const lasted = ms => LookBack.minutes(ms) ? `<small>${LookBack.minutes(ms)}</small>${shine(ms / 6e4)}` : '';
   const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` });
 
@@ -1353,7 +1353,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
     recap: d => { const over = LookBack.recap(s, Date.now()), w = d.k ? LookBack.recap(s, Date.now(), true) : over; if (!w) return; open(LookBack.recapSheet(w, esc, lasted)); sheet.querySelector('.recap').classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);
-      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, tall: innerHeight, text: [sheet.querySelector('h1').getBoundingClientRect().left - a().left, b.right - a().left], band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } if (over) s.recap = over.key; save(); render(); },
+      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, tall: innerHeight, text: [sheet.querySelector('h1').getBoundingClientRect().left - a().left, b.right - a().left], lines: true, band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } if (over) s.recap = over.key; save(); render(); },
     lookmore: () => LookBack.more(),
     again: d => send(d.id, 'later', 'Back in the list'),
     drop: d => {

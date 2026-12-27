@@ -6,8 +6,7 @@
 [data-scene=pond] .donetick{--done:var(--ring)}
 .finished .item,.recap li p{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:12px;align-items:start}
 :is(.finished .item,.recap li p) small{margin:0;font-size:.9375rem;line-height:inherit;white-space:nowrap}:is(.finished,.recap) .glint{margin-left:-2px}.recap{--col:64px}
-:root:not([data-scene=sea]) :is(.finished .item,.recap li p){grid-template-columns:20px minmax(0,1fr) auto}
-:is(.finished,.recap) .donetick{margin-top:.17em}
+:is(.finished,.recap) .donetick{margin-top:calc((1lh - 20px)/2)}
 /* The whole picture can be pressed, and See it says so. */
 #found .week{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:-34px;padding-top:0}.week h2{margin:0}.week .line{padding-inline:0;min-width:44px;text-align:end}
 .week .line::after{content:"";position:absolute;inset:0 max(calc(var(--side) - 12px),calc((100vw - 784px)/2)) -6px;border-radius:var(--r)}
@@ -31,7 +30,7 @@ dialog:has(.recap){--lit:light-dark(var(--accent),var(--ring));--sea:200px;--col
 :root:not([data-light])[data-scene=sea] dialog:has(.recap){--far:#244a5f;--near:#123550}
 @media(min-width:760px){dialog:has(.recap){--sea:270px;--col:190px;--in:max(var(--side,20px),calc((100vw - 600px)/2));padding-top:92px}.recap h1{font-size:2.4rem}.sky{top:106px}
   .recap ul{margin-top:calc(270px - 92px - 2.4rem*1.2 - 1.6rem + 6px)}.recap li{grid-template-columns:76px minmax(0,1fr)}}
-@media(max-width:19.9em){.recap li{grid-template-columns:minmax(0,1fr)}.sky{display:none}:root :is(.finished .item,.recap li p),:root:not([data-scene=sea]) :is(.finished .item,.recap li p){grid-template-columns:20px minmax(0,1fr)}:is(.finished .item,.recap li p) small{grid-column:2}}
+@media(max-width:19.9em){.recap li{grid-template-columns:minmax(0,1fr)}.sky{display:none}:is(.finished .item,.recap li p){grid-template-columns:20px minmax(0,1fr)}:is(.finished .item,.recap li p) small{grid-column:2}}
 @media(forced-colors:active){.donetick,.sky i{background:CanvasText;forced-color-adjust:none}.donetick::before{border-color:Canvas}.blank .donetick,.blank .donetick::before{border-color:CanvasText}}
 /* When the week doesn't fit, Close stays in reach at the bottom. On a short laptop screen the rows sit closer. */
 dialog:has(.recap.long){padding-bottom:0}.recap.long>button{position:sticky;bottom:0;justify-self:stretch;text-align:start;margin-inline:calc(-1*var(--in,20px));padding:22px var(--in,20px) calc(16px + env(safe-area-inset-bottom));border-radius:0;background:linear-gradient(transparent,var(--bg) 45%)}
