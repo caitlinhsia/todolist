@@ -78,9 +78,10 @@ test('on a poor connection, app.js stops before it touches the list, whichever f
 
 test('ideas under a topic stay ideas in the live version, and come back as they were', () => {
   const s = up(live.save), [a] = L.add(s, 'membrane', NOW), [b] = L.add(s, 'lipids', NOW + 1);
-  Object.assign(a, { state: 'note', parent: 't-bio' }); Object.assign(b, { state: 'note', parent: a.id });
+  Object.assign(a, { state: 'note', parent: 't-bio', hue: 3, about: 'What goes in and out' }); Object.assign(b, { state: 'note', parent: a.id });
   const kept = stored(L.clean(s, NOW)), back = OL.clean(JSON.parse(kept), NOW), again = up(JSON.parse(K.mend(J(back), kept)));
   for (const x of [back, again]) for (const [i, p] of [[a, 't-bio'], [b, a.id]]) assert.deepEqual([byId(x)[i.id].state, byId(x)[i.id].parent], ['note', p]);
+  assert.deepEqual([byId(again)[a.id].hue, byId(again)[a.id].about], [3, 'What goes in and out'], 'its colour and detail too');
   assert.equal(again.items.length, live.save.items.length + 2);
   for (const i of live.save.items) assert.deepEqual(plain(byId(again)[i.id]), plain(byId(up(live.save))[i.id]), i.id);
 });

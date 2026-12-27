@@ -220,7 +220,7 @@ test('Your week can always be closed without scrolling', opts, () => {
 /* Notes and the map */
 const idea = (id, text, more) => it(id, text, { state: 'note', ...more });
 const two = () => [idea('bio', 'Biology', { hub: true }), idea('cell', 'Cell parts', { parent: 'bio' }), it('lab', 'Label the diagram', { parent: 'cell', state: 'inbox' }), idea('chem', 'Chemistry', { hub: true }), idea('atom', 'Atoms', { parent: 'chem', links: [{ to: 'cell' }] })];
-const openMap = async (t, name) => { await t.to('notes'); await t.p.click(`.n-open:has-text("${name}")`); await t.p.waitForSelector('.map-stage'); }, press = (p, name) => p.click(`.map-menu button:text-is("${name}")`);
+const openMap = async (t, name) => { await t.to('notes'); await t.p.click(`.n-open:has-text("${name}")`); await t.p.waitForSelector('button.map-node'); }, press = (p, name) => p.click(`.map-menu button:text-is("${name}")`);
 
 test('what’s added under a topic is an idea, and only becomes a to-do when asked', opts, () => app({ items: two() }, async t => {
   const { p } = t, was = (await t.saved()).items.find(i => i.id === 'lab'), of = async text => (await t.saved()).items.find(i => i.text === text);
@@ -234,21 +234,54 @@ test('what’s added under a topic is an idea, and only becomes a to-do when ask
   await t.again(); assert.equal((await of('lipids')).parent, m.id); assert.deepEqual({ ...(await of('Label the diagram')), touched: 0 }, { ...was, touched: 0 }, 'one from before is as it was');
 }));
 
-test('one map shows at a time, and a connection to another map can be followed and removed', opts, () => app({ items: two() }, async t => {
-  const { p } = t, names = () => p.locator('.map-node').allTextContents();
-  await openMap(t, 'Biology'); assert.ok((await names()).every(x => !/Chem|Atoms/.test(x)));
-  await p.click('.map-tabs button:text-is("Chemistry")'); assert.deepEqual((await names()).map(x => x.replace(/,.*/, '')).sort(), ['Atoms', 'Chemistry']);
+test('each map is its own page, and a connection to another map can be followed and removed', opts, () => app({ items: two() }, async t => {
+  const { p } = t, names = async () => (await p.locator('.map-node').allTextContents()).map(x => x.replace(/,.*/, '')).sort();
+  await openMap(t, 'Biology'); assert.deepEqual(await names(), ['Biology', 'Cell parts', 'Label the diagram']); assert.equal(await p.locator('.map-tabs').count(), 0);
+  await openMap(t, 'Chemistry'); assert.deepEqual(await names(), ['Atoms', 'Chemistry']);
   await p.click('#map-n-atom'); await press(p, 'More'); await press(p, 'Connected to Cell parts'); await press(p, 'Go to Cell parts');
   assert.equal(await p.getAttribute('#map-n-cell', 'aria-pressed'), 'true');
   await press(p, 'More'); await press(p, 'Connected to Atoms'); await press(p, 'Disconnect'); await p.waitForTimeout(400); assert.ok(!(await t.saved()).items.some(i => i.links));
   // Moving to another map goes along with it.
   await p.click('#map-n-cell'); await press(p, 'More'); await press(p, 'Move'); await p.click('.map-tabs button:text-is("Chemistry")'); await p.click('#map-n-atom'); await p.waitForTimeout(400);
-  assert.equal((await t.saved()).items.find(i => i.id === 'cell').parent, 'atom'); assert.ok((await names()).some(x => /Cell parts/.test(x)));
-  // A new one is alone while it's named.
-  await p.click('#map-tray'); await p.click('.map-tray button:text-is("New map")'); assert.equal(await p.locator('.map-node').count(), 1);
-  await p.fill('#map-type', 'French'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
+  assert.equal((await t.saved()).items.find(i => i.id === 'cell').parent, 'atom'); assert.ok((await names()).includes('Cell parts'));
+  // A new one starts from the same place as a note, and one that's never named isn't kept.
+  await t.to('notes'); await p.click('[data-a=note-make][data-kind=map]'); assert.equal(await p.locator('.map-node').count(), 1); await p.press('#map-type', 'Escape'); assert.equal(await p.locator('#n-new').count(), 1);
+  await p.click('[data-a=note-make][data-kind=map]'); await p.fill('#map-type', 'French'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
   assert.deepEqual(await names(), ['French']); assert.equal((await t.saved()).items.length, 6);
+  // Deleting it goes back to the list, and leaves the others alone.
+  await p.click('.map-node.middle'); await press(p, 'Delete this map'); await p.waitForTimeout(400); assert.equal(await p.locator('#n-new').count(), 1); assert.equal((await t.saved()).items.length, 5);
 }));
+
+test('a topic can have its own colour and a small detail, and what’s under it follows the colour', opts, () => app({ items: two() }, async t => {
+  const { p } = t, cell = async () => (await t.saved()).items.find(i => i.id === 'cell'), cls = id => p.evaluate(id => document.getElementById(`map-n-${id}`).closest('li').className, id);
+  await openMap(t, 'Biology'); assert.deepEqual([await cls('cell'), await cls('lab')], ['map-cp', 'map-cp'], 'all one colour to start with');
+  await p.click('#map-n-cell'); await press(p, 'Color'); await p.click('#map-hue-3'); await p.waitForTimeout(400); assert.equal((await cell()).hue, 3); assert.deepEqual([await cls('cell'), await cls('lab')], ['map-c2', 'map-c2']);
+  await p.click('#map-hue-0'); await p.waitForTimeout(400); assert.ok(!('hue' in await cell())); await press(p, 'Done');
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    await p.setViewportSize({ width, height }); await p.waitForTimeout(100); await p.keyboard.press('Escape'); await p.click('#map-n-cell'); await press(p, 'Detail'); await p.fill('#map-type', `The working parts inside a cell, at ${width}`); await p.press('#map-type', 'Enter'); await p.waitForTimeout(400);
+    assert.match((await cell()).about, new RegExp(`at ${width}$`));
+    const hit = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), a = r(document.querySelector('.map-about')); return [...document.querySelectorAll('.map-node')].filter(e => { const b = r(e); return b.left < a.right - 1 && b.right > a.left + 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1; }).map(e => e.textContent); });
+    assert.deepEqual(hit, [], `clear of the topics at ${width}`);
+  }
+  await t.again(); await t.to('notes'); await openMap(t, 'Biology'); assert.match(await p.textContent('.map-about'), /at 1280/);
+  await p.click('#map-n-cell'); await press(p, 'More'); await press(p, 'Remove the detail'); await p.waitForTimeout(400); assert.ok(!('about' in await cell()));
+}));
+
+test('a topic half typed when the page goes away is kept', opts, () => app({ items: two() }, async t => {
+  const { p } = t; await openMap(t, 'Biology'); await p.click('.map-foot .main'); await p.fill('#map-type', 'Half a thou'); await p.reload(); await t.ready();
+  assert.ok((await t.saved()).items.some(i => i.text === 'Half a thou' && i.parent === 'bio' && i.state === 'note'));
+}));
+
+test('notes are listed by name, by when they last changed, and a new one is only a title and the writing', opts, () => {
+  const page = (id, text, days) => ({ id, kind: 'page', text, a: `Inside ${text}`, made: now - days * 864e5, touched: now - days * 864e5 });
+  return app({ items: two(), pages: [page('n1', 'Today note', 0), page('n2', 'Week note', 4), page('n3', 'Old note', 30)] }, async t => {
+    const { p } = t; await t.to('notes');
+    assert.deepEqual(await p.locator('#n-all h2').allTextContents(), ['Today', 'Previous 7 days', 'Older']); assert.equal(await p.locator('.n-open').count(), 5); assert.doesNotMatch(await p.textContent('#n-all'), /Inside/);
+    await p.fill('#n-find', 'inside old'); assert.match(await p.textContent('#n-all'), /Old note/); await p.fill('#n-find', '');
+    await p.click('#n-new'); assert.equal(await p.locator('.n-note textarea').count(), 2); assert.doesNotMatch(await p.innerText('.n-note'), /layout|Mind map|Delete/i);
+    await p.fill('#n-a', 'Written and left'); await t.again(); assert.ok((await t.saved()).pages.some(x => x.a === 'Written and left'));
+  });
+});
 
 test('words on the map stay whole, one button is called More, and the hint about dragging goes once it’s done', opts, () => app({ items: [idea('b', 'Bio', { hub: true }), idea('p', 'Photosynthesis and light reactions', { parent: 'b' })] }, async t => {
   const { p } = t; await openMap(t, 'Bio');
