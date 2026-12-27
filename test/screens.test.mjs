@@ -101,6 +101,19 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'A map from a note'; await fresh(); await press('note-open', { nid: 'p1', kind: 'page' }); await p.click('[data-a=note-map]'); if (await p.locator('.map-node').count() < 3) wrong.push(`${at}: not made`);
     at = 'Find, with something half typed'; await fresh(); await p.click('nav [data-to=todo]'); await p.fill('#new', 'call mum fri'); await press('seek'); if (!await p.locator('#find').count() || await p.inputValue('#new') !== 'call mum fri') wrong.push(`${at}: didn't open`);
     at = 'Count it down, with a number'; await fresh(); await press('tallyask', { id: 'b' }); await p.fill('#tallybox', '12'); await p.click('#tallyform .main'); if (JSON.stringify(await p.evaluate(() => JSON.parse(localStorage['just-this']).items.find(i => i.id === 'b').tally)) !== '{"of":12,"n":0}') wrong.push(`${at}: isn't counted`);
+    at = 'Upcoming'; const cx5 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), c = await cx5.newPage(); c.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    const busy = [it('u1', 'Essay', { state: 'later', due: on(2) }), it('u2', 'Pills', { due: on(0), repeat: { n: 1, unit: 'day', days: [] } }), it('u3', 'Next month', { state: 'later', due: on(30) }), it('u4', 'Put off', { due: on(0) }), it('u5', 'Gym', { due: on(0), repeat: { n: 1, unit: 'week', days: [] } }), it('u6', 'First', { due: on(0), pri: 1 })];
+    await c.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, items: busy })); await c.goto(url); await whole(c);
+    if (await c.getAttribute('#due-now', 'aria-pressed') !== 'true') wrong.push(`${at}: Today isn't first`);
+    await c.focus('#o-u4'); await c.keyboard.press('l'); await c.click('#due-soon');
+    { const got = await c.locator('.coming li').evaluateAll(e => e.map(x => [...x.querySelectorAll('.item')].map(y => y.textContent))); if (JSON.stringify(got) !== '[["Put off"],["Essay"]]') wrong.push(`${at}: shows ${JSON.stringify(got)}`); }
+    if (await c.evaluate(() => document.activeElement.id) !== 'due-soon') wrong.push(`${at}: the keyboard lost its place`);
+    await c.click('.coming .day'); if (!await c.locator('#dayform').count()) wrong.push(`${at}: a day didn't open`);
+    at = 'Your week'; const cx6 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), y = await cx6.newPage(); y.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
+    const sun = new Date(); sun.setDate(sun.getDate() - sun.getDay()); sun.setHours(18, 0, 0, 0); await y.clock.setFixedTime(sun);
+    await y.addInitScript(s => { if (!localStorage['just-this']) localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, routines: [], items: [1, 2, 3].map(n => it(`w${n}`, `Thing ${n}`, { state: 'done', doneAt: sun - n * DAY })) })); await y.goto(url); await whole(y);
+    await y.click('#recap button'); if (await y.locator('.recap b i').count() !== 3) wrong.push(`${at}: not all there`);
+    await y.click('.recap [data-a=close]'); await y.reload(); await whole(y); if (await y.locator('#recap').count()) wrong.push(`${at}: offered again`);
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
     at = 'Where late things went'; await fresh(); await press('anytime'); if (await p.evaluate(() => document.body.dataset.tab) !== 'todo' || !await p.locator('#view h1').count()) wrong.push(`${at}: didn't open`);
     at = 'Doing a late one today'; await fresh(); await press('totoday', { id: 'big' }); if (!/In Today/.test(await p.textContent('#toast'))) wrong.push(`${at}: not moved`);

@@ -142,6 +142,7 @@
     s.name = str(raw.name).slice(0, 40);
     if (raw.keys === false) s.keys = false; // keyboard shortcuts switched off
     const threes = (r, more) => Array.isArray(r) ? r.filter(x => Array.isArray(x) && (x.length === 3 || (more && x.length === 4 && num(x[3]?.spent, -1) >= 0)) && typeof x[0] === 'string' && W.valid(x[1]) && W.valid(x[2])).slice(0, 1000) : [], slid = threes(raw.slid), hops = threes(raw.hops, true);
+    if (W.valid(raw.recap)) s.recap = raw.recap; // the last Sunday whose week was looked at, on this device only
     if (slid.length) s.slid = slid;
     if (hops.length) s.hops = hops; // the repeats that last moved on by themselves: [id, from, to, any progress it had]
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
