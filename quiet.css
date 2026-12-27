@@ -21,3 +21,9 @@
 .lengths{gap:4px}.lengths button{flex:1;min-width:52px;padding-inline:4px;margin:0!important}
 /* The shortest phones: a smaller dial, so the link clears the tabs */
 @media(max-height:600px) and (max-width:559px){.now.going:has(.aside){--dial:clamp(130px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px)}}
+/* Seconds pull the eye, so a quiet screen counts in minutes until the last one. */
+.time{position:relative}.time>*{transition:opacity .25s ease-out}
+.whole{position:absolute;inset:0;display:flex;align-items:baseline;justify-content:center;opacity:0}.whole small{font-size:.3em;margin-left:.3em;letter-spacing:0;font-weight:400}
+[data-quiet] .time:has(.whole)>:first-child{opacity:0;transition:opacity .7s ease-in}
+[data-quiet] .time>.whole{opacity:1;transition:opacity .7s ease-out .7s}
+[data-still] .time>*{transition:none!important}

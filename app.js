@@ -206,7 +206,10 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   }
   const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
-  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>`; };
+  const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>${n > 60 ? `<span class="whole" aria-hidden="true">${Math.ceil(n / 60)}<small>min</small></span>` : ''}`; };
+  // Both are there, and quiet.css shows one: whole minutes while the screen is quiet, so nothing changes every second. The last minute counts down.
+  // Only what's inside each is swapped, so one can fade into the other.
+  const setTime = (e, ms) => { const to = document.createElement('template'); to.innerHTML = digits(ms); const a = [...e.children], b = [...to.content.children]; if (a.length !== b.length) e.replaceChildren(...b); else a.forEach((x, n) => { if (x.innerHTML !== b[n].innerHTML) x.innerHTML = b[n].innerHTML; }); };
   // For screen readers, which would read the digits one by one.
   const spoken = ms => { const n = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(n / 60); return [m && `${m} minute${m === 1 ? '' : 's'}`, (n % 60 || !m) && `${n % 60} second${n % 60 === 1 ? '' : 's'}`].filter(Boolean).join(' ') + ' left'; };
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
@@ -968,7 +971,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
     if (ms <= 0 && !rang) { rang = true; chime(t, t + ms); if (ms > -FRESH) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   function tick() {
     // Left open overnight: the new day starts by itself, unless something is going on.
@@ -1005,7 +1008,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
     if (s.buzz && f.since !== null) buzz(f, t, ms);
     Scene.progress(1 - ms / f.total);
     const e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
-    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / f.total)); }
+    if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / f.total)); }
   }
   // Coming back partway through something: a timer still going opens on the Timer. A paused or finished one waits on Home, with one button to carry on.
   // One still going also asks “Still on it?”, once, and only here: never beside the other.
@@ -1077,7 +1080,7 @@ if (!['Arrange', 'Auth', 'DayPlan', 'Daylight', 'Float', 'Google', 'Keep', 'Kits
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
   Routines.use({ s: () => s, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
-    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); e.innerHTML = digits(ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
+    paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   let ticked = { id: '', at: 0 };
   const actions = {
     ...Routines.actions, ...Tidy.actions, ...Stickies.actions, ...Notes.actions,
