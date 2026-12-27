@@ -138,3 +138,18 @@ test('a sticky note emptied in one tab goes, even if another tab had kept it', o
   const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForFunction(() => JSON.parse(localStorage['just-this']).stickies?.length); await q.close();
   await p.fill('#sticky-text', ''); await p.click('#sticky-form .main'); await p.waitForTimeout(100); assert.equal((await t.saved()).stickies?.length || 0, 0);
 }));
+
+test('a double tap on a circle finishes one thing, and quick taps on two circles finish both', opts, () => app({ items: some(5) }, async t => {
+  const { p } = t, done = async () => (await t.saved()).items.filter(i => i.state === 'done').length;
+  await t.to('todo');
+  const at = async n => { const r = await p.locator('.todo .tick').nth(n).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  await p.mouse.dblclick(...await at(0)); await p.waitForTimeout(500);
+  assert.equal(await done(), 1);
+  const second = await at(2);
+  await p.mouse.click(...await at(0)); await p.mouse.click(...second); await p.waitForTimeout(300);
+  assert.equal(await done(), 3);
+  await t.to('home'); await p.waitForTimeout(500);
+  const r = await p.locator('.named .tick').boundingBox();
+  await p.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(300);
+  assert.equal(await done(), 4);
+}));
