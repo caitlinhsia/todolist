@@ -156,6 +156,7 @@
 
   /* The sheets */
   function all() {
+    unhalf(); // saved, or cancelled
     const mine = A.s().routines || [], names = new Set(mine.map(r => r.text)), more = EXAMPLES.map((x, k) => [...x, k]).filter(x => !names.has(x[0]));
     const ideas = `${more.length ? `<ul class="r-list">${more.map(([name, , k]) => `<li><button type="button" class="item" data-a="routine-edit" data-k="${k}">${name}<small>${A.esc(read(EXAMPLES[k][1]).slice(0, 2).map(x => x.text).join(', '))}…</small></button><button type="button" class="line" data-a="routine-add" data-k="${k}" aria-label="Start ${name}">Start</button></li>`).join('')}</ul>` : ''}<div class="row"><button type="button" class="line" data-a="routine-edit">Make my own</button></div>`;
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Routines</h1>
@@ -163,26 +164,41 @@
       ${mine.length ? `<div class="sets"><details><summary><span>Add a routine<small>${more.length ? `${more.map(x => x[0]).join(', ')} or your own` : 'Make your own'}</small></span></summary>${ideas}</details></div>` : ideas}
       <button type="button" class="quiet back" data-a="close">Close</button></div>`);
   }
+  // What's half typed in the form waits for it to be opened again, if the page went away or there were no steps to save yet.
+  const halfKey = f => `routine ${f.dataset.rid || f.dataset.k}`, unhalf = () => { const f = $('r-form'); if (f) A.half.set(halfKey(f)); };
+  sheet.addEventListener('input', e => { const f = e.target.closest('#r-form'); if (f) A.half.set(halfKey(f), { id: f.dataset.nid, name: $('r-name').value, steps: $('r-steps').value }); });
+  function recover() {
+    for (const [k, x] of Object.entries(A.half.all())) {
+      if (!k.startsWith('routine ') || $('r-form')) continue;
+      const steps = read(String(x.steps || '')), was = find(A.s(), x.id), text = String(x.name || '').trim().slice(0, 60) || was?.text || 'My routine';
+      if (!steps.length) continue;
+      A.half.set(k);
+      if (!was || was.text !== text || write(was.steps) !== write(steps)) A.change(s => save(s, { ...was, id: x.id, text, steps }), `Kept your routine: ${text}`);
+    }
+  }
   function edit(d) {
     const r = d.rid && find(A.s(), d.rid), [name, steps] = r ? [r.text, write(r.steps)] : EXAMPLES[d.k] || ['', ''];
-    A.open(`<form id="r-form" data-rid="${r ? r.id : ''}"><h1 tabindex="-1">${r ? 'Edit routine' : 'New routine'}</h1>
+    A.open(`<form id="r-form" data-rid="${r ? r.id : ''}" data-k="${d.k ?? 'new'}" data-nid="${r ? r.id : root.Logic.newId(Date.now())}"><h1 tabindex="-1">${r ? 'Edit routine' : 'New routine'}</h1>
       <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" autocomplete="off" placeholder="After school"></label>
       <label>Steps, one on each line<textarea id="r-steps" rows="7" placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
       <p>Add a time, like “5 min”, for a countdown.</p>
       <div class="row">${r ? '<button class="main">Save</button>' : '<button class="main" value="go">Start</button><button class="line">Save</button>'}<button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="quiet r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
+    const x = A.half.get(halfKey($('r-form')));
+    if (x) { $('r-name').value = x.name; $('r-steps').value = x.steps; }
     $(name ? 'r-steps' : 'r-name').focus();
     sheet.scrollTop = 0;
   }
   // What's in the form, if it can be kept.
   function kept(f) {
     const steps = read($('r-steps').value), text = $('r-name').value.trim() || (f.dataset.rid ? find(A.s(), f.dataset.rid)?.text : 'My routine');
-    return steps.length && text ? { id: f.dataset.rid || root.Logic.newId(Date.now()), text, steps } : null;
+    return steps.length && text ? { id: f.dataset.nid, text, steps } : null;
   }
   document.addEventListener('submit', e => {
     if (e.target.id !== 'r-form') return;
     e.preventDefault();
     const r = kept(e.target);
     if (!r) return $('r-steps').focus();
+    unhalf();
     e.target.removeAttribute('id'); // saved, so closing has nothing to do
     A.change(s => save(s, r));
     A.play('add');
@@ -191,9 +207,10 @@
   // Closed with Escape or a tap outside: what was typed is kept, as everywhere else in the app.
   sheet.addEventListener('close', () => {
     const f = !sheet.open && $('r-form');
-    if (!f || ($('r-name').value === $('r-name').defaultValue && $('r-steps').value === $('r-steps').defaultValue)) return;
+    if (!f) return;
+    if ($('r-name').value === $('r-name').defaultValue && $('r-steps').value === $('r-steps').defaultValue) return unhalf();
     const r = kept(f);
-    if (r) A.change(s => save(s, r), `Saved: ${r.text}`);
+    if (r) { unhalf(); A.change(s => save(s, r), `Saved: ${r.text}`); }
   });
 
   const actions = {
@@ -207,7 +224,7 @@
       const r = { id: root.Logic.newId(now), text: x[0], steps: read(x[1]) };
       A.change(s => save(s, r)); actions['routine-start']({ rid: r.id });
     },
-    'routine-drop': d => { const r = find(A.s(), d.rid); $('r-form')?.removeAttribute('id'); sheet.close(); if (r) A.change(s => remove(s, r.id), `Deleted: ${r.text}`); },
+    'routine-drop': d => { const r = find(A.s(), d.rid); unhalf(); $('r-form')?.removeAttribute('id'); sheet.close(); if (r) A.change(s => remove(s, r.id), `Deleted: ${r.text}`); },
     'routine-start': d => { if (find(A.s(), d.rid)) { show(s => start(s, d.rid, today(), Date.now())); A.play('pick'); } else all(); },
     'routine-on': () => show(s => { if (active()) resume(s, Date.now()); }),
     'routine-end': () => A.change(s => { delete s.run; }, 'Put away'),
@@ -227,5 +244,5 @@
     },
     'routine-leave': () => { if (leave()) A.save(); A.render(true); scrollTo(0, 0); }
   };
-  root.Routines = { ...pure, actions, on: active, line, offer, screen, tick, leave, use: tools => { A = tools; } };
+  root.Routines = { ...pure, actions, on: active, line, offer, screen, tick, leave, recover, use: tools => { A = tools; } };
 })(globalThis);

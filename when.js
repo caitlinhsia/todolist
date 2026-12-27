@@ -114,7 +114,7 @@
       // Right beside a time, a short name is a day wherever it is: "essay fri 3pm about bees".
       const TIME = '(?:at\\s+|@\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
       if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
-      let bare = false, part = ''; // a time with no am or pm, and a part of the day that settles which
+      let bare = false, later = '', part = ''; // a time with no am or pm, and a part of the day that settles which
       const clock = (h, m, half) => {
         h = +h; m = +(m || 0);
         bare = !half && h > 0 && h < 12;
@@ -132,7 +132,10 @@
       const bareAt = () => take('at\\s+(\\d{1,2})', m => clock(m[1]), true);
       // "5pm-6pm" and "5-6pm": the start, with the words left as they are.
       const span = /(?<=\s)(\d{1,2})(?::(\d\d))?\s*(?:([ap])\.?m\.?)?\s*[-–]\s*(\d{1,2})(?::\d\d)?\s*([ap])\.?m\b/i.exec(t);
-      if (span) clock(span[1], span[2], span[3] || (+span[1] % 12 > +span[4] % 12 && /p/i.test(span[5]) ? 'a' : span[5]));
+      // "8am and 8pm": one to-do has one time. The words keep both, so neither is lost, and it's set for the first that's still to come.
+      const two = span ? null : /(?<=\s)(\d{1,2})(?::(\d\d))?\s*([ap])\.?m?\.?\s*(?:,|&|\+|\/|and|or|then)\s*(?:and\s+)?(?:at\s+)?(?:(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b)/i.exec(t);
+      if (two) { clock(two[4], two[5], two[6]); later = out.at; clock(two[1], two[2], two[3]); }
+      else if (span) clock(span[1], span[2], span[3] || (+span[1] % 12 > +span[4] % 12 && /p/i.test(span[5]) ? 'a' : span[5]));
       else soon() || take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
         || take('(?:at|by)\\s+([01]\\d|2[0-3]):(\\d\\d)', m => { out.at = `${m[1]}:${m[2]}`; })
         || take('(?:due\\s+)?(?:at|by)\\s+(\\d{1,2}):(\\d\\d)', m => clock(m[1], m[2]))
@@ -173,7 +176,7 @@
         || take(`${lead}(${MONTH})\\.?\\s+${NTH}(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[1]), +m[2], m[3] && +m[3])))
         || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
         || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
-        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d))?`, m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3])); }, true)
+        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3].padStart(4, '20'))); }, true)
         // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".
         || take(`${lead}((?:sun|mon|tues|wednes|thurs|fri|satur)day|tues?|thu(?:rs?)?)`, m => day(dayNo(m[1])))
         || take('(?:due|by|on|this)\\s+(mon|weds?|fri|sat)', short)
@@ -181,6 +184,7 @@
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
       if (!out.at) bareAt(); // "at 5 tomorrow": the 5 is at the end now the day has gone
       if (!out.at && (d || out.repeat)) take('(\\d{1,2}):([0-5][05])', m => clock(m[1], m[2]), true); // "dentist 5 jan 14:30"
+      if (later && !d && !out.repeat) { const passed = x => { const [h, m] = x.split(':'); return new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) <= now; }; if (passed(out.at) && !passed(later)) out.at = later; }
       if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };
       if (bare && part && out.at) { const [h, m] = out.at.split(':'); out.at = `${pad(h % 12 + (part === 'morning' ? 0 : 12))}:${m}`; } // "at 8 tonight"
     }

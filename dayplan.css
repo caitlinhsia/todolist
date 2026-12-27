@@ -1,5 +1,7 @@
 /* Plan my day */
-#dp-list{max-height:min(43dvh,420px);overflow:auto;margin-inline:-8px;padding-right:8px;scrollbar-width:thin}
+/* All of them run down the page, and the buttons stay in reach. */
+#dayplan:has(.long) .row{position:sticky;bottom:0;z-index:1;padding-block:10px;background:var(--bg);box-shadow:0 40px var(--bg)}#dp-all{justify-self:start;margin-top:-8px}
+#dp-list{margin-inline:-8px;padding-right:8px}
 #dp-list li{gap:6px;padding-block:2px;border:0}
 #dp-list :is([data-pick],.dp-what){flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 8px;text-align:start;font-weight:400;line-height:1.35;overflow-wrap:anywhere;outline-offset:-2px}
 #dp-list [aria-pressed=true]{font-weight:500}
@@ -16,4 +18,4 @@
 @media(forced-colors:active){#dp-day div{border:1px solid CanvasText}}
 @media(max-height:480px){#dp-day{display:none}}
 /* Large text: the length goes under the name, and the page does the scrolling */
-@media(max-width:19.9em){#dp-list{max-height:none}#dp-list li{flex-wrap:wrap}#dp-list :is([data-pick],.dp-what){flex:1 1 100%}#dp-list i{width:1.6rem;height:1.6rem}#dp-list select{margin-left:calc(1.6rem + 20px)}}
+@media(max-width:19.9em){#dp-list li{flex-wrap:wrap}#dp-list :is([data-pick],.dp-what){flex:1 1 100%}#dp-list i{width:1.6rem;height:1.6rem}#dp-list select{margin-left:calc(1.6rem + 20px)}}

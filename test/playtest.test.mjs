@@ -1,0 +1,102 @@
+// What a fresh try-out found: words that vanished, no way back, and things that didn't say what was going on.
+// Real presses, in a real page. Skipped where there's no Playwright.
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), need = createRequire(import.meta.url);
+const pw = (() => { for (const p of ['playwright', '/opt/node-tools/node_modules/playwright']) try { return need(p); } catch {} })();
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const now = Date.now(), it = (id, text, more = {}) => ({ id, text, state: 'today', at: '', made: now, touched: now, ...more });
+const some = n => Array.from({ length: n }, (_, k) => it(`i${k}`, `Thing ${k + 1}`));
+const opts = { skip: !pw, timeout: 90000 };
+
+async function app(save, fn) {
+  const srv = http.createServer((q, a) => {
+    const f = path.join(here, new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+    if (!fs.existsSync(f)) { a.writeHead(404); return a.end(); }
+    a.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); a.end(fs.readFileSync(f));
+  });
+  await new Promise(r => srv.listen(0, r));
+  const b = await pw.chromium.launch(), wrong = [];
+  try {
+    const cx = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await cx.newPage(), home = `http://localhost:${srv.address().port}/`;
+    p.setDefaultTimeout(5000);
+    p.on('pageerror', e => wrong.push(e.message));
+    await p.addInitScript(x => { if (location.protocol === 'about:') return; if (!localStorage['just-this']) localStorage['just-this'] = x; }, JSON.stringify({ v: 1, seen: now, scene: 'sea', mins: 15, sound: false, still: true, items: [], ...save }));
+    const ready = () => p.waitForFunction(() => document.querySelector('#view > *') && globalThis.Tidy && [...document.querySelectorAll('link[data-later]')].every(l => l.sheet));
+    const t = { p, ready, to: k => p.click(`nav [data-to=${k}]`), saved: () => p.evaluate(() => JSON.parse(localStorage['just-this'])), typing: () => p.evaluate(() => localStorage['just-this-typing'] || ''), again: async () => { await p.waitForTimeout(400); await p.reload(); await ready(); }, tab: () => p.evaluate(() => document.querySelector('nav [aria-current]')?.dataset.to), open: () => p.evaluate(() => document.getElementById('sheet').open), back: async () => { await p.goBack(); await p.waitForTimeout(150); } };
+    await p.goto(home); await ready(); await fn(t);
+    assert.deepEqual(wrong, []);
+  } finally { await b.close(); srv.close(); }
+}
+
+test('a half-typed sticky note, thought or routine is still there after a reload', opts, () => app({ items: some(2) }, async t => {
+  const { p } = t;
+  await p.click('[data-a=sticky-new]'); await p.fill('#sticky-text', 'Ask about the lab'); await t.again();
+  assert.deepEqual((await t.saved()).stickies.map(n => n.text), ['Ask about the lab']); assert.equal(await t.typing(), '');
+  await t.again(); assert.equal((await t.saved()).stickies.length, 1, 'only once');
+
+  await t.to('todo'); await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'routine-edit'; document.body.append(b); b.click(); b.remove(); });
+  await p.fill('#r-name', 'After school'); await p.keyboard.press('Escape'); assert.equal(await t.open(), false);
+  await t.again(); await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'routine-edit'; document.body.append(b); b.click(); b.remove(); });
+  assert.equal(await p.inputValue('#r-name'), 'After school', 'a name with no steps yet');
+  await p.fill('#r-steps', 'Bag down\nEat 10 min'); await t.again();
+  assert.deepEqual((await t.saved()).routines.map(r => [r.text, r.steps.length]), [['After school', 2]]); assert.equal(await t.typing(), '');
+
+  await p.click('.upnext .main'); await p.fill('#thought', 'Text Sam'); await t.again();
+  assert.equal(await p.inputValue('#thought'), 'Text Sam'); await p.press('#thought', 'Enter');
+  assert.ok((await t.saved()).items.some(i => i.text === 'Text Sam')); assert.equal(await t.typing(), '');
+}));
+
+test('what’s cancelled or deleted doesn’t come back', opts, () => app({ items: some(2), stickies: [{ id: 's1', text: 'Old', tab: 'home', c: 0, x: 0, y: 0 }], routines: [{ id: 'r1', text: 'Morning', steps: [{ text: 'Drink water' }] }] }, async t => {
+  const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
+  await press({ a: 'sticky', sid: 's1' }); await p.fill('#sticky-text', 'Changed'); await p.click('[data-a=sticky-drop]'); assert.equal(await t.typing(), '');
+  await press({ a: 'routine-edit', rid: 'r1' }); await p.fill('#r-steps', 'Something else'); await p.click('#r-form [data-a=routines]'); assert.equal(await t.typing(), '');
+  await t.again(); const s = await t.saved(); assert.equal((s.stickies || []).length, 0); assert.equal(s.routines[0].steps[0].text, 'Drink water');
+}));
+
+test('Back closes what’s open, then goes Home, then leaves', opts, () => app({ items: some(2), pages: [{ id: 'p1', kind: 'page', text: 'Biology', a: 'Cells', made: now, touched: now }] }, async t => {
+  const { p } = t;
+  await t.to('todo'); await p.click('.todo .item'); assert.equal(await t.open(), true);
+  await t.back(); assert.deepEqual([await t.open(), await t.tab()], [false, 'todo']);
+  await t.back(); assert.equal(await t.tab(), 'home');
+  await t.to('notes'); await p.click('[data-a=note-open]'); await t.back(); assert.deepEqual([await t.tab(), await p.locator('#n-back').count()], ['notes', 0]);
+  await t.back(); assert.equal(await t.tab(), 'home');
+  // A sheet inside a sheet goes back one at a time.
+  await p.click('header [data-a=settings]'); await p.click('#sheet [data-a=scenes]'); await t.back(); assert.equal(await p.textContent('#sheet h1'), 'Settings');
+  await t.back(); assert.equal(await t.open(), false);
+  // Closed by hand, and from tab to tab: Back still takes one press each.
+  await t.to('todo'); await p.click('.todo .item'); await p.click('#sheet .row button:has-text("Close")'); await t.to('done'); await t.to('timer'); await t.back(); assert.equal(await t.tab(), 'home');
+  // Forward opens nothing, and breaks nothing.
+  await p.goForward(); await p.waitForTimeout(150); assert.equal(await t.tab(), 'home');
+  await t.to('done'); await t.again(); assert.equal(await t.tab(), 'home'); await t.to('todo'); await t.back(); assert.equal(await t.tab(), 'home');
+  // From Home, with places left behind, it leaves.
+  await t.to('todo'); await t.to('home'); await p.goBack().catch(() => {}); await p.waitForTimeout(400); assert.match(p.url(), /^about:blank/);
+}));
+
+test('To do says a timer is on, and Home keeps the offer to carry on', opts, () => app({ items: some(3) }, async t => {
+  const { p } = t;
+  await p.click('.upnext .main'); await t.to('todo');
+  assert.match(await p.textContent('.running'), /Thing 1Ends .*Back to it/); assert.match(await p.textContent('.todo[data-id=i0] small'), /^Ends/);
+  await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']); s.focus.since = null; s.focus.used = 6e4; localStorage['just-this'] = JSON.stringify(s); });
+  await p.addInitScript(() => { if (!sessionStorage.went) { sessionStorage.went = 1; localStorage['just-this-left'] = Date.now() - 36e5; } });
+  await p.reload(); await t.ready();
+  assert.match(await p.textContent('.upnext'), /You were doing/); await t.to('done'); await t.to('home'); assert.match(await p.textContent('.upnext'), /You were doing.*Thing 1.*Carry on/s);
+  await p.click('[data-a=carry]'); await t.to('home'); assert.match(await p.textContent('.upnext'), /Back to it/);
+}));
+
+test('the main to-do can be ticked off on Home, and Plan my day shows there are more', opts, () => app({ items: some(12) }, async t => {
+  const { p } = t;
+  await p.click('.upnext .tick'); assert.equal((await t.saved()).items.find(i => i.id === 'i0').state, 'done'); assert.match(await p.textContent('.upnext h2'), /Thing 2/);
+  await t.to('todo'); await p.click('[data-a=planday]'); const all = p.locator('#dp-all');
+  assert.equal(await all.textContent(), 'Show all 11'); const box = await all.boundingBox(); assert.ok(box.y + box.height < 844);
+  assert.equal(await p.evaluate(() => { const u = document.getElementById('dp-list'); return u.scrollHeight - u.clientHeight; }), 0, 'none are hidden inside');
+  await all.click(); assert.equal(await p.locator('#dp-list [data-pick]').count(), 11);
+  assert.equal(await p.evaluate(() => { const u = document.getElementById('dp-list'); return u.scrollHeight - u.clientHeight; }), 0);
+  const go = await p.locator('#dp-go').boundingBox(); assert.ok(go.y + go.height <= 844, 'the button stays in reach');
+}));

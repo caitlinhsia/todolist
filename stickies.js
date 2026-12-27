@@ -111,25 +111,36 @@
       <fieldset class="papers"><legend class="sr">Color</legend>${COLOURS.map((name, k) => `<label class="c${k}"><input type="radio" name="paper" value="${k}" ${k === (n.c || 0) ? 'checked' : ''}><span class="sr">${name}</span></label>`).join('')}</fieldset>
       <div class="row between"><button class="main">Done</button>${id ? '<button type="button" class="quiet" data-a="sticky-drop">Delete</button>' : ''}</div>
       ${id ? '<button type="button" class="line" data-a="sticky-todo">Make it a to-do</button>' : ''}</form>`);
-    writing = { ...n };
+    writing = { ...n, id: n.id || A.newId(), fresh: !id };
     const t = $('sticky-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   }
+  const colour = () => +sheet.querySelector('[name=paper]:checked')?.value || 0;
   sheet.addEventListener('change', e => { if (e.target.name === 'paper') $('sticky-text').className = `paper c${e.target.value}`; });
+  // Kept as it's typed too, in case the page goes away before it's closed.
+  sheet.addEventListener('input', () => { const t = $('sticky-text'); if (t && writing) A.half.set('sticky', { id: writing.id, fresh: writing.fresh, tab: writing.tab, text: t.value, c: colour() }); });
+  function recover() {
+    const x = A.half.get('sticky'), text = String(x?.text || '').trim(), n = x && find(x.id);
+    if (!x || $('sticky-text')) return;
+    A.half.set('sticky');
+    if (!text || (!n && (!x.fresh || all().length >= MOST)) || (n && n.text === text && (n.c || 0) === x.c)) return;
+    A.change(s => put(s, { ...(n || { id: x.id, tab: TABS[x.tab] ? x.tab : 'home' }), text, c: x.c }), 'Kept your sticky note');
+  }
   sheet.addEventListener('keydown', e => { if (e.target.id === 'sticky-text' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sheet.close(); } });
   // However it's closed, the words are kept.
   sheet.addEventListener('close', () => {
     const t = $('sticky-text'), n = writing;
     writing = null;
+    if (n) A.half.set('sticky');
     if (sheet.open || !t || !n) return;
-    const text = t.value.trim(), c = +sheet.querySelector('[name=paper]:checked')?.value || 0;
+    const text = t.value.trim(), c = colour(), isNew = n.fresh && !find(n.id);
     if (text === n.text && c === (n.c || 0)) return;
-    if (!text) return n.id && find(n.id) ? A.change(s => remove(s, n.id), 'Sticky note deleted') : undefined;
-    if (!n.id && all().length >= MOST) return A.toast('That’s a lot of sticky notes. Delete one first.');
+    if (!text) return find(n.id) ? A.change(s => remove(s, n.id), 'Sticky note deleted') : undefined;
+    if (isNew && all().length >= MOST) return A.toast('That’s a lot of sticky notes. Delete one first.');
     // Its place may have changed on another device while it was open.
-    const next = { ...n, ...(n.id && find(n.id)), text, c, id: n.id || A.newId() };
+    const { fresh, ...was } = n, next = { ...was, ...find(n.id), text, c };
     A.change(s => put(s, next));
     // A new one stays where it first lands.
-    if (!n.id && $('st-' + next.id)) { keep(next.id, at($('st-' + next.id))); }
+    if (isNew && $('st-' + next.id)) { keep(next.id, at($('st-' + next.id))); }
   });
   function stack() {
     const mine = here(), others = all().filter(n => n.tab !== A.tab());
@@ -139,11 +150,11 @@
       <div class="row between"><button type="button" class="main" data-a="sticky-add">Add one</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('h1').focus();
   }
-  const leave = fn => { const n = writing, text = $('sticky-text')?.value.trim(); writing = null; sheet.close(); if (n?.id) fn(n, text || n.text); };
+  const leave = fn => { const n = writing, text = $('sticky-text')?.value.trim(); writing = null; A.half.set('sticky'); sheet.close(); if (n && !n.fresh) fn(n, text || n.text); };
   const actions = {
     'sticky-new': stack, 'sticky-add': () => edit(), sticky: d => edit(d.sid),
     'sticky-drop': () => leave(n => A.change(s => remove(s, n.id), 'Sticky note deleted')),
     'sticky-todo': () => leave((n, text) => A.todo(text.replace(/\s*\n\s*/g, ' '), s => remove(s, n.id)))
   };
-  root.Stickies = { ...pure, actions, draw, quiet, use: tools => { A = tools; } };
+  root.Stickies = { ...pure, actions, draw, quiet, recover, use: tools => { A = tools; } };
 })(globalThis);

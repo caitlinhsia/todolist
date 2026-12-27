@@ -22,6 +22,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
 
   const DAYOLD = KEY + '-dayold'; // the list as it was when today began
   const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  // What's half typed in a box that isn't saved until it's finished: a new sticky note, a thought beside the timer, a routine. Only on this device.
+  const typed = {
+    all: () => { try { return JSON.parse(localStorage.getItem('just-this-typing')) || {}; } catch { return {}; } },
+    get: k => typed.all()[k],
+    set: (k, v) => { const x = typed.all(); if (!v && !(k in x)) return; if (v) x[k] = v; else delete x[k]; try { if (Object.keys(x).length) localStorage.setItem('just-this-typing', JSON.stringify(x)); else localStorage.removeItem('just-this-typing'); } catch {} }
+  };
   const store = (key, text) => { try { localStorage.setItem(key, text); return true; } catch { return false; } };
   const parse = raw => { try { return L.clean(JSON.parse(raw), Date.now()); } catch { return null; } };
   // The spare copies go before anything new is turned away: the day-old one, then the one from keep.js.
@@ -311,7 +317,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <div class="clock">${dial(Math.max(0, ms), Math.min(1, 1 - ms / s.rest.total), `<p class="ends" id="ends">${over ? 'Break’s over' : endsAt(ms)}</p>`)}${r ? Pace.dots(r, r.k - 1, 0) : ''}</div>
       <div class="task"><h1 tabindex="-1">${over ? r ? `Ready for round ${r.k}?` : on ? esc(i.text) : 'Ready for the next thing?' : 'Taking a break'}</h1>
       ${over ? on && !r ? '<p>Ready when you are.</p>' : '' : `<p>${REST[Math.floor(s.rest.at / 1000) % REST.length]}</p>`}
-      <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${r ? `Start round ${r.k}` : over ? `Start ${len(i)} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${r ? 'Stop for now' : over ? on ? 'Something else' : 'Pick something' : 'End the break'}</button></div>
+      <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${r ? `Start round ${r.k}` : over ? `Start ${len(i)} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${r ? 'Stop for now' : over ? on ? 'Something else' : 'Pick something' : 'Stop for now'}</button></div>
       </div></section>`;
   }
   function running(t) {
@@ -375,7 +381,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z"/></svg>';
   // Work on it comes with the mouse or the keyboard. On a phone, a tap opens the to-do, and Start is there.
-  const todoRow = (i, g) => { const sub = about(i, g); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
+  // Whether a timer is on, and when it ends, wherever the to-do it's for is shown.
+  const timing = (f, t = Date.now()) => L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t));
+  const underway = () => { const f = s.focus, i = f && L.get(s, f.id); return i ? `<div class="row between running"><span>${esc(cut(i.text))}<small>${timing(f)}</small></span><button class="line" data-a="go" data-to="timer">Back to it</button></div>` : ''; };
+  const todoRow = (i, g) => { const sub = [s.focus?.id === i.id ? timing(s.focus) : '', about(i, g)].filter(Boolean).join(' · '); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${esc(i.text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button></li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
   const FEW = 5, whole = new Set(['today', 'tom']);
   // On a longer list only the first group is open. The others are a line each, saying what's in them, and stay as they're left until the app is closed.
@@ -453,7 +462,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const hint = open > 1 && !s.moved && !query ? `<p class="hint">${matchMedia('(hover:hover)').matches ? 'Drag' : 'Hold and drag'} to put things in your own order</p>` : '';
     return `${strip('To do', welcome || (!open ? cleared() ? 'All done for now.' : 'Add one thing.' : planned().length ? `${planned().length} planned for today` : due ? `${due} ${due === 1 ? 'thing' : 'things'} for today` : 'Nothing for today.'))}
       <section class="list top"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="${open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>
-        <div class="pills" id="plan">${plan(open)}</div>${crowded() && !query && !seeking && !s.draft ? '<button class="line few" data-a="planday">Plan my day</button>' : ''}${query || !Routines.on() ? '' : Routines.line()}</section>
+        <div class="pills" id="plan">${plan(open)}</div>${query ? '' : underway()}${crowded() && !query && !seeking && !s.draft ? '<button class="line few" data-a="planday">Plan my day</button>' : ''}${query || !Routines.on() ? '' : Routines.line()}</section>
       <div id="found">${listed() + hint
         + (query ? '' : tray() + tools(open))}</div>`;
   }
@@ -461,9 +470,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   let also = false; // whether that line is open. It stays as it was left until the app is closed.
   view.addEventListener('toggle', e => { if (e.target.id === 'also') also = e.target.open; }, true);
   // What you were in the middle of, and where you got to.
+  const named = i => `<div class="named p${i.pri}"><button class="tick" id="h-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><h2>${esc(i.text)}</h2></div>`;
   function midway(i) {
     const at = [i.left ? `You left off: ${i.left}` : stepText(i), sofar(i)].filter(Boolean).join(' · ');
-    return `<div class="upnext"><p>You were doing</p><h2>${esc(i.text)}</h2>${at ? `<p>${esc(at)}</p>` : ''}
+    return `<div class="upnext"><p>You were doing</p>${named(i)}${at ? `<p>${esc(at)}</p>` : ''}
       <div class="row">${act('carry', i, 'Carry on', 'main')}${s.focus ? '<button class="line" data-a="stop">Stop for now</button>' : '<button class="line" data-a="choose">Something else</button>'}</div></div>`;
   }
   // One line at most, so Home never fills up with them. What belongs to this hour comes first. The rest wait, and aren't counted as shown until they are.
@@ -475,7 +485,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
-      ${back ? midway(i) : i ? `<div class="upnext"><h2>${esc(i.text)}</h2>${f ? `<p>${[L.left(f, t) <= 0 ? 'Time’s up' : f.since === null ? 'Paused' : endsAt(L.left(f, t)), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
+      ${back ? midway(i) : i ? `<div class="upnext">${named(i)}${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : ''}
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
@@ -508,7 +518,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const gone = day < L.addDays(Date.now(), 0);
     open(`<form id="dayform" class="stackup" data-day="${day}" data-from="${from}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
       <ul role="list" id="daylist">${dayList(day)}</ul>
-      ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day"><button class="line">Add</button></span></label>`}
+      ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day" value="${esc(typed.get('day') || '')}"><button class="line">Add</button></span></label>`}
       ${from ? `<button type="button" class="quiet back" data-a="month" data-day="${day}">Back</button>` : out()}</form>`);
   }
   const touch = matchMedia('(pointer:coarse)').matches;
@@ -618,6 +628,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   function render(focusTop) {
     if (early()) return;
     if (drag.busy()) return drag.cancel(); // it draws again once let go
+    if (s.focus && (s.focus.id !== resume || (s.focus.since !== null && L.left(s.focus, Date.now()) > 0))) resume = ''; // it's been carried on, or something else has begun
     drawnFor = era(); tints = null;
     const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
@@ -630,7 +641,6 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     else if (inView || focusTop) view.querySelector('h1')?.focus({ preventScroll: true });
     document.querySelectorAll('nav button').forEach(b => b.dataset.to === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     if ($('map')) MindMap.render($('map'), mapTools); else globalThis.MindMap?.close();
-    if (tab !== 'home') resume = '';
     if (tab !== 'todo') { short = null; seeking = false; }
     if (tab === 'notes') Notes.after();
     { const n = planned().length || L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0; $('count').textContent = n ? `\u00a0${n}` : ''; }
@@ -645,6 +655,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     tick();
     Stickies.draw();
     calmDown();
+    mark();
     Motion.after(view, tab, tab === 'notes' ? Notes.inside() ? 'page' : 'list' : tab !== 'timer' ? view.querySelector('.run') ? `run${s.run?.n}` : '' : s.rest ? 'break' : !s.focus ? 'ready' : L.left(s.focus, Date.now()) > 0 ? 'going' : 'over');
   }
 
@@ -654,9 +665,33 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     Quiet.set(on, on ? `${f.id} ${f.since} ${f.total} ${!!i.tally && i.tally.n >= i.tally.of} ${!!i.steps && !i.step}` : '');
   }
 
+  /* The browser's Back: out of what's open, then to Home, then out of the app. */
+  // Each step in gets a place in the browser's history. n counts them, and deep is how far in that place was.
+  // Steps out by hand leave places behind, and Back passes over those.
+  const inner = () => sheet.open && sheet.querySelector('.back:not([data-a=close])');
+  const deep = () => (tab !== 'home') + (tab === 'notes' && Notes.inside()) + sheet.open + !!inner();
+  const spotAt = () => history.state?.deep ? history.state : { n: 0, deep: 0 };
+  let reached = spotAt().n;
+  function mark() {
+    for (let p = spotAt(); p.deep < deep(); p = spotAt()) { reached = p.n + 1; history.pushState({ n: reached, deep: p.deep + 1 }, ''); }
+  }
+  function stepOut() {
+    if (sheet.open) return inner() ? inner().click() : sheet.close();
+    if (tab === 'notes' && Notes.inside()) return actions['note-list']({});
+    actions.go({ to: 'home' });
+  }
+  history.scrollRestoration = 'manual';
+  addEventListener('popstate', () => {
+    const p = spotAt(), back = p.n < reached;
+    reached = p.n;
+    if (!back || (!p.n && location.hash)) return; // Forward has nothing to open again, and a bookmark is read by quick()
+    if (deep() <= p.deep) return history.back();
+    for (let k = 0; k < 5 && deep() > p.deep; k++) stepOut();
+  });
+
   /* Sheets */
   let openedBy = '';
-  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); const last = sheet.open && sheet.querySelector('h1')?.textContent; sheet.innerHTML = html; if (last && last !== sheet.querySelector('h1')?.textContent) { sheet.scrollTop = 0; Motion.turn(sheet); } sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); else sheet.querySelector('[autofocus]')?.focus(); }
+  function open(html) { if (!sheet.open) openedBy = spot(document.activeElement); const last = sheet.open && sheet.querySelector('h1')?.textContent; sheet.innerHTML = html; if (last && last !== sheet.querySelector('h1')?.textContent) { sheet.scrollTop = 0; Motion.turn(sheet); } sheet.setAttribute('aria-label', sheet.querySelector('h1')?.textContent || 'Just This'); if (!sheet.open) sheet.showModal(); else sheet.querySelector('[autofocus]')?.focus(); mark(); }
   // Never leaves the keyboard nowhere.
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   // What a to-do was before its sheet opened, for Undo.
@@ -681,7 +716,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist>
         <div class="row between" id="e-place">${place(i)}</div>
         <div class="row">${act('note', i, 'Make it a note', 'quiet')}</div></div></details>`}
-      <div class="row">${ready ? act('start', i, 'Start', 'main') : ''}<button class="${ready ? 'line' : 'main'}">Save</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : ready ? '' : s.focus?.id === i.id ? act('take-up', i, 'Back to it') : act('start', i, 'Switch to this')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:main|line|quiet)" data-a)/g, '<button type="button" '));
+      <div class="row">${ready ? act('start', i, 'Start', 'main') : ''}<button class="${ready ? 'line' : 'main'}">Close</button>${i.state === 'done' ? act('again', i, 'Put back') : note ? act('task', i, 'Make it a to-do') : ready ? '' : s.focus?.id === i.id ? act('take-up', i, 'Back to it') : act('start', i, 'Switch to this')}${act('drop', i, 'Delete', 'quiet')}</div></form>`.replace(/<button (?=class="(?:main|line|quiet)" data-a)/g, '<button type="button" '));
   }
   /* Something big, spread over the days it has left */
   const until = i => `${Pace.each(L.pile(i), L.perDay(i, Date.now()).n)} until ${dayText(i.due)}`;
@@ -1089,7 +1124,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     try { left = +localStorage.getItem(LEFT) || 0; } catch {}
     const going = !!f && f.since !== null && L.left(f, t) > 0;
     asking = null;
-    if (!f || !left || t - left < (going ? WANDER : AWAY) || t - left > L.DAY || Float.isOpen() || !L.get(s, f.id)) return false;
+    if (!f || !left || t - left < (going ? WANDER : AWAY) || t - left > 2 * L.DAY || Float.isOpen() || !L.get(s, f.id)) return false;
     if (Routines.leave()) save();
     if (s.focus && going) { tab = 'timer'; if (left > f.since) { asking = { id: f.id, since: f.since, left }; say(['Still on it?']); } }
     else { resume = f.id; tab = 'home'; welcome = ''; }
@@ -1102,7 +1137,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (turned && s.items.length) welcome = 'Pick one thing to start.';
     s.seen = t;
     save();
-    if (turned) toast('');
+    if (turned) { toast(''); resume = ''; }
     return (!typing() && comeBack(f, t)) || turned || news;
   }
 
@@ -1149,11 +1184,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     if (p.due && !i.due) { L.plan(i, { due: p.due, at: p.at, repeat: p.repeat }, now); alarm([i]); }
   }
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
-  Stickies.use({ s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
+  Stickies.use({ half: typed, s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   // An Undo still on offer keeps whatever has been written in a note since.
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
-  Routines.use({ s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
+  Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
   let allHere = false;
@@ -1247,6 +1282,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     // Puts it on the Timer, ready to start. A timer already running is left alone.
     'take-up': d => {
       if (sheet.open) sheet.close();
+      resume = '';
       const busy = s.focus && s.focus.id !== d.id ? L.get(s, s.focus.id) : null;
       tab = 'timer'; fresh = ''; query = '';
       if (busy) { render(true); toast(`Still timing: ${cut(busy.text)}`, null, `<button data-a="start" data-id="${esc(d.id)}">Switch</button>`); }
@@ -1282,7 +1318,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);
     },
-    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
+    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => send(d.id, 'note', 'Now a note'),
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
     lookmore: () => LookBack.more(),
@@ -1406,6 +1442,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       $('loud').disabled = !s.ambient;
       Sounds.wake(); setTimeout(ambient, 100);
     }
+    else if (el === box) return typed.set('park', el.value);
+    else if (el.id === 'daybox') return typed.set('day', el.value);
     else if (el.id === 'jotbox') { s.draft = el.value; chosen = {}; saveSoon(); }
     else if (el.id === 'keys') { if (el.checked) delete s.keys; else s.keys = false; }
     else if (el.id === 'loud') { if (+el.value === 5) delete s.loud; else s.loud = +el.value; ambient(); }
@@ -1518,7 +1556,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     else if (f.id === 'capture') {
       if (!box.value.trim()) return;
       const text = box.value;
-      box.value = '';
+      box.value = ''; typed.set('park');
       change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), s.focus ? 'Parked. Back to it.' : 'Added to your list');
       play('add');
     } else if (f.id === 'add') {
@@ -1547,7 +1585,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       const text = $('daybox').value, day = f.dataset.day;
       if (!text.trim()) return $('daybox').focus();
       change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy })));
-      play('add');
+      play('add'); typed.set('day');
       $('daybox').value = ''; $('daylist').innerHTML = dayList(day); $('daybox').focus();
     } else if (f.id === 'remindform') {
       setRemind(f.dataset.id, new Date($('remindat').value).getTime());
@@ -1700,6 +1738,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // Drafts from the old many-line box become separate things.
   if (s.draft.includes('\n')) { L.add(s, s.draft, Date.now()); s.draft = ''; }
   arrive();
+  { const t = typed.get('park'); if (t && (s.focus || s.draft)) box.value = t; else if (t) { s.draft = t; typed.set('park'); save(); } }
   rang = !!s.focus && L.left(s.focus, Date.now()) <= 0;
   if ((s.focus || s.rest) && !resume) tab = 'timer';
   const plain = tab === 'home' && !location.search && !location.hash; // not in the middle of a timer, or opened from a link or a reminder
@@ -1731,6 +1770,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     allHere = true;
     if (!plain) render();
     takePresses();
+    Stickies.recover(); Routines.recover();
     const asked = new URLSearchParams(location.search), from = asked.get('r');
     if (from) { history.replaceState(null, '', location.pathname); nudged(from, asked.get('act')); }
     quick();

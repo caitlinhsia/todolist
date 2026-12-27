@@ -55,7 +55,7 @@
       return `<b>Done by ${esc(o.clock(at))}</b> if you start now.${met.length > 2 ? ` That includes ${met.length} things in your calendar.` : met.length ? ` That includes ${met.map(name).join(' and ')}.` : ''}${late ? ` That’s a late one. ${picks.length > 1 ? 'Fewer is fine.' : 'Tomorrow is fine too.'}` : ''}`;
     };
     o.open(`<form id="dayplan" class="stackup"><h1 tabindex="-1" autofocus>Plan my day</h1><p id="dp-how"></p>
-      <ul id="dp-list"></ul><div id="dp-day" aria-hidden="true"></div><p id="dp-said" role="status"></p>
+      <ul id="dp-list"></ul><button type="button" class="quiet" id="dp-all">Show all ${o.items.length}</button><div id="dp-day" aria-hidden="true"></div><p id="dp-said" role="status"></p>
       <div class="row"><button class="main" id="dp-go">Use this plan</button><button type="button" class="line" id="dp-long">Change times</button><button type="button" class="quiet" id="dp-back">Back</button><button type="button" class="quiet" id="dp-no" data-a="close">Cancel</button></div></form>`);
     const form = document.getElementById('dayplan'), ul = form.querySelector('ul'), line = form.querySelector('#dp-said'), day = form.querySelector('#dp-day');
     // Each shape keeps its own element, so it grows and shrinks instead of being swapped.
@@ -77,7 +77,7 @@
       part('#dp-how').textContent = timing ? 'A guess is fine.' : picks.length < MOST ? 'Pick up to three, in order.' : o.items.length > MOST ? 'Three is plenty. Tap another to swap it in.' : 'Three is plenty.';
       part('#dp-back').hidden = day.hidden = !timing;
       line.hidden = !picks.length; part('#dp-long').hidden = timing || !picks.length;
-      part('#dp-no').hidden = timing;
+      part('#dp-no').hidden = timing; part('#dp-all').hidden = timing || all; ul.classList.toggle('long', all && !timing && o.items.length > FEW + 1);
       part('#dp-go').disabled = !picks.length;
       if (timing) {
         ul.innerHTML = picks.map((p, n) => { const i = o.items.find(i => i.id === p.id); return `<li><span class="dp-what"><i aria-hidden="true">${n + 1}</i><span>${esc(i.text)}</span></span><select id="dl-${esc(i.id)}" data-long="${esc(i.id)}" aria-label="How long: ${esc(i.text)}">${[...new Set([...LENGTHS, p.mins])].sort((a, b) => a - b).map(m => `<option value="${m}"${m === p.mins ? ' selected' : ''}>${long(m)}</option>`).join('')}</select></li>`; }).join('');
@@ -89,7 +89,7 @@
       ul.innerHTML = show.map(i => {
         const n = picks.findIndex(p => p.id === i.id);
         return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span>${o.face(i)}</button></li>`;
-      }).join('') + (all ? '' : `<li><button type="button" class="quiet" id="dp-all">Show all ${o.items.length}</button></li>`);
+      }).join('');
       if (picks.length) say();
       if (at) document.getElementById(at)?.focus({ preventScroll: true });
     }
