@@ -217,7 +217,6 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const name = s.name.trim() || (Auth.user()?.name || '').split(' ')[0];
     return [`${en}${name ? `, ${esc(name)}` : ''}`, ja];
   }
-  const pane = '<div class="pane" aria-hidden="true"><i></i></div>';
   // Digits sit in equal boxes, so nothing shifts as they change.
   const digits = ms => { const n = Math.max(0, Math.ceil(ms / 1000)); return `<span aria-hidden="true">${[...`${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`].map(c => c === ':' ? '<b>:</b>' : `<i>${c}</i>`).join('')}</span>${n > 60 ? `<span class="whole" aria-hidden="true">${Math.ceil(n / 60)}<small>min</small></span>` : ''}`; };
   // Both are there, and quiet.css shows one: whole minutes while the screen is quiet, so nothing changes every second. The last minute counts down.
@@ -228,14 +227,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   const long = ms => ms > 100 * 6e4 - 1000 ? ' long' : '';
   // The dial: a countdown inside sixty fine lines, one for each minute on a clock. They fade one by one, clockwise from the top, as the time goes.
   const MARKS = [...Array(60)].map((_, n) => { const a = n * Math.PI / 30, at = r => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`; return `M${at(n % 5 ? 90.5 : 88.5)}L${at(97.5)}`; }).join('');
-  const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">${s.scene === 'pond' ? '<div class="pane" aria-hidden="true"></div>' : ''}
+  const dial = (ms, gone, under = '') => `<div class="dial" id="dial" style="--gone:${gone.toFixed(4)}">
     <svg class="marks" viewBox="0 0 200 200" aria-hidden="true"><mask id="kept" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><circle class="kept" cx="100" cy="100" r="94" pathLength="60"/></mask><path class="mark" d="${MARKS}"/><path class="mark lit" d="${MARKS}" mask="url(#kept)"/></svg>
     <p class="time${long(ms)}" id="time" role="timer" aria-label="${spoken(ms)}" data-n="${Math.ceil(ms / 1000)}">${digits(ms)}</p>${under}</div>`;
   const endsAt = ms => `Ends ${clock(Date.now() + ms)}`;
   const icon = d => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const SPEAKER = 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11', SILENT = 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5', DOWN = 'M6 9.500l6 6 6-6';
   const PRESETS = [5, 10, 15, 25, 45];
-  const strip = (title, sub = '') => `<section class="band strip">${pane}<div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
+  const strip = (title, sub = '') => `<section class="band strip"><div><h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
   // The Timer tab, on one screen: how long, what you're doing (picked from the list, or new), and Start.
   // What's half typed on the Timer survives a reload.
   let fresh = '';
@@ -495,7 +494,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i);
     const [en, ja] = greeting(), about = i && facts(i);
     const day = new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<section class="band hero">${pane}<p class="ja" lang="ja" aria-hidden="true" title="${en.split(',')[0]}">${ja}</p>
+    return `<section class="band hero"><p class="ja" lang="ja" aria-hidden="true" title="${en.split(',')[0]}">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${back ? midway(i) : i ? `<div class="upnext">${named(i)}<div class="under">${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : '<p></p>'}${lit(i)}</div>
         <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
@@ -1351,7 +1350,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
     recap: () => { const w = LookBack.recap(s, Date.now()); if (!w) return; open(LookBack.recapSheet(w, esc)); sheet.querySelector('.recap').classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);
-      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); if (s.scene === 'pond') c.remove(); else Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.width ? b.left + b.width / 2 - a().left : c.clientWidth - 48, foot: c.clientHeight, band: hz * 1.3, y: hz * (s.scene !== 'peak' ? .62 : c.clientWidth < 760 ? .36 : .15), r: 25 }; }); } s.recap = w.key; save(); render(); },
+      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, tall: innerHeight, text: [sheet.querySelector('h1').getBoundingClientRect().left - a().left, b.right - a().left], band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } s.recap = w.key; save(); render(); },
     lookmore: () => LookBack.more(),
     lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),

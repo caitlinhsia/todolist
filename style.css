@@ -9,8 +9,8 @@
   --bg:#0a2137;--ink:#f1f5f8;--soft:#b3c6d6;--field:#12304c;--line:#2d4c69;--btn:#f3ecdf;--onbtn:#12304c;--red:#ff8a6e;--face:#12304c;--tick:#f1f5f8;
   --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#0b2036,#1a344a 40%,#0c253b 46%,#0a2137)}
 [data-scene=pond]{color-scheme:light dark;
-  --bg:light-dark(#dfe5dc,#1a2421);--ink:light-dark(#1d2d2a,#e7ede4);--soft:light-dark(#475851,#aebdb4);--field:light-dark(#eff3ec,#24312d);--line:light-dark(#b7c3b8,#3c4d47);
-  --btn:light-dark(#1d2d2a,#e7ede4);--onbtn:light-dark(#fff,#1d2d2a);--red:light-dark(#3f7043,#8fbf7d);--face:light-dark(#fff,#24312d);--tick:var(--ink);--over:var(--ink);--top:var(--ink);--r:2px;--sky:none}
+  --bg:light-dark(#dfe5dc,#1a2421);--ink:light-dark(#1d2d2a,#e7ede4);--soft:light-dark(#384741,#b9c8bf);--field:light-dark(#eff3ec,#24312d);--line:light-dark(#b7c3b8,#3c4d47);
+  --btn:light-dark(#1d2d2a,#e7ede4);--onbtn:light-dark(#fff,#1d2d2a);--red:light-dark(#3f7043,#8fbf7d);--face:light-dark(#fff,#24312d);--tick:var(--ink);--over:var(--ink);--top:var(--ink);--r:2px;--sky:linear-gradient(light-dark(#bdd3c5,#17302d),var(--bg))}
 [data-scene=peak]{color-scheme:dark;
   --bg:#111c30;--ink:#f3f1f3;--soft:#b9c1d3;--field:#1c2a44;--line:#364665;--btn:#f6ece8;--onbtn:#1c2a44;--red:#f2b3a3;--face:#1c2a44;--tick:#f3f1f3;
   --over:#fff;--top:#fff;--r:2px;--sky:linear-gradient(#17243a,#2a3a55 44%,#141f34 60%,#111c30)}
@@ -27,11 +27,10 @@ h1,h2,p,ul{margin:0;padding:0;font-weight:400}ul{list-style:none}
 h1{font-size:clamp(1.75rem,3.4vw,2.5rem);font-weight:300;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance;outline:0}
 h2{font-size:1.25rem;font-weight:500;line-height:1.3}
 #scene{position:absolute;z-index:0;display:block}
-[data-scene=pond] #scene{clip-path:circle(50%)}
 [hidden]{display:none!important}
 header,main{position:relative;z-index:1}
 header{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:max(8px,env(safe-area-inset-top)) var(--side) 0;color:var(--top)}
-:is([data-scene=sea],[data-scene=peak]):not([data-light]) header{text-shadow:0 1px 10px #0c2540b3}
+[data-scene]:not([data-light]) header{text-shadow:0 1px 10px #0c2540b3}
 header b{font-weight:500;white-space:nowrap}header b{display:flex;align-items:center;gap:.5em}header .mark{width:1.3em;height:1.25em;fill:currentColor;stroke:none;flex:none}header b i{font-style:normal;font-weight:400;font-size:.86em;letter-spacing:.14em;margin-left:.3em}header button{margin-right:-8px}
 main{flex:1}
 .list{padding-inline:max(var(--side),calc((100vw - 760px)/2))}
@@ -69,8 +68,8 @@ button:disabled,input:disabled{opacity:.55;cursor:default}
 
 /* The one thing, over the scene */
 .band{color:var(--over)}
-/* No picture (yet): a plain sky, or plain water in the pond's window */
-[data-off]{visibility:hidden}#scene[data-off]~main .band{background:var(--sky)}[data-scene=pond] #scene[data-off]~main .pane{background-color:light-dark(#17312f,#0d2127);border-radius:50%}
+/* No picture (yet): a plain sky, or plain water */
+[data-off]{visibility:hidden}#scene[data-off]~main .band{background:var(--sky)}
 /* The timer: a countdown that starts at the same height whatever is under it, so it never jumps, and one column below. --rest is what the column needs besides the dial. */
 .now{--rest:366px;--dial:clamp(168px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot)),400px);position:relative;isolation:isolate;min-height:calc(100dvh - var(--foot) - var(--nav));padding:calc(clamp(60px,34svh - 165px,125px) + env(safe-area-inset-top)) var(--side) 16px;display:grid;gap:14px;align-content:start;justify-items:center;grid-template-columns:minmax(0,1fr)}
 .now.going{--rest:246px}.now.going:has(.stepnow,.stepdone){--rest:318px}
@@ -92,11 +91,6 @@ body:has(footer[hidden]){--foot:0px}
 .ends{position:absolute;top:66%}
 .hush{position:absolute;top:75%;width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
-.pane{display:none}
-[data-scene=pond] .pane{display:block}
-/* The pond itself is the dial's face. */
-[data-scene=pond] .dial{color:#fff}[data-scene=pond] .dial::before{content:none}
-[data-scene=pond] .dial .pane{position:absolute;z-index:-1;inset:9%;border-radius:50%;background:radial-gradient(closest-side,#0b1f1da3 60%,#0b1f1d4d 88%,#0b1f1d1a)}
 .task{width:min(440px,100%);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:start}
 .task h1{font-size:1.125rem;font-weight:400;letter-spacing:0;line-height:1.35}.going .task h1{font-size:clamp(1.3125rem,2vw,1.625rem)}
 .task p{text-wrap:pretty}
@@ -128,8 +122,6 @@ body:has(footer[hidden]){--foot:0px}
 .strip{min-height:clamp(168px,25dvh,230px);padding:62px max(var(--side),calc((100vw - 760px)/2)) 20px;display:flex;align-items:flex-end}
 .strip>div:last-child{position:relative;max-width:640px}
 .strip p{margin-top:4px}.strip>div:last-child:not(:has(p)){padding-bottom:calc(1.647rem + 4px)}
-[data-scene=pond] .strip .pane{position:absolute;right:max(var(--side),calc((100vw - 760px)/2));top:62px;width:min(30vw,clamp(96px,16dvh,140px));aspect-ratio:1;border-radius:50%;box-shadow:inset 0 8px 22px #0b1f1d80,0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
-[data-scene=pond] .strip>div:last-child{padding-right:min(34vw,170px)}
 
 /* Lists */
 .list{padding-block:26px 4px}
@@ -160,7 +152,7 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 /* A to-do: tick it off, open it, or work on it */
 .todo{gap:6px;padding-block:5px;--ring:var(--soft)}
 .p1{--ring:#ff8a6e}.p2{--ring:#f0c15c}.p3{--ring:#7fb8ef}
-[data-scene=pond] .p1{--ring:light-dark(#b8432a,#ff9a7f)}[data-scene=pond] .p2{--ring:light-dark(#8f6a0c,#e8bf62)}[data-scene=pond] .p3{--ring:light-dark(#2f659b,#8fbfea)}
+[data-scene=pond] .p1{--ring:light-dark(#9c341d,#ff9a7f)}[data-scene=pond] .p2{--ring:light-dark(#8f6a0c,#e8bf62)}[data-scene=pond] .p3{--ring:light-dark(#2f659b,#8fbfea)}
 .tick,.play{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .tick{margin-left:-11px}
 .tick>*,.tick::before{grid-area:1/1}
@@ -275,8 +267,6 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .hello h1{font-size:clamp(1.25rem,2vw,1.5rem);font-weight:400;letter-spacing:0}
 .upnext{max-width:620px}.upnext h2{font-size:clamp(1.75rem,3.4vw,2.5rem);font-weight:300;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}.upnext p{margin-top:8px}.named{display:flex;align-items:flex-start;gap:4px}.named.p0{--ring:currentColor}.named .tick{margin-top:max(-4px,calc((clamp(1.75rem,3.4vw,2.5rem)*1.25 - 44px)/2))}.running{margin-top:14px}.running span{overflow-wrap:anywhere}.running small{display:block;color:var(--soft)}.running .line{flex:none}.upnext .row{margin-top:20px}
 .hero .ja{top:88px;right:max(var(--side),calc((100vw - 760px)/2))}
-[data-scene=pond] .hero .ja{display:none}
-[data-scene=pond] .hero .pane{position:absolute;z-index:-1;right:max(var(--side),calc((100vw - 760px)/2));top:72px;width:min(34vw,320px,calc(56dvh - 90px));aspect-ratio:1}
 .home{display:grid;grid-template-columns:minmax(0,1fr);gap:34px;padding:14px max(var(--side),calc((100vw - 760px)/2)) 40px}
 .home>div{display:grid;gap:30px;align-content:start}
 .part h2{font-size:1.125rem;margin-bottom:8px}.home .rest{justify-self:start}.home .rest{margin-top:-14px}
@@ -319,7 +309,6 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 /* Long names keep to a couple of lines here; the whole of it is a tap away. */
 .clip,.doing small,.going .task h1,.upnext h2,.upnext p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .doing small{-webkit-line-clamp:1}.upnext h2{-webkit-line-clamp:3;padding-bottom:.08em}
-[data-scene=pond] .hello{padding-right:min(38vw,340px)}
 /* A phone on its side: the dial on the left, the rest beside it. */
 @media(max-height:500px) and (min-width:560px){
   .now{--rest:140px;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:safe center;gap:12px clamp(20px,5vw,56px);padding-top:56px}
@@ -426,10 +415,6 @@ kbd{font:inherit;font-weight:500}
 @media(min-width:760px) and (max-width:899px){header i{display:none}}
 .notify .between{flex-wrap:wrap}.notify .between>:first-child{flex:1 1 9em}
 @media(max-width:19.9em){header .mark{display:none}.notify input[type=time]{width:100%;max-width:100%;flex:1 1 100%;font-size:.8em;padding-inline:8px}.notify .check{flex-basis:100%}}
-/* On phones the pond stays clear of the task's name under it. */
-@media(max-width:759px){[data-scene=pond] .hero .pane{width:min(26vw,120px)}}
-/* With more room, the task's name wraps beside the pond instead of running under it. */
-@media(min-width:760px){[data-scene=pond] .hero .upnext{max-width:calc(100% - min(34vw,320px,56dvh - 90px) - 28px)}}
 @media(forced-colors:active){.pic{stroke:ButtonText}#dp-day .pic{stroke:CanvasText}}
 /* Very large text and the smallest phones: the message gets its own line, above its buttons. Settings stays in one piece. */
 @media(max-width:22em){#toast{flex-wrap:wrap;width:calc(100vw - 32px)}#toast span{flex:1 1 100%}#toast button{margin-left:-8px}header #settings{white-space:nowrap;overflow-wrap:normal}}
