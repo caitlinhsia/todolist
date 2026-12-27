@@ -975,6 +975,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', google)}
       ${group('backup', 'Your data', '', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
+      <div class="row between"><span>Coming from Todoist?<small>Bring your tasks with you</small></span><button class="line" data-a="moving">Bring in</button></div>
       <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
       <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div><p id="restored" role="status"></p>`)}
@@ -1220,16 +1221,17 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
-  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
+  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
   let allHere = false;
   const early = () => !allHere && tab !== 'home'; // only Home can be drawn without them
   const fetched = (e, at, url) => new Promise(done => { e.onload = e.onerror = done; e[at] = url; });
   async function rest() {
     const styles = [...document.querySelectorAll('link[data-later]')].map(l => fetched(l, 'href', l.dataset.later));
-    await Promise.all([...styles, ...['map.js', 'kits.js', 'dayplan.js', 'tidy.js'].map(f => { const e = document.createElement('script'), here = fetched(e, 'src', f); document.head.append(e); return here; })]);
-    if (missing(['DayPlan', 'Kits', 'MindMap', 'Tidy'])) { incomplete(); throw Error('Part of the app is missing'); }
+    await Promise.all([...styles, ...['map.js', 'kits.js', 'dayplan.js', 'tidy.js', 'todoist.js'].map(f => { const e = document.createElement('script'), here = fetched(e, 'src', f); document.head.append(e); return here; })]);
+    if (missing(['DayPlan', 'Kits', 'MindMap', 'Tidy', 'Todoist'])) { incomplete(); throw Error('Part of the app is missing'); }
     Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
-    Object.assign(actions, Tidy.actions);
+    Todoist.use({ s: () => s, esc, open, out, change, alarm, play, dmy, show: () => { if (Routines.leave()) save(); tab = 'todo'; query = ''; scrollTo(0, 0); } });
+    Object.assign(actions, Tidy.actions, Todoist.actions);
   }
   let ticked = { id: '', at: 0 };
   const actions = {

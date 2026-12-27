@@ -17,3 +17,5 @@
 @media(max-height:480px){.w-art{display:none}}
 #w-install .line{flex:none}
 #welcome p{min-height:0}
+/* Bringing tasks over from Todoist */
+#moving h1{outline:0}#moving li small{display:block}#moving a{color:inherit}

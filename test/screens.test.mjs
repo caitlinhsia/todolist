@@ -37,7 +37,7 @@ const SHEETS = [
   ['Break it down', ['split', { id: 'a' }]], ['A little each day', ['spread', { id: 'big' }]], ['Enough for today', ['enough', { id: 't' }]], ['Count it down', ['tallyask', { id: 'b' }]],
   ['More', ['more', { id: 'a' }]], ['More, counted', ['more', { id: 't' }]], ['Remind me', ['remind', { id: 'a' }]],
   ['Stuck', ['stuck', { id: 'a' }]], ['Boring', ['way', { id: 'a', k: 'dull' }]], ['Not sure what to do', ['way', { id: 'a', k: 'unclear' }]],
-  ['Empty your head', ['head']], ['Plan my day', ['planday']], ['Tidy', ['tidy']],
+  ['Empty your head', ['head']], ['Plan my day', ['planday']], ['Tidy', ['tidy']], ['From Todoist', ['moving']],
   ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
   ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]],
   ['Note menu', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
