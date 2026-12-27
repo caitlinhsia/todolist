@@ -131,7 +131,6 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     return `${new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(t)}`;
   }
   const remindText = i => !i.remind ? '' : i.remind > Date.now() ? `Reminder ${whenText(i.remind)}` : i.follow ? 'Time to start' : 'You asked for a reminder';
-  const spentText = ms => ms < 6e4 ? '' : `${Math.round(ms / 6e4)} min`;
   const cut = t => t.length > 40 ? t.slice(0, 38).trim() + '…' : t;
   // How far along the small steps are, or just the first one.
   const count = i => `${i.steps.filter(x => x.done).length} of ${i.steps.length}`;
@@ -485,10 +484,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
   // One line at most, so Home never fills up with them. What belongs to this hour comes first. The rest wait, and aren't counted as shown until they are.
   const aside = () => !s.focus && !s.rest && Routines.offer() || weekLine() || slid() || spreadOffer();
-  // Your week, once it's over. Opened once, it's gone from here, but stays on Done until Tuesday.
+  // Your week, once it's over. Opened once, it's gone from here. Done always has the last seven days.
   const lately = () => { const w = !s.focus && !s.rest && LookBack.recap(s, Date.now()); return w && w.key !== s.recap ? w : null; };
-  const seeWeek = '<p>Your week<small>What you got done</small></p><button class="line" data-a="recap" aria-label="See your week">See it</button>';
-  const weekLine = () => lately() ? `<section class="part spread" id="recap">${seeWeek}</section>` : '';
+  const weekLine = () => lately() ? `<section class="part spread" id="recap"><p>Your week<small>What you got done</small></p><button class="line" data-a="recap" aria-label="See your week">See it</button></section>` : '';
   function home() {
     const t = Date.now(), all = L.groups(s, t), every = all.flatMap(g => g.items), today = all.find(g => g.key === 'today')?.items || [], f = s.focus, mid = L.get(s, resume), back = mid && mid.state !== 'done' && (!f || f.id === mid.id), i = back ? mid : f ? L.get(s, f.id) : current();
     const mine = planned(), now = (mine.length ? mine : today).filter(x => x !== i);
@@ -628,7 +626,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   }
 
   /* Done */
-  const done = () => LookBack.render(s, Date.now(), { esc, cut, strip, fold, top: LookBack.recap(s, Date.now()) ? `<section class="list spread" id="recap">${seeWeek}</section>` : '', row: i => `<li><span class="slot">${face(i)}</span><button class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${spentText(i.spent) ? `<small><span class="est">${spentText(i.spent)}</span></small>` : ''}</button>${i.spent >= 6e4 ? shine(i.spent / 6e4) : ''}</li>` });
+  // How long it took: in words, and on the sea as a line of light right after them. Nothing if it wasn't timed.
+  const lasted = ms => LookBack.minutes(ms) ? `<small>${LookBack.minutes(ms)}</small>${shine(ms / 6e4)}` : '';
+  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` });
 
   let scene = '';
   function look() {
@@ -1352,10 +1352,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
     pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
-    recap: () => { const w = LookBack.recap(s, Date.now()); if (!w) return; open(LookBack.recapSheet(w, esc)); sheet.querySelector('.recap').classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);
-      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, tall: innerHeight, text: [sheet.querySelector('h1').getBoundingClientRect().left - a().left, b.right - a().left], band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } s.recap = w.key; save(); render(); },
+    recap: d => { const over = LookBack.recap(s, Date.now()), w = d.k ? LookBack.recap(s, Date.now(), true) : over; if (!w) return; open(LookBack.recapSheet(w, esc, lasted)); sheet.querySelector('.recap').classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);
+      { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, tall: innerHeight, text: [sheet.querySelector('h1').getBoundingClientRect().left - a().left, b.right - a().left], band: hz * 1.3, y: hz * (s.scene === 'peak' ? .36 : .62), r: 25 }; }); } if (over) s.recap = over.key; save(); render(); },
     lookmore: () => LookBack.more(),
-    lookday: d => { LookBack.pick(d.k); render(); },
     again: d => send(d.id, 'later', 'Back in the list'),
     drop: d => {
       sheet.close();

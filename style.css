@@ -372,7 +372,7 @@ html{overflow-y:scroll}dialog{overscroll-behavior:contain}
   .row,.upnext .row,.between,.r-line,.adder,.join,li{flex-wrap:wrap}.item{flex-basis:60%}
   .main,.line,.quiet,.upnext .row button,.r-line small{white-space:normal;overflow-wrap:anywhere}
   .pair,.scenes button{grid-template-columns:minmax(0,1fr)}
-  main :is(.look-name,.look-days b){font-size:min(1rem,3.4vw)}
+  .week-days :is(span,small){font-size:min(1rem,3.1vw)}
   .todo{flex-wrap:nowrap}.strip,.hero{padding-top:84px}
   dialog,dialog:has(.steps){padding:18px 14px}
   .dial .ends{font-size:min(1rem,5vw)}.now{align-content:start}
