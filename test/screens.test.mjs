@@ -40,7 +40,7 @@ const SHEETS = [
   ['Routines', ['routines']], ['New routine', ['routine-edit']], ['A routine', ['routine-edit', { rid: 'r1' }]],
   ['Sticky notes', ['sticky-new']], ['A new sticky note', ['sticky-add']], ['A sticky note', ['sticky', { sid: 's1' }]],
   ['Note menu', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-menu']], ['A line into a to-do', ['note-open', { nid: 'p1', kind: 'page' }], ['note-lines']], ['A step', ['note-open', { nid: 'p2', kind: 'steps' }], ['note-row', { k: 0 }]],
-  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Stopping', ['start', { id: 'a' }], ['stop']]
+  ['More, while a timer runs', ['start', { id: 'a' }], ['more', { id: 'a' }]], ['Switching', ['start', { id: 'a' }], ['choose']], ['Every to-do to pick from', ['start', { id: 'a' }], ['choose'], ['choose-all']], ['A note after stopping', ['start', { id: 'a' }], ['stop'], ['leftoff', { id: 'a' }]]
 ];
 const KINDS = ['page', 'map', 'cornell', 'cards', 'compare', 'steps', 'explain'];
 
@@ -77,6 +77,8 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     at = 'A map from a note'; await fresh(); await press('note-open', { nid: 'p1', kind: 'page' }); await p.click('[data-a=note-map]'); if (await p.locator('.map-node').count() < 3) wrong.push(`${at}: not made`);
     at = 'Find, with something half typed'; await fresh(); await p.click('nav [data-to=todo]'); await p.fill('#new', 'call mum fri'); await press('seek'); if (!await p.locator('#find').count() || await p.inputValue('#new') !== 'call mum fri') wrong.push(`${at}: didn't open`);
     at = 'A timer'; await fresh(); for (const x of [['start', { id: 'a' }], ['pause'], ['pause'], ['rest'], ['unrest'], ['finish', { id: 'a' }], ['undo']]) await press(...x);
+    at = 'Where late things went'; await fresh(); await press('anytime'); if (await p.evaluate(() => document.body.dataset.tab) !== 'todo' || !await p.locator('#view h1').count()) wrong.push(`${at}: didn't open`);
+    at = 'Doing a late one today'; await fresh(); await press('totoday', { id: 'big' }); if (!/In Today/.test(await p.textContent('#toast'))) wrong.push(`${at}: not moved`);
     at = 'A routine under way'; await fresh(); for (const x of [['routine-start', { rid: 'r1' }], ['routine-next'], ['routine-back']]) await press(...x);
     assert.deepEqual(wrong, []);
   } finally { await b.close(); srv.closeAllConnections(); srv.close(); }

@@ -39,6 +39,17 @@ test('planned on two devices apart, the later plan stays whole on both', () => {
     }
   }
 });
+test('a timer carries on when a newer plan arrives from another device, and stops when someone moves it there', () => {
+  const S = require('../sync.js'), copy = x => JSON.parse(JSON.stringify(x)), t = now + 6e4;
+  let a = make('a', 'b', 'c', 'd', 'e', 'f'), A = S.note({}, a.items, t), b = copy(a), B = copy(A);
+  const p = (s, names, when) => L.planDay(s, names.split('').map(n => ({ id: by(s, n).id, mins: 15 })), when), id = by(a, 'a').id;
+  p(a, 'abc', t + 1e3); L.start(a, id, 15, t + 2e3); p(b, 'def', t + 3e3);
+  A = S.note(A, a.items, t + 2e3); B = S.note(B, b.items, t + 3e3);
+  const round = k => { const x = S.combine(copy(a), A, [B], t + k), y = S.combine(copy(b), B, [A], t + k); a = x.state; A = x.book; b = y.state; B = y.book; };
+  for (const k of [4e3, 5e3, 6e3]) { round(k); assert.equal(L.clean(copy(a), t + k).focus?.id, id); assert.deepEqual(list(b).slice(0, 3), ['d', 'e', 'f']); }
+  L.move(b, id, 'later', t + 7e3); B = S.note(B, b.items, t + 7e3); round(8e3);
+  assert.equal(a.focus, null);
+});
 test('the plan becomes today, in order, with the first one next', () => {
   const s = make('a', 'b p1', 'c', 'old today', 'essay fri 5pm');
   L.move(s, by(s, 'c').id, 'today', now);

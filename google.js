@@ -41,6 +41,13 @@
   }
   // Everything together, soonest first, so one busy service can't crowd out another.
   const blend = feed => Object.values(feed).flat().sort((a, b) => (a.at || Infinity) - (b.at || Infinity) || 0);
+  // What there is to pick from, without what's on the list already. `have` holds the addresses of those.
+  // Work comes first by when it's due, then what has no date. What's late is last, so it isn't the first thing seen.
+  function choices(feed, have, now) {
+    const today = new Date(now).setHours(0, 0, 0, 0), late = e => e.at && e.at < today ? 1 : 0;
+    const all = blend(feed).filter(e => !(e.link && have.has(e.link)));
+    return { work: all.filter(e => e.from !== 'calendar').sort((a, b) => late(a) - late(b) || (late(a) ? b.at - a.at : 0)), events: all.filter(e => e.from === 'calendar') };
+  }
   // Where a thing came from, if it's a page of Google's: 'Classroom', 'Calendar' or 'Gmail', or '' for anything else.
   const PLACES = { 'classroom.google.com': 'Classroom', 'calendar.google.com': 'Calendar', 'mail.google.com': 'Gmail' };
   function place(link) {
@@ -50,12 +57,12 @@
   // Ready for L.add: one line, with the date and the way back kept separately.
   const toThought = e => ({ text: (e.from === 'gmail' ? `Reply to ${e.about}: ${e.title}` : e.from === 'classroom' && e.about ? `${e.title} (${e.about})` : e.title).replace(/\s+/g, ' ').trim(), due: e.due, ...(place(e.link) && { url: e.link }) });
 
-  const pure = { assignments, events, emails, order, nextUp, blend, place, toThought };
+  const pure = { assignments, events, emails, order, nextUp, blend, choices, place, toThought };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   const { Auth } = root;
   const fail = why => Object.assign(new Error(why), { why });
-  const blank = () => ({ who: Auth.user()?.id || '', feed: {}, hidden: [] });
+  const blank = () => ({ who: Auth.user()?.id || '', feed: {}, hidden: [], seen: null });
   // Kept on this device so it shows straight away. Another account never sees it.
   const read = () => { try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.who === (Auth.user()?.id || '')) return { ...blank(), ...p }; } catch {} return blank(); };
   const write = p => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {} };
@@ -88,11 +95,15 @@
     async classroom(now) {
       const api = 'https://classroom.googleapis.com/v1/courses';
       const courses = await pages(api, { studentId: 'me', courseStates: 'ACTIVE' }, 'courses');
-      return (await Promise.all(courses.map(async c => {
+      let shut = 0, why;
+      const all = (await Promise.all(courses.map(async c => {
         const at = `${api}/${encodeURIComponent(c.id)}/courseWork`;
-        const [work, mine] = await Promise.all([pages(at, { pageSize: 100 }, 'courseWork'), pages(`${at}/-/studentSubmissions`, { userId: 'me', pageSize: 100, states: ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT'] }, 'studentSubmissions')]);
+        const [work, mine] = await Promise.all([pages(at, { pageSize: 100 }, 'courseWork'), pages(`${at}/-/studentSubmissions`, { userId: 'me', pageSize: 100, states: ['NEW', 'CREATED', 'RECLAIMED_BY_STUDENT'] }, 'studentSubmissions')]).catch(e => { if (e.why !== 'blocked') throw e; shut++; why = e; return [[], []]; });
         return assignments(c, work, mine, now);
       }))).flat();
+      // One class that keeps its work to itself doesn't hide the others.
+      if (shut && shut === courses.length) throw why;
+      return all;
     },
     async calendar(now) {
       const api = 'https://www.googleapis.com/calendar/v3', end = new Date(now);
@@ -119,16 +130,20 @@
   const refresh = () => busy ||= (async () => {
     const problems = {}, fresh = {}, now = Date.now(), who = Auth.user()?.id;
     await Promise.all(KINDS.filter(Auth.has).map(async k => { try { fresh[k] = order(k, await load[k](now)); } catch (e) { problems[k] = e.why || 'server'; } }));
-    if (who && who === Auth.user()?.id) { const p = read(); write({ ...p, feed: { ...p.feed, ...fresh } }); }
+    if (who && who === Auth.user()?.id) { const p = read(); write({ ...p, feed: { ...p.feed, ...fresh }, seen: p.seen || (fresh.classroom ? fresh.classroom.map(e => e.key) : null) }); }
     return problems;
   })().finally(() => { busy = null; });
   // Stops showing an entry, once it has been added or waved away.
   const hide = key => { const p = read(); write({ ...p, hidden: [...p.hidden.filter(k => k !== key), key].slice(-1000) }); };
+  const unhide = key => { const p = read(); write({ ...p, hidden: p.hidden.filter(k => k !== key) }); };
+  // Which of these haven't been looked at yet. What was there on the day of connecting isn't news.
+  const unseen = es => { const { seen } = read(); return seen ? es.filter(e => !seen.includes(e.key)) : []; };
+  const see = es => { const p = read(), more = unseen(es).map(e => e.key); if (more.length) write({ ...p, seen: [...p.seen, ...more].slice(-1000) }); };
   // Forgets anything from a service that is no longer connected.
   Auth.onChange(() => {
     if (!Auth.user()) { try { localStorage.removeItem(KEY); } catch {} return; }
     const p = read();
     write({ ...p, feed: Object.fromEntries(Object.entries(p.feed).filter(([k]) => Auth.has(k))) });
   });
-  root.Google = { nextUp, blend, place, feed, refresh, hide, toThought, request };
+  root.Google = { nextUp, choices, place, feed, refresh, hide, unhide, unseen, see, toThought, request };
 })(globalThis);

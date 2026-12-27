@@ -13,7 +13,9 @@
   const eased = (a, b) => {
     const over = a?.state === 'today' && b.state === 'later' && b.carried === true;
     // A day's share, and whether spreading was offered, are its own doing too. What a person chooses changes `touched`.
-    const rest = ({ enough, off, spread, ...x }) => { if (over) for (const k of ['state', 'carried', 'mins', 'pos']) delete x[k]; return same([x, !!spread?.on, spread?.n || 0]); };
+    // So is moving a missed repeat on to its next day.
+    const on = !!a?.repeat && !!b.repeat && a.touched === b.touched && b.due > a.due;
+    const rest = ({ enough, off, spread, ...x }) => { if (on) for (const k of ['due', 'base', 'remind', 'again', 'late', 'state', 'carried', 'spent', 'left', 'steps', 'step', 'tally', 'pos', 'mins']) delete x[k]; if (over) for (const k of ['state', 'carried', 'mins', 'pos']) delete x[k]; return same([x, !!spread?.on, spread?.n || 0]); };
     return !!a && rest(a) === rest(b);
   };
   // Writes down what changed on this device since the last look.
@@ -59,6 +61,7 @@
     for (const i of s.items) { seen.add(i.id); if (book[i.id]) adopt(i.id, i); else items.push(i); }
     for (const id in book) if (!seen.has(id)) adopt(id);
     const next = L.clean({ ...s, items }, now);
+    L.moveOn(next, now); // a device that has been offline may know only an old date
     for (const i of chosen(L.inState(next, 'today')).slice(L.MAX_TODAY)) { i.state = 'later'; i.carried = true; delete i.mins; delete i.pos; }
     return next;
   }
@@ -82,11 +85,13 @@
   // Reminders booked by other devices that nobody needs any more: { cut: [ids], soon }. `soon` when a change is so new that it may still be undone.
   function needless(s, book, others, done, now) {
     // The time says which one is meant: finishing one of a repeat changes the names of the next ones.
-    const wanted = new Set(L.notices({ ...s, focus: null }, now).jobs.map(j => `${L.idOf(j.key)}@${j.at}`)), cut = [];
+    const all = L.notices({ ...s, focus: null }, now, '', true).jobs, wanted = new Set(all.map(j => `${L.idOf(j.key)}@${j.at}`)), cut = [];
+    // One that also speaks for others at the same minute stays, unless that device has those booked too.
+    const min = at => Math.floor(at / 6e4), alone = (b, at) => all.every(j => min(j.at) !== min(at) || [j.key, `+${j.key}`].some(k => b.rings[k]?.at === j.at));
     let soon = false;
     for (const b of others) for (const [key, r] of Object.entries(b?.rings || {})) {
-      const id = L.idOf(key);
-      if (!id || typeof r?.id !== 'string' || !(r.at > now) || !book[id] || done.includes(r.id) || wanted.has(`${id}@${r.at}`)) continue;
+      const id = L.idOf(key.replace(/^\+/, ''));
+      if (!id || typeof r?.id !== 'string' || !(r.at > now) || !book[id] || done.includes(r.id) || wanted.has(`${id}@${r.at}`) || !alone(b, r.at)) continue;
       if (book[id].at > now - SETTLE) soon = true; else cut.push(r.id);
     }
     return { cut, soon };

@@ -1,0 +1,88 @@
+// The list moves some things by itself. None of that may lose, double or misplace anything.
+const test = require('node:test'), assert = require('node:assert');
+const L = require('../logic.js'), S = require('../sync.js'), K = require('../keep.js');
+const at = (d, h = 10, m = 5) => new Date(2026, m, d, h).getTime(), copy = x => JSON.parse(JSON.stringify(x)), dues = s => s.items.map(i => i.due);
+const daily = () => { const s = L.empty(at(1)); L.capture(s, 'dishes every day\ngym every tue', at(1)); L.rollover(s, at(2)); return s; };
+
+test('a clock that was wrong doesn’t send repeats months away', () => {
+  const s = daily(), was = dues(s);
+  L.rollover(s, at(5, 10, 11)); assert.notDeepEqual(dues(s), was);
+  const back = L.clean(copy(L.packed(s)), at(2, 12)); // the app was closed in between
+  L.rollover(back, at(2, 12)); assert.deepEqual(dues(back), was);
+});
+test('one moved by hand in between stays where it was put', () => {
+  const s = daily(); L.rollover(s, at(5, 10, 11));
+  const i = s.items[0]; L.plan(i, { due: '2026-06-20' }, at(2, 12)); const put = i.due; assert.equal(put, '2026-06-20');
+  L.rollover(s, at(2, 13)); assert.equal(s.items[0].due, put);
+});
+test('a phone that was offline for a week brings what was finished there, and no old dates', () => {
+  const s = daily(), id = s.items[0].id, phone = { s: copy(s) }, here = { s: copy(s) };
+  phone.book = S.note({}, phone.s.items, at(2)); here.book = S.note({}, here.s.items, at(2));
+  L.move(phone.s, id, 'done', at(3)); phone.book = S.note(phone.book, phone.s.items, at(3));
+  for (let d = 3; d < 10; d++) { L.rollover(here.s, at(d)); here.book = S.note(here.book, here.s.items, at(d)); }
+  const { state } = S.combine(here.s, here.book, [phone.book], at(9, 12));
+  assert.equal(L.get(state, id).due, '2026-06-09');
+  assert.equal(state.items.filter(i => i.state === 'done').length, 1);
+  assert.equal(new Set(state.items.map(i => i.id)).size, state.items.length);
+});
+test('moving on twice in a day changes nothing more', () => {
+  const s = daily(); L.rollover(s, at(9)); const once = copy(s.items); L.moveOn(s, at(9, 20)); assert.deepEqual(copy(s.items), once);
+});
+test('“keep it in one piece” and the last moves survive going back a version', () => {
+  const spare = { v: 2, hops: [['a', '2026-06-01', '2026-06-02']], items: [{ id: 'a', text: 'clean my room', whole: true }] };
+  const out = K.refill({ v: 1, items: [{ id: 'a', text: 'clean my room' }] }, spare);
+  assert.equal(out.items[0].whole, true); assert.deepEqual(out.hops, spare.hops);
+});
+test('two devices, random days, some offline: they end the same, with nothing lost', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    let z = seed * 7919; const R = n => (z = (z * 1103515245 + 12345) & 0x7fffffff, (z >> 8) % n);
+    const A = { s: L.empty(at(1)), book: {} }, B = { s: L.empty(at(1)), book: {} }, off = R(8), all = new Set();
+    for (const i of L.capture(A.s, 'dishes every day 9am\ngym every tue thu\nlaundry every sun\nessay fri\nmilk', at(1)) || A.s.items) all.add(i.id);
+    const sync = t => { for (let k = 0; k < 2; k++) for (const [p, q] of [[A, B], [B, A]]) { const r = S.combine(p.s, p.book, [q.book], t); p.s = r.state; p.book = r.book; } };
+    sync(at(1, 11));
+    for (let d = 2; d < 22; d++) {
+      for (const [k, X] of [A, B].entries()) {
+        const t = at(d, 12 + k); if (!R(3)) continue;
+        L.rollover(X.s, t); X.book = S.note(X.book, X.s.items, t);
+        const open = X.s.items.filter(i => ['inbox', 'later', 'today'].includes(i.state)), i = open[R(open.length)];
+        if (i && R(2)) L.move(X.s, i.id, 'done', t + 6e4); else all.add(L.add(X.s, `new ${d} ${k}`, t + 6e4)[0].id);
+        X.book = S.note(X.book, X.s.items, t + 12e4);
+      }
+      if (d < off || d > off + 7) sync(at(d, 15));
+    }
+    for (const X of [A, B]) L.rollover(X.s, at(22)); sync(at(22, 15));
+    const flat = X => X.s.items.map(i => JSON.stringify(Object.entries(copy(i)).sort())).sort();
+    assert.deepEqual(flat(A), flat(B), `seed ${seed}`);
+    for (const id of all) assert.ok(L.get(A.s, id), `seed ${seed} lost ${id}`);
+  }
+});
+test('what’s next today: a to-do with a time or an event, whichever is sooner', () => {
+  const now = at(2, 14), s = L.empty(now); L.capture(s, 'essay\ncall the bank today 3pm\ndentist tomorrow 9am', now);
+  const bank = s.items.find(i => i.at === '15:00');
+  assert.equal(L.nextUp(s, s.items[0].id, now, null).title, bank.text); assert.equal(L.nextUp(s, bank.id, now, null), null);
+  assert.equal(L.nextUp(s, '', now, { title: 'Class', at: at(2, 14) + 20 * 6e4 }).title, 'Class');
+  assert.equal(L.nextUp(s, '', at(2, 16), null), null);
+});
+test('a timer is shortened to end five minutes before what’s next', () => {
+  const now = at(2), next = m => ({ at: now + m * 6e4 });
+  assert.equal(L.fits(45, next(30), now), 25); assert.equal(L.fits(25, next(33), now), 25); assert.equal(L.fits(15, next(60), now), 15);
+  assert.equal(L.fits(15, next(8), now), 15, 'too close to be worth it'); assert.equal(L.fits(45, null, now), 45);
+});
+
+test('a repeat that has been begun is left where it is, with all its progress', () => {
+  for (const begin of [i => { i.spent = 20 * 6e4; }, i => { i.left = 'page 4'; }, i => { i.tally = { of: 60, n: 45 }; }, i => L.setSteps(i, [{ text: 'a', done: true }, { text: 'b', done: false }])]) {
+    const s = L.empty(at(1)); L.capture(s, 'weekly report every mon', at(1)); const i = s.items[0]; L.rollover(s, at(1)); begin(i); const was = copy(i);
+    for (const d of [2, 4, 5, 12]) L.rollover(s, at(d));
+    for (const k of ['due', 'spent', 'left', 'tally', 'steps']) assert.deepEqual(copy(s.items[0])[k], was[k], k);
+  }
+});
+test('just after midnight is still the evening before, when repeats are moved on', () => {
+  const s = L.empty(at(1)); L.capture(s, 'bins every mon', at(1)); s.items[0].due = '2026-06-01'; const night = new Date(2026, 5, 4, 0, 10).getTime();
+  L.moveOn(s, night); assert.equal(s.items[0].due, '2026-06-01');
+});
+test('finishing the first of several on one device leaves the others’ reminder on another', () => {
+  const s = L.empty(at(1)), [a, b] = L.add(s, 'a\nb', at(1)); a.remind = b.remind = at(2); L.move(s, a.id, 'done', at(1));
+  const book = S.note({}, s.items, at(1)), r = { ['i-' + a.id]: { id: 'c:jt-a', at: at(2) } }, now = at(1, 12);
+  assert.deepEqual(S.needless(s, book, [{ rings: r }], [], now).cut, []);
+  assert.deepEqual(S.needless(s, book, [{ rings: { ...r, ['i-' + b.id]: { id: 'c:jt-b', at: at(2) } } }], [], now).cut, ['c:jt-a']);
+});
