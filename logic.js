@@ -148,6 +148,7 @@
     if (slid.length) s.slid = slid;
     if (hops.length) s.hops = hops; // the repeats that last moved on by themselves: [id, from, to, any progress it had]
     if (raw.moved === true) s.moved = true; // has found out that things can be moved
+    if (raw.swiped === true) s.swiped = true; // has found out that swiping deletes
     s.hub = str(raw.hub).slice(0, 40);
     if (Array.isArray(raw.gone) && raw.gone.length) s.gone = raw.gone.filter(x => typeof x === 'string').slice(-1000);
     if (['date', 'pri', 'topic'].includes(raw.by)) s.by = raw.by;
