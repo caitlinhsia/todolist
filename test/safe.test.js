@@ -76,6 +76,13 @@ test('a repeat that has been begun is left where it is, with all its progress', 
     for (const k of ['due', 'spent', 'left', 'tally', 'steps']) assert.deepEqual(copy(s.items[0])[k], was[k], k);
   }
 });
+test('time spent doesn’t keep a daily one in the past, and its minutes are kept', () => {
+  for (const text of ['piano every day', 'meds every weekday']) {
+    const s = L.empty(at(1)); L.capture(s, text, at(1)); L.rollover(s, at(1)); const i = s.items[0];
+    i.spent = 15 * 6e4; i.days = { '2026-06-01': 15 * 6e4 };
+    L.rollover(s, at(2)); assert.equal(s.items[0].due, '2026-06-02', text); assert.deepEqual(copy(s.items[0]).days, { '2026-06-01': 15 * 6e4 });
+  }
+});
 test('just after midnight is still the evening before, when repeats are moved on', () => {
   const s = L.empty(at(1)); L.capture(s, 'bins every mon', at(1)); s.items[0].due = '2026-06-01'; const night = new Date(2026, 5, 4, 0, 10).getTime();
   L.moveOn(s, night); assert.equal(s.items[0].due, '2026-06-01');

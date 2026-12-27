@@ -547,7 +547,9 @@
   // A repeat that was missed is only ever about now: today's, if it falls today, or else the next one. No trail of days it didn't happen.
   // One from the last two days still waits, and so does anything that comes round less than once a week, like the rent.
   // Begun, so it's never moved by itself: the steps, count, time and note would go with it.
-  const begun = i => i.spent >= MIN || !!i.left || i.tally?.n > 0 || !!i.steps?.some(x => x.done);
+  // Time alone doesn't hold back one that comes round again in a day or so: its minutes are kept by day, and today's is what matters.
+  const often = r => r.unit === 'day' ? r.n <= 2 : r.days?.length > 1;
+  const begun = i => (i.spent >= MIN && !often(i.repeat)) || !!i.left || i.tally?.n > 0 || !!i.steps?.some(x => x.done);
   function moveOn(s, now) {
     const today = dayOf(now), noon = d => W.date(d).getTime() + DAY / 2;
     for (const i of s.items) {

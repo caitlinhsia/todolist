@@ -283,7 +283,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .marksof{display:flex;justify-content:center;gap:4px;height:8px;padding-top:2px}.marksof i{width:4px;height:4px;border-radius:50%;background:var(--soft)}
 /* Folded into a line that says what's in it: the rest of today on Home, and the later groups of a longer list */
 .fold summary{min-height:52px}.fold summary>span{flex:1}.fold h2{display:inline;margin:0;color:var(--ink)}.fold .n{margin-left:8px}
-.fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold [open] small{display:none}
+.fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold small:has(>.clip){display:flex}.fold small>.clip{display:block;min-width:0;text-overflow:ellipsis}.fold small>span:not(.clip){flex:none}.fold [open] small{display:none}
 .fold .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
 @media(hover:hover){.week button:hover :is(b,small){color:var(--ink)}}
 .none{color:var(--soft)}

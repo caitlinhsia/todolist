@@ -382,14 +382,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
   // Whether a list is long is settled on arriving, so ticking something off never makes the page spring open.
   const opened = new Set();
   let short = null, seeking = false; // seeking: the row for finding and grouping is showing
-  const peek = names => esc(names.slice(0, 3).map(x => cut(x)).join(', '));
+  // A few of what's folded away, and how many more there are, which stays in sight when the names are cut short.
+  const peek = names => `<span class="clip">${esc(names.slice(0, 3).map(x => cut(x)).join(', '))}</span>${names.length > 3 ? `<span>&nbsp;and ${names.length - 3} more</span>` : ''}`;
   const fold = (key, title, n, names, inside) => `<details data-fold="${esc(key)}"${opened.has(key) ? ' open' : ''}><summary id="f-${esc(key)}"><span><h2>${esc(title)}</h2>${n ? `<span class="n">${n}</span>` : ''}${names.length ? `<small>${peek(names)}</small>` : ''}</span></summary>${inside}</details>`;
   view.addEventListener('toggle', e => { const k = e.target.dataset?.fold; if (k && !drag.busy()) opened[e.target.open ? 'add' : 'delete'](k); }, true);
   const group = (g, k = 0) => {
     const few = !whole.has(g.key) && g.items.length > FEW + 1, items = few ? g.items.slice(0, FEW) : g.items;
     const folds = k > 0 && !short && g.items.length, find = !k && !seeking && g.items.length && L.groups(s, Date.now()).reduce((n, x) => n + x.items.length, 0) > 5;
     const rows = `<ul role="list">${items.map(i => todoRow(i, g.key, !k)).join('')}</ul>${few ? `<button class="quiet rest" data-a="unfold" data-k="${esc(g.key)}" data-next="${esc(g.items[FEW].id)}">Show ${g.items.length - FEW} more</button>` : ''}`;
-    if (folds) return `<section class="list fold" data-group="${esc(g.key)}">${fold(g.key, g.title, g.key === 'some' ? 0 : g.items.length, g.items.map(i => i.text), rows)}</section>`;
+    if (folds) return `<section class="list fold" data-group="${esc(g.key)}">${fold(g.key, g.title, g.key === 'some' ? 0 : g.items.length, [...g.items].sort((a, b) => (b.pri === 1) - (a.pri === 1)).map(i => i.text), rows)}</section>`;
     return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)}${k || few ? ` <span class="n">${g.items.length}</span>` : ''}${find ? `<button class="quiet" id="seek" data-a="seek">${s.by === 'date' ? 'Find or sort' : BY.find(b => b[0] === s.by)[1]}</button>` : ''}</h2>${rows}</section>`;
   };
   /* Moving things around: by dragging (arrange.js), with Alt and the arrow keys, or from the edit sheet */
