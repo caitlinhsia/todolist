@@ -969,7 +969,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Keep', '
       <label>First name<input id="name" value="${esc(s.name)}" maxlength="40" autocomplete="given-name" placeholder="${esc((Auth.user()?.name || 'Your first name').split(' ').slice(0, Auth.user()?.name ? 1 : 3).join(' '))}"></label>`)}
       ${group('timer', 'Timer', '', `
       <label class="check"><input type="checkbox" id="shown" ${s.shown ? 'checked' : ''}><span>Keep buttons showing<small>Or they fade while a timer runs</small></span></label>
-      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start${MAC ? '<small>On a Mac, full-screen windows can cover it</small>' : ''}</span></label>` : '<p>The mini player needs Chrome or Edge on a computer.</p>'}`)}
+      ${Float.supported() ? `<label class="check"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''}><span>Open the mini player when I start${MAC ? '<small>On a Mac, a full-screen window can hide it. If it does, leave full screen, or try starting the timer in a Chrome tab instead of the app.</small>' : ''}</span></label>` : '<p>The mini player needs Chrome or Edge on a computer.</p>'}`)}
       ${group('google', 'Google', Auth.user() ? `Signed in as ${esc(Auth.user().email)}` : 'Optional. Classroom, Calendar and syncing', google)}
       ${group('backup', 'Your data', '', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
