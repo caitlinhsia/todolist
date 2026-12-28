@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert'), zlib = require('node:zlib');
-const L = require('../logic.js'), T = require('../todoist.js'), Sync = require('../sync.js');
+const L = require('../logic.js'), T = require('../todoist.js'), Lists = require('../lists.js'), Sync = require('../sync.js');
 const NOW = new Date(2026, 5, 17, 15).getTime(); // a Wednesday
 const HEAD = 'TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG,IS_COLLAPSED';
 const task = (text, { pri = 4, deep = 1, date = '', about = '', who = '', mins = '', unit = 'None', end = '' } = {}) => `task,"${text.replace(/"/g, '""')}","${about}",${pri},${deep},Cat (1),${who},"${date}",en,Europe/London,${mins},${unit},${end},en,`;
@@ -15,7 +15,7 @@ test('the parts of a task find their places', () => {
   const i = by(s, 'Essay, "draft" now');
   assert.deepEqual([i.pri, i.due, i.at, i.est, i.state, i.remind, L.topicOf(s, i).text], [1, '2026-06-20', '17:30', 45, 'inbox', 0, 'School']);
   assert.deepEqual([by(s, 'Plain').pri, by(s, 'Low').pri, by(s, 'Low').due], [0, 3, '2026-07-01']);
-  assert.deepEqual(s.pages.map(p => [p.text, p.a]), [['School, from Todoist', 'Essay, "draft" now\nTwo pages\nAsk Sam']]);
+  assert.deepEqual([i.desc, s.pages], ['Two pages\nAsk Sam', undefined]);
   assert.deepEqual(L.clean(s, NOW), s);
 });
 test('sub-tasks become steps, except those with a day of their own', () => {
@@ -40,7 +40,7 @@ test('what can’t be read is said, and kept', () => {
   const s = L.empty(NOW), p = school(task('Club', { date: 'every 3rd friday' }), task('Trip', { mins: 2, unit: 'day', who: 'Sam (22)', date: '2026-06-30', end: '2026-07-02' }));
   assert.deepEqual(T.plan(s, p, NOW).unread, [['Club', 'every 3rd friday']]);
   T.add(s, p, NOW);
-  assert.equal(s.pages[0].a, 'Club\nDate in Todoist: every 3rd friday\n\nTrip\nDeadline: 2026-07-02\nTakes 2 days\nFor Sam');
+  assert.deepEqual([by(s, 'Club').desc, by(s, 'Trip').desc], ['Date in Todoist: every 3rd friday', 'Deadline: 2026-07-02\nTakes 2 days\nFor Sam']);
 });
 test('days that have gone don’t fill Today unless asked', () => {
   const p = school(task('Old', { date: '2026-06-15T09:00:00' }), task('Now', { date: '2026-06-17' }));
@@ -63,7 +63,7 @@ test('taking it back leaves what has been touched, and it can come again on ever
   const s = L.empty(NOW), p = school(task('A', { about: 'x' }), task('B')); L.add(s, 'mine', NOW);
   const { was } = T.add(s, p, NOW), first = Sync.note({}, s.items, NOW, false);
   const all = structuredClone(s); assert.equal(T.takeBack(all, was), 2);
-  assert.deepEqual([all.items.map(i => i.text), all.pages], [['mine'], []]);
+  assert.deepEqual(all.items.map(i => i.text), ['mine']);
   const gone = Sync.note(first, all.items, NOW + 5, false, all.gone);
   T.add(all, p, NOW + 9); assert.ok(Sync.merge(gone, Sync.note(gone, all.items, NOW + 9, false))[by(all, 'A').id].item);
   L.move(s, by(s, 'A').id, 'done', NOW + 1); assert.equal(T.takeBack(s, was), 1);
@@ -94,4 +94,53 @@ test('a backup is opened, and a broken one refused', async () => {
   const z = zip([['Café [1].csv', file(task('one')), true], ['__MACOSX/._x.csv', 'junk'], ['b.txt', 'no'], ['Home.csv', file(task('two'))]]);
   assert.deepEqual((await T.unzip(z)).map(([n, t]) => [T.read(n, t).name, T.read(n, t).tasks[0].text]), [['Café', 'one'], ['Home', 'two']]);
   await assert.rejects(T.unzip(z.slice(0, 60))); await assert.rejects(T.unzip(new ArrayBuffer(0)));
+});
+
+const sec = (name, shut = '') => `section,${name},,,,,,,,,,,,,${shut}`;
+test('sections, order and details come along', () => {
+  const s = L.empty(NOW), p = school(task('Loose'), sec('Week 1'), task('B', { about: 'why' }), task('A'), task('Part', { deep: 2, about: 'small' }), sec('Week 2', 'true'), task('* Only words'), sec('Empty'));
+  T.add(s, p, NOW);
+  const l = Lists.one(s, by(s, 'School').id);
+  assert.deepEqual(l.secs.map(x => [x.text, !!x.shut, x.items.map(n => n.item.text)]), [['', false, ['Loose']], ['Week 1', false, ['B', 'A']], ['Week 2', true, ['Only words']], ['Empty', false, []]]);
+  assert.deepEqual([by(s, 'B').desc, by(s, 'A').desc, by(s, 'Only words').state], ['why', 'Part: small', 'note']);
+  assert.deepEqual(L.clean(s, NOW), s);
+});
+test('a project of notes stays out of Today, and can be made to-dos with its days', () => {
+  const s = L.empty(NOW); T.add(s, school(sec('Mom'), task('Apron', { date: '2026-06-17' })), NOW, { notes: ['School'] });
+  assert.deepEqual([L.groups(s, NOW), L.notices(s, NOW, '', true).jobs, Lists.all(s).lists[0].keep], [[], [], true]);
+  Lists.show(s, by(s, 'School').id, false, NOW); assert.equal(L.groups(s, NOW)[0].items[0].text, 'Apron');
+});
+test('someone who brought it in before gets the sections, and no copies', () => {
+  const s = L.empty(NOW), p = () => school(sec('Week 1'), task('A', { about: 'why' }), task('B'), sec('Week 2'), task('C'));
+  T.add(s, p(), NOW);
+  // As it was left by the version before sections.
+  for (const i of s.items) for (const k of ['sec', 'ord', 'desc', 'list', 'secs']) delete i[k];
+  by(s, 'B').text = 'Mine now'; L.move(s, by(s, 'C').id, 'done', NOW + 1); const n = s.items.length;
+  assert.equal(T.plan(s, p(), NOW + 2).items.length, 0);
+  const { made, filled } = T.add(s, p(), NOW + 2);
+  assert.deepEqual([made.length, filled, s.items.length], [0, 2, n]);
+  assert.deepEqual(Lists.one(s, by(s, 'School').id).secs.map(x => [x.text, x.items.map(n => n.item.text)]), [['', []], ['Week 1', ['A', 'Mine now']], ['Week 2', []]]);
+  assert.equal(by(s, 'A').desc, 'why'); assert.equal(T.plan(s, p(), NOW + 3).fills.length, 0);
+  // Moved since to another section or list: left where it is.
+  Lists.place(s, by(s, 'A').id, by(s, 'School').id, '', '', NOW + 4); assert.equal(T.plan(s, p(), NOW + 5).fills.length, 0);
+});
+test('what was deleted here can be left out', () => {
+  const s = L.empty(NOW), p = school(task('A'), task('B')); T.add(s, p, NOW); L.remove(s, by(s, 'A').id);
+  assert.deepEqual([T.plan(s, p, NOW, { skip: true }).items.length, T.plan(s, p, NOW, { skip: true }).gone, T.plan(s, p, NOW).items.length], [0, 1, 1]);
+});
+test('what was checked off can come back, in its section, once asked', () => {
+  const s = L.empty(NOW), p = () => school(sec('Week 1'), task('A', { about: 'why', date: '2026-06-15' }), task('Part', { deep: 2 }), task('B', { date: '2026-06-20' }), sec('Week 2'), task('C'));
+  T.add(s, p(), NOW, { keep: true });
+  for (const i of s.items) for (const k of ['sec', 'ord', 'desc', 'list', 'secs']) delete i[k]; // from before sections
+  for (const t of ['A', 'B', 'C']) { L.setSteps(by(s, t), L.stepsOf(by(s, t)).map(x => ({ ...x, done: true }))); L.move(s, by(s, t).id, 'done', NOW + 1); }
+  const n = s.items.length, off = T.plan(s, p(), NOW + 2); assert.deepEqual([off.items.length, off.backs.length, off.done], [0, 0, 3]);
+  const { made, back } = T.add(s, p(), NOW + 2, { back: true });
+  assert.deepEqual([made.length, back.length, s.items.length], [0, 3, n]);
+  assert.deepEqual(Lists.one(s, by(s, 'School').id).secs.map(x => [x.text, x.items.map(n => n.item.text)]), [['', []], ['Week 1', ['A', 'B']], ['Week 2', ['C']]]);
+  assert.deepEqual([by(s, 'A').due, by(s, 'B').due, by(s, 'A').steps[0].done, by(s, 'A').desc, by(s, 'A').doneAt], ['', '2026-06-20', false, 'why', 0]);
+  assert.deepEqual(L.clean(s, NOW + 2), s);
+  // The list deleted once everything in it was done: it's made again. Notes come back as notes.
+  for (const t of ['A', 'B', 'C']) L.move(s, by(s, t).id, 'done', NOW + 3); Lists.drop(s, by(s, 'School').id);
+  T.add(s, p(), NOW + 4, { back: true, notes: ['School'] }); const l = Lists.one(s, by(s, 'School').id);
+  assert.deepEqual([l.keep, l.secs.map(x => x.items.length), by(s, 'A').state], [true, [0, 2, 1], 'note']);
 });
