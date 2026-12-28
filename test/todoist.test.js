@@ -128,3 +128,19 @@ test('what was deleted here can be left out', () => {
   const s = L.empty(NOW), p = school(task('A'), task('B')); T.add(s, p, NOW); L.remove(s, by(s, 'A').id);
   assert.deepEqual([T.plan(s, p, NOW, { skip: true }).items.length, T.plan(s, p, NOW, { skip: true }).gone, T.plan(s, p, NOW).items.length], [0, 1, 1]);
 });
+test('what was checked off can come back, in its section, once asked', () => {
+  const s = L.empty(NOW), p = () => school(sec('Week 1'), task('A', { about: 'why', date: '2026-06-15' }), task('Part', { deep: 2 }), task('B', { date: '2026-06-20' }), sec('Week 2'), task('C'));
+  T.add(s, p(), NOW, { keep: true });
+  for (const i of s.items) for (const k of ['sec', 'ord', 'desc', 'list', 'secs']) delete i[k]; // from before sections
+  for (const t of ['A', 'B', 'C']) { L.setSteps(by(s, t), L.stepsOf(by(s, t)).map(x => ({ ...x, done: true }))); L.move(s, by(s, t).id, 'done', NOW + 1); }
+  const n = s.items.length, off = T.plan(s, p(), NOW + 2); assert.deepEqual([off.items.length, off.backs.length, off.done], [0, 0, 3]);
+  const { made, back } = T.add(s, p(), NOW + 2, { back: true });
+  assert.deepEqual([made.length, back.length, s.items.length], [0, 3, n]);
+  assert.deepEqual(Lists.one(s, by(s, 'School').id).secs.map(x => [x.text, x.items.map(n => n.item.text)]), [['', []], ['Week 1', ['A', 'B']], ['Week 2', ['C']]]);
+  assert.deepEqual([by(s, 'A').due, by(s, 'B').due, by(s, 'A').steps[0].done, by(s, 'A').desc, by(s, 'A').doneAt], ['', '2026-06-20', false, 'why', 0]);
+  assert.deepEqual(L.clean(s, NOW + 2), s);
+  // The list deleted once everything in it was done: it's made again. Notes come back as notes.
+  for (const t of ['A', 'B', 'C']) L.move(s, by(s, t).id, 'done', NOW + 3); Lists.drop(s, by(s, 'School').id);
+  T.add(s, p(), NOW + 4, { back: true, notes: ['School'] }); const l = Lists.one(s, by(s, 'School').id);
+  assert.deepEqual([l.keep, l.secs.map(x => x.items.length), by(s, 'A').state], [true, [0, 2, 1], 'note']);
+});

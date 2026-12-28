@@ -131,11 +131,12 @@
   }
   // What would be added to s, changing nothing. keep: give the ones whose day has gone their old dates. without: projects to leave out.
   // notes: projects that are only to be kept, not done. skip: leave out what was deleted here since.
-  function plan(s, projects, now, { keep = false, without = [], notes = [], skip = false, then = now, dmy = false } = {}) {
-    const today = L.addDays(now, 0), have = new Map(s.items.map(i => [i.id, i])), gone = new Set(s.gone || []), items = [], lists = [], fills = [], known = { here: 0, past: 0, steps: 0, notes: 0, timed: 0, sections: 0, gone: 0 }, unread = [], vague = [];
+  // back: open what was finished here again.
+  function plan(s, projects, now, { keep = false, without = [], notes = [], skip = false, back = false, then = now, dmy = false } = {}) {
+    const today = L.addDays(now, 0), have = new Map(s.items.map(i => [i.id, i])), gone = new Set(s.gone || []), items = [], lists = [], fills = [], backs = [], known = { done: 0, here: 0, past: 0, steps: 0, notes: 0, timed: 0, sections: 0, gone: 0 }, unread = [], vague = [];
     for (const p of projects) {
       if (without.includes(p.name)) continue;
-      const times = new Map(), fresh = items.length, filled = fills.length, only = notes.includes(p.name), name = p.name || (p.secs.length || only ? 'Inbox' : '');
+      const times = new Map(), fresh = items.length, filled = fills.length, opened = backs.length, only = notes.includes(p.name), name = p.name || (p.secs.length || only ? 'Inbox' : '');
       const said = (t, d) => [t.about, ...t.notes, ...(t.deadline && !(d.last && d.due) && t.deadline !== t.date ? [`Deadline: ${t.deadline}`] : []), ...(d.ok ? [] : [`Date in Todoist: ${t.date}`]), ...(t.long ? [`Takes ${t.long}`] : []), ...(t.who ? [`For ${t.who}`] : [])].filter(Boolean).join('\n');
       const dated = t => { const d = when(t.date, now, then, dmy); return d.due || !t.deadline ? d : { ...when(t.deadline, now, then, dmy), ok: d.ok, last: true }; };
       let ord = 0;
@@ -172,6 +173,15 @@
           known.here++;
           // Brought in before lists had sections: only what's missing is filled in, and never something moved to another list.
           const at = L.get(s, here.parent), home = parent ? here.parent === parent : at ? at.state === 'note' && at.text.toLowerCase() === name.toLowerCase() : !here.parent, set = {};
+          if (here.state === 'done') {
+            known.done++;
+            if (back) {
+              // Its own words stay. A day that has gone isn't given back, unless asked.
+              const late = !!here.due && here.due < today && !here.repeat && !keep;
+              if (late) known.past++;
+              backs.push({ id, late, topic: parent || (at && !home) ? '' : name, set: { ...((home || !at) && !here.sec && i.sec && { sec: i.sec }), ...(here.ord === undefined && { ord: i.ord }), ...(desc && !here.desc && { desc }) } });
+            }
+          }
           if (here.state !== 'done' && home) {
             if (i.sec && !here.sec && here.ord === undefined) set.sec = i.sec;
             if (here.ord === undefined) set.ord = i.ord;
@@ -181,11 +191,11 @@
         }
       };
       for (const t of p.tasks) own(t, [], '');
-      if (items.length === fresh && fills.length === filled) continue;
+      if (items.length === fresh && fills.length === filled && backs.length === opened) continue;
       known.sections += p.secs.length;
       if (name) lists.push({ name, secs: p.secs, desc: p.about.join('\n').slice(0, MOST_WORDS), only });
     }
-    return { items, lists, fills, unread, vague, ...known };
+    return { items, lists, fills, backs, unread, vague, ...known };
   }
   // Adds it. Returns what takeBack() needs, and the new to-dos.
   function add(s, projects, now, opts) {
@@ -205,8 +215,17 @@
     }
     // `touched` stays, so these can still be taken back.
     for (const f of p.fills) { const i = L.get(s, f.id); Object.assign(i, f.set); if (f.topic && !i.parent) i.parent = L.topic(s, f.topic, now).id; }
+    for (const b of p.backs) {
+      const i = L.get(s, b.id);
+      L.move(s, b.id, 'inbox', now);
+      Object.assign(i, b.set);
+      if (b.late) L.plan(i, { due: '' }, now);
+      if (b.topic && !i.parent) i.parent = L.topic(s, b.topic, now).id;
+      if (i.steps) L.setSteps(i, i.steps.map(x => ({ ...x, done: false })));
+      if (L.get(s, i.parent)?.list === 'keep') Object.assign(i, { state: 'note', kept: true });
+    }
     if (s.gone) { s.gone = s.gone.filter(id => !p.items.some(i => i.id === id)); if (!s.gone.length) delete s.gone; }
-    return { made, filled: p.fills.length, was: { at: now, ids: s.items.filter(i => !before.has(i.id)).map(i => i.id), pages: [] } };
+    return { made, back: p.backs.map(b => L.get(s, b.id)), filled: p.fills.length, was: { at: now, ids: s.items.filter(i => !before.has(i.id)).map(i => i.id), pages: [] } };
   }
   // The ones it added that nobody has touched since. Anything worked on, changed or finished is theirs now, and stays.
   const loose = (s, was) => was ? s.items.filter(i => was.ids.includes(i.id) && (i.state === 'inbox' || i.kept) && i.touched === was.at) : [];
@@ -254,24 +273,26 @@
     if (!$('moving-files')) return; // closed in the meantime
     if (!good.length) return start(`${bad.length === 1 ? `${bad[0]} doesn’t` : 'Those don’t'} look like a Todoist export. Nothing was added.`);
     found = { projects: good, bad };
-    opts = { keep: false, without: [], notes: [], skip: true, then: Math.min(Date.now(), ...[...files].map(f => f.lastModified || Infinity)), dmy: A.dmy };
-    // With nothing else in there, what was deleted here is what's being asked for.
+    opts = { keep: false, without: [], notes: [], skip: true, back: false, then: Math.min(Date.now(), ...[...files].map(f => f.lastModified || Infinity)), dmy: A.dmy };
+    // With nothing else in there, what was finished or deleted here is what's being asked for.
     const p = plan(A.s(), good, Date.now(), opts);
-    if (!p.items.length && !p.fills.length && p.gone) opts.skip = false;
+    if (!ready(p)) Object.assign(opts, { back: p.done > 0, skip: !p.gone });
     preview();
   }
   const listed = all => `<ul>${all.slice(0, 30).map(([t, d]) => `<li><span>${A.esc(t)}<small>${A.esc(d)}</small></span></li>`).join('')}</ul>${all.length > 30 ? `<p>And ${all.length - 30} more.</p>` : ''}`;
   const names = () => [...new Set(found.projects.map(p => p.name))];
   function preview() {
     const s = A.s(), now = Date.now(), p = plan(s, found.projects, now, opts), all = names();
-    if (!plan(s, found.projects, now, { ...opts, without: [] }).lists.length && !p.items.length && !p.fills.length && !opts.without.length) return start(p.here ? 'Everything in there is already on your list. Nothing was added.' : 'There are no unfinished tasks in there. Nothing was added.');
+    if (!plan(s, found.projects, now, { ...opts, without: [] }).lists.length && !ready(p) && !p.done && !p.gone && !opts.without.length) return start(p.here ? 'Everything in there is already on your list. Nothing was added.' : 'There are no unfinished tasks in there. Nothing was added.');
     show(`<h1 tabindex="-1" id="moving-n">${title(p)}</h1>
       ${found.bad.length ? `<p>Couldn’t read ${A.esc(found.bad.join(', '))}.</p>` : ''}
-      <div role="group" aria-label="Projects">${all.map((name, k) => { const q = plan(s, found.projects.filter(x => x.name === name), now, { ...opts, without: [] }), n = q.items.length + q.fills.length, was = s.items.find(i => i.list && i.text.toLowerCase() === (name || 'Inbox').toLowerCase()); return `<div class="moving-one"><label class="check"><input type="checkbox" data-moving="${k}" ${n && !opts.without.includes(name) ? 'checked' : ''} ${n ? '' : 'disabled'}><span>${A.esc(name || 'Inbox')}<small>${q.items.length ? many(q.items.length, 'task') : n ? 'Sections and details to fill in' : 'Nothing new'}</small></span></label>${n && !was ? `<label class="moving-kind"><span class="sr">What ${A.esc(name || 'Inbox')} is for</span><select data-kindof="${k}"><option value="">To do</option><option value="1"${opts.notes.includes(name) ? ' selected' : ''}>Notes</option></select></label>` : ''}</div>`; }).join('')}</div>
+      <div role="group" aria-label="Projects">${all.map((name, k) => { const q = plan(s, found.projects.filter(x => x.name === name), now, { ...opts, without: [] }), n = ready(q), more = q.items.length + q.backs.length, was = s.items.find(i => i.list && i.text.toLowerCase() === (name || 'Inbox').toLowerCase()); return `<div class="moving-one"><label class="check"><input type="checkbox" data-moving="${k}" ${n && !opts.without.includes(name) ? 'checked' : ''} ${n ? '' : 'disabled'}><span>${A.esc(name || 'Inbox')}<small>${more ? many(more, 'task') : n ? 'Sections and details to fill in' : 'Nothing new'}</small></span></label>${n && !was ? `<label class="moving-kind"><span class="sr">What ${A.esc(name || 'Inbox')} is for</span><select data-kindof="${k}"><option value="">To do</option><option value="1"${opts.notes.includes(name) ? ' selected' : ''}>Notes</option></select></label>` : ''}</div>`; }).join('')}</div>
       <div class="stackup" id="moving-about">${about(p)}</div>
       <div class="row"><button class="main" id="moving-go" data-a="moving-go" ${ready(p) ? '' : 'disabled'}>${go(p)}</button><button class="quiet" data-a="close">Cancel</button></div>`);
   }
-  const ready = p => p.items.length + p.fills.length, title = p => p.items.length ? `Found ${many(p.items.length, 'task')}` : p.fills.length ? 'Fill in your lists' : 'Nothing chosen', go = p => p.items.length ? `Add ${p.items.length}` : p.fills.length ? 'Fill in' : 'Add';
+  const ready = p => p.items.length + p.fills.length + p.backs.length;
+  const title = p => p.items.length + p.backs.length ? `Found ${many(p.items.length + p.backs.length, 'task')}` : p.fills.length ? 'Fill in your lists' : 'Nothing chosen';
+  const go = p => p.items.length ? `Add ${p.items.length + p.backs.length}` : p.backs.length ? `Bring back ${p.backs.length}` : p.fills.length ? 'Fill in' : 'Add';
   function about(p) {
     const lines = [
       names().some(Boolean) && 'Each project becomes a list, with its sections. Names, dates, priorities and repeats come along.',
@@ -280,8 +301,10 @@
       p.timed && 'If notifications are on, you’ll be reminded of the ones with a time still to come.',
       'Labels stay in the name, like @home. Finished tasks aren’t in Todoist’s files.'
     ].filter(Boolean);
-    return `${p.here ? `<p>${p.here} already on your list, so ${p.here === 1 ? 'it isn’t' : 'they aren’t'} added again.${p.fills.length ? ` ${p.fills.length === 1 ? 'One gets its' : `${p.fills.length} get their`} section, order or details.` : ''}</p>` : ''}
+    const here = p.here - p.done;
+    return `${here ? `<p>${here} already on your list, so ${here === 1 ? 'it isn’t' : 'they aren’t'} added again.${p.fills.length ? ` ${p.fills.length === 1 ? 'One gets its' : `${p.fills.length} get their`} section, order or details.` : ''}</p>` : ''}
       ${names().length ? '<p>Choose Notes for a list you only want to keep. It stays out of Today. You can change it later.</p>' : ''}
+      ${p.done ? `<label class="check"><input type="checkbox" id="moving-done" ${opts.back ? 'checked' : ''}><span>Bring back what you checked off<small>${many(p.done, 'task')}, to do again</small></span></label>` : ''}
       ${p.gone ? `<label class="check"><input type="checkbox" id="moving-gone" ${opts.skip ? '' : 'checked'}><span>Bring back what you deleted here<small>${many(p.gone, 'task')}</small></span></label>` : ''}
       ${p.past ? `<label class="check"><input type="checkbox" id="moving-keep" ${opts.keep ? 'checked' : ''}><span>Keep dates that have passed<small>${p.past === 1 ? '1 has one. Off, it comes in' : `${p.past} have one. Off, they come in`} without a date.</small></span></label>` : ''}
       ${p.unread.length ? `<details><summary><span>${p.unread.length === 1 ? '1 date' : `${p.unread.length} dates`} to set yourself<small>Couldn’t be read fully</small></span></summary><div class="stackup">${listed(p.unread)}</div></details>` : ''}
@@ -291,9 +314,9 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'moving-files') { if (el.files.length) take([...el.files]); return; }
-    if (!found || !(['moving-keep', 'moving-gone'].includes(el.id) || el.dataset.moving || el.dataset.kindof)) return;
+    if (!found || !(['moving-keep', 'moving-gone', 'moving-done'].includes(el.id) || el.dataset.moving || el.dataset.kindof)) return;
     if (el.dataset.kindof) { const name = names()[el.dataset.kindof]; opts.notes = opts.notes.filter(n => n !== name); if (el.value) opts.notes.push(name); return; }
-    if (el.id === 'moving-gone') { opts.skip = !el.checked; preview(); $('moving-gone')?.focus(); return; }
+    if (el.id === 'moving-gone' || el.id === 'moving-done') { if (el.id === 'moving-gone') opts.skip = !el.checked; else opts.back = el.checked; preview(); $(el.id)?.focus(); return; }
     if (el.id === 'moving-keep') { opts.keep = el.checked; return; }
     const name = names()[el.dataset.moving], p = (opts.without = el.checked ? opts.without.filter(n => n !== name) : [...opts.without, name], plan(A.s(), found.projects, Date.now(), opts));
     $('moving-n').textContent = title(p); $('moving-go').textContent = go(p); $('moving-go').disabled = !ready(p); $('moving-about').innerHTML = about(p);
@@ -304,16 +327,16 @@
     'moving-go': () => {
       if (!found) return;
       const { projects } = found;
-      let n = 0, filled = 0;
+      let n = 0, filled = 0, again = 0;
       found = null; // a double tap is one tap
       sheet.close();
       A.show();
       A.change(s => {
-        const { made, was, filled: f } = add(s, projects, Date.now(), opts);
-        n = made.length; filled = f;
-        A.alarm(made.filter(i => !i.kept));
+        const { made, was, back, filled: f } = add(s, projects, Date.now(), opts);
+        n = made.length; filled = f; again = back.length;
+        A.alarm([...made, ...back].filter(i => !i.kept));
         if (n) try { localStorage.setItem(KEY, JSON.stringify(was)); } catch {}
-      }, () => n ? `Added ${many(n, 'task')} from Todoist` : `Filled in ${many(filled, 'task')}`);
+      }, () => n ? `Added ${many(n + again, 'task')} from Todoist` : again ? `Brought back ${many(again, 'task')}` : `Filled in ${many(filled, 'task')}`);
       A.play('add');
     },
     'moving-back': () => {

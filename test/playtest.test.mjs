@@ -342,3 +342,18 @@ test('a list opens whole, with sections that can be filled, folded, moved and un
   await p.focus('#o-g'); await p.keyboard.press('d'); assert.equal((await get('g')).state, 'note', 'a note can’t be finished by a key');
   await t.to('home'); assert.doesNotMatch(await text(), /Scarf|Call Mom/);
 }));
+
+test('a Todoist file brings back what was checked off or deleted, in its sections', opts, () => app({ items: [] }, async t => {
+  const { p } = t, H = 'TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE\n', files = [{ name: 'School.csv', mimeType: 'text/csv', buffer: Buffer.from(H + 'section,Week 1,,,,,,,,\ntask,Essay,,4,1,,,,en,\ntask,Quiz,,4,1,,,,en,\nsection,Week 2,,,,,,,,\ntask,Lab,,4,1,,,,en,\n') }];
+  const pick = async () => { await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'moving'; document.body.append(b); b.click(); b.remove(); }); await p.setInputFiles('#moving-files', files); await p.waitForSelector('#moving-go'); return p.innerText('#moving-go'); };
+  const see = () => p.evaluate(() => { const s = JSON.parse(localStorage['just-this']), l = Lists.all(s).lists[0]; return l ? Lists.one(s, l.id).secs.slice(1).map(x => x.items.map(n => n.item.text).join()) : []; });
+  assert.equal(await pick(), 'Add 3'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab']);
+  await p.click('.lrow'); for (let k = 0; k < 3; k++) { await p.locator('.todo .tick').first().click(); await p.waitForTimeout(350); }
+  assert.deepEqual(await see(), ['', '']); await t.again();
+  assert.equal(await pick(), 'Bring back 3'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab']);
+  await p.click('#toast [data-a=undo]'); assert.deepEqual(await see(), ['', '']);
+  assert.equal(await pick(), 'Bring back 3'); await p.click('#moving-go');
+  // One checked off and one deleted.
+  await p.click('.lrow'); await p.locator('.todo .tick').first().click(); await p.waitForTimeout(350); await p.locator('.todo .bin').first().evaluate(b => b.click()); await t.again();
+  assert.deepEqual(await see(), ['', 'Lab']); assert.equal(await pick(), 'Add 2'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab']);
+}));
