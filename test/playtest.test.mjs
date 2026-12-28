@@ -482,3 +482,11 @@ test('Find forgives a typo, and knows list names and sticky notes', opts, () => 
   assert.equal((await look('zzz')).trim(), 'Nothing found.'); assert.doesNotMatch(await look('essay'), /Showing/);
   await look('locker'); await p.click('#found .sticky'); assert.equal(await p.inputValue('#sticky-text'), 'locker 42-17');
 }));
+
+test('turning notifications on sets the reminders of to-dos that already have a time', opts, () => { const d = k => new Date(now + k * 864e5).toLocaleDateString('sv'), timed = (id, o) => it(id, 'To-do ' + id, { state: 'later', at: '15:00', due: d(2), ...o }); return app({ items: [timed('a'), timed('b', { at: '16:00', repeat: { n: 1, unit: 'day', days: [], on: 0 } }), timed('past', { due: d(-3) }), timed('done', { state: 'done', doneAt: now }), it('none', 'No time')] }, async t => {
+  const { p } = t; await p.evaluate(() => { let on = false; window.booked = []; Object.assign(Remind, { isOn: () => on, enable: async () => { on = true; }, sync: async jobs => { window.booked = jobs.map(j => j.key); } }); });
+  await p.click('header button:text-is("Settings")'); await p.click('[data-a=notify]'); await p.click('[data-a=noticeson]'); await p.waitForTimeout(900);
+  assert.match(await p.innerText('#said'), /The 2 to-dos with a time will remind you/); const s = await t.saved(), of = id => s.items.find(i => i.id === id).remind || 0;
+  assert.equal(of('a'), new Date(d(2) + 'T15:00').getTime()); assert.ok(of('b')); for (const id of ['past', 'done', 'none']) assert.equal(of(id), 0, id);
+  const keys = await p.evaluate(() => window.booked); assert.ok(keys.includes('i-a') && keys.includes('i-b'), String(keys));
+}); });

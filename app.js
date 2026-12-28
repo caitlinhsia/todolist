@@ -1037,10 +1037,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     server: 'The reminder service didn’t answer. Try again in a minute.'
   };
   // Runs fn once notifications work; otherwise says why not, and changes nothing.
+  // To-dos with a time that were added while notifications were off get theirs once they're on. Returns how many there are now.
+  function timely() {
+    const open = s.items.filter(i => i.at && ['inbox', 'today', 'later'].includes(i.state)), due = open.filter(i => !i.remind && !i.again && L.moment(i) > Date.now());
+    if (due.length) { alarm(due); save(); }
+    return open.filter(i => i.remind > Date.now()).length;
+  }
   async function withNotices(fn) {
     const said = $('said'), busy = on => sheet.querySelectorAll('button:not([data-a=close],.back),input,select').forEach(b => b.disabled = on);
     try {
-      if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); }
+      if (!Remind.isOn()) { said.textContent = 'Turning on notifications…'; busy(true); await Remind.enable(); timely(); }
       if (!sheet.open || !said.isConnected) return false; // closed while waiting, so it isn't wanted any more
       busy(false); said.textContent = '';
       await fn(said);
@@ -1589,7 +1595,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     setremind: d => setRemind(d.id, +d.at),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
-    noticeson: () => withNotices(() => { save(); notify(); $('said').textContent = 'Notifications are on.'; }),
+    noticeson: () => withNotices(() => { save(); notify(); const n = timely(); $('said').textContent = `Notifications are on.${n ? ` ${n === 1 ? 'The to-do' : `The ${n} to-dos`} with a time will remind you.` : ''}`; }),
     testpush: () => withNotices(async said => {
       said.textContent = 'Getting ready…';
       const r = await Remind.test(t => said.textContent = t);
