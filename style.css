@@ -427,7 +427,7 @@ main:has(.pickbar){padding-bottom:calc(var(--nav) + 90px)}
 @media(forced-colors:active){[aria-checked=true] .box{background:CanvasText;forced-color-adjust:none}}
 /* Work on it waits for the mouse or the keyboard. On a phone, Start is on the to-do's own page. */
 @media(hover:hover){.todo .play{opacity:0}.todo:is(:hover,:focus-within) .play{opacity:1}}
-@media(hover:none){.todo .play{display:none}}
+@media(hover:none){.todo .play:not(.bin){display:none}}
 /* Tidy up (tidy.js) */
 .tidy-what{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 @media(max-width:759px){.hero{min-height:min(46dvh,400px);padding-bottom:24px}.home{gap:28px}}

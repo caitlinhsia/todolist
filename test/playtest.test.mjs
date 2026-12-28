@@ -387,3 +387,13 @@ test('Upcoming has the days side by side: add to one, move between them, and go 
     await p.click('#as-today'); await p.fill('#new', 'Call Sam'); await p.keyboard.press('Enter'); assert.equal((await t.saved()).items.at(-1).due, on(0)); assert.match(await p.innerText('.todo .d-now'), /^Today/);
   });
 });
+
+test('a phone shows a bin on every to-do, that deletes it with one press', opts, () => app({ items: some(3) }, async t => {
+  const touch = await t.p.context().newCDPSession(t.p); await touch.send('Emulation.setEmulatedMedia', { features: [{ name: 'hover', value: 'none' }] });
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await touch.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await t.p.reload(); await t.ready(); await t.to('todo');
+  assert.ok(await t.p.evaluate(() => matchMedia('(hover:none)').matches), 'this is a phone');
+  for (const k of ['soon', 'today']) { await t.p.click(`#as-${k}`); const bin = t.p.locator('.todo .bin').first(); assert.ok(await bin.isVisible(), k); assert.equal(await bin.evaluate(e => getComputedStyle(e).opacity), '1', k); }
+  const n = (await t.saved()).items.length; await t.p.locator('.todo .bin').first().click(); await t.p.waitForTimeout(400); assert.equal((await t.saved()).items.length, n - 1);
+  await t.p.click('#toast [data-a=undo]'); assert.equal((await t.saved()).items.length, n);
+}));

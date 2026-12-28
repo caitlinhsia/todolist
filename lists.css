@@ -60,7 +60,7 @@
 .card .tick{margin-left:1px}.card .tick::before{width:18px;height:18px}.card .pic{width:13px;height:13px}
 .card.card>.item{min-width:0;margin-left:-3px;padding:calc(22px - .675em) 0;min-height:44px;line-height:1.35;overflow-wrap:anywhere}.card .item small{display:flex;align-items:center;gap:6px;margin-top:3px;min-width:0}.card small span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .again{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.card::before{display:none}.card .bin{position:absolute;right:2px;top:2px;margin:0;background:var(--bg)}
+.card::before{display:none}.card .bin{position:absolute;right:2px;top:2px;margin:0;background:var(--bg)}@media(hover:none){.card.card>.item{padding-right:36px}}
 .card.later{padding-left:45px;border-style:dashed;background:none}.card.later .item{color:var(--soft)}
 .badd{display:flex;align-items:center;gap:11.5px;width:100%;min-height:46px;margin-top:4px;padding:0 0 0 16.5px;color:var(--soft);font-weight:400;text-align:start}
 .badd i{width:15px;height:15px;background:linear-gradient(currentColor,currentColor) center/15px 1.2px no-repeat,linear-gradient(currentColor,currentColor) center/1.2px 15px no-repeat}@media(hover:hover){.badd:hover{color:var(--ink)}}
