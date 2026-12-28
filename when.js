@@ -6,7 +6,10 @@
   const date = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const DAY = '(?:sun(?:day)?|mon(?:day)?|tues?(?:day)?|wed(?:s|nesday)?|thu(?:rs?|rsday)?|fri(?:day)?|sat(?:urday)?)s?';
+  // With the ways the harder ones are often misspelled.
+  const WED = 'wednesday|wensday|wendsday|wednsday|wedensday|wendesday|wednesay', THU = 'thursday|thurday|thrusday|thursay', TUE = 'tuesday|tusday|teusday|tuseday', SAT = 'saturday|saterday|satuday|saturay';
+  const DAY = `(?:sun(?:day)?|mon(?:day)?|${TUE}|tues?|${WED}|weds?|${THU}|thu(?:rs?)?|fri(?:day)?|${SAT}|sat)s?`;
+  const TOMORROW = '(?:tomm?orr?ow|tomoro|tmrw?|tmmrw?|tmw|2morr?ow|2moro)';
   const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
   const LEAD = '(?:(?:due|by|before|on|this|for)\\s+){0,2}', NTH = '(\\d{1,2})(?:st|nd|rd|th)?';
   const RANGE = new RegExp(`^\\s*(?:to|until|till|-|–)\\s*(?:\\d|(?:${DAY}|${MONTH})(?:\\s|$))`, 'i');
@@ -14,7 +17,7 @@
   const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|(?:for\\s+)?(?:half\\s+an|an?|\\d{1,3})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)(?:\\s|$)|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))';
   // Days it can't settle on, so they stay in the words: "sat or sun", "the first monday of the month".
   const ANY = `(?:${DAY}|today|tonight|tomorrow|tmrw?)`, UNSURE = new RegExp(`\\s${ANY}\\s+or\\s+${ANY}(?=[\\s,.;!?]|$)|\\s(?:first|second|third|fourth|last|(?:day|night|morning)\\s+before|after)\\s+${DAY}(?=[\\s,.;!?]|$)`, 'i');
-  const dayNo = w => DAYS.indexOf(w.slice(0, 3).toLowerCase()), monthNo = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
+  const dayNo = w => ['su', 'm', 't', 'w', 'th', 'f', 'sa'].reduce((n, x, k) => w.toLowerCase().startsWith(x) ? k : n, -1), monthNo = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
   // The next such weekday after today.
   const coming = (today, n) => plus(today, ((n - today.getDay() + 6) % 7) + 1);
   const monday = today => coming(today, 1);
@@ -174,11 +177,12 @@
         out.at = `${pad(h)}:${pad(m)}`;
       };
       // "in 2 hours". Not "run 5k in 30 min", where it's how long and not when.
-      const soon = () => take('in\\s+(half\\s+an|an?|\\d{1,3})\\s*(hours?|hrs?|h|minutes?|mins?|m)', m => {
+      const soon = last => take('in\\s+(half\\s+an|an?|\\d{1,3})\\s*(hours?|hrs?|h|minutes?|mins?|m)', m => {
+        if (!last && m.index > 1) return false; // "in an hour call mom"
         if (/\d/.test(t.slice(0, m.index))) return false;
         const n = /half/i.test(m[1]) ? .5 : +m[1] || 1, w = new Date(now + n * (/^h/i.test(m[2]) ? 36e5 : 6e4));
         out.at = `${pad(w.getHours())}:${pad(w.getMinutes())}`; d = date(ymd(w));
-      }, true);
+      }, last);
       const bareAt = () => take('at\\s+(\\d{1,2})', m => clock(m[1]), true);
       // "5pm-6pm" and "5-6pm": the start, with the words left as they are.
       const span = /(?<=\s)(\d{1,2})(?::(\d\d))?\s*(?:([ap])\.?m\.?)?\s*(?:[-–]|(?:to|until|till)\s)\s*(\d{1,2})(?::\d\d)?\s*([ap])\.?m\b/i.exec(t);
@@ -186,18 +190,19 @@
       const two = span ? null : /(?<=\s)(\d{1,2})(?::(\d\d))?\s*([ap])\.?m?\.?\s*(?:,|&|\+|\/|and|or|then)\s*(?:and\s+)?(?:at\s+)?(?:(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b)/i.exec(t);
       if (two) { clock(two[4], two[5], two[6]); later = out.at; clock(two[1], two[2], two[3]); }
       else if (span) clock(span[1], span[2], span[3] || (+span[1] % 12 > +span[4] % 12 && /p/i.test(span[5]) ? 'a' : span[5]));
-      else soon() || take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
+      else soon(true) || soon(false) || take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
         || take('(?:at|by)\\s+([01]\\d|2[0-3]):(\\d\\d)', m => { out.at = `${m[1]}:${m[2]}`; })
         || take('(?:due\\s+)?(?:at|by)\\s+(\\d{1,2}):(\\d\\d)', m => clock(m[1], m[2]))
         || bareAt()
-        || take('at\\s+noon', () => { out.at = '12:00'; });
+        || take('at\\s+noon', () => { out.at = '12:00'; })
+        || take('(?:(?:due|by|before|at)\\s+){1,2}midnight', () => { out.at = '23:59'; }); // the end of that day, the way homework is due
       const is = x => { if (!x) return false; d = x; };
       let named = false; // a plain weekday
       const day = n => { named = true; return is(coming(today, n)); };
       // Short names that are more likely something else: "in the sun", "dr sun", "SAT prep".
       const short = m => (m[1] === 'SAT' && raw !== raw.toUpperCase()) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : day(dayNo(m[1]));
       // The name of something, not when it is: "the sunday game", "re: friday meeting".
-      const partOf = m => /^(?:sun|mon|tue|wed|thu|fri|sat)/i.test(m[0]) && /(?:\bre:|\b(?:the|an?|my|our|your|about))\s*$/i.test(t.slice(0, m.index)) && /^\s+[a-z]/i.test(t.slice(m.index + m[0].length));
+      const partOf = m => new RegExp(`^${DAY}`, 'i').test(m[0]) && /(?:\bre:|\b(?:the|an?|my|our|your|about))\s*$/i.test(t.slice(0, m.index)) && /^\s+[a-z]/i.test(t.slice(m.index + m[0].length));
       const dayPart = (src, days) => {
         const fn = m => { part = m[1].toLowerCase(); return is(plus(today, days)); }, words = `${src}\\s+(?:in\\s+the\\s+)?(morning|afternoon|evening|night)`;
         return take(words, fn, true) || take(words, m => m.index > 1 ? false : fn(m));
@@ -206,17 +211,23 @@
       if (!d) t = t.replace(new RegExp(`^\\s+(${DAY})\\s*(?::|\\s[-–])\\s+(?!${DAY}(?:\\s|$))(?=\\S)`, 'i'), (m, w) => { day(dayNo(w)); return ' '; }); // "tuesday: essay", "fri - quiz"
       if (d && ymd(d) === ymd(today)) take('today', () => {}); // "call today in 1 hour"
       const lead = d ? null : LEAD, by = '(?:(?:due|by|for)\\s+){0,2}'; // not "this" or "on": "finish this today"
-      if (lead) take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))
-        || take(`${by}(?:today|tdy)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, () => is(today))
+      const slashed = m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3].padStart(4, '20'))); };
+      // "a week from friday" counts from there, so it goes before the day on its own.
+      const weeks = `${by}(an?|one|two|three|four|\\d{1,2})\\s+(day|week)s?\\s+from\\s+(today|now|${TOMORROW}|${DAY})`;
+      if (lead) take(weeks, m => {
+        const n = +m[1] || { two: 2, three: 3, four: 4 }[m[1].toLowerCase()] || 1, w = m[3].toLowerCase(), k = dayNo(w);
+        return is(plus(/^(?:today|now)$/.test(w) ? today : new RegExp(`^${TOMORROW}$`).test(w) ? plus(today, 1) : coming(today, k), n * (/^w/i.test(m[2]) ? 7 : 1)));
+      }) || take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))
+        || take(`${by}(?:today|tdy|2day)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, () => is(today))
         || take('(?:due|from)\\s+yesterday', () => is(plus(today, -1)))
         || take(`${by}tod`, () => is(today), true)
         || take('tod', m => m.index > 1 || /^T/.test(m[0]) ? false : is(today)) // "tod call mum", but not a person called Tod
-        || take('tonight', () => { part = 'night'; return is(today); })
+        || take('(?:tonight|tonite|2nite)', () => { part = 'night'; return is(today); })
         // The part of the day goes too, but not from the middle: in "book tomorrow evening class" it may belong to the class.
-        || dayPart(`${by}(?:tomorrow|tommorow|tommorrow|tomorow|tmrw?|tmmrw?|tmw|2morrow)`, 1)
+        || dayPart(`${by}${TOMORROW}`, 1)
         || dayPart('(?:this|today)', 0)
         || take('(?:the\\s+)?day\\s+after\\s+tomorrow', () => is(plus(today, 2)))
-        || take(`${by}(?:tomorrow|tommorow|tommorrow|tomorow|tmrw?|tmmrw?|tmw|2morrow)`, () => is(plus(today, 1)))
+        || take(`${by}${TOMORROW}`, () => is(plus(today, 1)))
         || take(`${lead}next\\s+(${DAY})`, m => is(plus(monday(today), (dayNo(m[1]) + 6) % 7)))
         || take(`${lead}next\\s+week(?!end)`, () => is(monday(today)))
         || take(`${lead}next\\s+weekend`, () => is(plus(monday(today), 5)))
@@ -233,13 +244,16 @@
         || take(`${lead}(${MONTH})\\.?\\s+${NTH}(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[1]), +m[2], m[3] && +m[3])))
         || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
         || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
-        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3].padStart(4, '20'))); }, true)
+        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, slashed, true)
+        // Before a time, or after "due", it's a date wherever it is: "dentist 1/5 2:30", "due 12/31 taxes".
+        || take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?=\\s+(?:at\\s+)?\\d{1,2}:[0-5]\\d[\\s,.;!?]*$)', slashed)
+        || take('(?:due|by)\\s+(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?', slashed)
         // At the front only where it can't be a fraction: "12/25 thank you notes", not "1/2 cup flour".
         || take('(\\d{1,2})/(\\d{1,2})', m => { const [mo, da] = dmy ? [m[2], m[1]] : [m[1], m[2]]; return m.index > 1 || da < 13 || +da <= +mo || mo > 12 ? false : is(onDay(today, mo - 1, +da)); })
         // Named days. The words stay, since they say what it's for.
         || holiday()
         // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".
-        || take(`${lead}((?:sun|mon|tues|wednes|thurs|fri|satur)day|tues?|thu(?:rs?)?)`, m => partOf(m) ? false : day(dayNo(m[1])))
+        || take(`${lead}(sunday|monday|${TUE}|${WED}|${THU}|friday|${SAT}|tues?|thu(?:rs?)?)`, m => partOf(m) ? false : day(dayNo(m[1])))
         || take('(?:due|by|on|this)\\s+(mon|weds?|fri|sat)', short)
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
@@ -249,7 +263,7 @@
       if (!out.at && (d || out.repeat)) take('(\\d{1,2}):([0-5][05])', m => clock(m[1], m[2]), true); // "dentist 5 jan 14:30"
       // "call mom 7:30", but not "a mile in 7:30" or "John 3:16".
       if (!out.at) take('(\\d{1,2}):([0-5][05])', m => /(?:\b(?:in|under|of|than|over|to|from|chapter|page|ch|verses?|john|matthew|mark|luke|psalms?|genesis|exodus|romans|proverbs|corinthians)|\d)\s*$/i.test(t.slice(0, m.index)) ? false : clock(m[1], m[2]), true);
-      if (!out.at && d) take('(?:by\\s+)?noon', () => { out.at = '12:00'; }, true); // "meet sam noon tomorrow"
+      if (!out.at && d) take('(?:by\\s+)?noon', () => { out.at = '12:00'; }, true) || take('midnight', () => { out.at = '23:59'; }, true); // "meet sam noon tomorrow"
       if (!out.at) take('(?<=\\b(?:lunch|noon)\\s+)12', () => { out.at = '12:00'; }, true);
       if (later && !d && !out.repeat) { const passed = x => { const [h, m] = x.split(':'); return new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) <= now; }; if (passed(out.at) && !passed(later)) out.at = later; }
       if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };

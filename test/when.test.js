@@ -219,3 +219,22 @@ test('the way students write things down', () => {
     ['pack day before friday', 'pack day before friday', '', '', '', ''], ['call after friday', 'call after friday', '', '', '', ''], ['monday - friday camp', 'monday - friday camp', '2026-06-08', '', '', '']
   ]) assert.deepEqual(read(x), want, x);
 });
+
+test('weeks from a day, midnight, misspelled days and dates before a time', () => {
+  const t = new Date(2026, 11, 28, 15, 0).getTime(), p = x => { const r = W.parse(x, t); return [r.text, r.due, r.at]; };
+  assert.deepEqual(p('essay due a week from today'), ['essay', '2027-01-04', '']);
+  assert.deepEqual(p('2 weeks from friday trip'), ['trip', '2027-01-15', '']);
+  assert.deepEqual(p('call a week from tomorrow'), ['call', '2027-01-05', '']);
+  assert.deepEqual(p('finish by midnight'), ['finish', '2026-12-28', '23:59']);
+  assert.deepEqual(p('essay due friday midnight'), ['essay', '2027-01-01', '23:59']);
+  assert.deepEqual(p('midnight snack'), ['midnight snack', '', '']);
+  assert.deepEqual(p('in an hour call mom'), ['call mom', '2026-12-28', '16:00']);
+  assert.deepEqual(p('quiz wensday'), ['quiz', '2026-12-30', '']);
+  assert.deepEqual(p('quiz thrusday 3pm'), ['quiz', '2026-12-31', '15:00']);
+  assert.deepEqual(W.parse('gym every wensday', t).repeat.days, [3]);
+  assert.deepEqual(p('sign up for the wensday club'), ['sign up for the wensday club', '', '']);
+  assert.deepEqual(p('movie tonite'), ['movie', '2026-12-28', '']);
+  assert.deepEqual(p('dentist 1/5 2:30'), ['dentist', '2027-01-05', '14:30']);
+  assert.deepEqual(p('due 12/31/26 taxes'), ['taxes', '2026-12-31', '']);
+  assert.deepEqual(p('add 1/2 cup sugar'), ['add 1/2 cup sugar', '', '']);
+});
