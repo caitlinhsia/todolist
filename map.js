@@ -491,12 +491,15 @@
     // Brings a thing into sight without moving anything if it already is. On a phone, that means above the keyboard.
     function show(id) {
       const p = drawn?.at[id] || drawn?.ties?.[id]; if (!p) return;
+      // While something is typed the map gets a little smaller, if that keeps all of it in sight.
+      const near = (port.clientWidth - 32) / drawn.w;
+      if (edit && near < view.z && near >= .85) { const k = near / view.z, cy = port.clientHeight / 2; view.x *= k; view.y = cy - (cy - view.y) * k; view.z = near; }
       const r = port.getBoundingClientRect(), v = globalThis.visualViewport, m = 16, z = view.z, w = port.clientWidth, x = p.x * z + view.x, y = p.y * z + view.y;
       const t = Math.max(120, Math.min(port.clientHeight, (v ? v.offsetTop + v.height : innerHeight) - r.top)), top = 12;
       view.x += x < m ? m - x : x + p.w * z > w - m ? Math.max(w - m - x - p.w * z, m - x) : 0;
       // If all of it fits across, none of it hangs off the side while something is typed.
       const l = drawn.x * z + view.x, over = l + drawn.w * z - (w - m);
-      if (edit && drawn.w * z <= w - 2 * m) view.x += l < m ? m - l : over > 0 ? -over : 0;
+      if (edit && drawn.w * z <= w - 2 * m + 1) view.x += l < m ? m - l : over > 0 ? -over : 0;
       view.y += y < top ? top - y : y + p.h * z > t - m ? Math.max(t - m - y - p.h * z, top - y) : 0;
       place();
     }

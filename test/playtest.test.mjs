@@ -506,3 +506,9 @@ test('lists: a new section name survives moving it, and something sent to anothe
   await p.click('#sm-b'); await p.fill('#sec-name', 'Big bedroom'); await p.click('[data-a=secmove][data-k="-1"]'); assert.equal(await p.inputValue('#sec-name'), 'Big bedroom'); await p.click('#secform .main');
   assert.deepEqual((await t.saved()).items.find(i => i.id === 'l').secs.map(x => x.text), ['Big bedroom', 'Kitchen']);
 }));
+
+test('typing a topic on a phone’s map doesn’t push the others off the side', opts, () => app({ items: [idea('b', 'Biology', { hub: true }), idea('c', 'Cells', { parent: 'b' }), idea('p', 'Plants and photosynthesis', { parent: 'b' }), idea('e', 'Exam', { parent: 'b' })] }, async t => {
+  const { p } = t; await p.setViewportSize({ width: 390, height: 844 }); await openMap(t, 'Biology'); await p.click('main button:text-is("New topic")'); await p.waitForTimeout(300);
+  const off = await p.evaluate(() => [...document.querySelectorAll('.map-node'), document.getElementById('map-type')].filter(e => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth; }).map(e => e.textContent || 'the box'));
+  assert.deepEqual(off, []);
+}));
