@@ -1323,6 +1323,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     gopick: () => { toast(''); opened.add('google'); tab = 'todo'; render(); $('f-google')?.focus(); $('f-google')?.scrollIntoView({ block: 'center' }); },
     close: () => sheet.close(),
     tour: () => { sheet.close(); Welcome.greet(true); },
+    renew: () => { save(); location.reload(); },
     undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
@@ -1860,7 +1861,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   Auth.onChange(() => { if (!sheet.open && !typing()) render(); });
   Auth.start().then(() => { share(); refreshGoogle(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') arrived.then(() => nudged(e.data.nudged, e.data.act)); if (e.data?.pressed) takePresses(); });
+  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.nudged === 'string') arrived.then(() => nudged(e.data.nudged, e.data.act)); if (e.data?.pressed) takePresses(); if (e.data?.newer) { newer = true; offer(); } });
+  // Says so when this window is an old version. Asked on opening and on coming back, at most every ten minutes. Never reloads by itself.
+  let newer = false, asked = 0;
+  const offer = () => { if (!sheet.open && !toastBox.textContent) toast('A new version is ready', null, '<button data-a="renew">Open it</button>', 20000); };
+  const newest = () => { if (document.hidden) return; if (newer) return offer(); if (Date.now() - asked > 6e5) { asked = Date.now(); navigator.serviceWorker?.controller?.postMessage({ newest: true }); } };
+  addEventListener('focus', newest); document.addEventListener('visibilitychange', newest); sheet.addEventListener('close', () => { if (newer) offer(); }); setTimeout(newest, 5000);
   // From a link, a shortcut or another app's Share. Cleared from the address, so a reload doesn't bring it back.
   const quick = () => {
     const q = QuickAdd.read(location.search, location.hash);
