@@ -38,7 +38,7 @@
     if (!on) return;
     if (!quiet()) return wait();
     const hidden = e.target.closest?.(FADES);
-    swallow = !!unseen(e, hidden);
+    swallow = !!unseen(e, hidden && +getComputedStyle(hidden).opacity < .25); // while it's still fading it can be seen, so the press counts
     // One done, a step, the box for thoughts and a message can all be used without bringing the rest back.
     if (hidden || !e.target.closest?.('button,a,input,#toast')) wake();
   }, true);

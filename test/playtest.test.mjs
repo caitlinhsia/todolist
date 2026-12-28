@@ -432,3 +432,15 @@ test('a short message and its Undo share one line on the smallest phone', opts, 
   const { p } = t; await p.setViewportSize({ width: 320, height: 568 }); await t.to('todo'); await p.locator('.todo .bin').first().evaluate(b => b.click()); await p.waitForSelector('#toast button');
   const b = await p.locator('#toast').boundingBox(); assert.ok(b.height < 60, `${b.height} tall`); assert.ok(b.x >= 0 && b.x + b.width <= 320);
 }));
+
+test('a button that is still fading can be pressed, and one that has gone only comes back', opts, () => app({ items: some(1), still: false }, async t => {
+  const { p } = t; await p.emulateMedia({ reducedMotion: 'no-preference' }); await t.again(); await t.to('timer'); await p.click('#fresh .main');
+  const going = async () => (await t.saved()).focus.since !== null, at = await p.locator('main button:text-is("Pause")').boundingBox(), press = () => p.mouse.down().then(() => p.mouse.up()).then(() => p.waitForTimeout(300)), fade = () => p.evaluate(() => document.body.setAttribute('data-quiet', ''));
+  await p.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await fade(); await p.waitForTimeout(1700); await press(); assert.ok(await going(), 'it had gone, so it only came back');
+  await p.waitForTimeout(400); await fade(); await p.waitForTimeout(150); await press(); assert.ok(!await going(), 'it could still be seen, so it paused');
+}));
+
+test('when time’s up on something with steps, it can be finished there and then', opts, () => app({ items: [it('a', 'Essay', { steps: [{ text: 'One', done: false }, { text: 'Two', done: false }] })], focus: { id: 'a', total: 6e4, used: 0, since: now - 12e4 } }, async t => {
+  const { p } = t; await t.to('timer'); assert.match(await p.innerText('#view'), /Time’s up/);
+  await p.locator('main button:text-is("Finish")').click(); await p.waitForTimeout(500); assert.equal((await t.saved()).items.find(i => i.id === 'a').state, 'done');
+}));
