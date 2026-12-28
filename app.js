@@ -253,7 +253,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   try { fresh = sessionStorage.getItem('just-this-fresh') || ''; } catch {}
   const keepFresh = () => { try { sessionStorage.setItem('just-this-fresh', fresh); } catch {} };
   addEventListener('pagehide', keepFresh); document.addEventListener('visibilitychange', keepFresh);
-  const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => L.inState(s, 'today').find(i => !L.rested(i, Date.now())) || list().find(i => !L.rested(i, Date.now()) && !L.early(i, Date.now()));
+  const list = () => L.groups(s, Date.now()).flatMap(g => g.items), current = () => {
+    const t = Date.now(), mine = L.inState(s, 'today').find(i => !L.rested(i, t));
+    if (mine) return mine;
+    // Lists go by time. What to do next goes by what matters most first, unless the first was put there by hand.
+    const all = list().filter(i => !L.rested(i, t) && !L.early(i, t)), now = new Set(L.groups(s, t).find(g => g.key === 'today')?.items || []), day = L.addDays(t, 0);
+    return !all[0] || all[0].pos ? all[0] : all.filter(i => now.has(i) && !(i.due < day && i.pri !== 1)).reduce((a, b) => (b.pri || 4) < (a.pri || 4) ? b : a, all[0]);
+  };
   // Rounds, when they're chosen on the Timer.
   const rounds = () => s.sets?.on ? s.sets : null;
   // How long to give something: what today's plan says, or the usual.
@@ -418,6 +424,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const URLS = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g, links = t => { let at = 0, out = ''; for (const m of String(t).matchAll(URLS)) { out += `${esc(t.slice(at, m.index))}<span class="url" data-url="${esc(m[0])}">${esc(m[0].replace(/^https?:\/\/(www\.)?/, ''))}</span>`; at = m.index + m[0].length; } return out + esc(t.slice(at)); };
   // Todoist can hide an address behind the name. That comes in as the first line of the details.
   const linkIn = i => String(i.text).match(URLS)?.[0] || (/^https?:\/\/\S+$/.test(String(i.desc || '').split('\n')[0]) ? i.desc.split('\n')[0] : '');
+  // The same link, in the to-do's own sheet, where its name is a box to type in.
+  const address = i => linkIn(i) ? `<a class="source quiet" href="${esc(linkIn(i))}" target="_blank" rel="noopener noreferrer">Open the link<span class="sr">, in a new tab</span></a>` : '';
   const linked = i => !linkIn(i) || String(i.text).match(URLS) ? links(i.text) : `<span class="url" data-url="${esc(linkIn(i))}">${esc(i.text)}</span>`;
   const todoRow = (i, g, more = '') => { const sub = under(i, g, true, s.focus?.id === i.id ? s.focus.since !== null && L.left(s.focus, Date.now()) > 0 ? 'Timer on' : timing(s.focus) : ''); return `<li class="todo p${i.pri}" data-id="${esc(i.id)}"><button class="tick" id="t-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="${s.keys === false ? '' : 'S D L '}Alt+ArrowUp Alt+ArrowDown"><span class="clip">${linked(i)}</span>${sub || i.est ? `<small>${sub}${took(i.est, sub)}</small>` : ''}${more}</button><button class="play" id="w-${esc(i.id)}" data-a="take-up" data-id="${esc(i.id)}" aria-label="Work on: ${esc(i.text)}" title="Work on it">${PLAY}</button>${binOf(i)}${lit(i)}</li>`; };
   // Long groups show their first few, so the page doesn't become a wall. Today and tomorrow are always whole.
@@ -448,14 +456,27 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // Something that lands in the folded part of a group shouldn't vanish.
   const reveal = id => { const g = groupOf(id); if (!g) return; opened.add(g.key); if (g.key === 'today' && !planned().some(i => i.id === id)) opened.add('spare'); if (g.at >= FEW) whole.add(g.key); };
   function drop(id, key, before) {
+    // Let go where it already was.
+    const near = view.querySelector(`.todo[data-id="${CSS.escape(id)}"]`), box = near?.closest('[data-group]'), next = box && [...box.querySelectorAll('.todo[data-id]')].find(e => near.compareDocumentPosition(e) & 4)?.dataset.id;
+    if ((Lists.on() || upcoming()) && box?.dataset.group === key && (next || '') === before) return render();
     if (Lists.on()) return change(() => Lists.place(s, id, Lists.current(), key, before, Date.now()), 'Moved');
-    if (upcoming()) return dayOfIt(id) === key ? render() : change(() => { if (L.toDay(s, id, key, Date.now())) s.moved = true; }, () => `Moved to ${dayText(key).replace(/^T/, 't')}`);
+    if (upcoming()) return change(() => {
+      s.moved = true;
+      if (dayOfIt(id) !== key || key === L.addDays(Date.now(), 0)) L.toDay(s, id, key, Date.now(), before);
+      if (before === undefined || key === L.addDays(Date.now(), 0)) return;
+      const others = days().find(d => d.day === key)?.has.filter(i => i.id !== id) || [], k = others.findIndex(i => i.id === before);
+      L.between(L.get(s, id), 'pin', others[(k < 0 ? others.length : k) - 1], others[k]);
+    }, () => box?.dataset.group === key ? 'Moved' : `Moved to ${dayText(key).replace(/^T/, 't')}`);
     const g = groupOf(id), i = L.get(s, id);
     if (!g || (g.key === key && (g.items[g.at + 1]?.id || '') === before)) return render();
     const lost = [key === 'some' && by() === 'date' && i.at && 'time', key === 'some' && by() === 'date' && i.remind && i.remind === L.moment(i) && 'reminder'].filter(Boolean).join(' and ');
     change(() => { if (L.put(s, id, key, before, by(), Date.now())) { s.moved = true; reveal(id); } }, () => g.key === key ? 'Moved' : `Moved to ${groupOf(id)?.title}${lost ? `, without its ${lost}` : ''}`);
   }
-  function nudge(id, dir) {
+  function nudge(id, dir, across) {
+    if (upcoming() && !sheet.open && !across) {
+      const day = days().find(d => d.has.some(i => i.id === id && its(i, d))), all = day?.has || [], k = all.findIndex(i => i.id === id);
+      return !all[k + dir] ? toast(`Already ${dir < 0 ? 'first' : 'last'}`) : drop(id, day.day, all[k + (dir > 0 ? 2 : -1)]?.id || '');
+    }
     if (upcoming() && !sheet.open) {
       const to = dayOfIt(id) && plus(dayOfIt(id), dir);
       return !to || to < L.addDays(Date.now(), 0) ? toast('That’s as early as it goes') : drop(id, to);
@@ -531,15 +552,18 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (picking) return pickPage();
     if (query || seeking) Lists.to('all');
     const at = Lists.view();
-    return Lists.page(!at ? null : at === 'soon' ? { html: board() } : at === 'today' ? todayPage() : wholeList());
+    return Lists.page(!at ? null : at === 'soon' ? { html: board(), acts: ordered() } : at === 'today' ? todayPage() : wholeList());
   }
+  // A way back to the order by date, once something was moved by hand.
+  const byHand = () => { const t = Date.now(), v = Lists.view(), all = L.groups(s, t); return v === 'soon' ? days(t).flatMap(d => d.has).filter(i => i.pin || (i.pos && dayOfIt(i.id) === L.addDays(t, 0))) : (v === 'today' ? all.filter(g => g.key === 'today') : all).flatMap(g => g.items).filter(i => i.pos); };
+  const ordered = () => byHand().length ? '<button class="quiet" id="bydate" data-a="bydate">Sort by date</button>' : '';
   // The start of today's list, and what's from before that. The rest is in the lists.
   const former = t => (L.groups(s, t).find(g => g.key === 'some')?.items || []).filter(i => L.lapsed(s, i, t));
   function todayPage() {
     const t = Date.now(), items = L.groups(s, t).find(g => g.key === 'today')?.items || [], plans = planned(), old = former(t), first = plans.length ? plans : items, open = list().length;
     const rows = all => `<ul role="list">${all.map(i => todoRow(i, 'today')).join('')}</ul>`;
     return {
-      sub: welcome || (!open && cleared() ? 'All done for now.' : ''), acts: items.length + old.length > 1 ? pickBtn : '',
+      sub: welcome || (!open && cleared() ? 'All done for now.' : ''), acts: ordered() + (items.length + old.length > 1 ? pickBtn : ''),
       html: `<section class="list top">${adder(open, L.addDays(t, 0))}<div class="pills" id="plan">${s.draft ? plan(open) : ''}</div>${underway()}${crowded() && !s.draft ? '<button class="line few" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? Routines.line() : ''}</section>
         <div id="found"><section class="list" data-group="today"><h2 class="sr">Today</h2>${rows(first)}${items.length ? '' : `<p class="none">${cleared() ? 'All done for today.' : 'Nothing for today.'}</p>`}</section>${plans.length ? spare({ key: 'today', items }, plans) : ''}
         ${old.length ? `<section class="list fold">${fold('former', 'Overdue', old.length, old.map(i => i.text), rows(old))}</section>` : ''}${howto(items.length)}${tray()}${tools(open)}</div>`
@@ -548,7 +572,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function wholeList() {
     const open = list().length;
     short ??= open <= 6;
-    return { sub: '', acts: '', html: `<section class="list top">${adder(open)}<div class="pills" id="plan">${plan(open)}</div></section><div id="found">${listed() + howto(open) + (query ? '' : tray())}</div>` };
+    return { sub: '', acts: s.by === 'date' && !query ? ordered() : '', html: `<section class="list top">${adder(open)}<div class="pills" id="plan">${plan(open)}</div></section><div id="found">${listed() + howto(open) + (query ? '' : tray())}</div>` };
   }
   /* Upcoming: days side by side, a card for each thing. It starts today, and goes on two weeks at a time, a week further with each press. */
   // What comes round every day is only on the day it's due, or it would be on all of them. What's for today is all under Today, and what was put off is under tomorrow.
@@ -560,7 +584,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       const day = plus(first, k), n = Math.round((When.date(day) - When.date(today)) / L.DAY);
       if (!n) return { n, day, has: now };
       const on = onDay(day, t).filter(i => i.due === day ? !now.includes(i) : !Month.daily(i.repeat));
-      return { n, day, has: n > 1 ? on : [...on, ...off.filter(i => !on.includes(i))] };
+      return { n, day, has: L.sorted(n > 1 ? on : [...on, ...off.filter(i => !on.includes(i))], 'pin') };
     });
   }
   // On its own day it can be ticked and moved. One that's only coming round again can't: it's the same to-do.
@@ -570,7 +594,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function card(i, d) {
     const id = esc(i.id), top = L.topicOf(s, i), sec = top?.secs?.find(x => x.id === i.sec)?.text, late = !d.n && i.due && i.due < d.day, sub = [late ? whenTag(i) : esc(past(i) ? `Was ${atText(i)}` : atText(i)), top && esc([top.text, sec].filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
     const small = sub || i.repeat ? `<small>${i.repeat ? `${AGAIN}<span class="sr">Repeats. </span>` : ''}<span>${sub}</span></small>` : '';
-    return its(i, d) ? `<li class="todo card p${i.pri}" data-id="${id}"><button class="tick" id="t-${id}" data-a="finish" data-id="${id}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${id}" data-a="edit" data-id="${id}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight">${linked(i)}${small}</button>${binOf(i)}</li>`
+    return its(i, d) ? `<li class="todo card p${i.pri}" data-id="${id}"><button class="tick" id="t-${id}" data-a="finish" data-id="${id}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${id}" data-a="edit" data-id="${id}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight">${linked(i)}${small}</button>${binOf(i)}</li>`
       : `<li class="card later"><button class="item" id="u-${d.day}-${id}" data-a="edit" data-id="${id}">${esc(i.text)}${small}</button></li>`;
   }
   function board() {
@@ -636,7 +660,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const touch = matchMedia('(pointer:coarse)').matches;
   const tip = '<p>Try “gym every tue” or “essay fri 3pm”</p>', MIC = touch ? 'You can say it too: tap the microphone on your keyboard.' : `You can say it too: in any box, press ${/Mac/.test(navigator.platform) ? 'the microphone key' : 'Windows and H'}.`;
   const where = { note: 'Note', done: 'Done' };
-  const matches = (q = query) => { const short = alone(); return s.items.filter(i => (i.state !== 'note' || i.kept || short(i)) && Notes.match([i.text, i.step, i.left, i.desc, ...(i.steps || []).map(x => x.text)].join(' '), q)).reverse(); };
+  const matches = (q = query) => { const short = alone(); return s.items.filter(i => (i.state !== 'note' || i.kept || short(i)) && Notes.match([i.text, i.step, i.left, i.desc, ...(i.steps || []).map(x => x.text)].join(' '), q)).reverse().sort((a, b) => !!where[a.state] - !!where[b.state]); };
   // One search for both tabs. The tab it's used on comes first. A map's topics are found with the map.
   function found(q = query, notesFirst = false) {
     const hits = matches(q);
@@ -836,7 +860,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const ready = !plain && !s.focus;
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label><label><span class="sr">Details</span><textarea id="e-desc" data-f="desc" data-id="${id}" rows="1" maxlength="16000" placeholder="Details">${esc(i.desc || '')}</textarea></label>
-      ${source(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e', 'due')}</div>
+      ${source(i) || address(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e', 'due')}</div>
       <div class="ways onward"><button type="button" data-a="split" data-id="${id}">Break it down${!i.tally && stepText(i) ? `<small>${esc(stepText(i))}</small>` : ''}</button><span id="e-spread">${spreadRow(i)}</span><button type="button" data-a="remind" data-id="${id}">${i.remind ? 'Change the reminder' : 'Remind me'}${i.remind ? `<small>${esc(remindText(i))}</small>` : ''}</button></div>
       <details><summary><span>Priority, time and list<small id="e-kept">${esc(kept(i))}</small></span></summary><div class="stackup">
         <div class="pills" id="e-rest" data-id="${id}">${fields(i, 'e', 'rest')}</div>
@@ -1355,6 +1379,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     dayadd: d => { adding = adding === d.day ? '' : d.day; render(); (adding ? $(`dn-${d.day}`) : $(`da-${d.day}`))?.focus({ preventScroll: true }); $(`dn-${d.day}`)?.scrollIntoView({ block: 'nearest' }); },
     // From the month, a day opens there on the board. Anywhere else, it opens by itself.
     day: d => { if (upcoming() && d.from === 'month') { from = d.day; sheet.close(); render(); $('found').scrollLeft = 0; return $(`d-${d.day}`)?.focus({ preventScroll: true }); } daySheet(d.day, d.from); },
+    bydate: () => {
+      if (!Lists.view()) return Lists.byDate();
+      const ids = byHand().map(i => i.id);
+      change(() => { for (const id of ids) { const i = L.get(s, id); delete i.pin; delete i.pos; } }, 'Sorted by date'); settle('h1');
+    },
     shift: d => { const today = L.addDays(Date.now(), 0), to = +d.k ? plus(from > today ? from : today, +d.k) : ''; from = to > today ? to : ''; render(); $('found').scrollLeft = 0; settle(`#b-${+d.k ? 'next' : 'today'}`); },
     month: d => monthSheet(d.day, d.at),
     nudge: d => { nudge(d.id, +d.k); $('e-place').innerHTML = place(L.get(s, d.id)); ($('e-place').querySelector(`[data-k="${d.k}"]:enabled`) || $('e-place').querySelector('button:enabled'))?.focus(); },
@@ -1600,7 +1629,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const row = e.altKey && !e.ctrlKey && !e.metaKey && (upcoming() ? /^Arrow/ : /^Arrow(Up|Down)$/).test(e.key) && !query && tab !== 'notes' && !sheet.open && document.activeElement?.closest('.todo[data-id]');
     if (!row) return;
     e.preventDefault();
-    nudge(row.dataset.id, /Up|Left/.test(e.key) ? -1 : 1);
+    nudge(row.dataset.id, /Up|Left/.test(e.key) ? -1 : 1, /Left|Right/.test(e.key));
     document.activeElement.scrollIntoView({ block: 'nearest' });
   });
   document.addEventListener('input', e => {
@@ -1696,11 +1725,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       span(i, +el.value); i.touched = t; save(); $('e-kept').textContent = kept(i);
       return;
     }
-    if (el.id === 'e-sec') { const i = L.get(s, $('e-plan').dataset.id); Lists.place(s, i.id, i.parent, el.value, '', t); return save(); }
+    if (el.id === 'e-sec') { const i = L.get(s, $('e-plan').dataset.id); Lists.place(s, i.id, i.parent, el.value, undefined, t); return save(); }
     if (el.id === 'e-at' || el.id === 'e-topic') {
       const i = L.get(s, $('e-plan').dataset.id);
       if (el.id === 'e-at') L.plan(i, { at: el.value, ...(el.value && !i.due && { due: L.addDays(t, 0) }) }, t), alarm(el.value ? [i] : []);
-      else { const x = el.value.trim() && L.topic(s, el.value.trim(), t); i.parent = x && x !== i ? x.id : ''; delete i.sec; delete i.ord; L.untangle(s); $('e-in').innerHTML = inSection(i); }
+      else { const x = el.value.trim() && L.topic(s, el.value.trim(), t); i.parent = x && x !== i ? x.id : ''; delete i.sec; delete i.ord; delete i.hand; L.untangle(s); $('e-in').innerHTML = inSection(i); }
       i.touched = t; save();
       if (el.id === 'e-at') { $('e-no-at').textContent = 'not set'; $('e-no-at').hidden = !!i.at; }
       replan(i);

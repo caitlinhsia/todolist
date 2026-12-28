@@ -259,7 +259,7 @@
     const n = loose(A.s(), last()).length;
     show(`<h1 tabindex="-1">Bring in your Todoist tasks</h1>
       <p>In Todoist on a computer, open a project, tap the three dots at the top right and export it as a CSV. On a paid plan, a backup in Todoist’s settings has every project in one file.</p>
-      <p><a href="${HELP}" target="_blank" rel="noopener noreferrer">How to do it, from Todoist</a></p>
+      <p><a class="source" href="${HELP}" target="_blank" rel="noopener noreferrer">How to do it, from Todoist</a></p>
       <p>You’ll see what’s in it before anything is added. What you have now stays.</p>
       <input type="file" id="moving-files" accept=".csv,.zip,text/csv,application/zip" multiple hidden>
       <div class="row"><button class="main" data-a="moving-pick">Choose files</button>${A.out('settings')}</div>

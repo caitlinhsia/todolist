@@ -124,7 +124,7 @@
         ...(Array.isArray(r.links) && r.links.length && { links: r.links }),
         // Lists (lists.js): what a list is for and its sections, then which section something is in, its place there, and its details.
         ...(r.state === 'note' && ['do', 'keep'].includes(r.list) && { list: r.list }), ...(r.state === 'note' && parts(r.secs).length && { secs: parts(r.secs) }),
-        ...(/^[\w-]{1,60}$/.test(str(r.sec)) && { sec: r.sec }), ...(r.kept === true && r.state === 'note' && { kept: true }), ...(Number.isFinite(r.ord) && { ord: r.ord }), ...(str(r.desc).trim() && { desc: r.desc.slice(0, 16000) })
+        ...(/^[\w-]{1,60}$/.test(str(r.sec)) && { sec: r.sec }), ...(r.kept === true && r.state === 'note' && { kept: true }), ...(Number.isFinite(r.ord) && { ord: r.ord }), ...(handed(r.hand) && { hand: r.hand }), ...(handed(r.pin) && { pin: r.pin }), ...(str(r.desc).trim() && { desc: r.desc.slice(0, 16000) })
       });
     }
     for (const i of s.items) { if (/^td-/.test(i.id)) plainly(i); if (i.secs) i.secs = i.secs.map(x => /^sc-/.test(x.id) ? { ...x, text: unmark(x.text) } : x); if (i.steps) setSteps(i, i.steps); }
@@ -245,7 +245,7 @@
     if (i.due !== day) reshare(i);
     if (i.repeat) i.repeat = W.repeat({ ...i.repeat, on: 'due' in set ? 0 : i.repeat.on }, i.due);
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
-    if (i.due !== day) { delete i.pos; delete i.mins; } // a place among one day's things means nothing on another
+    if (i.due !== day) { delete i.pos; delete i.mins; delete i.pin; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
     if (was && rung(i) === was) ring(i, moment(i), now);
   }
@@ -401,11 +401,23 @@
     const zone = i => Math.sign(i.pos || 0);
     // What slipped from an earlier day waits under what's for today, the latest first, unless it matters most.
     const slip = i => by === 'date' && i.due && i.due < today && i.pri !== 1 && s.focus?.id !== i.id && !(i.state === 'today' && i.mins) ? lapsed(s, i, now) ? -1 : 1 : 0;
-    const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || slip(a) - slip(b) || (slip(a) && slip(b) ? b.due.localeCompare(a.due) || rankPri(a) - rankPri(b) : 0) || (by === 'date' && a.due > today | b.due > today ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
+    const sort = (a, b) => zone(a) - zone(b) || (a.pos || 0) - (b.pos || 0) || slip(a) - slip(b) || (slip(a) && slip(b) ? b.due.localeCompare(a.due) || rankPri(a) - rankPri(b) : 0) || (by === 'date' ? when(a).localeCompare(when(b)) || rankPri(a) - rankPri(b) : rankPri(a) - rankPri(b) || when(a).localeCompare(when(b))) || b.made - a.made;
     return order.map(([k, title]) => ({ key: k, title, items: all.filter(i => key(i) === k).sort(sort) })).filter(g => g.items.length || (empty && !['week', 'after', ''].includes(g.key)));
   }
 
   /* Moving things around by hand */
+  // The order in a list, or on a day: its date, its time, how much it matters, then as written. One that was moved by hand keeps the place it was given:
+  // i[f] is a copy of what the one above it is sorted by, so nothing else has to be changed, and all the others go on sorting themselves. f is 'hand' in a list and 'pin' on a day.
+  const sorts = (i, f) => i[f] || [f === 'pin' ? '' : i.due || '', i.at || '', i.pri || 4, i.ord ?? null, i.made, i.id, 0];
+  const sorted = (all, f) => all.map(i => [i, sorts(i, f)]).sort(([, a], [, b]) => (a[0] || '9').localeCompare(b[0] || '9') || (a[1] || '99').localeCompare(b[1] || '99') || a[2] - b[2] || (a[3] === b[3] ? 0 : (a[3] ?? Infinity) - (b[3] ?? Infinity)) || a[4] - b[4] || a[5].localeCompare(b[5]) || a[6] - b[6]).map(x => x[0]);
+  // Puts i between two others, either of which may be missing.
+  function between(i, f, above, below) {
+    const a = above && sorts(above, f), b = below && sorts(below, f);
+    if (a) i[f] = [...a.slice(0, 6), b && a[5] === b[5] ? (a[6] + b[6]) / 2 : a[6] + 1];
+    else if (b) i[f] = [...b.slice(0, 6), b[6] - 1];
+    else delete i[f];
+  }
+  const handed = x => Array.isArray(x) && x.length === 7 && W.valid(x[0] || '2000-01-01') && /^(\d\d:\d\d)?$/.test(x[1]) && [1, 2, 3, 4].includes(x[2]) && (x[3] === null || Number.isFinite(x[3])) && Number.isFinite(x[4]) && typeof x[5] === 'string' && Number.isFinite(x[6]);
   // Why something can't go in a group, or '' if it can.
   function refuses(s, id, key, by, now) {
     const i = get(s, id), at = i && groups(s, now, by).find(g => g.items.includes(i));
@@ -445,10 +457,11 @@
     return true;
   }
   // Puts something on a day. Only this one moves: the rest of a repeat stays on its own days.
-  function toDay(s, id, day, now) {
+  // before: the one it goes above, '' for last, or nothing to let it sort itself.
+  function toDay(s, id, day, now, before) {
     const i = get(s, id);
     if (!i) return false;
-    if (day === addDays(now, 0)) return put(s, id, 'today', undefined, 'date', now);
+    if (day === addDays(now, 0)) return put(s, id, 'today', before, 'date', now);
     const { repeat, base = i.due } = i;
     delete i.off;
     plan(i, { due: day }, now);
@@ -546,7 +559,7 @@
     onward(i, now);
     if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
     if (i.tally) i.tally = { of: i.tally.of, n: 0 };
-    delete i.pos; delete i.mins;
+    delete i.pos; delete i.mins; delete i.pin;
     Object.assign(i, { state: 'later', carried: false, touched: now, left: '' });
     return true;
   }
@@ -602,7 +615,7 @@
       if (due === i.due) continue;
       const was = { ...i }, had = rung(i);
       (s.hops ||= []).push([i.id, i.base || i.due, due, ...(i.spent || i.tally?.n || i.steps?.some(x => x.done) ? [{ spent: i.spent, ...(i.steps && { steps: i.steps }), ...(i.tally && { tally: i.tally }) }] : [])]);
-      delete i.base; delete i.pos; delete i.mins;
+      delete i.base; delete i.pos; delete i.mins; delete i.pin;
       Object.assign(i, { due, state: 'later', carried: false, spent: 0 }); // a note stays: it's their own words
       if (had) ring(i, ringOn(was, due), now);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
@@ -849,7 +862,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

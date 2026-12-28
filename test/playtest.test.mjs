@@ -397,3 +397,19 @@ test('a phone shows a bin on every to-do, that deletes it with one press', opts,
   const n = (await t.saved()).items.length; await t.p.locator('.todo .bin').first().click(); await t.p.waitForTimeout(400); assert.equal((await t.saved()).items.length, n - 1);
   await t.p.click('#toast [data-a=undo]'); assert.equal((await t.saved()).items.length, n);
 }));
+
+test('days go by time, then by what matters, and an order made by hand stays until it’s sorted again', opts, () => {
+  const on = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); }, x = (id, set) => it(id, id.toUpperCase(), { state: 'later', due: on(1), parent: 'l', ...set });
+  return app({ items: [it('l', 'School', { state: 'note', list: 'do' }), x('a'), x('b', { pri: 1 }), x('c', { at: '15:00' }), x('d', { due: '' }), it('e', 'E', { state: 'later', due: on(0) }), it('f', 'F', { state: 'later', due: on(0), at: '23:59' }), it('g', 'G', { state: 'later', due: on(0), pri: 1 })] }, async t => {
+    const { p } = t, ids = sel => p.locator(`${sel} .todo[data-id]`).evaluateAll(e => e.map(x => x.dataset.id).join('')), day = `.bday[data-group="${on(1)}"]`;
+    assert.match(await p.innerText('.upnext h2'), /^G$/); // the next thing is what matters most
+    await p.setViewportSize({ width: 1280, height: 900 }); await t.to('todo'); assert.equal(await ids('#found'), 'fge');
+    await p.click('#as-soon'); assert.equal(await ids(day), 'cba'); assert.equal(await p.locator('#bydate').count(), 0);
+    await p.focus('#o-a'); await p.keyboard.press('Alt+ArrowUp'); assert.equal(await ids(day), 'cab'); await t.again(); await t.to('todo'); await p.click('#as-soon'); assert.equal(await ids(day), 'cab');
+    const a = await p.locator('.todo[data-id=b]').boundingBox(), c = await p.locator('.todo[data-id=c]').boundingBox();
+    await p.mouse.move(a.x + 150, a.y + 20); await p.mouse.down(); await p.mouse.move(a.x + 150, a.y + 5, { steps: 3 }); await p.mouse.move(c.x + 150, c.y + 3, { steps: 5 }); await p.mouse.up(); assert.equal(await ids(day), 'bca');
+    await p.click('#bydate'); assert.equal(await ids(day), 'cba'); await p.click('#toast [data-a=undo]'); assert.equal(await ids(day), 'bca');
+    await p.click('#as-lists'); await p.click('#l-l'); assert.equal(await ids('#found'), 'cbad'); await p.focus('#o-d'); await p.keyboard.press('Alt+ArrowUp'); assert.equal(await ids('#found'), 'cbda');
+    await p.click('#l-more'); await p.click('#listform [data-a=bydate]'); assert.equal(await ids('#found'), 'cbad'); await p.click('#l-more'); assert.equal(await p.locator('[data-a=bydate]').count(), 0);
+  });
+});
