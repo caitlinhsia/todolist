@@ -117,7 +117,7 @@ test('the main to-do can be ticked off on Home, and Plan my day shows there are 
   const go = await p.locator('#dp-go').boundingBox(); assert.ok(go.y + go.height <= 844, 'the button stays in reach');
 }));
 
-test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now - 4 * 36e5).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
+test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
   const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
   await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /^Was /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^Due /);
   // Remind me goes back to the to-do it was opened from, with Back or Escape. Opened by itself, it closes.
@@ -183,7 +183,7 @@ test('a map from before isn’t listed twice, and a short note stays off the map
 }));
 
 test('a finished routine is in Done, Upcoming goes to the seventh day, and a plan isn’t shown twice', opts, () => {
-  const on = n => { const d = new Date(); d.setHours(12); if (new Date().getHours() < 4) d.setDate(d.getDate() - 1); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+  const on = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
   return app({ items: [it('a', 'First', { pri: 1 }), it('w', 'Far thing', { state: 'later', due: on(7) }), it('m', 'Tomorrow thing', { mins: 20, due: on(1) }), it('n', 'Other', { state: 'later', due: on(1) })], routines: [{ id: 'r1', text: 'Homework', steps: [{ text: 'Open the book' }, { text: 'Read' }] }] }, async t => {
     const { p } = t; await p.click('#due-soon');
     const soon = await p.textContent('#due-list'); assert.match(soon, /Far thing/); assert.match(soon, /Other/); assert.doesNotMatch(soon, /Tomorrow thing/);

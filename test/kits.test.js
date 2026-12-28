@@ -1,0 +1,26 @@
+const test = require('node:test'), assert = require('node:assert');
+const K = require('../kits.js'), first = t => K.find(t)?.[0];
+
+test('school work has ready-made steps that fit it', () => {
+  for (const [start, ...said] of [
+    ['Get it out, with a pen', 'math hw', 'spanish homework', 'math p. 45 #1-20'],
+    ['Find out what’s on it', 'bio test', 'study for bio test', 'vocab quiz', 'ap bio exam', 'finals'],
+    ['Get it out, with something to mark your place', 'read chapter 4', 'finish reading gatsby'],
+    ['Read what it asks for', 'science project', 'history presentation', 'final project'],
+    ['Open a blank page and write the title', 'history report', 'write final paper'],
+    ['Open the form', 'college app'], ['Get it out and set up', 'practice piano'], ['Get the box out', 'pack lunch']
+  ]) for (const x of said) assert.equal(first(x), start, x);
+});
+
+test('one email is written, a pile of them is gone through', () => {
+  for (const x of ['email mr lee', 'send an email to mom', 'reply to dads email']) assert.equal(first(x), 'Open a new email', x);
+  for (const x of ['emails', 'check email', 'clear inbox', 'reply to emails']) assert.equal(first(x), 'Open your email', x);
+});
+
+test('nothing is offered where the steps would be wrong', () => {
+  for (const x of ['take covid test', 'test the smoke alarm', 'read to my brother', 'print slides', 'watch presentation', 'delete app', 'bread', 'practice', 'return library book']) assert.equal(K.find(x), null, x);
+});
+
+test('every step is short enough to read at a glance', () => {
+  for (const [, steps] of K.KITS) { assert.ok(steps.length >= 4 && steps.length <= 6); for (const x of steps) assert.ok(x.length <= 50, x); }
+});
