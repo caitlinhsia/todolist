@@ -444,3 +444,10 @@ test('when time’s up on something with steps, it can be finished there and the
   const { p } = t; await t.to('timer'); assert.match(await p.innerText('#view'), /Time’s up/);
   await p.locator('main button:text-is("Finish")').click(); await p.waitForTimeout(500); assert.equal((await t.saved()).items.find(i => i.id === 'a').state, 'done');
 }));
+
+test('the browser is asked once to keep what’s saved, and only when there’s something to keep', opts, () => app({}, async t => {
+  const { p } = t; await p.evaluate(() => { window.asks = 0; navigator.storage.persist = async () => { window.asks++; return true; }; });
+  await t.to('todo'); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => window.asks), 0);
+  for (const x of ['gym', 'read']) { await p.locator('main input:visible').first().fill(x); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }
+  assert.equal((await t.saved()).items.length, 2); assert.equal(await p.evaluate(() => window.asks), 1);
+}));

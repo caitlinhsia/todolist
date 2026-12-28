@@ -61,13 +61,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   let saveTimer = 0;
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); };
   // False if there was no room.
+  // Once there's something to lose, asks the browser not to clear it when the device runs short of room. Firefox would stop and ask the person, so it isn't asked.
+  let guarded = false;
+  const safekeep = () => { if (guarded || !s.items.length || /Firefox\//.test(navigator.userAgent)) return; guarded = true; try { navigator.storage?.persist?.().catch(() => {}); } catch {} };
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
     catchUp();
     L.shareOut(s, Date.now());
     const text = JSON.stringify(L.packed(s)), kept = store(KEY, text) || makeRoom(KEY, text);
-    if (kept) last = base = text;
+    if (kept) { last = base = text; safekeep(); }
     else toast('This browser isn’t letting me save. Copy a backup from Settings.');
     clearTimeout(syncTimer);
     syncTimer = setTimeout(sync, 400);
@@ -1022,7 +1025,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}${from ? `<button type="button" class="quiet back" data-a="edit" data-id="${esc(i.id)}">Back</button>` : '<button type="button" class="quiet" data-a="close">Cancel</button>'}</div></form>`);
   }
   const why = {
-    install: 'Reminders need Just This on your Home Screen. In Safari, tap Share, then Add to Home Screen, and open it from there.',
+    install: 'Reminders need Just This on your Home Screen. In Safari, tap Share, then Add to Home Screen, and open it from there. It opens with an empty list. To bring yours, copy a backup first, in Settings under Your data.',
     blocked: 'Notifications are blocked. Allow them in your browser or phone settings.',
     unsupported: 'This browser can’t show notifications. Try Chrome, Edge, Firefox or Safari.',
     setup: 'Reminders aren’t set up on this site yet.',

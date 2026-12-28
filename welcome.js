@@ -32,7 +32,7 @@
     const w = mine();
     if (!w) return '';
     const phone = w === 'ios' || w === 'android' || /Android/.test(navigator.userAgent);
-    return `<div id="w-install"><div class="row between"><span>Put this on your ${phone ? 'phone' : 'computer'}<small>Opens like any other app</small></span><button type="button" class="line" data-w="${w}">${w === 'ask' ? 'Install' : 'Show me how'}</button></div></div>`;
+    return `<div id="w-install"><div class="row between"><span>Put this on your ${phone ? 'phone' : 'computer'}<small>${w === 'ios' || w === 'mac' ? 'Safer there: a browser can clear a site you haven’t opened for a week' : 'Opens like any other app'}</small></span><button type="button" class="line" data-w="${w}">${w === 'ask' ? 'Install' : 'Show me how'}</button></div></div>`;
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest?.('[data-w]');
