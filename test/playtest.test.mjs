@@ -473,3 +473,12 @@ test('an opened group shows when each thing is due, and an opened day how long i
   assert.match(await line('Essay').innerText(), /3:00.*High priority/); assert.ok(await line('Essay').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'cut off');
   await t.to('done'); await open(); assert.ok(await line('Did v').isVisible()); assert.match(await line('Did v').innerText(), /14 min/);
 }); });
+
+test('Find forgives a typo, and knows list names and sticky notes', opts, () => app({ items: [it('L', 'School', { state: 'note', list: 'do', secs: [{ id: 'm', text: 'Math unit' }] }), it('w', 'Worksheet', { state: 'later', parent: 'L', sec: 'm' }), it('e', 'Essay')], pages: [{ id: 'p', kind: 'page', text: 'Trip', a: 'sunscreen', made: 1, touched: 1 }], stickies: [{ id: 'st', text: 'locker 42-17', tab: 'home' }] }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('main button:text-is("Lists")'); await p.click('main button:text-is("Everything")'); await p.keyboard.press('f');
+  const look = async q => { await p.fill('#find', q); await p.waitForTimeout(250); return p.innerText('#found'); };
+  assert.match(await look('school'), /Worksheet/); assert.match(await look('math unit'), /Worksheet/); assert.match(await look('locker'), /42-17/);
+  assert.match(await look('essya'), /Nothing for “essya”\. Showing “essay”\.[^]*Essay/); assert.match(await look('sunscren'), /Trip/); assert.match(await look('loker'), /42-17/);
+  assert.equal((await look('zzz')).trim(), 'Nothing found.'); assert.doesNotMatch(await look('essay'), /Showing/);
+  await look('locker'); await p.click('#found .sticky'); assert.equal(await p.inputValue('#sticky-text'), 'locker 42-17');
+}));

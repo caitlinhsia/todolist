@@ -47,6 +47,22 @@
   // Every word has to be there, in any order. Accents and capitals don't matter.
   const plain = x => str(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase();
   const match = (hay, q) => { const h = plain(hay), w = plain(q).split(/\s+/).filter(Boolean); return w.length > 0 && w.every(x => h.includes(x)); };
+  // How many slips of the finger are between two words: one letter wrong, missing, extra, or swapped with the next.
+  function slips(a, b) {
+    let was = [], row = Array.from({ length: b.length + 1 }, (_, k) => k);
+    for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) { next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], was[j - 2] + 1); } was = row; row = next; }
+    return row[b.length];
+  }
+  // What was probably meant by a search that found nothing: each word that isn't there becomes the nearest one that is. '' if there's none near enough.
+  function mend(q, texts) {
+    const all = plain(texts.join(' ')), known = [...new Set(all.match(/[\p{L}\p{N}']{3,}/gu) || [])], out = plain(q).split(/\s+/).filter(Boolean).map(w => {
+      if (all.includes(w)) return w;
+      let best = '', near = w.length < 4 ? 0 : w.length < 8 ? 1 : 2;
+      for (const v of known) if (v.length >= w.length - near) for (const x of v.length > w.length + near ? [v.slice(0, w.length)] : [v]) { const n = slips(w, x); if (n && (n < near || (n === near && !best))) { best = v; near = n; } }
+      return best;
+    });
+    return out.every(Boolean) && out.join(' ') !== plain(q).trim() ? out.join(' ') : '';
+  }
   // The line that was looked for, to tell one note from another.
   const excerpt = (p, q) => { const w = plain(q).split(/\s+/).filter(Boolean), own = lines(p).filter(x => x !== title(p)), x = own.find(l => w.every(y => plain(l).includes(y))) || own.find(l => w.some(y => plain(l).includes(y))) || own[0] || '', at = Math.max(0, Math.min(...w.map(y => plain(x).indexOf(y)).filter(n => n >= 0), x.length) - 30); return x.length <= 90 ? x : `${at && at < x.length ? '…' : ''}${x.slice(at < x.length ? at : 0).slice(0, 90)}…`; };
   // What a mind map made from a note starts with: its main points, short enough to sit in a bubble.
@@ -99,7 +115,7 @@
     let room = 8000;
     return parts.filter(x => (room -= x.length) > 0);
   }
-  const pure = { KINDS, points, branches, thoughts, aloud, match, excerpt, tidy, put, remove, title, lines, blank, ready };
+  const pure = { KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. A is what app.js lends. */
@@ -132,6 +148,7 @@
     const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || '' }));
     return hits.length ? `<section class="list n-hits"><h2>Notes <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(e => `<li><button type="button" class="item" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><span class="clip">${A.esc(e.name)}</span><small>${A.esc([KINDS[e.kind][0], e.line].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul></section>` : '';
   }
+  const texts = () => entries().flatMap(e => e.p ? words(e.p) : [e.name, ...e.topics]);
   // By when each was last changed, newest first.
   const age = t => { const now = Date.now(), d = L().dayOf(t || now); return d >= L().dayOf(now) ? 'Today' : d >= L().dayOf(now - 7 * 864e5) ? 'Previous 7 days' : 'Older'; };
   const groups = list => ['Today', 'Previous 7 days', 'Older'].map(g => [g, list.filter(e => age(e.touched) === g)]).filter(([, some]) => some.length).map(([g, some]) => `<h2>${g}</h2><ul class="n-cards" role="list">${some.map(card).join('')}</ul>`).join('');
@@ -345,5 +362,5 @@
     'note-stop': () => { deal = null; to('n-go'); },
     'note-todo': d => { const x = picks(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; A.todo(x); b.textContent = 'Added'; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', 'Added'); }
   };
-  root.Notes = { ...pure, actions, at: id => { map = id; }, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
+  root.Notes = { ...pure, actions, at: id => { map = id; }, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, texts, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
 })(globalThis);

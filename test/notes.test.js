@@ -104,3 +104,9 @@ test('dashes under a plain line hang from it on the map', () => {
   assert.deepEqual(of('- one\n- two\nthree'), [['one'], ['two'], ['three']]);
   assert.deepEqual(of('Atoms\n\n- apart'), [['Atoms'], ['apart']]);
 });
+
+test('a search with a slip in it finds the nearest word, and leaves strangers alone', () => {
+  const near = q => require('../notes.js').mend(q, ['Essay on café culture', 'Take out the trash', 'mitochondria powerhouse', 'gym', 'don’t forget']);
+  for (const [q, want] of [['essya', 'essay'], ['trsh', 'trash'], ['trash essai', 'trash essay'], ['mitocondira', 'mitochondria'], ['powerhuose', 'powerhouse'], ['cultrue', 'culture'], ['mitochonx', 'mitochondria']]) assert.equal(near(q), want, q);
+  for (const q of ['zzz', 'gum', 'essay', 'xylophone', '', '"', 'trash zebra']) assert.equal(near(q), '', q);
+});

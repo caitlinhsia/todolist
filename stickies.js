@@ -152,11 +152,13 @@
       <div class="row between"><button type="button" class="main" data-a="sticky-add">Add one</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('h1').focus();
   }
+  const texts = () => all().map(n => n.text);
+  const search = fits => { const hits = all().filter(n => fits(n.text)); return hits.length ? `<section class="list"><h2>Sticky notes <span class="n">${hits.length}</span></h2><div class="stack">${hits.map(n => paper(n)).join('')}</div></section>` : ''; };
   const leave = fn => { const n = writing, text = $('sticky-text')?.value.trim(); writing = null; A.half.set('sticky'); sheet.close(); if (n && !n.fresh) fn(n, text || n.text); };
   const actions = {
     'sticky-new': stack, 'sticky-add': () => edit(), sticky: d => edit(d.sid),
     'sticky-drop': () => leave(n => A.change(s => remove(s, n.id), 'Sticky note deleted')),
     'sticky-todo': () => leave((n, text) => A.todo(text.replace(/\s*\n\s*/g, ' '), s => remove(s, n.id)))
   };
-  root.Stickies = { ...pure, actions, draw, quiet, recover, use: tools => { A = tools; } };
+  root.Stickies = { ...pure, actions, texts, search, draw, quiet, recover, use: tools => { A = tools; } };
 })(globalThis);

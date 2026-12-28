@@ -663,12 +663,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const touch = matchMedia('(pointer:coarse)').matches;
   const tip = '<p>Try “gym every tue” or “essay fri 3pm”</p>', MIC = touch ? 'You can say it too: tap the microphone on your keyboard.' : `You can say it too: in any box, press ${/Mac/.test(navigator.platform) ? 'the microphone key' : 'Windows and H'}.`;
   const where = { note: 'Note', done: 'Done' };
-  const matches = (q = query) => { const short = alone(); return s.items.filter(i => (i.state !== 'note' || i.kept || short(i)) && Notes.match([i.text, i.step, i.left, i.desc, ...(i.steps || []).map(x => x.text)].join(' '), q)).reverse().sort((a, b) => !!where[a.state] - !!where[b.state]); };
+  // What a to-do can be found by: its own words, and the names of its list and section.
+  const wordsOf = (by = new Map(s.items.map(i => [i.id, i])), short = alone()) => i => { if (i.state === 'note' && !i.kept && !short(i)) return null; const list = [by.get(i.parent)].find(x => x?.list); return [i.text, i.step, i.left, i.desc, ...(i.steps || []).map(x => x.text), list?.text, list?.secs?.find(x => x.id === i.sec)?.text].filter(Boolean).join(' '); };
+  const matches = (q = query) => { const words = wordsOf(); return s.items.filter(i => { const w = words(i); return w !== null && Notes.match(w, q); }).reverse().sort((a, b) => !!where[a.state] - !!where[b.state]); };
   // One search for both tabs. The tab it's used on comes first. A map's topics are found with the map.
-  function found(q = query, notesFirst = false) {
+  // A search that finds nothing is tried again with the nearest words there are, and says so.
+  function found(q = query, notesFirst = false, mended = false) {
     const hits = matches(q);
-    const pages = Notes.search(q), todos = hits.length ? `<section class="list"><h2>To-dos <span class="n">${hits.length}</span>${tab === 'todo' && hits.some(i => !where[i.state]) ? `<span class="h-acts">${pickBtn}</span>` : ''}</h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '';
-    return (notesFirst ? pages + todos : todos + pages) || '<section class="list"><p>Nothing found.</p></section>';
+    const pages = Notes.search(q), todos = hits.length ? `<section class="list"><h2>To-dos <span class="n">${hits.length}</span>${tab === 'todo' && !mended && hits.some(i => !where[i.state]) ? `<span class="h-acts">${pickBtn}</span>` : ''}</h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '';
+    const all = (notesFirst ? pages + todos : todos + pages) + Stickies.search(x => Notes.match(x, q)), near = !all && !mended && Notes.mend(q, [...s.items.map(wordsOf()).filter(Boolean), ...Notes.texts(), ...Stickies.texts()]), again = near && found(near, notesFirst, true);
+    return all || (again && `<section class="list"><p>Nothing for “${esc(q.trim())}”. Showing “${esc(near)}”.</p></section>${again}`) || (mended ? '' : '<section class="list"><p>Nothing found.</p></section>');
   }
 
   /* Notes, and the maps among them */
