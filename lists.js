@@ -151,39 +151,39 @@
 
   /* The page. A is what app.js lends. */
   const $ = id => document.getElementById(id), sheet = $('sheet'), wide = matchMedia('(min-width:1000px)');
-  let A, on = false, at = ''; // on: Lists rather than By day. at: the one that's open
-  const MARK = { do: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M13 7h8M13 17h6"/></svg>', keep: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/></svg>' };
+  let A, at = 'today'; // what's open: 'today', 'soon', 'all', a list, or '' for the names of the lists
+  const VIEWS = ['today', 'soon', 'all'], NAMES = { today: 'Today', soon: 'Upcoming', all: 'Everything' }, isView = id => VIEWS.includes(id);
   const DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>';
   const esc = t => A.esc(t), now = () => Date.now();
-  const nameOf = id => id === NONE ? 'Not in a list' : L.get(A.s(), id)?.text || '';
+  const nameOf = id => isView(id) ? NAMES[id] : id === NONE ? 'Not in a list' : L.get(A.s(), id)?.text || '';
   const first = lists => lists.find(l => !l.keep) || lists[0];
   // The open one. On a wide page there's always one beside the names.
   function current() {
     const s = A.s();
-    if (at && !one(s, at)) at = '';
+    if (at && !isView(at) && !one(s, at)) at = '';
     return at || (wide.matches ? first(all(s).lists)?.id || (all(s).none ? NONE : '') : '');
   }
-  const tabs = () => `<div class="due" role="group" aria-label="What to show">${[['day', 'By day', !on], ['lists', 'Lists', on]].map(([k, name, is]) => `<button id="as-${k}" data-a="as" data-k="${k}" aria-pressed="${is}">${name}</button>`).join('')}</div>`;
+  const tabs = () => `<div class="due" role="group" aria-label="What to show">${[['today', 'Today'], ['soon', 'Upcoming'], ['lists', 'Lists']].map(([k, name]) => `<button id="as-${k}" data-a="as" data-k="${k}" aria-pressed="${k === 'lists' ? !at || at === 'all' : at === k}">${name}</button>`).join('')}</div>`;
 
+  // Only names, and how many are waiting. What's in them is one tap away.
   function names(cur) {
     const { lists, none } = all(A.s());
-    const row = l => `<li><button class="lrow" id="l-${esc(l.id)}" data-a="list" data-k="${esc(l.id)}"${cur === l.id ? ' aria-current="true"' : ''}>${MARK[l.keep ? 'keep' : 'do']}<span><b>${esc(l.text)}</b><small>${esc(l.sub)}</small></span></button></li>`;
-    const todo = lists.filter(l => !l.keep).map(l => ({ ...l, sub: !l.n ? 'Nothing to do' : `${l.n} to do${l.next ? ` · ${A.dayText(l.next.due).replace(/^To/, 'to')}: ${l.next.text}` : ''}` }));
-    if (none) todo.push({ id: NONE, text: nameOf(NONE), sub: `${none} to do` });
-    const part = (title, some) => some.length ? `<section class="list lnames"><h2>${title}</h2><ul role="list">${some.map(row).join('')}</ul></section>` : '';
-    return `${part('To do', todo)}${part('To keep', lists.filter(l => l.keep).map(l => ({ ...l, sub: l.names.join(', ') || 'Nothing yet' })))}
-      <section class="list">${lists.length ? '' : '<p>A list for each part of your life, or for things you only want to keep.</p>'}<div class="tools"><button class="quiet" id="l-new" data-a="listnew" aria-haspopup="dialog">New list</button>${lists.length ? '' : '<button class="quiet" data-a="moving" aria-haspopup="dialog">Bring in from Todoist</button>'}</div></section>`;
+    const row = l => `<li><button class="lrow" id="l-${esc(l.id)}" data-a="list" data-k="${esc(l.id)}"${cur === l.id ? ' aria-current="true"' : ''}><b>${esc(l.text)}</b>${l.n ? `<small>${l.n}<span class="sr"> to do</span></small>` : ''}</button></li>`;
+    const todo = lists.filter(l => !l.keep), part = (title, some, sr) => some.length ? `<section class="list lnames"><h2${sr ? ' class="sr"' : ''}>${title}</h2><ul role="list">${some.map(row).join('')}</ul></section>` : '';
+    if (none) todo.push({ id: NONE, text: nameOf(NONE), n: none });
+    return `${part('To do', todo, true)}${part('Notes', lists.filter(l => l.keep).map(l => ({ ...l, n: 0 })))}
+      <section class="list lmore">${lists.length ? '' : '<p>A list for each part of your life, or for things you only want to keep.</p>'}<div class="tools"><button class="quiet" id="l-new" data-a="listnew" aria-haspopup="dialog">New list</button><button class="quiet" id="l-all" data-a="list" data-k="all"${cur === 'all' ? ' aria-current="true"' : ''}>Everything</button>${lists.length ? '' : '<button class="quiet" data-a="moving">From Todoist</button>'}</div></section>`;
   }
   // Small steps and smaller to-dos, under what they belong to.
   function under(n) {
     const i = n.item, id = esc(i.id), steps = L.stepsOf(i);
     if (!steps.length && !n.kids.length) return '';
     const step = (x, k) => i.state === 'note' ? `<li><i class="dot" aria-hidden="true"></i><span>${esc(x.text)}</span></li>` : `<li><button class="lstep" role="checkbox" aria-checked="${x.done}" id="ls-${id}-${k}" data-a="lstep" data-id="${id}" data-n="${k}"><i aria-hidden="true"></i><span>${esc(x.text)}</span></button></li>`;
-    const kid = x => { const j = x.item, sub = A.about(j, 'list', false); return `<li>${j.state === 'note' ? '<i class="dot" aria-hidden="true"></i>' : `<button class="tick" id="t-${esc(j.id)}" data-a="finish" data-id="${esc(j.id)}" aria-label="Done: ${esc(j.text)}"></button>`}<button class="item" id="o-${esc(j.id)}" data-a="edit" data-id="${esc(j.id)}">${esc(j.text)}${sub ? `<small>${esc(sub)}</small>` : ''}${details(j)}</button></li>${under(x)}`; };
+    const kid = x => { const j = x.item, sub = A.under(j, 'list', false); return `<li>${j.state === 'note' ? '<i class="dot" aria-hidden="true"></i>' : `<button class="tick" id="t-${esc(j.id)}" data-a="finish" data-id="${esc(j.id)}" aria-label="Done: ${esc(j.text)}"></button>`}<button class="item" id="o-${esc(j.id)}" data-a="edit" data-id="${esc(j.id)}">${esc(j.text)}${sub ? `<small>${sub}</small>` : ''}${details(j)}</button></li>${under(x)}`; };
     return `<li class="lsub"><ul role="list">${steps.map(step).join('')}${n.kids.map(kid).join('')}</ul></li>`;
   }
-  const details = i => i.desc ? `<small class="desc">${esc(i.desc)}</small>` : '';
-  const kept = i => `<li class="todo keep" data-id="${esc(i.id)}"><i class="dot" aria-hidden="true"></i><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(i.text)}${details(i)}</button>${A.bin(i)}</li>`;
+  const details = i => i.desc ? `<small class="desc">${A.links(i.desc)}</small>` : '';
+  const kept = i => `<li class="todo keep" data-id="${esc(i.id)}"><i class="dot" aria-hidden="true"></i><button class="item" id="o-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${A.linked(i)}${details(i)}</button>${A.bin(i)}</li>`;
   const rows = x => `<ul role="list">${x.items.map(n => (n.item.state === 'note' ? kept(n.item) : A.row(n.item, 'list', details(n.item))) + under(n)).join('')}</ul>`;
   const adder = (l, x) => { const to = x.text || nameOf(l.id); return `<form class="ladd" data-sec="${esc(x.id)}"><label class="sr" for="la-${esc(x.id)}">Add to ${esc(to)}</label><input id="la-${esc(x.id)}" placeholder="${x.text ? 'Add…' : `Add to ${esc(to)}…`}" autocomplete="off" enterkeyhint="done"></form>`; };
   function inside(l) {
@@ -193,12 +193,14 @@
       : `<section class="list lsec fold" data-group="${esc(x.id)}"><details data-sec="${esc(x.id)}"${x.shut ? '' : ' open'}><summary id="f-${esc(x.id)}"><span><h2>${esc(x.text)}</h2>${x.items.length ? `<span class="n">${x.items.length}</span>` : ''}</span></summary>${rows(x)}${adds(x)}</details><button class="ldots" id="sm-${esc(x.id)}" data-a="sec" data-k="${esc(x.id)}" aria-haspopup="dialog" aria-label="Change the section ${esc(x.text)}">${DOTS}</button></section>`).join('')
       + (l.item ? '<section class="list"><button class="quiet" id="sec-new" data-a="secnew" aria-haspopup="dialog">Add a section</button></section>' : '');
   }
-  function page() {
-    const cur = current(), l = cur && one(A.s(), cur);
+  // For Today, Upcoming and Everything, app.js gives what's in them: { html, acts, sub }.
+  function page(body) {
+    const cur = current(), l = cur && !isView(cur) && one(A.s(), cur);
     const about = l?.item?.desc ? `<p class="desc">${esc(l.item.desc)}</p>` : '', more = l ? `<button class="quiet" id="l-more" data-a="${l.item ? 'listmenu' : 'select'}"${l.item ? ' aria-haspopup="dialog"' : ''}>${l.item ? 'More' : 'Select'}</button>` : '';
-    if (wide.matches) return `${A.strip('To do', '')}<div class="ltwo"><div><section class="list">${tabs()}</section>${names(cur)}</div>${l ? `<div id="found"><section class="list lhead"><div class="lbar"><h2>${esc(nameOf(cur))}</h2>${more}</div>${about}</section>${inside(l)}</div>` : ''}</div>`;
-    if (!l) return `${A.strip('To do', '')}<section class="list ltabs">${tabs()}</section>${names('')}`;
-    return `${A.strip(esc(nameOf(cur)), '')}<section class="list lhead"><div class="lbar"><button class="quiet" id="l-back" data-a="listback">All lists</button>${more}</div>${about}</section><div id="found">${inside(l)}</div>`;
+    const top = (name, acts, sub = '') => `<section class="list lhead"><div class="lbar"><h2>${esc(name)}</h2><span class="h-acts">${acts}</span></div>${sub}</section>`;
+    if (wide.matches && !body) return `${A.strip('To do', '')}<div class="ltwo"><div class="lside"><section class="list">${tabs()}</section>${names(cur)}</div>${l ? `<div id="found">${top(nameOf(cur), more, about)}${inside(l)}</div>` : ''}</div>`;
+    if (l) return `${A.strip(esc(nameOf(cur)), '')}<section class="list lhead"><div class="lbar"><button class="quiet" id="l-back" data-a="listback">All lists</button>${more}</div>${about}</section><div id="found">${inside(l)}</div>`;
+    return `${A.strip(body && cur === 'all' ? 'Everything' : 'To do', body?.sub || '')}<section class="list ltabs${cur === 'soon' ? ' bwide' : ''}">${tabs()}${body?.acts ? `<span class="h-acts">${body.acts}</span>` : ''}</section>${body ? body.html : names('')}`;
   }
 
   /* Sheets */
@@ -220,8 +222,8 @@
   }
   const secOf = () => $('secform')?.dataset.sec;
   const actions = {
-    as: d => { on = d.k === 'lists'; A.toast(''); A.render(); $(`as-${d.k}`)?.focus({ preventScroll: true }); },
-    list: d => { at = d.k; A.toast(''); A.render(!wide.matches); if (!wide.matches) scrollTo(0, 0); },
+    as: d => { A.leave(); at = d.k === 'lists' ? '' : d.k; A.toast(''); A.render(); $(`as-${d.k}`)?.focus({ preventScroll: true }); },
+    list: d => { A.leave(); at = d.k; A.toast(''); A.render(!wide.matches); if (!wide.matches) scrollTo(0, 0); },
     listback: () => { const was = at; at = ''; A.render(true); scrollTo(0, 0); $(`l-${was}`)?.focus({ preventScroll: true }); $(`l-${was}`)?.scrollIntoView({ block: 'nearest' }); },
     listnew: () => { A.open(`<form id="listform" class="stackup" data-new="1"><h1 tabindex="-1">New list</h1><label>Name<input id="l-name" maxlength="60" autocomplete="off" placeholder="Apartment"></label>${kinds(false)}<div class="row"><button class="main">Add</button><button type="button" class="line" data-a="close">Cancel</button></div></form>`); $('l-name').focus(); },
     listmenu: menu,
@@ -237,6 +239,7 @@
     if (f.matches('.ladd')) {
       const box = f.querySelector('input'), text = box.value, id = current(), sec = f.dataset.sec;
       if (!text.trim()) return;
+      if (f.dataset.day) return A.onto(f.dataset.day, text, box.id);
       box.value = '';
       let made = [];
       A.change(s => { made = addTo(s, id, sec, text, now(), { dmy: A.dmy }); A.alarm(made.filter(open)); });
@@ -268,7 +271,7 @@
     const sec = e.target.dataset?.sec, id = sec && current(), x = sec && L.get(A.s(), id)?.secs?.find(x => x.id === sec);
     if (x && !!x.shut === e.target.open && !A.busy()) { setSec(A.s(), id, sec, { shut: !e.target.open }); A.save(); }
   }, true);
-  wide.addEventListener('change', () => { if (A?.here() && on && !sheet.open) A.render(); });
-  root.Lists = { ...pure, actions, page, tabs, use: tools => { A = tools; }, on: () => on, off: () => { on = false; }, enter: () => { on = true; at = ''; }, inside: () => on && !!at, back: () => actions.listback({}), home: () => { at = ''; }, current: () => on ? current() : '',
+  wide.addEventListener('change', () => { if (A?.here() && !sheet.open) A.render(); });
+  root.Lists = { ...pure, actions, page, tabs, use: tools => { A = tools; }, on: () => !isView(at), view: () => isView(at) ? at : '', to: k => { at = k; }, enter: () => { at = ''; }, inside: () => !!at && !isView(at), back: () => actions.listback({}), home: () => { at = 'today'; }, current: () => isView(at) ? '' : current(),
     groups: () => { const l = one(A.s(), current()); return l ? l.secs.map(x => ({ key: x.id, title: x.text || nameOf(l.id), items: flat(x.items) })).filter(g => g.items.length) : []; } };
 })(globalThis);

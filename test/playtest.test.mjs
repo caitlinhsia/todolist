@@ -119,7 +119,7 @@ test('the main to-do can be ticked off on Home, and Plan my day shows there are 
 
 test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now - 4 * 36e5).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
   const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
-  await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /^Was /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^Due /);
+  await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /, was /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day/);
   // Remind me goes back to the to-do it was opened from, with Back or Escape. Opened by itself, it closes.
   await press({ a: 'edit', id: 'a' }); await p.click('#sheet [data-a=remind]'); await p.click('#remindform .back'); assert.equal(await p.inputValue('#e-text'), 'Read chapter four');
   await p.click('#sheet [data-a=remind]'); await p.keyboard.press('Escape'); assert.equal(await p.inputValue('#e-text'), 'Read chapter four'); await p.keyboard.press('Escape'); assert.equal(await t.open(), false);
@@ -186,7 +186,7 @@ test('a finished routine is in Done, Upcoming goes to the seventh day, and a pla
   const on = n => { const d = new Date(); d.setHours(12); if (new Date().getHours() < 4) d.setDate(d.getDate() - 1); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
   return app({ items: [it('a', 'First', { pri: 1 }), it('w', 'Far thing', { state: 'later', due: on(7) }), it('m', 'Tomorrow thing', { mins: 20, due: on(1) }), it('n', 'Other', { state: 'later', due: on(1) })], routines: [{ id: 'r1', text: 'Homework', steps: [{ text: 'Open the book' }, { text: 'Read' }] }] }, async t => {
     const { p } = t; await p.click('#due-soon');
-    const soon = await p.textContent('#due-list'); assert.match(soon, /Far thing/); assert.match(soon, /Other/); assert.doesNotMatch(soon, /Tomorrow thing/);
+    const soon = (await p.locator('.bday').allTextContents()).slice(1).join(' '); assert.match(soon, /Far thing/); assert.match(soon, /Other/); assert.doesNotMatch(soon, /Tomorrow thing/);
     await t.to('todo'); await p.evaluate(() => { const b = document.createElement('button'); Object.assign(b.dataset, { a: 'routine-start', rid: 'r1' }); document.body.append(b); b.click(); b.remove(); });
     await p.click('[data-a=routine-next]'); await p.waitForTimeout(330); await p.click('[data-a=routine-next]'); await p.click('[data-a=routine-leave]');
     await t.to('done'); assert.match(await p.textContent('#found'), /Homework/);
@@ -228,7 +228,7 @@ test('what’s added under a topic is an idea, and only becomes a to-do when ask
   const m = await of('membrane'); assert.deepEqual([m.state, m.parent, (await of('lipids')).state, (await of('lipids')).parent], ['note', 'cell', 'note', m.id]);
   await p.click('#map-n-lab'); await press(p, 'Add'); await p.fill('#map-type', 'Find a pencil'); await p.press('#map-type', 'Enter'); await p.press('#map-type', 'Escape'); await p.waitForTimeout(400);
   assert.equal((await of('Find a pencil')).state, 'inbox', 'part of a to-do is a to-do');
-  await t.to('todo'); assert.doesNotMatch(await p.textContent('#view'), /membrane|lipids/); assert.match(await p.textContent('#view'), /Label the diagram/);
+  await t.to('todo'); await p.click('#as-lists'); await p.click('#l-all'); assert.doesNotMatch(await p.textContent('#view'), /membrane|lipids/); assert.match(await p.textContent('#view'), /Label the diagram/);
   await openMap(t, 'Biology'); await p.click(`#map-n-${m.id}`); await press(p, 'More'); await press(p, 'Make it a to-do'); await p.waitForTimeout(400);
   const now = await of('membrane'); assert.notEqual(now.state, 'note'); assert.equal(now.parent, 'cell'); assert.equal(await p.locator('.m-task').count(), 3);
   await t.again(); assert.equal((await of('lipids')).parent, m.id); assert.deepEqual({ ...(await of('Label the diagram')), touched: 0 }, { ...was, touched: 0 }, 'one from before is as it was');
@@ -362,3 +362,22 @@ test('a Todoist file brings back what was checked off or deleted, in its section
   await p.click('.lrow'); await p.locator('.todo .tick').first().click(); await p.waitForTimeout(350); await p.locator('.todo .bin').first().evaluate(b => b.click()); await t.again();
   assert.deepEqual(await see(), ['', 'Lab']); assert.equal(await pick(), 'Add 2'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab']);
 }));
+
+test('Upcoming has the days side by side: add to one, move between them, and go to another week', opts, () => {
+  const on = n => { const d = new Date(); d.setHours(12); if (new Date().getHours() < 4) d.setDate(d.getDate() - 1); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+  return app({ items: [it('l', 'Inbox', { state: 'note', list: 'do', secs: [{ id: 'ev', text: 'Events' }] }), it('a', 'Essay', { state: 'later', due: on(2), parent: 'l', sec: 'ev' }), it('u', 'https://example.com/a?b=1.', { state: 'later', due: on(1) }), it('r', 'Cello', { state: 'later', due: on(1), repeat: { n: 1, unit: 'week', days: [] } }), it('k', 'Scarf', { state: 'note', kept: true, parent: 'l', due: on(1) })] }, async t => {
+    const { p } = t, day = n => p.locator('.bday').nth(n), get = async id => (await t.saved()).items.find(i => i.id === id);
+    await t.to('todo'); await p.click('#as-soon');
+    assert.match(await day(0).innerText(), /^Today/); assert.match(await day(2).innerText(), /Essay\s+Inbox \/ Events/); assert.match(await day(8).innerText(), /Cello/); assert.equal(await day(8).locator('.tick').count(), 0); assert.doesNotMatch(await p.innerText('#found'), /Scarf/);
+    await day(3).locator('.badd').click(); await p.keyboard.type('Pack'); await p.keyboard.press('Enter'); await p.keyboard.type('Sweep'); await p.keyboard.press('Enter');
+    assert.deepEqual((await t.saved()).items.slice(-2).map(i => [i.text, i.due]), [['Pack', on(3)], ['Sweep', on(3)]]);
+    await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => { document.getElementById('found').scrollLeft = 0; scrollTo(0, 0); });
+    const a = await p.locator('.todo[data-id=a]').boundingBox(), b = await day(1).boundingBox();
+    await p.mouse.move(a.x + 100, a.y + 15); await p.mouse.down(); await p.mouse.move(a.x + 80, a.y + 25, { steps: 3 }); await p.mouse.move(b.x + 100, b.y + 150, { steps: 5 }); await p.mouse.up();
+    assert.equal((await get('a')).due, on(1)); await p.click('#toast [data-a=undo]'); assert.equal((await get('a')).due, on(2));
+    await p.focus('#o-r'); await p.keyboard.press('Alt+ArrowRight'); const r = await get('r'); assert.deepEqual([r.due, r.base, !!r.repeat], [on(2), on(1), true]);
+    await p.evaluate(() => { window.open = (...x) => { window.went = x[0]; }; }); await p.click('#o-u .url'); assert.deepEqual([await p.evaluate(() => window.went), await t.open()], ['https://example.com/a?b=1', false]);
+    await p.click('#b-next'); assert.equal(await day(0).getAttribute('data-group'), on(7)); await p.click('#b-today'); assert.equal(await day(0).getAttribute('data-group'), on(0));
+    await p.click('#as-today'); await p.fill('#new', 'Call Sam'); await p.keyboard.press('Enter'); assert.equal((await t.saved()).items.at(-1).due, on(0)); assert.match(await p.innerText('.todo .d-now'), /^Today/);
+  });
+});

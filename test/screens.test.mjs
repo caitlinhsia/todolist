@@ -113,9 +113,9 @@ test('every page and menu opens without an error', { skip: !pw, timeout: 120000 
     await c.addInitScript(s => { localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, items: busy })); await c.goto(url); await whole(c);
     if (await c.getAttribute('#due-now', 'aria-pressed') !== 'true') wrong.push(`${at}: Today isn't first`);
     await c.focus('#o-u4'); await c.keyboard.press('l'); await c.click('#due-soon');
-    { const got = await c.locator('.coming li').evaluateAll(e => e.map(x => [...x.querySelectorAll('.item')].map(y => y.textContent))); if (JSON.stringify(got) !== '[["Put off"],["Essay"],["Gym"]]') wrong.push(`${at}: shows ${JSON.stringify(got)}`); }
-    if (await c.evaluate(() => document.activeElement.id) !== 'due-soon') wrong.push(`${at}: the keyboard lost its place`);
-    await c.click('.coming .day'); if (!await c.locator('#dayform').count()) wrong.push(`${at}: a day didn't open`);
+    { const got = await c.locator('.bday').evaluateAll(e => e.slice(0, 8).map(x => [...x.querySelectorAll('.item')].map(y => y.firstChild.textContent).join())); if (got.join('|') !== 'First,Pills,Gym|Put off|Essay|||||Gym') wrong.push(`${at}: shows ${JSON.stringify(got)}`); }
+    if (await c.evaluate(() => document.activeElement.tagName) === 'BODY') wrong.push(`${at}: the keyboard lost its place`);
+    await c.click('.bday .day'); if (!await c.locator('#dayform').count()) wrong.push(`${at}: a day didn't open`);
     at = 'Your week'; const cx6 = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), y = await cx6.newPage(); y.on('pageerror', e => wrong.push(`${at}: ${e.message}`));
     const sun = new Date(); sun.setDate(sun.getDate() - sun.getDay()); sun.setHours(18, 0, 0, 0); await y.clock.setFixedTime(sun);
     await y.addInitScript(s => { if (!localStorage['just-this']) localStorage.setItem('just-this', s); }, JSON.stringify({ ...save, routines: [], items: [1, 2, 3].map(n => it(`w${n}`, `Thing ${n}`, { state: 'done', doneAt: sun - n * DAY })) })); await y.goto(url); await whole(y);

@@ -36,7 +36,7 @@
       if (type === 'section') { // the same section always gets the same name here, too
         const n = (named.get(content) || 0) + 1;
         named.set(content, n); sec = 'sc-' + hash(`${out.name.toLowerCase()}\n${content}\n${n}`); up.length = 0; last = null;
-        out.secs.push({ id: sec, text: (content || 'Section').replace(/\s+/g, ' ').slice(0, 60), ...(/^true$/i.test(v('IS_COLLAPSED')) && { shut: true }) });
+        out.secs.push({ id: sec, text: L.unmark(content || 'Section').replace(/\s+/g, ' ').slice(0, 60), ...(/^true$/i.test(v('IS_COLLAPSED')) && { shut: true }) });
       }
       else if (type === 'note') { if (content) (last ? last.notes : out.about).push(plain(content)); }
       else if (type === 'task' && content) {
@@ -215,10 +215,11 @@
       const parent = topic ? L.topic(s, topic, now).id : x.parent, [i] = L.add(s, 'x', now);
       Object.assign(i, x, { parent }, est ? { est } : {}, kept || L.get(s, parent)?.list === 'keep' ? { state: 'note', kept: true } : {});
       if (steps.length) L.setSteps(i, steps.map(text => ({ text })));
+      L.plainly(i);
       made.push(i);
     }
     // `touched` stays, so these can still be taken back.
-    for (const f of p.fills) { const i = L.get(s, f.id); Object.assign(i, f.set); if (f.topic && !i.parent) i.parent = L.topic(s, f.topic, now).id; }
+    for (const f of p.fills) { const i = L.get(s, f.id); Object.assign(i, f.set); L.plainly(i); if (f.topic && !i.parent) i.parent = L.topic(s, f.topic, now).id; }
     for (const b of p.backs) {
       const i = L.get(s, b.id);
       L.move(s, b.id, 'inbox', now);
@@ -226,6 +227,7 @@
       Object.assign(i, b.set);
       if (b.late) L.plan(i, { due: '' }, now);
       if (b.topic && !i.parent) i.parent = L.topic(s, b.topic, now).id;
+      L.plainly(i);
       if (i.steps) L.setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       if (L.get(s, i.parent)?.list === 'keep') Object.assign(i, { state: 'note', kept: true });
     }

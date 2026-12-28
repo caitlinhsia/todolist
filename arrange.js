@@ -7,7 +7,8 @@
     let held = null, press = 0, swallow = false;
     const line = document.createElement('li');
     line.className = 'land'; line.setAttribute('aria-hidden', 'true');
-    const far = (sec, y) => { const r = sec.getBoundingClientRect(); return Math.max(r.top - y, y - r.bottom, 0); };
+    // Days side by side are apart across the page, not only down it.
+    const far = (sec, x, y) => { const r = sec.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, x - r.right, 0), Math.max(r.top - y, y - r.bottom, 0)); };
     const rows = sec => [...sec.querySelectorAll('.todo')].filter(r => r !== held.row);
 
     function lift() {
@@ -35,7 +36,7 @@
     function aim() {
       const { x, y, ghost, dx, dy } = held;
       ghost.style.transform = `translate(${x - dx}px,${y - dy}px)`;
-      const sec = [...held.no.keys()].reduce((a, b) => !a || far(b, y) < far(a, y) ? b : a, null);
+      const sec = [...held.no.keys()].reduce((a, b) => !a || far(b, x, y) < far(a, x, y) ? b : a, null);
       const why = sec ? held.no.get(sec) : '';
       held.why.textContent = why;
       if (!sec || why) { line.remove(); held.sec?.classList.remove('into'); held.shut = held.sec = held.to = null; return; }
@@ -55,7 +56,9 @@
       const bar = document.querySelector('nav')?.getBoundingClientRect(), low = bar && bar.top > innerHeight / 2 ? bar.top : innerHeight, y = held.y;
       const by = y < EDGE ? (y - EDGE) / 5 : y > low - EDGE ? (y - low + EDGE) / 5 : 0;
       if (by) { const at = scrollY; scrollBy(0, Math.max(-16, Math.min(16, by))); if (scrollY !== at) aim(); }
-      if (held.shut && !by && far(held.sec, y) === 0 && performance.now() - held.since > OPEN) { held.shut.open = true; aim(); }
+      const wide = view.querySelector('.board'), w = wide?.getBoundingClientRect(), side = !w ? 0 : held.x < w.left + EDGE ? (held.x - w.left - EDGE) / 5 : held.x > w.right - EDGE ? (held.x - w.right + EDGE) / 5 : 0;
+      if (side) { const at = wide.scrollLeft; wide.scrollLeft += Math.max(-16, Math.min(16, side)); if (wide.scrollLeft !== at) aim(); }
+      if (held.shut && !by && far(held.sec, held.x, y) === 0 && performance.now() - held.since > OPEN) { held.shut.open = true; aim(); }
       held.frame = requestAnimationFrame(roll);
     }
     function end(drop) {

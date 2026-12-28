@@ -153,3 +153,12 @@ test('says where what is already here is, and brings back a note that is in no l
   assert.deepEqual([at().where.length, at().lost, at().backs.length], [2, 1, 1]);
   T.add(s, p(), NOW + 1); assert.deepEqual([by(s, 'B').state, by(s, 'B').kept, L.topicOf(s, by(s, 'B')).text, s.items.filter(i => i.text === 'B').length], ['inbox', undefined, 'School', 1]);
 });
+test('marks like **this** go, now and from an earlier import, and the same file still matches', () => {
+  const words = { '**The vital role of joy**': 'The vital role of joy', '*soft* and __loud__': 'soft and loud', '2*3*4': '2*3*4', 'a * b * c': 'a * b * c', snake_case_name: 'snake_case_name', 'https://a.co/_x_/y': 'https://a.co/_x_/y', '~~old~~ `code`': 'old code' };
+  for (const [a, b] of Object.entries(words)) assert.equal(L.unmark(a), b);
+  const s = L.empty(NOW), p = () => school(task('**Joy** book'), task('[The form](https://x.co/a_b)', { about: 'Sign it' })); T.add(s, p(), NOW);
+  assert.equal(by(s, 'Joy book').state, 'inbox'); assert.equal(by(s, 'The form').desc, 'https://x.co/a_b\nSign it');
+  assert.deepEqual(L.clean(s, NOW), s); assert.equal(T.plan(s, p(), NOW).items.length, 0);
+  by(s, 'Joy book').text = '**Joy** book'; assert.ok(by(L.clean(s, NOW), 'Joy book')); // brought in before this
+  const [mine] = L.add(s, '**mine**', NOW); assert.equal(L.clean(s, NOW).items.find(i => i.id === mine.id).text, '**mine**');
+});
