@@ -255,7 +255,7 @@ test('each map is its own page, and a connection to another map can be followed 
 test('a topic can have its own colour and a small detail, and what’s under it follows the colour', opts, () => app({ items: two() }, async t => {
   const { p } = t, cell = async () => (await t.saved()).items.find(i => i.id === 'cell'), cls = id => p.evaluate(id => document.getElementById(`map-n-${id}`).closest('li').className, id);
   await openMap(t, 'Biology'); assert.deepEqual([await cls('cell'), await cls('lab')], ['map-cp', 'map-cp'], 'all one colour to start with');
-  await p.click('#map-n-cell'); await press(p, 'Color'); await p.click('#map-hue-3'); await p.waitForTimeout(400); assert.equal((await cell()).hue, 3); assert.deepEqual([await cls('cell'), await cls('lab')], ['map-c2', 'map-c2']);
+  await p.click('#map-n-cell'); await press(p, 'More'); await press(p, 'Color'); await p.click('#map-hue-3'); await p.waitForTimeout(400); assert.equal((await cell()).hue, 3); assert.deepEqual([await cls('cell'), await cls('lab')], ['map-c2', 'map-c2']);
   await p.click('#map-hue-0'); await p.waitForTimeout(400); assert.ok(!('hue' in await cell())); await press(p, 'Done');
   for (const [width, height] of [[390, 844], [1280, 800]]) {
     await p.setViewportSize({ width, height }); await p.waitForTimeout(100); await p.keyboard.press('Escape'); await p.click('#map-n-cell'); await press(p, 'Detail'); await p.fill('#map-type', `The working parts inside a cell, at ${width}`); await p.press('#map-type', 'Enter'); await p.waitForTimeout(400);
@@ -421,4 +421,14 @@ test('Empty your head offers to split one long run, and shows it before adding',
   await p.keyboard.press('Control+z'); assert.match(await p.inputValue('#head'), /^math hw and call/); await p.click('#head-split');
   await p.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' }).catch(() => {});
   const n = (await t.saved()).items.length; await p.click('#headform .main'); const now = (await t.saved()).items; assert.equal(now.length, n + 3); assert.ok(now.at(-1).due);
+}));
+
+test('pressing a topic on a map shows Delete straight away, and Undo brings it back', opts, () => app({ items: [idea('b', 'Bio', { hub: true }), idea('p', 'Plants', { parent: 'b' })] }, async t => {
+  const { p } = t; await openMap(t, 'Bio'); await p.click('#map-n-p'); await press(p, 'Delete'); await p.waitForTimeout(400); assert.ok(!(await t.saved()).items.some(i => i.id === 'p'));
+  await p.click('#toast [data-a=undo]'); assert.ok((await t.saved()).items.some(i => i.id === 'p'));
+}));
+
+test('a short message and its Undo share one line on the smallest phone', opts, () => app({ items: some(2) }, async t => {
+  const { p } = t; await p.setViewportSize({ width: 320, height: 568 }); await t.to('todo'); await p.locator('.todo .bin').first().evaluate(b => b.click()); await p.waitForSelector('#toast button');
+  const b = await p.locator('#toast').boundingBox(); assert.ok(b.height < 60, `${b.height} tall`); assert.ok(b.x >= 0 && b.x + b.width <= 320);
 }));
