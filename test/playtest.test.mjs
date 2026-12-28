@@ -413,3 +413,12 @@ test('days go by time, then by what matters, and an order made by hand stays unt
     await p.click('#l-more'); await p.click('#listform [data-a=bydate]'); assert.equal(await ids('#found'), 'cbad'); await p.click('#l-more'); assert.equal(await p.locator('[data-a=bydate]').count(), 0);
   });
 });
+
+test('Empty your head offers to split one long run, and shows it before adding', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('#head-open'); await p.fill('#head', 'call mom, dad and grandma'); assert.equal(await p.isVisible('#head-split'), false);
+  await p.fill('#head', 'math hw and call mom oh and i need to email mr lee tmr'); assert.equal(await p.innerText('#head-split'), 'Split into 3 lines');
+  await p.click('#head-split'); assert.equal(await p.inputValue('#head'), 'math hw\ncall mom\nemail mr lee tmr'); assert.equal(await p.isVisible('#head-split'), false);
+  await p.keyboard.press('Control+z'); assert.match(await p.inputValue('#head'), /^math hw and call/); await p.click('#head-split');
+  await p.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' }).catch(() => {});
+  const n = (await t.saved()).items.length; await p.click('#headform .main'); const now = (await t.saved()).items; assert.equal(now.length, n + 3); assert.ok(now.at(-1).due);
+}));

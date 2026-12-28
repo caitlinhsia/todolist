@@ -238,3 +238,9 @@ test('weeks from a day, midnight, misspelled days and dates before a time', () =
   assert.deepEqual(p('due 12/31/26 taxes'), ['taxes', '2026-12-31', '']);
   assert.deepEqual(p('add 1/2 cup sugar'), ['add 1/2 cup sugar', '', '']);
 });
+
+test('a day that is talked about keeps its place in the words', () => {
+  const t = new Date(2026, 11, 28, 15, 0).getTime(), p = x => { const r = W.parse(x, t); return [r.text, r.due]; };
+  assert.deepEqual(p('ask if saturday is still on'), ['ask if saturday is still on', '']);
+  assert.deepEqual(p('saturday is moms birthday'), ['saturday is moms birthday', '2027-01-02']);
+});

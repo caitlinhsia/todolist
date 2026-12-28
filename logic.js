@@ -215,6 +215,35 @@
     return made;
   }
 
+  // Typed fast, thoughts come out as one long run: "math hw and call mom oh and i need to email mr lee". This finds where each one starts.
+  // It's only ever offered, and shown before it's added, so it may guess, but names and lists ("mom, dad and grandma", "wash and fold") are left whole.
+  const DO = 'add|answer|apply|ask|bake|book|borrow|bring|brush|build|buy|call|cancel|change|charge|check|clean|collect|cook|copy|do|download|draft|drop|edit|email|empty|feed|figure|fill|find|finish|fix|fold|get|give|go|grab|hand|help|hoover|make|mail|meet|message|move|order|organi[sz]e|pack|pay|phone|pick|plan|practi[cs]e|prep|prepare|print|put|read|register|renew|reply|research|return|review|revise|ring|schedule|scan|sell|send|set|shower|sign|sort|start|study|submit|sweep|take|talk|tell|text|throw|tidy|train|turn|update|upload|vacuum|visit|walk|wash|watch|water|wipe|work|wrap|write';
+  const WANT = "(?:i\\s+(?:(?:really|also|still|just|probably)\\s+)*(?:need|have|want|got|gotta|should|must)|i['’]?ve\\s+got|gotta|need|have|(?:don['’]?t|do\\s+not)\\s+forget|remember)(?:\\s+(?:probably|really|also))*(?:\\s+to)?";
+  const STARTS = new RegExp(`^(?:(?:${DO})\\s|i\\s|i['’]|gotta\\s|need\\s|(?:don['’]?t|do\\s+not)\\s+forget\\s|remember\\s|maybe\\s)`, 'i');
+  const FILLER = /^(?:(?:um+|uh+|ok(?:ay)?|so|well|oh|hmm+|and|also|then|plus|idk|like|maybe)(?:\s+|,\s*))+(?=\S)/i, wanted = new RegExp(`^${WANT}\\s+(?=(?:${DO})\\s)`, 'i');
+  function apart(line) {
+    const ends = x => x.replace(/^[\s,;]+|[\s,;.]+$/g, ''), whole = line.trim();
+    const numbers = [...whole.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+(?=\S)/g)];
+    if (numbers.length > 1 && !numbers[0].index && numbers.every((m, k) => +m[1] === k + 1)) return whole.split(/(?:^|\s)\d{1,2}[.)]\s+(?=\S)/).map(ends).filter(Boolean);
+    let parts = whole.split(/(?<=[.!?;])(?<!\b(?:e\.g|i\.e|etc|dr|mr|mrs|ms|st|vs|ch|pg?)\.)\s+/i);
+    // "oh and", "also", "then": hardly ever inside one thing, except after "should also" or "until then".
+    parts = parts.flatMap(x => x.split(/,?\s+(?:and\s+)?(?:oh(?:\s+and)?(?:\s+also)?|(?<!\b(?:i|should|can|could|will|would|must|need|to|is|are|it|not|but)\s+(?:and\s+)?)also|(?<!\b(?:since|until|till|by|before|if|even|now|and|back)\s+)then|and\s+then)\s+(?=\S)/i));
+    if (whole.length > 40) parts = parts.flatMap(x => x.split(/,?\s+(?<!\d\s+)plus\s+(?!\d)/i));
+    const out = [];
+    for (const part of parts) {
+      // A comma or "and" starts a new one when something to do comes next. A plain list of things splits at its commas, unless it's what to buy or who to call.
+      const bits = part.split(/(,\s+(?!(?:19|20)\d\d\b|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\d{1,2}(?::\d\d)?\s*[ap]\.?m\b)(?:and\s+)?|\s+and\s+)/i);
+      const bare = x => x.replace(FILLER, '').replace(new RegExp(`^${WANT}\\s+`, 'i'), ''), listed = !STARTS.test(`${bare(bits[0])} `) && bits.length > 3 && !/^(?:call|buy)/i.test(bare(bits[0]));
+      let cur = bits[0];
+      for (let k = 1; k < bits.length; k += 2) {
+        const next = bits[k + 1], starts = STARTS.test(`${next.replace(FILLER, '')} `) && next.trim().includes(' ');
+        if ((/^,/.test(bits[k]) && (starts || listed)) || (starts && cur.trim().includes(' '))) { out.push(cur); cur = next; } else cur += bits[k] + next;
+      }
+      out.push(cur);
+    }
+    const all = out.map(ends).filter(Boolean);
+    return all.length < 2 ? [whole].filter(Boolean) : all.map(x => { const y = x.replace(FILLER, ''); return y.replace(wanted, '') || y || x; });
+  }
   // Adds typed lines, reading the dates and so on in them. `set` holds what was chosen by hand, which wins.
   // What was cleared by hand, which is left in the words.
   const cleared = set => [['due', 'date'], ['repeat', 'repeat'], ['pri', 'pri'], ['est', 'long']].filter(([k]) => k in set && !set[k]).map(x => x[1]);
@@ -862,7 +891,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

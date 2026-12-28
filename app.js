@@ -1321,8 +1321,17 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     let was = '';
     try { was = localStorage.getItem(HEAD) || ''; } catch {}
     open(`<form id="headform"><h1>Empty your head</h1><label>One thought on each line<textarea id="head" rows="6">${esc(was)}</textarea></label>
-      <div class="row"><button class="main">Add</button><button type="button" class="quiet" data-a="close">Close</button></div></form>`);
-    const e = $('head'); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
+      <div class="row"><button class="main">Add</button><button type="button" class="quiet" id="head-split" hidden></button><button type="button" class="quiet" data-a="close">Close</button></div></form>`);
+    // One long run is offered back with each thought on its own line, to look at and change before it's added.
+    const e = $('head'), split = $('head-split'), parted = () => e.value.split('\n').flatMap(l => l.trim() ? L.apart(l) : []);
+    const offer = () => { const n = parted().length; split.hidden = n <= e.value.split('\n').filter(l => l.trim()).length; split.textContent = `Split into ${n} lines`; };
+    split.addEventListener('click', () => {
+      const x = parted().join('\n');
+      e.focus(); e.select();
+      if (!document.execCommand?.('insertText', false, x) || e.value !== x) { e.value = x; e.dispatchEvent(new Event('input')); } // the first way can be undone with the keyboard
+    });
+    offer(); e.addEventListener('input', offer);
+    e.focus(); e.setSelectionRange(e.value.length, e.value.length);
     e.addEventListener('input', () => { try { localStorage.setItem(HEAD, e.value); } catch {} });
     e.addEventListener('keydown', x => { if (x.key === 'Enter' && (x.ctrlKey || x.metaKey)) { x.preventDefault(); e.form.requestSubmit(); } });
   }

@@ -253,7 +253,13 @@
         // Named days. The words stay, since they say what it's for.
         || holiday()
         // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".
-        || take(`${lead}(sunday|monday|${TUE}|${WED}|${THU}|friday|${SAT}|tues?|thu(?:rs?)?)`, m => partOf(m) ? false : day(dayNo(m[1])))
+        || take(`${lead}(sunday|monday|${TUE}|${WED}|${THU}|friday|${SAT}|tues?|thu(?:rs?)?)`, m => {
+          if (partOf(m)) return false;
+          // "saturday is mum's birthday" keeps its words and is for that day. "ask if saturday is still on" only talks about one.
+          const about = /^\s+(?:is|isn['’]?t|was|works)\b/i.test(t.slice(m.index + m[0].length));
+          if (!about || m.index <= 1) day(dayNo(m[1]));
+          return !about;
+        })
         || take('(?:due|by|on|this)\\s+(mon|weds?|fri|sat)', short)
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
