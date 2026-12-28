@@ -6,7 +6,7 @@
   // One kind of movement everywhere: this long, easing out. Things slide to where they now belong, new words fade in, and what goes is gone first, so words don't cross. The same as --soften in style.css.
   const TIME = 200, GONE = 120, OUT = 'cubic-bezier(.2,.7,.3,1)', IN = [{ opacity: 0 }, { opacity: 1 }];
   // The to-dos and the headings of their groups, then everything else that gets pushed along by them.
-  const ROWS = '.todo[data-id],[data-group]>h2,[data-fold]>summary,#also-line,#add,#plan,.upnext .row,.home .head,.week,.spread,.rest,.tools';
+  const ROWS = '.todo[data-id],[data-group]>h2,[data-fold]>summary,#add,#plan,.upnext .row,.due,.spread,.rest,.tools';
   const shown = view => [...view.querySelectorAll(ROWS)].filter(e => e.checkVisibility?.() ?? true); // not the ones folded away
   const isRow = e => e.matches('.todo'), nameOf = e => isRow(e) ? e.dataset.id : `= ${e.id || e.className} ${e.closest('[data-group]')?.dataset.group || ''}`;
   let key = '', was = null, page = null;

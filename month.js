@@ -1,4 +1,4 @@
-// A calm look at a whole month. Opened from the week on Home. Each day shows pictures for what's on it, and opens the same sheet as the week does.
+// A calm look at a whole month. Opened from Upcoming on Home. Each day shows pictures for what's on it, and opens the same sheet as Upcoming does.
 // Days gone by show nothing: all that could be left on them is what didn't get done.
 (root => {
   const FAR = 12; // months either way
@@ -28,7 +28,7 @@
     return past ? '' : !n ? ', nothing to do' : `, ${n} to do: ${names.slice(0, most).join(', ')}${more > 0 ? `, and ${more} more` : ''}`;
   };
   // What a day looks like: a few marks, then one more if there's anything else. What comes round every day would fill
-  // every day with the same picture, so in the week it only counts towards the dot, and the month names it once underneath.
+  // every day with the same picture, so Upcoming leaves it out, and the month names it once underneath.
   // draw(item) gives a picture, or '' if there isn't one.
   const daily = r => !!r && ((r.unit === 'day' && r.n === 1) || (r.unit === 'week' && r.n === 1 && r.days?.length > 4));
   function marks(has, most, draw) {
