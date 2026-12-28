@@ -26,3 +26,10 @@ test('a time at the end, a date at the front, and named days', () => {
   for (const t of ['run a mile in 7:30', 'read John 3:15', '1/2 cup flour', '24/7 access', '9/11 essay', 'buy eggs 12', 'watch the sunday game', 'email re: friday meeting', 'christmas shopping']) assert.deepEqual(read(t), [t, '', ''], t);
   assert.deepEqual(read('finish friday report'), ['finish report', '2027-01-01', '']);
 });
+test('a date beside a time, mon-fri, and names with a night in them', () => {
+  assert.deepEqual(read('flight 6am the 2nd'), ['flight', '2027-01-02', '06:00']); assert.deepEqual(read('dentist the 7th at 2:30pm'), ['dentist', '2027-01-07', '14:30']);
+  for (const t of ['watch the 2nd', 'trip mon-fri', 'study for the friday night quiz']) assert.deepEqual(read(t), [t, '', ''], t);
+  for (const t of ['call bank mon-fri 9am', 'call bank monday to friday at 9', 'call bank M-F 9am']) { const r = W.parse(t, at(7)); assert.deepEqual([r.text, r.due, r.at, r.repeat?.days], ['call bank', '2026-12-28', '09:00', [1, 2, 3, 4, 5]], t); }
+  assert.deepEqual(read('watch monday night football'), ['watch monday night football', '2026-12-28', '']); assert.deepEqual(read('friday night plans'), ['friday night plans', '2027-01-01', '']);
+  assert.deepEqual(read('party friday night'), ['party at night', '2027-01-01', '']);
+});

@@ -140,6 +140,8 @@
         || take(`every\\s+(other\\s+|2nd\\s+)?(${list})`, m => set(m[1] ? 2 : 1, 'week', [...new Set(m[2].match(new RegExp(DAY, 'gi')).map(dayNo))].sort()))
         || take(`(?:repeat(?:s|ing)?|recurring|weekly)\\s+(?:on\\s+)?(${list})`, onDays, true)
         || take(`(?:on\\s+)?((?:sun|mon|tues|wednes|thurs|fri|satur)days(?:\\s*(?:,|&|\\+|/|and)\\s*(?:sun|mon|tues|wednes|thurs|fri|satur)days)*)${OFTEN}`, onDays)
+        // Only with a time: "trip mon-fri" is more likely one week.
+        || take(`(?:every\\s+|on\\s+)?(?:mon(?:day)?\\s*(?:-|–|to|thru|through)\\s*fri(?:day)?|m\\s?[-–]\\s?f)(?=[\\s,]+(?:(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, () => set(1, 'week', [1, 2, 3, 4, 5]))
         // "gym mon wed fri" with no "every". Two days side by side ("fri sat") could be just one weekend, so they don't count.
         || take(`(?:on\\s+)?(${DAY}(?:(?:\\s*[,/&+]\\s*|\\s+(?:and\\s+)?)${DAY})+|${DAY}(?:\\s*,\\s*${DAY})+,?\\s+and\\s+${DAY})${OFTEN}`, m => { const k = [...new Set(m[1].match(new RegExp(DAY, 'gi')).map(dayNo))]; return k.length < 2 || (k.length === 2 && [1, 6].includes(Math.abs(k[0] - k[1]))) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : onDays(m); })
         || take('every\\s+(other|\\d{1,2})\\s+(day|week|month|year)s?', m => { const n = m[1].toLowerCase() === 'other' ? 2 : +m[1]; if (!n) return false; set(n, m[2].toLowerCase()); })
@@ -244,6 +246,8 @@
         || take(`${lead}(${MONTH})\\.?\\s+${NTH}(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[1]), +m[2], m[3] && +m[3])))
         || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
         || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
+        // Beside a time it needs no "on": "flight 6am the 2nd".
+        || take('the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => out.at ? is(dayOfMonth(today, +m[1])) : false, true)
         || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, slashed, true)
         // Before a time, or after "due", it's a date wherever it is: "dentist 1/5 2:30", "due 12/31 taxes".
         || take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?=\\s+(?:at\\s+)?\\d{1,2}:[0-5]\\d[\\s,.;!?]*$)', slashed)
@@ -256,9 +260,10 @@
         || take(`${lead}(sunday|monday|${TUE}|${WED}|${THU}|friday|${SAT}|tues?|thu(?:rs?)?)`, m => {
           if (partOf(m)) return false;
           // "saturday is mum's birthday" keeps its words and is for that day. "ask if saturday is still on" only talks about one.
-          const about = /^\s+(?:is|isn['’]?t|was|works)\b/i.test(t.slice(m.index + m[0].length));
+          const rest = t.slice(m.index + m[0].length), about = /^\s+(?:is|isn['’]?t|was|works)\b/i.test(rest);
           if (!about || m.index <= 1) day(dayNo(m[1]));
-          return !about;
+          // "monday night football" is for Monday, and would make no sense as "night football".
+          return !about && !/^\s+(?:morning|afternoon|evening|night)s?\s+[a-z]/i.test(rest);
         })
         || take('(?:due|by|on|this)\\s+(mon|weds?|fri|sat)', short)
         || take('(?:due|by|on|this)\\s+(sun)', m => m.index > 1 ? false : short(m))
