@@ -14,7 +14,7 @@
   const LEAD = '(?:(?:due|by|before|on|this|for)\\s+){0,2}', NTH = '(\\d{1,2})(?:st|nd|rd|th)?';
   const RANGE = new RegExp(`^\\s*(?:to|until|till|-|–)\\s*(?:\\d|(?:${DAY}|${MONTH})(?:\\s|$))`, 'i');
   // Where "everyday" and "daily" mean how often, not what kind: at the end, or just before a time.
-  const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|(?:for\\s+)?(?:half\\s+an|an?|\\d{1,3})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)(?:\\s|$)|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))';
+  const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|(?:for\\s+)?(?:half\\s+an|an?|\\d{1,3})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)(?:\\s|$)|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m|\\d{1,2}(?::\\d\\d)?\\s*[-–]\\s*\\d{1,2}(?::\\d\\d)?\\s*$))';
   // Days it can't settle on, so they stay in the words: "sat or sun", "the first monday of the month".
   const ANY = `(?:${DAY}|today|tonight|tomorrow|tmrw?)`, UNSURE = new RegExp(`\\s${ANY}\\s+or\\s+${ANY}(?=[\\s,.;!?]|$)|\\s(?:first|second|third|fourth|last|(?:day|night|morning)\\s+before|after)\\s+${DAY}(?=[\\s,.;!?]|$)`, 'i');
   const dayNo = w => ['su', 'm', 't', 'w', 'th', 'f', 'sa'].reduce((n, x, k) => w.toLowerCase().startsWith(x) ? k : n, -1), monthNo = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
@@ -118,6 +118,18 @@
     // "#1-20" and "#3a" are problem numbers, not topics: one that starts with a number needs a word in it.
     if (!not.includes('topic')) take('#(?!\\d(?![A-Za-z0-9_-]*[A-Za-z\\u00c0-\\uffff]{2}))([A-Za-z0-9\\u00c0-\\uffff][A-Za-z0-9\\u00c0-\\uffff_-]{0,39})', m => { out.topic = m[1].replace(/_/g, ' '); });
     // "every morning", "sat morning", "every sunday night": which day comes from the rest, and the part of the day goes back in the words at the end, unless there's a time.
+    // Other ways to say it, put the usual way: "1st of every month", "monthly on the 1st", "biweekly thurs", "nightly".
+    if (!not.includes('repeat') && !not.includes('date')) {
+      if (/\s(?:every|each)\s+\S+\s+(?:but|except)\s/i.test(t)) not = [...not, 'date', 'repeat']; // it can't leave days out, so the words stay
+      else {
+        t = t.replace(/(?<=\s)(?:(?:due|on|by)\s+)*(?:the\s+)?(?:(\d{1,2})(?:st|nd|rd|th)|(first))\s+(?:(?:day\s+)?of\s+)?(?:every|each)\s+month(?=[\s,.;!?])/i, (m, n) => `every ${n || 1}th`)
+          .replace(/(?<=\s)monthly\s+on\s+(?:the\s+)?(?:(\d{1,2})(?:st|nd|rd|th|(?=\s*$))|first)(?=[\s,.;!?])/i, (m, n) => `every ${n || 1}th`)
+          .replace(/(?<=\s)yearly\s+on(?=\s)/i, 'every year on')
+          .replace(new RegExp(`(?<=\\s)(?:bi-?weekly|fortnightly)\\s+(?:on\\s+)?(?=${DAY}[\\s,.;!?])`, 'i'), 'every other ')
+          .replace(/(?<=\s)every\s+fortnight(?=[\s,.;!?])/i, 'every 2 weeks')
+          .replace(new RegExp(`(?<=\\s)nightly${OFTEN}`, 'i'), 'every night');
+      }
+    }
     let part = '', tail = ''; // a part of the day, which also settles a time with no am or pm
     if (!not.includes('repeat') && !not.includes('date')) {
       const PART = '(morning|afternoon|evening|night)s?', END = `(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, LIST = `${DAY}(?:(?:\\s*(?:,|&|\\+|/|and)\\s*|\\s+)${DAY})*`;
@@ -134,7 +146,9 @@
       // "each", "evry" and "repeat every" all mean "every".
       const unit = `(?:(?:other|2nd|\\d{1,2})\\s+)?(?:${DAY}|days?|weeks?|months?|years?|weekdays?|weekends?)|\\d{1,2}(?:st|nd|rd|th)`;
       t = t.replace(new RegExp(`(?<=\\s)(?:(?:repeat(?:s|ing)?|recurring)\\s+)?(?:every|each|evry|evrey|eveyr|evey)(?:\\s+(?=(?:${unit})(?:[\\s,.;!?&+/]|$))|(?=${DAY}(?:[\\s,.;!?&+/]|$)))`, 'gi'), 'every ');
-      take(`every\\s+day|everyday${OFTEN}`, () => set(1, 'day'))
+      // "every monday night football" keeps its name.
+      t = t.replace(new RegExp(`(?<=\\s)every\\s+(${DAY})(?=\\s+(?:morning|afternoon|evening|night)\\s+[a-z])`, 'i'), (m, w) => { set(1, 'week', [dayNo(w)]); return `\ue010${w}`; }); // the mark keeps the day from being read again
+      out.repeat || take(`every\\s+day|everyday${OFTEN}`, () => set(1, 'day'))
         || take('(?:every\\s+weekdays?|weekdays)', () => set(1, 'week', [1, 2, 3, 4, 5]))
         || take('every\\s+weekend', () => set(1, 'week', [0, 6]))
         || take(`every\\s+(other\\s+|2nd\\s+)?(${list})`, m => set(m[1] ? 2 : 1, 'week', [...new Set(m[2].match(new RegExp(DAY, 'gi')).map(dayNo))].sort()))
@@ -190,7 +204,10 @@
       const span = /(?<=\s)(\d{1,2})(?::(\d\d))?\s*(?:([ap])\.?m\.?)?\s*(?:[-–]|(?:to|until|till)\s)\s*(\d{1,2})(?::\d\d)?\s*([ap])\.?m\b/i.exec(t);
       // "8am and 8pm": one to-do has one time. The words keep both, so neither is lost, and it's set for the first that's still to come.
       const two = span ? null : /(?<=\s)(\d{1,2})(?::(\d\d))?\s*([ap])\.?m?\.?\s*(?:,|&|\+|\/|and|or|then)\s*(?:and\s+)?(?:at\s+)?(?:(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b)/i.exec(t);
-      if (two) { clock(two[4], two[5], two[6]); later = out.at; clock(two[1], two[2], two[3]); }
+      // "mon/wed 4-6", right after a day: hours. "read ch 3-5" isn't.
+      const hours = !span && !two && new RegExp(`[\\s,/&+](?:${DAY}|today|${TOMORROW})\\s+(\\d{1,2})(?::(\\d\\d))?\\s*[-–]\\s*\\d{1,2}(?::\\d\\d)?\\s*$`, 'i').exec(` ${raw}`);
+      if (hours) { clock(hours[1], hours[2]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+\d{1,2}(?::\d\d)?\s*[-–])/i, m => whole[m.slice(0, 3).toLowerCase()]); }
+      else if (two) { clock(two[4], two[5], two[6]); later = out.at; clock(two[1], two[2], two[3]); }
       else if (span) clock(span[1], span[2], span[3] || (+span[1] % 12 > +span[4] % 12 && /p/i.test(span[5]) ? 'a' : span[5]));
       else soon(true) || soon(false) || take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
         || take('(?:at|by)\\s+([01]\\d|2[0-3]):(\\d\\d)', m => { out.at = `${m[1]}:${m[2]}`; })
@@ -247,7 +264,7 @@
         || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
         || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
         // Beside a time it needs no "on": "flight 6am the 2nd".
-        || take('the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => out.at ? is(dayOfMonth(today, +m[1])) : false, true)
+        || take('(?:(?:for|from)\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => out.at ? is(dayOfMonth(today, +m[1])) : false, true)
         || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, slashed, true)
         // Before a time, or after "due", it's a date wherever it is: "dentist 1/5 2:30", "due 12/31 taxes".
         || take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?=\\s+(?:at\\s+)?\\d{1,2}:[0-5]\\d[\\s,.;!?]*$)', slashed)
@@ -284,7 +301,8 @@
     if (lasts && !out.long) take(`~?(\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => /\b(?:in|every|each|after|before|last|next|first|than|within|under|over|to|by|at|of|the)\s*$/i.test(t.slice(0, m.index)) ? false : length(m[1], m[2]), true);
     // "party sat 7:30pm", typed on a Saturday afternoon, is tonight.
     if (d && out.at && !out.repeat && sameDay) d = sameDay(d);
-    const text = t.replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|(?:[\s,;]|\s[-–])+$/g, '');
+    if (out.repeat && d) t = t.replace(/\s(?:starting|beginning|from)(?:\s+on)?\s*$/i, ' '); // "every fri starting jan 8"
+    const text = t.replace(/\ue010/g, '').replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|(?:[\s,;]|\s[-–])+$/g, '');
     // Only a date and nothing else: it was the thing itself.
     if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     out.text = tail && !out.at && (d || out.repeat) ? text.replace(/([.!?]*)$/, ` ${tail}$1`) : text;

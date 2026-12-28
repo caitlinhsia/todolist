@@ -27,9 +27,18 @@ test('a time at the end, a date at the front, and named days', () => {
   assert.deepEqual(read('finish friday report'), ['finish report', '2027-01-01', '']);
 });
 test('a date beside a time, mon-fri, and names with a night in them', () => {
-  assert.deepEqual(read('flight 6am the 2nd'), ['flight', '2027-01-02', '06:00']); assert.deepEqual(read('dentist the 7th at 2:30pm'), ['dentist', '2027-01-07', '14:30']);
+  assert.deepEqual(read('flight 6am the 2nd'), ['flight', '2027-01-02', '06:00']); assert.deepEqual(read('essay for the 7th 5pm'), ['essay', '2027-01-07', '17:00']); assert.deepEqual(read('dentist the 7th at 2:30pm'), ['dentist', '2027-01-07', '14:30']);
   for (const t of ['watch the 2nd', 'trip mon-fri', 'study for the friday night quiz']) assert.deepEqual(read(t), [t, '', ''], t);
   for (const t of ['call bank mon-fri 9am', 'call bank monday to friday at 9', 'call bank M-F 9am']) { const r = W.parse(t, at(7)); assert.deepEqual([r.text, r.due, r.at, r.repeat?.days], ['call bank', '2026-12-28', '09:00', [1, 2, 3, 4, 5]], t); }
   assert.deepEqual(read('watch monday night football'), ['watch monday night football', '2026-12-28', '']); assert.deepEqual(read('friday night plans'), ['friday night plans', '2027-01-01', '']);
   assert.deepEqual(read('party friday night'), ['party at night', '2027-01-01', '']);
+});
+test('more ways to say that something repeats', () => {
+  const rep = t => { const r = W.parse(t, at(7)); return [r.text, r.due, r.at, r.repeat && W.repeatText(r.repeat)]; };
+  for (const t of ['rent due 1st of every month', 'rent on the first of each month', 'rent monthly on the 1st', 'rent monthly on 1']) assert.deepEqual(rep(t), ['rent', '2027-01-01', '', 'Every month'], t);
+  assert.deepEqual(rep('therapy biweekly thurs 3pm'), ['therapy', '2026-12-31', '15:00', 'Every other Thursday']); assert.deepEqual(rep('soccer mon/wed/fri 4-6'), ['soccer 4-6', '2026-12-28', '16:00', 'Every Mon, Wed, Fri']);
+  assert.deepEqual(rep('journal nightly'), ['journal at night', '2026-12-27', '', 'Every day']); assert.deepEqual(rep('bio quiz every fri starting jan 8'), ['bio quiz', '2027-01-08', '', 'Every Friday']);
+  assert.deepEqual(rep('every monday night football'), ['monday night football', '2026-12-28', '', 'Every Monday']); assert.deepEqual(rep('every friday night dinner with sam 7pm'), ['friday night dinner with sam', '2027-01-01', '19:00', 'Every Friday']);
+  assert.deepEqual(rep('swim mon 9-11'), ['swim 9-11', '2026-12-28', '09:00', null]); assert.deepEqual(rep('read ch 3-5 thursday'), ['read ch 3-5', '2026-12-31', '', null]);
+  for (const t of ['check mail every weekday but friday', 'report monthly on 5 clients', 'bi-weekly meeting', 'watch nightly news', 'score was 3-5']) assert.deepEqual(rep(t), [t, '', '', null], t);
 });
