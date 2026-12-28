@@ -1,0 +1,41 @@
+/* Lists (lists.js) */
+.list.ltabs{padding-top:14px}.top>.due,.ltwo .due{margin-bottom:12px}
+#found .lnames,.lnames{padding-top:22px}.lnames li{padding:0;border:0}
+.lrow{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:9px 0;text-align:start;font-weight:400}
+.lrow svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--soft);stroke-width:1.2;stroke-linecap:round}
+.lrow span{min-width:0}.lrow b{display:block;font-weight:400;font-size:1.1875rem;line-height:1.3;overflow-wrap:anywhere}
+.lrow small{display:block;color:var(--soft);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow[aria-current] b{font-weight:500;text-decoration:underline 1px;text-underline-offset:6px}
+@media(hover:hover){.lrow:hover b{text-decoration:underline 1px;text-underline-offset:6px}}
+.list.lhead{padding-top:10px}.lbar{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.ltwo .lbar h2{margin:0;font-size:2rem;font-weight:300;line-height:1.25;overflow-wrap:anywhere}
+.desc{white-space:pre-line;color:var(--soft);overflow-wrap:anywhere;max-width:60ch}
+.item .desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;line-height:1.45;margin-top:2px}.keep .desc{-webkit-line-clamp:12}
+#found .list.lsec.lsec{position:relative;padding-top:16px;padding-bottom:0}#found .lhead+.lsec.lsec.lsec,#found>.lsec.lsec.lsec:first-child{padding-top:4px}.lsec [open] .item small{display:block}.lsec [open] .item .desc{display:-webkit-box;white-space:pre-line}.lsec .n{color:var(--soft)}
+.lsec ul:empty{display:none}.moving .lsec ul:empty{display:block}
+.lsec .fold h2{margin:0}.lsec summary{padding-right:48px}
+.ldots{position:absolute;right:calc(max(var(--side),calc((100vw - 760px)/2)) - 11px);top:20px;width:44px;height:44px;padding:0;display:grid;place-items:center;color:var(--soft)}
+.ldots svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+/* A note: a dot where a to-do has its circle */
+.dot{flex:none;width:5px;height:5px;margin:0 9px 0 2px;border-radius:50%;background:var(--soft)}
+.todo.keep{align-items:flex-start;padding-block:2px}.todo.keep>.dot{margin-top:18px}.todo.keep .bin{margin-right:-10px}
+/* Small steps, and smaller to-dos */
+.lsub{display:block;padding:0 0 6px 37px;border:0}.lsub .lsub{padding-left:26px}.todo.keep+.lsub{padding-left:16px}
+.lsub li{display:flex;align-items:center;min-height:38px;padding:0;border:0}.lsub li.lsub{display:block;min-height:0}
+.lstep{display:flex;align-items:center;gap:11px;min-height:38px;padding:4px 0;text-align:start;font-weight:400}.lstep i{flex:none;width:16px;height:16px;border:1px solid var(--soft);border-radius:50%}
+.lstep[aria-checked=true]{color:var(--soft)}.lstep[aria-checked=true] span{text-decoration:line-through 1px}.lstep[aria-checked=true] i{background:var(--soft)}
+.lsub .tick{width:38px;height:38px}.lsub .tick::before{width:16px;height:16px}
+/* Somewhere to add at the end of each section, quiet until it's used */
+.ladd{position:relative;margin:2px 0 0}.ladd input{padding-left:37px;min-height:46px}.ladd input:placeholder-shown:not(:focus){border-color:transparent;background:none}
+.ladd::before{content:"";position:absolute;left:1px;top:calc(50% - 10px);width:20px;height:20px;background:linear-gradient(var(--soft),var(--soft)) center/14px 1.2px no-repeat,linear-gradient(var(--soft),var(--soft)) center/1.2px 14px no-repeat;pointer-events:none}
+.lkind label{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:400}.lkind input{width:20px;height:20px;accent-color:var(--ink)}
+.soft{color:var(--soft)}#e-desc{font-weight:400;min-height:48px}.lbar .quiet:first-child,#sec-new{margin-left:-8px}.lbar .quiet:last-child{margin-right:-8px}
+.moving-one{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule)}.moving-one .check{flex:1;border:0}.moving-kind{flex:none;width:124px}.moving-kind select{border:0}
+/* On a wide page the names stay beside the one that's open */
+@media(min-width:1000px){
+  .ltwo{--mid:max(var(--side),calc((100vw - 1010px)/2));display:grid;grid-template-columns:270px minmax(0,1fr);column-gap:76px;align-items:start;padding-inline:var(--mid)}
+  .ltwo .list{padding-inline:0}.ltwo .ldots{right:-11px}
+  .strip:has(+.ltwo){min-height:0;padding:96px max(var(--side),calc((100vw - 1010px)/2)) 6px}
+  .ltwo>div>.list:first-child,#found .lhead{padding-top:14px}.ltwo .lrow{min-height:56px}
+}
+@media(forced-colors:active){.dot,.lstep[aria-checked=true] i{background:CanvasText;forced-color-adjust:none}}

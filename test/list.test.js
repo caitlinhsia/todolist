@@ -59,7 +59,7 @@ test('what slipped waits under today for three days, then at the top of Any time
 test('topics come from the words and are reused', () => {
   const s = make('essay #School', 'maths #school', 'milk');
   assert.deepEqual(L.topics(s).map(i => i.text), ['School']);
-  assert.deepEqual(L.groups(s, at(3), 'topic').map(g => [g.title, g.items.length]), [['School', 2], ['No topic', 1]]);
+  assert.deepEqual(L.groups(s, at(3), 'topic').map(g => [g.title, g.items.length]), [['School', 2], ['No list', 1]]);
 });
 test('letting a topic go keeps what was under it', () => {
   const s = make('essay #school'), t = L.topics(s)[0];
