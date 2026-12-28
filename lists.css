@@ -11,7 +11,7 @@
 .ltwo .lbar h2{margin:0;font-size:2rem;font-weight:300;line-height:1.25;overflow-wrap:anywhere}
 .desc{white-space:pre-line;color:var(--soft);overflow-wrap:anywhere;max-width:60ch}
 .item .desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;line-height:1.45;margin-top:2px}.keep .desc{-webkit-line-clamp:12}
-#found .list.lsec.lsec{position:relative;padding-top:16px;padding-bottom:0}#found .lhead+.lsec.lsec.lsec,#found>.lsec.lsec.lsec:first-child{padding-top:4px}.lsec [open] .item small{display:block}.lsec [open] .item .desc{display:-webkit-box;white-space:pre-line}.lsec .n{color:var(--soft)}
+#found .list.lsec.lsec{position:relative;padding-top:16px;padding-bottom:0}#found .lhead+.lsec.lsec.lsec,#found>.lsec.lsec.lsec:first-child{padding-top:4px}.lsec [open] .item small{display:block;white-space:normal}.lsec [open] .item .desc{display:-webkit-box;white-space:pre-line}.lsec .n{color:var(--soft)}
 .lsec ul:empty{display:none}.moving .lsec ul:empty{display:block}
 .lsec .fold h2{margin:0}.lsec summary{padding-right:48px}
 .ldots{position:absolute;right:calc(max(var(--side),calc((100vw - 760px)/2)) - 11px);top:20px;width:44px;height:44px;padding:0;display:grid;place-items:center;color:var(--soft)}
