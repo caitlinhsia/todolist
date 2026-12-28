@@ -38,12 +38,12 @@
   .strip:has(+.ltwo){min-height:0;padding:96px max(var(--side),calc((100vw - 1010px)/2)) 6px}
   .ltwo>div>.list:first-child,#found .lhead{padding-top:14px}.ltwo .lrow{min-height:56px}
 }
-.list.ltabs{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ltabs>.h-acts{margin:0 -8px 0 0}
+.list.ltabs{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ltabs>.h-acts{margin:0 -8px 0 0}.ltabs>.h-acts .quiet{color:var(--ink)}
 .lrow{justify-content:space-between}.lrow small{flex:none}
 .lmore [aria-current]{color:var(--ink);font-weight:500}
 .url{text-decoration:underline 1px;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}@media(hover:hover){.url:hover{text-decoration-thickness:2px}}
 /* The day under a name: each kind has its own quiet colour, and says it in words */
-:root{--d-late:light-dark(#9c3a22,#ffa08a);--d-now:light-dark(#2c6136,#a9d6a5);--d-tom:light-dark(#83500c,#f0c98a);--d-week:light-dark(#5b4a94,#c9bdf2);--d-far:var(--soft)}
+:root{--d-late:light-dark(#9c3a22,#ffa08a);--d-now:light-dark(#234f2c,#a9d6a5);--d-tom:light-dark(#83500c,#f0c98a);--d-week:light-dark(#5b4a94,#c9bdf2);--d-far:var(--soft)}
 .dw{color:var(--d-far)}.dw.d-late{color:var(--d-late)}.dw.d-now{color:var(--d-now)}.dw.d-tom{color:var(--d-tom)}.dw.d-week{color:var(--d-week)}
 /* Upcoming: days side by side. Each is a column as tall as the tallest, so a card can be dropped anywhere under its day. */
 .list.ltabs.bwide,.bbar{padding-inline:max(var(--side),calc((100vw - 1400px)/2))}
