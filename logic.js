@@ -33,6 +33,17 @@
   // Small steps: [{ text, done }]. `step` always says the current one, so everything that shows a first step shows the right one.
   // The list is replaced, never changed in place: copies of a to-do may share it.
   const MAX_STEPS = 50;
+  // Todoist's files keep its formatting as marks, like **this**. The words are kept and the marks aren't. The address behind [a name](https://…) goes to links, or stays beside the name.
+  const unmark = (t, links) => String(t).replace(/!?\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, name, url) => { links?.push(url); return links || name === url ? name : `${name} ${url}`; })
+    .replace(/(\*\*\*|\*\*|~~)(?=\S)([^\n]*?\S)\1/g, '$2').replace(/(^|[^\w_/])(__|_)(?=[^\s_])([^\n]*?[^\s_])\2(?![\w_])/g, (m, a, k, x) => /https?:/.test(m) ? m : a + x).replace(/(^|[\s("'])\*(?=[^\s*])([^*\n]*[^\s*])\*(?=$|[\s.,;:!?)"'])/g, '$1$2').replace(/`([^`\n]+)`/g, '$1');
+  // The same for one to-do that came from there, whenever it came.
+  function plainly(i) {
+    const links = [], text = unmark(i.text, links).trim(), had = unmark(i.desc || '').trim(), more = links.filter(u => !had.includes(u));
+    if (text) i.text = text;
+    if (more.length || had) i.desc = [...more, ...(had ? [had] : [])].join('\n').slice(0, 16000);
+    if (i.steps) i.steps = i.steps.map(x => ({ ...x, text: unmark(x.text).trim() || x.text }));
+    return i;
+  }
   const tidy = list => (Array.isArray(list) ? list : []).filter(x => x && typeof x.text === 'string' && x.text.trim()).slice(0, MAX_STEPS).map(x => ({ text: x.text.trim().slice(0, 300), done: !!x.done }));
   const stepsOf = i => i.steps || (i.step ? [{ text: i.step, done: false }] : []);
   function setSteps(i, list) {
@@ -116,7 +127,7 @@
         ...(/^[\w-]{1,60}$/.test(str(r.sec)) && { sec: r.sec }), ...(r.kept === true && r.state === 'note' && { kept: true }), ...(Number.isFinite(r.ord) && { ord: r.ord }), ...(str(r.desc).trim() && { desc: r.desc.slice(0, 16000) })
       });
     }
-    for (const i of s.items) if (i.steps) setSteps(i, i.steps);
+    for (const i of s.items) { if (/^td-/.test(i.id)) plainly(i); if (i.secs) i.secs = i.secs.map(x => /^sc-/.test(x.id) ? { ...x, text: unmark(x.text) } : x); if (i.steps) setSteps(i, i.steps); }
     untangle(s);
     // Connections go to something that exists, never to the thing itself, and never twice between the same two.
     const pairs = new Set();
@@ -431,6 +442,19 @@
     }
     const list = groups(s, now, by).find(g => g.key === key).items.filter(x => x !== i), at = list.findIndex(x => x.id === before);
     seat(list, at < 0 ? list.length : at, i);
+    return true;
+  }
+  // Puts something on a day. Only this one moves: the rest of a repeat stays on its own days.
+  function toDay(s, id, day, now) {
+    const i = get(s, id);
+    if (!i) return false;
+    if (day === addDays(now, 0)) return put(s, id, 'today', undefined, 'date', now);
+    const { repeat, base = i.due } = i;
+    delete i.off;
+    plan(i, { due: day }, now);
+    if (repeat) { i.repeat = repeat; if (base !== day) i.base = base; }
+    if (i.state === 'today') i.state = 'later';
+    delete i.mins; i.carried = false; i.touched = now;
     return true;
   }
   // Gives i a place at k. Numbers as few others as it can, so two devices rarely change the same things.
@@ -825,7 +849,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
