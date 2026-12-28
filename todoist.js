@@ -133,7 +133,7 @@
   // notes: projects that are only to be kept, not done. skip: leave out what was deleted here since.
   // back: open what was finished here again.
   function plan(s, projects, now, { keep = false, without = [], notes = [], skip = false, back = false, then = now, dmy = false } = {}) {
-    const today = L.addDays(now, 0), have = new Map(s.items.map(i => [i.id, i])), gone = new Set(s.gone || []), items = [], lists = [], fills = [], backs = [], known = { done: 0, here: 0, past: 0, steps: 0, notes: 0, timed: 0, sections: 0, gone: 0 }, unread = [], vague = [];
+    const today = L.addDays(now, 0), have = new Map(s.items.map(i => [i.id, i])), gone = new Set(s.gone || []), items = [], lists = [], fills = [], backs = [], where = [], known = { lost: 0, done: 0, here: 0, past: 0, steps: 0, notes: 0, timed: 0, sections: 0, gone: 0 }, unread = [], vague = [];
     for (const p of projects) {
       if (without.includes(p.name)) continue;
       const times = new Map(), fresh = items.length, filled = fills.length, opened = backs.length, only = notes.includes(p.name), name = p.name || (p.secs.length || only ? 'Inbox' : '');
@@ -173,16 +173,20 @@
           known.here++;
           // Brought in before lists had sections: only what's missing is filled in, and never something moved to another list.
           const at = L.get(s, here.parent), home = parent ? here.parent === parent : at ? at.state === 'note' && at.text.toLowerCase() === name.toLowerCase() : !here.parent, set = {};
-          if (here.state === 'done') {
-            known.done++;
-            if (back) {
+          // A note to keep that's in no list can't be seen anywhere, so it always comes back.
+          const top = L.topicOf(s, here), lost = here.state === 'note' && !!here.kept && !top;
+          if (lost) known.lost++;
+          else if (here.state !== 'done') where.push([here.text, top ? top.text : here.state === 'note' ? 'Notes' : 'Not in a list']);
+          if (here.state === 'done' || lost) {
+            if (!lost) known.done++;
+            if (back || lost) {
               // Its own words stay. A day that has gone isn't given back, unless asked.
               const late = !!here.due && here.due < today && !here.repeat && !keep;
               if (late) known.past++;
               backs.push({ id, late, topic: parent || (at && !home) ? '' : name, set: { ...((home || !at) && !here.sec && i.sec && { sec: i.sec }), ...(here.ord === undefined && { ord: i.ord }), ...(desc && !here.desc && { desc }) } });
             }
           }
-          if (here.state !== 'done' && home) {
+          if (here.state !== 'done' && !lost && home) {
             if (i.sec && !here.sec && here.ord === undefined) set.sec = i.sec;
             if (here.ord === undefined) set.ord = i.ord;
             if (desc && !here.desc) set.desc = desc;
@@ -195,7 +199,7 @@
       known.sections += p.secs.length;
       if (name) lists.push({ name, secs: p.secs, desc: p.about.join('\n').slice(0, MOST_WORDS), only });
     }
-    return { items, lists, fills, backs, unread, vague, ...known };
+    return { items, lists, fills, backs, where, unread, vague, ...known };
   }
   // Adds it. Returns what takeBack() needs, and the new to-dos.
   function add(s, projects, now, opts) {
@@ -218,6 +222,7 @@
     for (const b of p.backs) {
       const i = L.get(s, b.id);
       L.move(s, b.id, 'inbox', now);
+      delete i.kept;
       Object.assign(i, b.set);
       if (b.late) L.plan(i, { due: '' }, now);
       if (b.topic && !i.parent) i.parent = L.topic(s, b.topic, now).id;
@@ -274,12 +279,13 @@
     if (!good.length) return start(`${bad.length === 1 ? `${bad[0]} doesn’t` : 'Those don’t'} look like a Todoist export. Nothing was added.`);
     found = { projects: good, bad };
     opts = { keep: false, without: [], notes: [], skip: true, back: false, then: Math.min(Date.now(), ...[...files].map(f => f.lastModified || Infinity)), dmy: A.dmy };
-    // With nothing else in there, what was finished or deleted here is what's being asked for.
+    // With none of it still to do here, or nothing else in there, what was finished or deleted here is what's being asked for.
     const p = plan(A.s(), good, Date.now(), opts);
+    if (p.done && !p.where.length) opts.back = true;
     if (!ready(p)) Object.assign(opts, { back: p.done > 0, skip: !p.gone });
     preview();
   }
-  const listed = all => `<ul>${all.slice(0, 30).map(([t, d]) => `<li><span>${A.esc(t)}<small>${A.esc(d)}</small></span></li>`).join('')}</ul>${all.length > 30 ? `<p>And ${all.length - 30} more.</p>` : ''}`;
+  const listed = (all, most = 30) => `<ul>${all.slice(0, most).map(([t, d]) => `<li><span>${A.esc(t)}<small>${A.esc(d)}</small></span></li>`).join('')}</ul>${all.length > most ? `<p>And ${all.length - most} more.</p>` : ''}`;
   const names = () => [...new Set(found.projects.map(p => p.name))];
   function preview() {
     const s = A.s(), now = Date.now(), p = plan(s, found.projects, now, opts), all = names();
@@ -301,8 +307,9 @@
       p.timed && 'If notifications are on, you’ll be reminded of the ones with a time still to come.',
       'Labels stay in the name, like @home. Finished tasks aren’t in Todoist’s files.'
     ].filter(Boolean);
-    const here = p.here - p.done;
-    return `${here ? `<p>${here} already on your list, so ${here === 1 ? 'it isn’t' : 'they aren’t'} added again.${p.fills.length ? ` ${p.fills.length === 1 ? 'One gets its' : `${p.fills.length} get their`} section, order or details.` : ''}</p>` : ''}
+    const here = p.where.length;
+    return `${here ? `<p>${here} already on your list, so ${here === 1 ? 'it isn’t' : 'they aren’t'} added again.${p.fills.length ? ` ${p.fills.length === 1 ? 'One gets its' : `${p.fills.length} get their`} section, order or details.` : ''}</p>
+      <details><summary><span>Where ${here === 1 ? 'it is' : 'they are'}<small>${A.esc([...new Set(p.where.map(w => w[1]))].slice(0, 3).join(', '))}</small></span></summary><div class="stackup">${listed(p.where, 200)}</div></details>` : ''}
       ${names().length ? '<p>Choose Notes for a list you only want to keep. It stays out of Today. You can change it later.</p>' : ''}
       ${p.done ? `<label class="check"><input type="checkbox" id="moving-done" ${opts.back ? 'checked' : ''}><span>Bring back what you checked off<small>${many(p.done, 'task')}, to do again</small></span></label>` : ''}
       ${p.gone ? `<label class="check"><input type="checkbox" id="moving-gone" ${opts.skip ? '' : 'checked'}><span>Bring back what you deleted here<small>${many(p.gone, 'task')}</small></span></label>` : ''}

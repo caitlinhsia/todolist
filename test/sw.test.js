@@ -16,6 +16,7 @@ function worker(site) {
   let n = 0;
   w.open = async () => { const id = 'p' + ++n, text = async r => (await r).text(); return { id, page: await text(ask('', { mode: 'navigate', to: id })), part: f => text(ask(f, { from: id })) }; };
   w.ask = ask;
+  w.newest = async id => { const told = []; let p; on.message({ data: { newest: true }, source: { id, postMessage: m => told.push(m.newer) }, waitUntil: x => { p = x; } }); await p; return told; };
   return w;
 }
 const version = v => f => f === 'index.html' ? `<script src="app.js"></script>${v}` : `${f} ${v}`;
@@ -40,6 +41,13 @@ test('a page keeps its own files after a newer version is saved', async () => {
   const w = worker(version(1)), old = await w.open();
   w.site = version(2); await w.open();
   assert.equal(await old.part('app.js'), 'app.js 1');
+});
+test('a page left open is told once a newer version is there', async () => {
+  const w = worker(version(1)), old = await w.open();
+  assert.deepEqual(await w.newest(old.id), []);
+  w.site = () => { throw Error('offline'); }; assert.deepEqual(await w.newest(old.id), []);
+  w.site = version(2); assert.deepEqual(await w.newest(old.id), [true]);
+  const now = await w.open(); assert.deepEqual([await both(now), await w.newest(now.id)], [['2', '2'], []]);
 });
 test('the server functions and other sites are left alone', async () => {
   const w = worker(version(1)); await w.open();

@@ -144,3 +144,12 @@ test('what was checked off can come back, in its section, once asked', () => {
   T.add(s, p(), NOW + 4, { back: true, notes: ['School'] }); const l = Lists.one(s, by(s, 'School').id);
   assert.deepEqual([l.keep, l.secs.map(x => x.items.length), by(s, 'A').state], [true, [0, 2, 1], 'note']);
 });
+test('says where what is already here is, and brings back a note that is in no list', () => {
+  const s = L.empty(NOW), p = () => school(task('A'), task('B'), task('C'), task('D')), at = () => T.plan(s, p(), NOW + 1);
+  T.add(s, p(), NOW);
+  Object.assign(by(s, 'B'), { parent: '' }); Object.assign(by(s, 'C'), { state: 'note', apart: true, parent: '' }); L.move(s, by(s, 'D').id, 'done', NOW);
+  assert.deepEqual([at().where, at().done, at().lost], [[['A', 'School'], ['B', 'Not in a list'], ['C', 'Notes']], 1, 0]);
+  Object.assign(by(s, 'B'), { state: 'note', kept: true });
+  assert.deepEqual([at().where.length, at().lost, at().backs.length], [2, 1, 1]);
+  T.add(s, p(), NOW + 1); assert.deepEqual([by(s, 'B').state, by(s, 'B').kept, L.topicOf(s, by(s, 'B')).text, s.items.filter(i => i.text === 'B').length], ['inbox', undefined, 'School', 1]);
+});

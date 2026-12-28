@@ -353,6 +353,11 @@ test('a Todoist file brings back what was checked off or deleted, in its section
   assert.equal(await pick(), 'Bring back 3'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab']);
   await p.click('#toast [data-a=undo]'); assert.deepEqual(await see(), ['', '']);
   assert.equal(await pick(), 'Bring back 3'); await p.click('#moving-go');
+  // All checked off, and one new in the file: they still come back by themselves.
+  await p.click('.lrow'); for (let k = 0; k < 3; k++) { await p.locator('.todo .tick').first().click(); await p.waitForTimeout(350); } await t.again();
+  const first = files[0].buffer; files[0].buffer = Buffer.concat([first, Buffer.from('task,Reading,,4,1,,,,en,\n')]);
+  assert.equal(await pick(), 'Add 4'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab,Reading']); await p.click('#toast [data-a=undo]');
+  files[0].buffer = first; assert.equal(await pick(), 'Bring back 3'); await p.click('#moving-go');
   // One checked off and one deleted.
   await p.click('.lrow'); await p.locator('.todo .tick').first().click(); await p.waitForTimeout(350); await p.locator('.todo .bin').first().evaluate(b => b.click()); await t.again();
   assert.deepEqual(await see(), ['', 'Lab']); assert.equal(await pick(), 'Add 2'); await p.click('#moving-go'); assert.deepEqual(await see(), ['Essay,Quiz', 'Lab']);
