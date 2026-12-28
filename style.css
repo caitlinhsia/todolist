@@ -288,7 +288,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 .coming :is(.day,small,.more){color:var(--soft)}.coming small{display:inline;margin-left:8px}
 /* Folded into a line that says what's in it: the later groups of a longer list */
 .fold summary{min-height:52px}.fold summary>span{flex:1}.fold h2{display:inline;margin:0;color:var(--ink)}.fold .n{margin-left:8px}
-.fold small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold small:has(>.clip){display:flex}.fold small>.clip{display:block;min-width:0;text-overflow:ellipsis}.fold small>span:not(.clip){flex:none}.fold [open] small{display:none}
+.fold summary small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold summary small:has(>.clip){display:flex}.fold summary small>.clip{display:block;min-width:0;text-overflow:ellipsis}.fold summary small>span:not(.clip){flex:none}.fold [open]>summary small{display:none}
 .fold .quiet{margin:4px 0 0 -8px;font-size:1rem;color:var(--soft)}
 @media(hover:hover){:is(.due,.coming) button:hover{color:var(--ink)}}
 .none{color:var(--soft)}

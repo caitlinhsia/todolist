@@ -466,3 +466,10 @@ test('on a phone held sideways, the first to-do and Start are in sight, and the 
     assert.ok(Math.min(...gaps) >= 8, `tabs at ${width}: ${gaps}`);
   }
 }));
+
+test('an opened group shows when each thing is due, and an opened day how long it took', opts, () => { const d = k => new Date(now + k * 864e5).toLocaleDateString('sv'), did = (id, k, ms) => it(id, 'Did ' + id, { state: 'done', doneAt: now - k * 864e5, spent: ms }); return app({ items: [it('a', 'Essay', { state: 'later', due: d(1), at: '15:00', pri: 1 }), it('b', 'Rent', { state: 'later', due: d(-20) }), ...['p', 'q', 'r', 's', 't', 'u'].map((x, k) => did(x, k % 3, 0)), did('v', 1, 14 * 6e4)] }, async t => {
+  const { p } = t, open = () => p.evaluate(() => document.querySelectorAll('main details').forEach(d => d.open = true)), line = x => p.locator('main li', { hasText: x }).locator('small').first();
+  await t.to('todo'); await open(); assert.ok(await line('Rent').isVisible()); await p.click('main button:text-is("Lists")'); await p.click('main button:text-is("Everything")'); await open();
+  assert.match(await line('Essay').innerText(), /3:00.*High priority/); assert.ok(await line('Essay').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'cut off');
+  await t.to('done'); await open(); assert.ok(await line('Did v').isVisible()); assert.match(await line('Did v').innerText(), /14 min/);
+}); });
