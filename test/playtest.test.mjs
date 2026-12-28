@@ -497,3 +497,12 @@ test('steps are seen whole: long ones wrap, all of them fit, and Enter saves a c
   const b = await box(); assert.ok(b.all && !b.cut && b.high > 60, JSON.stringify(b));
   const one = p.locator('.steps textarea').nth(1); await one.click(); await p.keyboard.press('End'); await p.keyboard.type(' twice'); await p.keyboard.press('Enter'); assert.equal((await t.saved()).items[0].steps[1].text, 'Read the question twice');
 }));
+
+test('lists: a new section name survives moving it, and something sent to another list says so', opts, () => app({ items: [it('l', 'Apartment', { state: 'note', list: 'do', secs: [{ id: 'k', text: 'Kitchen' }, { id: 'b', text: 'Bedroom' }] }), it('w', 'Windows', { parent: 'l' }), it('o', 'Shopping', { state: 'note', list: 'do' })] }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('#as-lists'); await p.click('#l-l');
+  const add = async text => { await p.fill('.ladd[data-sec=""] input', text); await p.keyboard.press('Enter'); await p.waitForTimeout(150); };
+  await add('Buy lamp #shopping'); assert.match(await p.innerText('#toast'), /Added to Shopping/); assert.equal((await t.saved()).items.find(i => i.text === 'Buy lamp').parent, 'o');
+  await add('Sweep'); assert.doesNotMatch(await p.innerText('#toast'), /Added to/);
+  await p.click('#sm-b'); await p.fill('#sec-name', 'Big bedroom'); await p.click('[data-a=secmove][data-k="-1"]'); assert.equal(await p.inputValue('#sec-name'), 'Big bedroom'); await p.click('#secform .main');
+  assert.deepEqual((await t.saved()).items.find(i => i.id === 'l').secs.map(x => x.text), ['Big bedroom', 'Kitchen']);
+}));

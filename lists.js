@@ -234,7 +234,7 @@
     listmove: d => { const id = current(); let went; A.change(s => { went = moveList(s, id, +d.k); }, () => went ? 'Moved' : `Already ${d.k < 0 ? 'first' : 'last'}`); },
     listdrop: () => { const id = current(), name = nameOf(id); let n = 0; sheet.close(); at = ''; A.change(s => { n = drop(s, id); }, () => n ? `Deleted ${A.cut(name)} and ${n === 1 ? 'one thing' : `${n} things`}` : `Deleted ${A.cut(name)}`, 20000); },
     sec: d => section(d.k), secnew: () => section(''),
-    secmove: d => { const sec = secOf(), id = current(); A.change(s => { moveSec(s, id, sec, +d.k); }, 'Moved'); section(sec); sheet.querySelector(`[data-a=secmove][data-k="${d.k}"]:enabled`)?.focus(); },
+    secmove: d => { const sec = secOf(), id = current(), typed = $('sec-name').value; A.change(s => { moveSec(s, id, sec, +d.k); }, 'Moved'); section(sec); $('sec-name').value = typed; sheet.querySelector(`[data-a=secmove][data-k="${d.k}"]:enabled`)?.focus(); },
     secdrop: d => { const sec = secOf(), id = current(); sheet.close(); A.change(s => dropSec(s, id, sec, d.k === 'too'), 'Section deleted', 20000); },
     lstep: d => { A.change(s => { const i = L.get(s, d.id), n = +d.n; L.setSteps(i, L.stepsOf(i).map((x, k) => k === n ? { ...x, done: !x.done } : x)); i.touched = now(); }); }
   };
@@ -246,7 +246,11 @@
       if (f.dataset.day) return A.onto(f.dataset.day, text, box.id);
       box.value = '';
       let made = [];
-      A.change(s => { made = addTo(s, id, sec, text, now(), { dmy: A.dmy }); A.alarm(made.filter(open)); });
+      A.change(s => { made = addTo(s, id, sec, text, now(), { dmy: A.dmy }); A.alarm(made.filter(open)); }, () => {
+        // "#work" sends it to another list. Without a word, it would seem to be gone.
+        const away = made.filter(i => i.parent && i.parent !== id), [to] = away;
+        return !to ? '' : away.some(i => i.parent !== to.parent) ? 'Added to other lists' : `Added to ${A.cut(nameOf(to.parent))}`;
+      });
       A.play('add');
       const next = $(`la-${sec}`); next?.focus({ preventScroll: true }); next?.scrollIntoView({ block: 'nearest' });
     } else if (f.id === 'listform') {
