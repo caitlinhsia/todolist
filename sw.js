@@ -152,7 +152,15 @@ async function catchUp() {
 }
 self.addEventListener('sync', e => { if (e.tag === 'remind') e.waitUntil(navigator.locks ? navigator.locks.request('just-this-push', catchUp) : catchUp()); });
 // From remind.js, for one that couldn't be sent off in time while the app was open.
-self.addEventListener('message', e => { if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); });
+// An open page asks whether it's still the newest. A window left open for days, or opened on a slow connection, would otherwise go on with the old one.
+async function newer(client) {
+  const mine = await noted(`?page=${client.id}`), now = await refresh();
+  if (mine && now !== mine) client.postMessage({ newer: true });
+}
+self.addEventListener('message', e => {
+  if (e.data?.newest && e.source) e.waitUntil(newer(e.source).catch(() => {}));
+  if (typeof e.data?.show === 'string') e.waitUntil(nudge({ key: e.data.show, at: e.data.at }, false)); 
+});
 // What one says about its own to-do only.
 const bare = w => { const { next, then, alone, ...own } = w || {}; return { ...own, ...alone }; };
 // Done or Later, pressed on the notification. The list can't be reached from here, so what was pressed is left for the app, and the reminders are put right straight away.
