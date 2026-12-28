@@ -490,3 +490,10 @@ test('turning notifications on sets the reminders of to-dos that already have a 
   assert.equal(of('a'), new Date(d(2) + 'T15:00').getTime()); assert.ok(of('b')); for (const id of ['past', 'done', 'none']) assert.equal(of(id), 0, id);
   const keys = await p.evaluate(() => window.booked); assert.ok(keys.includes('i-a') && keys.includes('i-b'), String(keys));
 }); });
+
+test('steps are seen whole: long ones wrap, all of them fit, and Enter saves a change', opts, () => app({ items: [it('a', 'Essay', { steps: ['Open a blank page and write the title of it', 'Read the question', 'List points', 'Write it', 'Read it', 'Hand it in'].map(text => ({ text, done: false })) })] }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('main .todo .item'); await p.click('dialog [data-a=split]'); await p.waitForTimeout(300);
+  const box = () => p.evaluate(() => { const l = document.querySelector('.steps'), c = l.getBoundingClientRect(); return { all: l.scrollHeight <= l.clientHeight + 1, cut: [...l.querySelectorAll('textarea')].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).length, ticks: [...l.querySelectorAll('.tick')].every(e => e.getBoundingClientRect().left >= c.left), high: l.querySelector('textarea').clientHeight }; });
+  const b = await box(); assert.ok(b.all && !b.cut && b.high > 60, JSON.stringify(b));
+  const one = p.locator('.steps textarea').nth(1); await one.click(); await p.keyboard.press('End'); await p.keyboard.type(' twice'); await p.keyboard.press('Enter'); assert.equal((await t.saved()).items[0].steps[1].text, 'Read the question twice');
+}));

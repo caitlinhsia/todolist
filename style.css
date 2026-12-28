@@ -300,12 +300,12 @@ nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav
 .stepnow small{display:block}
 @media(hover:hover){.stepnow:hover::before{background:currentColor}}
 .task>.quiet{margin-left:-8px}
-.steps{list-style:none;margin:0;padding:0 3px 0 11px;max-height:min(38dvh,300px);overflow:auto}.steps:empty{display:none}
+.steps{list-style:none;margin:0;padding:0 3px 0 11px;max-height:max(38dvh,min(58dvh,100dvh - 400px));overflow:auto}@media(hover:none){.typing .steps{max-height:min(38dvh,300px)}}.steps:empty{display:none}
 .steps li{gap:4px;--ring:var(--soft)}.steps li>button{flex:none;width:44px;padding:0;font-size:1.25rem;font-weight:400}.steps li>button:not(.tick){color:var(--soft)}
-.steps input{flex:1;min-height:44px;padding-inline:8px;border-color:transparent;background:none}
-.steps .did .tick::before{background:var(--ink);border-color:var(--ink)}.steps .did input{color:var(--soft);text-decoration:line-through}
+.steps textarea{flex:1;min-width:0;min-height:44px;padding:9px 8px;field-sizing:content;overflow:hidden;border-color:transparent;background:none}
+.steps .did .tick::before{background:var(--ink);border-color:var(--ink)}.steps .did textarea{color:var(--soft);text-decoration:line-through}
 #stepadd{gap:0}
-.steps input{text-overflow:ellipsis}@media(max-width:420px){.steps{padding-inline:0}.steps li{gap:0}}
+@media(max-width:420px){.steps{margin-left:-4px;padding-inline:4px 0}.steps li{gap:0}}
 @media(max-width:420px){.upnext .row{flex-wrap:nowrap}}
 .upnext .row button{white-space:nowrap}
 /* Time's up, or a break: no box for stray thoughts, but more to choose from */

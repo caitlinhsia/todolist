@@ -957,22 +957,30 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     $('tallybox').focus();
   }
   const stepList = i => L.stepsOf(i).map((x, k) => { const b = (a, label, mark, cls = '') => `<button type="button" class="${cls}" data-a="${a}" data-id="${esc(i.id)}" data-n="${k}" aria-label="${label}: ${esc(x.text)}"${a === 'steptick' ? ` aria-pressed="${x.done}"` : ''}>${mark}</button>`;
-    return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<input data-n="${k}" value="${esc(x.text)}" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');
+    return `<li class="${x.done ? 'did' : ''}">${b('steptick', 'Done', '', 'tick')}<textarea data-n="${k}" rows="1" aria-label="Step ${k + 1}" autocomplete="off" enterkeyhint="done">${esc(x.text)}</textarea>${k ? b('stepup', 'Move up', '↑') : ''}${b('stepoff', 'Remove', '×')}</li>`; }).join('');
   const ask = i => L.stepsOf(i).length ? 'What’s next?' : 'What’s one tiny first step?';
   function breakDown(i) {
     const id = esc(i.id), here = s.focus?.id === i.id, kit = !L.stepsOf(i).length && Kits.find(i.text);
-    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1>Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>${kit ? `<div class="ways" id="kit"><button type="button" data-a="kit" data-id="${id}">Use these ${kit.length} steps<small>${esc(kit.slice(0, 2).join(' · '))}…</small></button></div>` : ''}
+    open(`<div class="stackup" id="steps" data-id="${id}"><div><h1 tabindex="-1">Break it down</h1><p>${esc(i.text)}</p></div><ol class="steps" role="list">${stepList(i)}</ol>${kit ? `<div class="ways" id="kit"><button type="button" data-a="kit" data-id="${id}">Use these ${kit.length} steps<small>${esc(kit.slice(0, 2).join(' · '))}…</small></button></div>` : ''}
       <form id="stepadd"><label><span id="stepask">${ask(i)}</span><span class="join"><input id="stepbox" aria-labelledby="stepask" autocomplete="off" enterkeyhint="next" placeholder="${L.stepsOf(i).length ? 'Next step' : 'Open the book'}"><button class="line">Add</button></span></label></form>
       <p class="sr" id="stepsaid" role="status"></p>
       <div class="row">${s.focus ? `<button class="main" data-a="close">${here ? 'Back to it' : 'Save'}</button>` : `<button class="main" data-a="start" data-id="${id}" data-m="5">Start 5 min</button><button class="quiet" data-a="close">Save</button>`}</div></div>`);
-    $('stepbox').focus();
+    fitSteps(); toSteps();
   }
+  // Long steps go onto a second line. Browsers that can't do that by themselves are helped.
+  const fitSteps = (all = sheet.querySelectorAll('.steps textarea')) => { if (!CSS.supports('field-sizing', 'content')) for (const e of all) { e.style.height = 'auto'; e.style.height = `${e.scrollHeight + 2}px`; } };
+  // On a phone, the keyboard would come up over steps that were opened to be read.
+  const toSteps = () => (matchMedia('(hover:none)').matches && sheet.querySelector('.steps li') ? sheet.querySelector('h1') : $('stepbox')).focus();
+  sheet.addEventListener('input', e => { if (e.target.matches('.steps textarea')) fitSteps([e.target]); });
+  // While something is being added on a phone, the list is short enough to stay above the keyboard. It waits a moment to grow back, so nothing moves under a finger.
+  sheet.addEventListener('focusin', e => { if (e.target.id === 'stepbox') $('steps').classList.add('typing'); });
+  sheet.addEventListener('focusout', e => { if (e.target.id === 'stepbox') setTimeout(() => { if (document.activeElement?.id !== 'stepbox') $('steps')?.classList.remove('typing'); }, 350); });
   // Saves as it goes, and redraws only the list, so the box keeps the keyboard.
   function resteps(i, list, said) {
     L.setSteps(i, list); L.reshare(i); i.touched = Date.now(); toast(''); save();
     if (!$('steps')) return;
     $('kit')?.remove();
-    sheet.querySelector('.steps').innerHTML = stepList(i);
+    sheet.querySelector('.steps').innerHTML = stepList(i); fitSteps();
     $('stepask').textContent = ask(i); $('stepbox').placeholder = 'Next step'; $('stepsaid').textContent = said;
   }
   function moreSteps() {
@@ -1568,7 +1576,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       change(() => L.enough(s, id, Date.now()), 'Enough for today. It’s here again tomorrow.');
       play('done'); Scene.glow(); scrollTo(0, 0);
     },
-    kit: d => { const i = L.get(s, d.id), kit = Kits.find(i.text); resteps(i, kit.map(text => ({ text, done: false })), `Added. ${kit.length} steps.`); play('pick'); $('stepbox').focus(); },
+    kit: d => { const i = L.get(s, d.id), kit = Kits.find(i.text); resteps(i, kit.map(text => ({ text, done: false })), `Added. ${kit.length} steps.`); play('pick'); toSteps(); },
     tallyask: d => tallyAsk(L.get(s, d.id)),
     untally: d => change(() => { const i = L.get(s, d.id); delete i.tally; i.whole = true; i.touched = Date.now(); }, 'Stopped counting'),
     tallyone: d => {
@@ -1728,7 +1736,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       const i = L.get(s, $('steps').dataset.id), list = L.stepsOf(i), n = +el.dataset.n;
       // Emptied by accident: the old words come back. Remove is the button for removing.
       if (!el.value.trim()) el.value = list[n].text;
-      else { L.setSteps(i, list.map((x, k) => k === n ? { ...x, text: el.value } : x)); i.touched = t; toast(''); save(); }
+      else { L.setSteps(i, list.map((x, k) => k === n ? { ...x, text: el.value.replace(/\s*\n\s*/g, ' ') } : x)); i.touched = t; toast(''); save(); }
       return;
     }
     // Adding "every thur" or "tmr" to the words of something already there sets it, as it does in the add box.
@@ -1929,7 +1937,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     } else return;
     e.preventDefault();
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps input')) { e.preventDefault(); $('stepbox').focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.steps textarea')) { e.preventDefault(); $('stepbox').focus(); } });
   // Escape goes back to the sheet before, if there is one, as Back does. Before motion.js hears of it, so nothing fades away.
   sheet.addEventListener('cancel', e => { if (e.target === sheet && e.cancelable && inner()) { e.preventDefault(); inner().click(); } }, true);
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
