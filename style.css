@@ -157,6 +157,8 @@ summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;bor
 [data-scene=pond] .p1{--ring:light-dark(#9c341d,#ff9a7f)}[data-scene=pond] .p2{--ring:light-dark(#8f6a0c,#e8bf62)}[data-scene=pond] .p3{--ring:light-dark(#2f659b,#8fbfea)}
 .tick,.play{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .tick{margin-left:-11px}
+/* The circle is level with the first line of the name, however many lines there are. */
+.todo:not(.pick){align-items:flex-start}.todo:not(.pick)>.item{padding-block:calc(22px - .7em) 8px;min-height:44px}
 .tick>*,.tick::before{grid-area:1/1}
 .pic{width:18px;height:18px;fill:none;stroke:color-mix(in srgb,var(--ink) 82%,var(--bg));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .leaving.ticked .pic{stroke:var(--bg)}@media(hover:hover){.tick:hover .pic{stroke:var(--bg)}}
