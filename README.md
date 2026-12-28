@@ -55,7 +55,7 @@ They can be about a single to-do (with follow-ups if it isn't started), the end 
 
 *Plan my day* (`dayplan.js`) picks up to three things with a rough length each. `planDay()` in `logic.js` makes them today's, without touching their dates, and the plan is gone the next day. The bar shows each as a shape as long as it takes. With Calendar connected, events reached before the end are outlined in their place, and the finish time allows for them (`lay()`).
 
-To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due).
+To-dos can be put in any order: `arrange.js` works out where something was dropped, and `put()` in `logic.js` decides what that means. Only what was moved gets a `pos`; everything else keeps sorting itself. Dropping one of a repeat on another day moves just that one (`base` remembers the day it was due). In a list, a section goes by day and time, then priority, with undated things last. Something dropped there gets a `hand`, and on a day in *Upcoming* a `pin`: a copy of what its new neighbour sorts by, so it stays there while the rest keep sorting themselves. *Sort by date* takes those away. Lists of notes stay in the order they were written (`ord`).
 
 With *Speak out loud* on, in *Sound and voice*, a to-do is also read back when you add, open or finish it. You can say a to-do with the keyboard's microphone, too: "remind me to call the dentist on Monday at half past two" is understood. On an iPhone or iPad the app follows the text size set there (`first.js`).
 

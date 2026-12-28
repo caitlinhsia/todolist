@@ -421,6 +421,7 @@ kbd{font:inherit;font-weight:500}
 [aria-checked=true] .box{background:var(--ink);border-color:var(--ink)}[aria-checked=true] .box::after{content:"";width:5px;height:10px;margin-top:-3px;border:solid var(--bg);border-width:0 2px 2px 0;rotate:45deg}
 .picks{margin-top:0!important;align-items:center}
 .pickbar{position:fixed;z-index:3;inset:auto 0 calc(var(--nav) + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;padding:4px max(var(--side),calc((100vw - 760px)/2));background:var(--bg);border-top:1px solid var(--rule)}
+body:has(.pickbar) nav{background:var(--bg)}
 .pickbar :disabled{opacity:.45;cursor:default}
 main:has(.pickbar){padding-bottom:calc(var(--nav) + 90px)}
 @media(min-width:760px){.pickbar{bottom:0;padding-bottom:calc(4px + env(safe-area-inset-bottom))}}

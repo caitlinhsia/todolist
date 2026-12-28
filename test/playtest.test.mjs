@@ -117,7 +117,7 @@ test('the main to-do can be ticked off on Home, and Plan my day shows there are 
   const go = await p.locator('#dp-go').boundingBox(); assert.ok(go.y + go.height <= 844, 'the button stays in reach');
 }));
 
-test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now - 4 * 36e5).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
+test('the small things: pausing, late to-dos, reminders and Escape', opts, () => app({ items: [it('a', 'Read chapter four'), it('late', 'Call the dentist', { due: new Date(now).toLocaleDateString('sv'), at: '00:01' }), it('ahead', 'Snacks', { due: new Date(now + 3 * 864e5).toLocaleDateString('sv'), mins: 15 })], sets: { on: false, of: 3, mins: 15, rest: 3 } }, async t => {
   const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
   await t.to('todo'); assert.match(await p.textContent('.todo[data-id=late] small'), /, was /); assert.match(await p.textContent('.todo[data-id=ahead] small'), /^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day/);
   // Remind me goes back to the to-do it was opened from, with Back or Escape. Opened by itself, it closes.
@@ -183,7 +183,7 @@ test('a map from before isn’t listed twice, and a short note stays off the map
 }));
 
 test('a finished routine is in Done, Upcoming goes to the seventh day, and a plan isn’t shown twice', opts, () => {
-  const on = n => { const d = new Date(); d.setHours(12); if (new Date().getHours() < 4) d.setDate(d.getDate() - 1); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+  const on = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
   return app({ items: [it('a', 'First', { pri: 1 }), it('w', 'Far thing', { state: 'later', due: on(7) }), it('m', 'Tomorrow thing', { mins: 20, due: on(1) }), it('n', 'Other', { state: 'later', due: on(1) })], routines: [{ id: 'r1', text: 'Homework', steps: [{ text: 'Open the book' }, { text: 'Read' }] }] }, async t => {
     const { p } = t; await p.click('#due-soon');
     const soon = (await p.locator('.bday').allTextContents()).slice(1).join(' '); assert.match(soon, /Far thing/); assert.match(soon, /Other/); assert.doesNotMatch(soon, /Tomorrow thing/);
@@ -364,7 +364,7 @@ test('a Todoist file brings back what was checked off or deleted, in its section
 }));
 
 test('Upcoming has the days side by side: add to one, move between them, and go to another week', opts, () => {
-  const on = n => { const d = new Date(); d.setHours(12); if (new Date().getHours() < 4) d.setDate(d.getDate() - 1); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+  const on = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
   return app({ items: [it('l', 'Inbox', { state: 'note', list: 'do', secs: [{ id: 'ev', text: 'Events' }] }), it('a', 'Essay', { state: 'later', due: on(2), parent: 'l', sec: 'ev' }), it('u', 'https://example.com/a?b=1.', { state: 'later', due: on(1) }), it('r', 'Cello', { state: 'later', due: on(1), repeat: { n: 1, unit: 'week', days: [] } }), it('k', 'Scarf', { state: 'note', kept: true, parent: 'l', due: on(1) })] }, async t => {
     const { p } = t, day = n => p.locator('.bday').nth(n), get = async id => (await t.saved()).items.find(i => i.id === id);
     await t.to('todo'); await p.click('#as-soon');
@@ -379,5 +379,21 @@ test('Upcoming has the days side by side: add to one, move between them, and go 
     await p.evaluate(() => { window.open = (...x) => { window.went = x[0]; }; }); await p.click('#o-u .url'); assert.deepEqual([await p.evaluate(() => window.went), await t.open()], ['https://example.com/a?b=1', false]);
     await p.click('#b-next'); assert.equal(await day(0).getAttribute('data-group'), on(7)); await p.click('#b-today'); assert.equal(await day(0).getAttribute('data-group'), on(0));
     await p.click('#as-today'); await p.fill('#new', 'Call Sam'); await p.keyboard.press('Enter'); assert.equal((await t.saved()).items.at(-1).due, on(0)); assert.match(await p.innerText('.todo .d-now'), /^Today/);
+  });
+});
+
+test('days go by time, then by what matters, and an order made by hand stays until it’s sorted again', opts, () => {
+  const on = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); }, x = (id, set) => it(id, id.toUpperCase(), { state: 'later', due: on(1), parent: 'l', ...set });
+  return app({ items: [it('l', 'School', { state: 'note', list: 'do' }), x('a'), x('b', { pri: 1 }), x('c', { at: '15:00' }), x('d', { due: '' }), it('e', 'E', { state: 'later', due: on(0) }), it('f', 'F', { state: 'later', due: on(0), at: '23:59' }), it('g', 'G', { state: 'later', due: on(0), pri: 1 })] }, async t => {
+    const { p } = t, ids = sel => p.locator(`${sel} .todo[data-id]`).evaluateAll(e => e.map(x => x.dataset.id).join('')), day = `.bday[data-group="${on(1)}"]`;
+    assert.match(await p.innerText('.upnext h2'), /^G$/); // the next thing is what matters most
+    await p.setViewportSize({ width: 1280, height: 900 }); await t.to('todo'); assert.equal(await ids('#found'), 'fge');
+    await p.click('#as-soon'); assert.equal(await ids(day), 'cba'); assert.equal(await p.locator('#bydate').count(), 0);
+    await p.focus('#o-a'); await p.keyboard.press('Alt+ArrowUp'); assert.equal(await ids(day), 'cab'); await t.again(); await t.to('todo'); await p.click('#as-soon'); assert.equal(await ids(day), 'cab');
+    const a = await p.locator('.todo[data-id=b]').boundingBox(), c = await p.locator('.todo[data-id=c]').boundingBox();
+    await p.mouse.move(a.x + 150, a.y + 20); await p.mouse.down(); await p.mouse.move(a.x + 150, a.y + 5, { steps: 3 }); await p.mouse.move(c.x + 150, c.y + 3, { steps: 5 }); await p.mouse.up(); assert.equal(await ids(day), 'bca');
+    await p.click('#bydate'); assert.equal(await ids(day), 'cba'); await p.click('#toast [data-a=undo]'); assert.equal(await ids(day), 'bca');
+    await p.click('#as-lists'); await p.click('#l-l'); assert.equal(await ids('#found'), 'cbad'); await p.focus('#o-d'); await p.keyboard.press('Alt+ArrowUp'); assert.equal(await ids('#found'), 'cbda');
+    await p.click('#l-more'); await p.click('#listform [data-a=bydate]'); assert.equal(await ids('#found'), 'cbad'); await p.click('#l-more'); assert.equal(await p.locator('[data-a=bydate]').count(), 0);
   });
 });

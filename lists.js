@@ -40,8 +40,9 @@
   function one(s, id) {
     const at = layout(s), item = id === NONE ? null : at.by.get(id);
     if (id !== NONE && (!item || item.state !== 'note' || !(item.list || at.under.has(id)))) return null;
-    const node = i => ({ item: i, kids: inOrder(at.kids.get(i.id) || []).map(node) }), mine = inOrder(at.under.get(id) || []), secs = item?.secs || [], known = new Set(secs.map(x => x.id));
-    return { id, item, keep: item?.list === 'keep', secs: [{ id: '', text: '', items: mine.filter(i => !known.has(i.sec)).map(node) }, ...secs.map(x => ({ ...x, items: mine.filter(i => i.sec === x.id).map(node) }))] };
+    // To-dos go by date and then by how much they matter, inside each section. Notes stay in the order they were written.
+    const keep = item?.list === 'keep', node = i => ({ item: i, kids: (keep ? inOrder(at.kids.get(i.id) || []) : L.sorted(at.kids.get(i.id) || [], 'hand')).map(node) }), mine = keep ? inOrder(at.under.get(id) || []) : L.sorted(at.under.get(id) || [], 'hand'), secs = item?.secs || [], known = new Set(secs.map(x => x.id));
+    return { id, item, keep, secs: [{ id: '', text: '', items: mine.filter(i => !known.has(i.sec)).map(node) }, ...secs.map(x => ({ ...x, items: mine.filter(i => i.sec === x.id).map(node) }))] };
   }
   const flat = nodes => nodes.flatMap(n => [n.item, ...flat(n.kids)]);
 
@@ -60,7 +61,7 @@
     if (others.some(x => x.ord !== undefined)) seat(others, others.length, i);
     return i;
   }
-  // Puts something in a section of the list it's in, just before another thing there, or last.
+  // Puts something in a section of the list it's in: just before another thing there, last for '', or wherever its date puts it if before is left out.
   function place(s, id, listId, sec, before, now) {
     const i = L.get(s, id), l = one(s, listId);
     if (!i || !l) return false;
@@ -68,7 +69,9 @@
     if (l.item) i.parent = l.id;
     if (to.id) i.sec = to.id; else delete i.sec;
     delete i.spot;
-    seat(others, k < 0 ? others.length : k, i);
+    if (l.keep) seat(others, k < 0 ? others.length : k, i);
+    else if (before === undefined) delete i.hand;
+    else L.between(i, 'hand', others[(k < 0 ? others.length : k) - 1], others[k]);
     i.touched = now;
     return true;
   }
@@ -92,7 +95,7 @@
       if (i.parent && !l.keep) return; // "#work" says another list
       if (l.item) i.parent = l.id;
       if (sec) i.sec = sec;
-      if (last?.ord !== undefined) i.ord = last.ord + k + 1;
+      if (l.keep && last?.ord !== undefined) i.ord = last.ord + k + 1;
     });
     return made;
   }
@@ -163,7 +166,7 @@
     if (at && !isView(at) && !one(s, at)) at = '';
     return at || (wide.matches ? first(all(s).lists)?.id || (all(s).none ? NONE : '') : '');
   }
-  const tabs = () => `<div class="due" role="group" aria-label="What to show">${[['today', 'Today'], ['soon', 'Upcoming'], ['lists', 'Lists']].map(([k, name]) => `<button id="as-${k}" data-a="as" data-k="${k}" aria-pressed="${k === 'lists' ? !at || at === 'all' : at === k}">${name}</button>`).join('')}</div>`;
+  const tabs = () => `<div class="due" role="group" aria-label="What to show">${[['today', 'Today'], ['soon', 'Upcoming'], ['lists', 'Lists']].map(([k, name]) => `<button id="as-${k}" data-a="as" data-k="${k}" aria-pressed="${k === 'lists' ? at !== 'today' && at !== 'soon' : at === k}">${name}</button>`).join('')}</div>`;
 
   // Only names, and how many are waiting. What's in them is one tap away.
   function names(cur) {
@@ -204,12 +207,13 @@
   }
 
   /* Sheets */
+  const moved = l => !!l && !l.keep && l.secs.some(x => x.items.some(n => n.item.hand));
   const kinds = keep => `<div class="due lkind" role="radiogroup" aria-label="What it's for">${[['do', 'To do'], ['keep', 'Notes']].map(([k, name]) => `<label><input type="radio" name="kind" value="${k}"${(k === 'keep') === keep ? ' checked' : ''}><span>${name}</span></label>`).join('')}</div><p class="soft">Notes have no circles to tick, and stay out of Today and reminders.</p>`;
   function menu() {
     const l = one(A.s(), current());
     if (!l?.item) return;
     A.open(`<form id="listform" class="stackup"><h1 class="sr" tabindex="-1" autofocus>Change this list</h1><label>Name<input id="l-name" maxlength="60" value="${esc(l.item.text)}" autocomplete="off"></label><label>Details<textarea id="l-desc" rows="2" maxlength="8000" placeholder="If you want">${esc(l.item.desc || '')}</textarea></label>${kinds(l.keep)}
-      <div class="ways"><button type="button" data-a="select">Select several<small>To delete them together</small></button><button type="button" data-a="listdrop">Delete this list<small>And what’s in it. You can undo it.</small></button></div>
+      <div class="ways"><button type="button" data-a="select">Select several<small>To delete them together</small></button>${moved(l) ? '<button type="button" data-a="bydate">Sort by date again<small>What you moved by hand goes back in order</small></button>' : ''}<button type="button" data-a="listdrop">Delete this list<small>And what’s in it. You can undo it.</small></button></div>
       <div class="row"><button class="main">Save</button><button type="button" class="line" data-a="close">Cancel</button><button type="button" class="quiet" data-a="listmove" data-k="-1">Move up</button><button type="button" class="quiet" data-a="listmove" data-k="1">Move down</button></div></form>`);
   }
   function section(id) {
@@ -272,6 +276,8 @@
     if (x && !!x.shut === e.target.open && !A.busy()) { setSec(A.s(), id, sec, { shut: !e.target.open }); A.save(); }
   }, true);
   wide.addEventListener('change', () => { if (A?.here() && !sheet.open) A.render(); });
-  root.Lists = { ...pure, actions, page, tabs, use: tools => { A = tools; }, on: () => !isView(at), view: () => isView(at) ? at : '', to: k => { at = k; }, enter: () => { at = ''; }, inside: () => !!at && !isView(at), back: () => actions.listback({}), home: () => { at = 'today'; }, current: () => isView(at) ? '' : current(),
+  // Forgets what was moved by hand in the open list.
+  function byDate() { const id = current(); if (sheet.open) sheet.close(); A.change(s => { for (const i of one(s, id).secs.flatMap(x => flat(x.items))) delete i.hand; }, 'Sorted by date'); }
+  root.Lists = { ...pure, byDate, actions, page, tabs, use: tools => { A = tools; }, on: () => !isView(at), view: () => isView(at) ? at : '', to: k => { at = k; }, enter: () => { at = ''; }, inside: () => !!at && !isView(at), back: () => actions.listback({}), home: () => { at = 'today'; }, current: () => isView(at) ? '' : current(),
     groups: () => { const l = one(A.s(), current()); return l ? l.secs.map(x => ({ key: x.id, title: x.text || nameOf(l.id), items: flat(x.items) })).filter(g => g.items.length) : []; } };
 })(globalThis);

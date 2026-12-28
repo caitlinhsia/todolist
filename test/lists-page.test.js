@@ -43,3 +43,21 @@ test('deleting a list takes what is open in it, and leaves what is done', () => 
   const { s, id, add } = start(); add('a'); add('b'); const [x] = L.add(s, 'elsewhere', NOW); L.move(s, by(s, 'b').id, 'done', NOW);
   assert.equal(Lists.drop(s, id), 1); assert.deepEqual(s.items.map(i => i.text).sort(), ['b', 'elsewhere']);
 });
+
+test('a list goes by date, then by how much it matters, and one moved by hand keeps its place', () => {
+  const { s, id, add } = start(), a = Lists.addSec(s, id, 'A', NOW).id, see = (x = s) => Lists.one(x, id).secs[1].items.map(n => n.item.text).join(' '), move = (t, before) => Lists.place(s, by(s, t).id, id, a, before && by(s, before).id, NOW);
+  for (const [text, due, pri, at] of [['none', '', 0], ['matters', '', 1], ['fri', '2026-06-19', 0], ['friday1', '2026-06-19', 1], ['late', '2026-06-01', 0], ['noon', '2026-06-19', 3, '12:00']]) L.plan(add(text, a), { due, pri, ...(at && { at }) }, NOW);
+  assert.equal(see(), 'late noon friday1 fri matters none');
+  move('none', 'noon'); assert.equal(see(), 'late none noon friday1 fri matters');
+  // The others still sort themselves around it, and it stays where it is once its neighbours go.
+  L.plan(by(s, 'matters'), { due: '2026-06-02' }, NOW); assert.equal(see(), 'late none matters noon friday1 fri');
+  L.move(s, by(s, 'late').id, 'done', NOW); assert.equal(see(), 'none matters noon friday1 fri');
+  move('fri', 'none'); assert.equal(see(), 'fri none matters noon friday1'); move('noon', ''); assert.equal(see(), 'fri none matters friday1 noon'); move('matters', 'none'); assert.equal(see(), 'fri matters none friday1 noon');
+  assert.equal(see(L.clean(JSON.parse(JSON.stringify(s)), NOW)), 'fri matters none friday1 noon', 'after a reload');
+  assert.equal(by(s, 'friday1').hand, undefined, 'only what was moved is changed');
+  for (const t of ['fri', 'matters', 'none', 'noon']) delete by(s, t).hand; assert.equal(see(), 'matters noon friday1 fri none');
+  by(s, 'fri').hand = ['x']; assert.equal('hand' in by(L.clean(s, NOW), 'fri'), false);
+});
+test('notes stay in the order they were written, whatever their dates', () => {
+  const { s, id, add, see } = start(true); for (const t of ['c', 'a', 'b']) add(t); by(s, 'b').due = '2026-06-01'; assert.deepEqual(see()[0][1], ['c', 'a', 'b']);
+});

@@ -136,7 +136,7 @@ test('what was checked off can come back, in its section, once asked', () => {
   const n = s.items.length, off = T.plan(s, p(), NOW + 2); assert.deepEqual([off.items.length, off.backs.length, off.done], [0, 0, 3]);
   const { made, back } = T.add(s, p(), NOW + 2, { back: true });
   assert.deepEqual([made.length, back.length, s.items.length], [0, 3, n]);
-  assert.deepEqual(Lists.one(s, by(s, 'School').id).secs.map(x => [x.text, x.items.map(n => n.item.text)]), [['', []], ['Week 1', ['A', 'B']], ['Week 2', ['C']]]);
+  assert.deepEqual(Lists.one(s, by(s, 'School').id).secs.map(x => [x.text, x.items.map(n => n.item.text)]), [['', []], ['Week 1', ['B', 'A']], ['Week 2', ['C']]]);
   assert.deepEqual([by(s, 'A').due, by(s, 'B').due, by(s, 'A').steps[0].done, by(s, 'A').desc, by(s, 'A').doneAt], ['', '2026-06-20', false, 'why', 0]);
   assert.deepEqual(L.clean(s, NOW + 2), s);
   // The list deleted once everything in it was done: it's made again. Notes come back as notes.
