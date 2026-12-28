@@ -451,3 +451,8 @@ test('the browser is asked once to keep what’s saved, and only when there’s 
   for (const x of ['gym', 'read']) { await p.locator('main input:visible').first().fill(x); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }
   assert.equal((await t.saved()).items.length, 2); assert.equal(await p.evaluate(() => window.asks), 1);
 }));
+
+test('a routine with no steps says what’s missing', opts, () => app({ items: [it('a', 'Essay')] }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('#r-open'); await p.click('button:text-is("Make my own")'); await p.fill('#r-name', 'After school'); await p.click('#r-form .line');
+  assert.match(await p.innerText('#r-how'), /at least one step/); await p.fill('#r-steps', '10 min shower'); await p.click('#r-form .line'); assert.deepEqual((await t.saved()).routines[0].steps, [{ text: 'Shower', mins: 10 }]);
+}));

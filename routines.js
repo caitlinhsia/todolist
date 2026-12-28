@@ -5,12 +5,18 @@
   const str = x => typeof x === 'string' ? x : '';
   const step = (text, mins) => ({ text, ...(Number.isInteger(mins) && mins > 0 && mins <= LONGEST && { mins }) });
 
+  // How long: "3 min", "1.5 hours", "1 hr 30 min", "half an hour". At the end of a step, or in front of it.
+  const LONG = '(?:(\\d{1,2}(?:\\.\\d{1,2})?|half an|an)[ -]*(?:hours?|hrs?|h)(?:\\s*(?:and )?(\\d{1,2}) ?(?:minutes?|mins?|m))?|(\\d{1,3})[ -]*(?:minutes?|mins?))';
+  const LAST = new RegExp(`^(.*?\\S)[\\s,(–-]+${LONG}\\)?\\.?$`, 'i'), FIRST = new RegExp(`^${LONG}[\\s:–-]+(?:of )?(?!(?:before|after|early|earlier|late|later|until|till|to|from|each|every|per|or|and|max|rule|left)\\b)([\\p{L}\\d].*)$`, 'iu');
+  const mins = (h, m, only) => Math.round(only ? +only : (/half/i.test(h) ? .5 : /an/i.test(h) ? 1 : +h) * 60 + +(m || 0));
+  function timed(t) {
+    const x = t.replace(/\d+\s*(?:-|–|to|or)\s*(?=\d+ ?(?:minutes?|mins?)\)?\.?$)/i, ''), a = x.match(LAST), b = !a && t.match(FIRST); // "2-3 min" gets the longer one
+    const n = a ? mins(...a.slice(2)) : b ? mins(...b.slice(1, 4)) : 0, name = a ? a[1].replace(/(?:\s+for)?(?:\s+about)?$/i, '') : b && b[4][0].toUpperCase() + b[4].slice(1);
+    return n > 0 && n <= LONGEST && name && !/\b(?:every|each|last|first|next)$/i.test(name) ? step(name, n) : step(t);
+  }
   // One step per line. "Brush teeth 3 min" gets a countdown. Bullets and numbers from a pasted list are dropped.
   function read(text) {
-    return str(text).split('\n').map(line => {
-      const t = line.replace(/^\s*(?:[-*•–]\s+|\d{1,2}[.)]\s+)/, '').trim().slice(0, 200), m = t.match(/^(.*?\S)[\s,(–-]+(\d{1,3})\s*(?:mins?|minutes?)\)?\.?$/i);
-      return m && +m[2] > 0 && +m[2] <= LONGEST ? step(m[1].replace(/\s+for$/i, ''), +m[2]) : step(t);
-    }).filter(x => x.text).slice(0, MOST);
+    return str(text).split('\n').map(line => timed(line.replace(/^\s*(?:[-*•–]\s+|\d{1,2}[.)]\s+)/, '').trim().slice(0, 200))).filter(x => x.text).slice(0, MOST);
   }
   const write = steps => steps.map(x => x.text + (x.mins ? ` ${x.mins} min` : '')).join('\n');
 
@@ -181,7 +187,7 @@
     A.open(`<form id="r-form" data-rid="${r ? r.id : ''}" data-k="${d.k ?? 'new'}" data-nid="${r ? r.id : root.Logic.newId(Date.now())}"><h1 tabindex="-1">${r ? 'Edit routine' : 'New routine'}</h1>
       <label>Name<input id="r-name" value="${A.esc(name)}" maxlength="60" autocomplete="off" placeholder="After school"></label>
       <label>Steps, one on each line<textarea id="r-steps" rows="7" placeholder="Bag down, shoes off&#10;Eat something 10 min">${A.esc(steps)}</textarea></label>
-      <p>Add a time, like “5 min”, for a countdown.</p>
+      <p id="r-how" role="status">Add a time, like “5 min”, for a countdown.</p>
       <div class="row">${r ? '<button class="main">Save</button>' : '<button class="main" value="go">Start</button><button class="line">Save</button>'}<button type="button" class="quiet" data-a="routines">Cancel</button>${r ? `<button type="button" class="quiet r-off" data-a="routine-drop" data-rid="${r.id}">Delete</button>` : ''}</div></form>`);
     const x = A.half.get(halfKey($('r-form')));
     if (x) { $('r-name').value = x.name; $('r-steps').value = x.steps; }
@@ -197,7 +203,7 @@
     if (e.target.id !== 'r-form') return;
     e.preventDefault();
     const r = kept(e.target);
-    if (!r) return $('r-steps').focus();
+    if (!r) { $('r-how').textContent = 'Type at least one step first.'; return $('r-steps').focus(); }
     unhalf();
     e.target.removeAttribute('id'); // saved, so closing has nothing to do
     A.change(s => save(s, r));

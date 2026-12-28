@@ -71,3 +71,11 @@ test('offered again around the hour it was last started, once a day, and never a
   assert.ok(!('ran' in L.clean({ ...s, ran: { r1: { day: 5, at: 'x' }, gone: { day: day(0), at: 5 } } }, NOW)));
   R.remove(s, 'r1'); assert.deepEqual(s.ran, {});
 });
+
+test('step times are understood however they are said, and saving again changes nothing', () => {
+  const says = { 'Stretch 1 hour': ['Stretch', 60], 'Stretch 1h': ['Stretch', 60], 'Essay 1.5 hours': ['Essay', 90], 'Study 1 hr 30 min': ['Study', 90], 'Study 1h30m': ['Study', 90], 'Read for half an hour': ['Read', 30], 'Nap (an hour)': ['Nap', 60], 'Boil 2-3 min': ['Boil', 3],
+    '10 min shower': ['Shower', 10], '15-minute walk': ['Walk', 15], 'half an hour of reading': ['Reading', 30], '5 min: math': ['Math', 5], 'Read for about 20 min': ['Read', 20],
+    'Leave 10 min before the bus': ['Leave 10 min before the bus'], '10 min before bed, lights off': ['10 min before bed, lights off'], 'Look up every 20 min': ['Look up every 20 min'], 'Run 4 hours': ['Run 4 hours'], 'Swim 100m': ['Swim 100m'], 'Bus 7:45': ['Bus 7:45'], 'Take 2 pills': ['Take 2 pills'], 'Pages 10-12': ['Pages 10-12'], '0 min thing': ['0 min thing'], '10 min': ['10 min'], 'Lunch': ['Lunch'] };
+  for (const [t, [text, mins]] of Object.entries(says)) { const got = R.read(t); assert.deepEqual(got, [{ text, ...(mins && { mins }) }], t); assert.deepEqual(R.read(R.write(got)), got, t); }
+  for (const [, steps] of R.EXAMPLES) assert.deepEqual(R.read(R.write(R.read(steps))), R.read(steps));
+});
