@@ -359,7 +359,7 @@ test('a Todoist file brings back what was checked off or deleted, in its section
 }));
 
 test('in a list with sections, a phone shows the whole date', opts, () => app({ items: [it('l', 'School', { state: 'note', list: 'do', secs: [{ id: 'm', text: 'Math' }] }), it('e', 'Essay', { state: 'later', parent: 'l', sec: 'm', pri: 2, est: 90, due: new Date(now + 9 * 864e5).toLocaleDateString('sv') })] }, async t => {
-  const { p } = t; await t.to('todo'); await p.evaluate(() => { const b = document.createElement('button'); Object.assign(b.dataset, { a: 'list', k: 'l' }); document.body.append(b); b.click(); b.remove(); });
+  const { p } = t; await t.to('todo'); await p.getByRole('button', { name: 'Lists', exact: true }).click(); await p.click('.lrow');
   const small = p.locator('.lsec .item small').first(); await small.waitFor();
   assert.ok(await small.evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'none of it is cut off');
 }));
