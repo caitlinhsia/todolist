@@ -25,7 +25,7 @@ textarea.paper::placeholder{color:#1d2a33d0}
 @media(max-width:389px),(min-width:760px) and (max-width:1099px){#sticky-new .long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* Between a phone and a laptop the tabs need the room */
 @media(min-width:760px) and (max-width:1099px){header b i{display:none}#sticky-new .short{display:inline}.acts{gap:2px}}
-@media(min-width:760px) and (max-width:899px){nav{gap:0;grid-auto-columns:auto}nav button,nav [aria-current]{padding-inline:7px}}
+@media(min-width:760px) and (max-width:899px){nav{gap:0;grid-auto-columns:auto}nav button,nav [aria-current]{padding-inline:7px}nav #count{position:static}}
 @media(forced-colors:active){.sticky,.papers input{border:1px solid ButtonBorder}.papers input{appearance:auto}}
 /* Very large text: only the picture of a note, so the name and Settings don't run into each other */
 @media(max-width:22em){#sticky-new .long,#sticky-new .short{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#sticky-new{min-width:44px;justify-content:center}#sticky-new svg{display:block;width:1.2em;height:1.2em}header button{white-space:nowrap;padding-inline:4px}}

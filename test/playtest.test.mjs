@@ -456,3 +456,13 @@ test('a routine with no steps says what’s missing', opts, () => app({ items: [
   const { p } = t; await t.to('todo'); await p.click('#r-open'); await p.click('button:text-is("Make my own")'); await p.fill('#r-name', 'After school'); await p.click('#r-form .line');
   assert.match(await p.innerText('#r-how'), /at least one step/); await p.fill('#r-steps', '10 min shower'); await p.click('#r-form .line'); assert.deepEqual((await t.saved()).routines[0].steps, [{ text: 'Shower', mins: 10 }]);
 }));
+
+test('on a phone held sideways, the first to-do and Start are in sight, and the tabs keep apart', opts, () => app({ items: [it('a', 'Essay'), it('b', 'Laundry')] }, async t => {
+  const { p } = t, foot = l => l.evaluate(e => e.getBoundingClientRect().bottom), bar = () => p.evaluate(() => { const n = document.querySelector('nav').getBoundingClientRect(); return n.top > 100 ? n.top : innerHeight; });
+  for (const width of [667, 740, 844]) {
+    await p.setViewportSize({ width, height: 375 }); await t.to('home'); await p.waitForTimeout(200); assert.ok(await foot(p.locator('.hero .main').first()) <= await bar(), `Start at ${width}`);
+    await t.to('todo'); await p.waitForTimeout(200); assert.ok(await foot(p.locator('.todo').first()) <= await bar() + 8, `a to-do at ${width}`);
+    const gaps = await p.evaluate(() => { const r = [...document.querySelectorAll('nav [data-to]')].map(e => { const q = document.createRange(); q.selectNodeContents(e); return [...q.getClientRects()].filter(x => x.width > 1); }); return r.slice(1).map((x, k) => Math.min(...x.map(z => z.left)) - Math.max(...r[k].map(z => z.right))); });
+    assert.ok(Math.min(...gaps) >= 8, `tabs at ${width}: ${gaps}`);
+  }
+}));

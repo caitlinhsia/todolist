@@ -462,3 +462,9 @@ h1[tabindex="-1"]:focus-visible{outline:0}
 @media(min-width:760px){nav button{position:relative}#count{position:absolute}}
 /* Text made larger to match an iPhone's own setting (first.js): the top line and the tabs only grow as far as they fit */
 @media(max-width:600px){html[style*=font-size] :is(header b,header button){font-size:min(1em,max(17px,4.2vw))}html[style*=font-size] nav button{font-size:min(1rem,max(16px,4.1vw))}}
+/* A phone on its side: less empty space, so the first to-do and Start are in sight. */
+@media(max-height:500px) and (min-width:560px) and (min-width:36em){
+  .strip.strip{min-height:0;padding-top:76px;padding-bottom:4px}.strip.strip>div:last-child:not(:has(p)){padding-bottom:0}
+  .list.ltabs.ltabs{padding-top:4px}.list.top.top{padding-top:2px}.list.top+#found>.list:first-child{padding-top:4px}
+  [data-scene] .hero.hero{gap:38px;padding-top:58px}.hero.hero .upnext .row{margin-top:8px}
+}
