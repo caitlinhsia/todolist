@@ -340,6 +340,7 @@
     if (W.date(d).getTime() < now - 3 * DAY) d = W.next(i.repeat, d, now - 3 * DAY);
     else d = W.next(i.repeat, d, W.date(d).getTime() + DAY / 2);
     for (let k = 0; k < 400 && out.length < 7; k++, d = W.next(i.repeat, d, W.date(d).getTime() + DAY / 2)) {
+      if (over(i, d)) break;
       const at = ringOn(i, d);
       if (at <= now) continue;
       if (out.length && at > now + 15 * DAY) break;
@@ -348,11 +349,16 @@
     return out;
   }
   // Moves a repeating thing to its next date, and its reminder with it: to its time, or as many days before as it was.
+  // Whether a repeat has an end, and this day is past it.
+  const over = (i, day) => !!i.repeat?.end && day > i.repeat.end;
+  // Whether nothing comes after the one it's on now.
+  const final = (i, now) => { if (!i.repeat?.end) return false; const x = { ...i }; onward(x, now); return x.due > i.repeat.end; };
   function onward(i, now) {
     const had = rung(i), was = { ...i };
     if (i.base) { i.due = i.base; delete i.base; }
     do i.due = W.next(i.repeat, i.due, now); while (i.at && moment(i) <= now);
     if (had) ring(i, ringOn(was, i.due), now);
+    if (i.repeat.end && !over(i, i.due)) i.repeat = W.repeat(i.repeat, i.due); // the last one is an ordinary thing
   }
   function moment(i) { if (!i.due || !i.at) return 0; const [y, m, d] = i.due.split('-').map(Number), [h, n] = i.at.split(':').map(Number); return new Date(y, m - 1, d, h, n).getTime(); }
 
@@ -528,6 +534,7 @@
     if (s.focus?.id === id && state !== 'today') stop(s, now);
     delete i.off;
     if (state === 'done') delete i.enough;
+    if (state === 'done' && final(i, now)) i.repeat = null;
     // A repeating thing leaves a finished copy behind and moves on to its next date.
     if (state === 'done' && i.repeat && i.due) {
       const { again, late, pos, mins, links, ...copy } = i;
@@ -585,6 +592,7 @@
   function skip(s, id, now) {
     const i = get(s, id);
     if (!i?.repeat || !i.due) return false;
+    if (final(i, now)) { remove(s, id); return true; }
     onward(i, now);
     if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
     if (i.tally) i.tally = { of: i.tally.of, n: 0 };
@@ -637,16 +645,17 @@
       const r = i.repeat;
       if (!r || !open(i) || !i.due || i.due >= today || i.remind > now || s.focus?.id === i.id || !(r.unit === 'day' ? r.n <= 7 : r.unit === 'week' && r.n === 1)) continue;
       let last = i.base || i.due, next = W.next(r, last, noon(last));
-      while (next <= today) { last = next; next = W.next(r, last, noon(last)); }
+      while (next <= today && !over(i, next)) { last = next; next = W.next(r, last, noon(last)); }
       // What's begun stays until its next turn has come, and through the day after it was last worked on.
       if (begun(i) && (last === (i.base || i.due) || lastOn(i, today) >= addDays(noon(today), -1))) continue;
-      const recent = [last, i.due].sort().at(-1) >= addDays(noon(today), -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : next;
+      const recent = [last, i.due].sort().at(-1) >= addDays(noon(today), -2) || i.pri === 1, due = last === today || (recent && last > i.due) ? last : recent ? i.due : over(i, next) ? [last, i.due].sort().at(-1) : next;
       if (due === i.due) continue;
       const was = { ...i }, had = rung(i);
       (s.hops ||= []).push([i.id, i.base || i.due, due, ...(i.spent || i.tally?.n || i.steps?.some(x => x.done) ? [{ spent: i.spent, ...(i.steps && { steps: i.steps }), ...(i.tally && { tally: i.tally }) }] : [])]);
       delete i.base; delete i.pos; delete i.mins; delete i.pin;
       Object.assign(i, { due, state: 'later', carried: false, spent: 0 }); // a note stays: it's their own words
       if (had) ring(i, ringOn(was, due), now);
+      if (r.end) i.repeat = W.repeat(r, due);
       if (i.steps) setSteps(i, i.steps.map(x => ({ ...x, done: false })));
       if (i.tally) i.tally = { of: i.tally.of, n: 0 };
     }

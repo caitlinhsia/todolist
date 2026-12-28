@@ -368,3 +368,16 @@ test('joining never mixes a check-in with another reminder, or one to come with 
 test('nudges through the day stay booked while what is left only rests until tomorrow', () => {
   const s = setup('essay'), t = at(1); s.every = 60; s.items[0].off = L.dayOf(t); assert.ok(L.notices(s, t, 'UTC').jobs.some(j => j.key === 'work'));
 });
+
+test('a repeat that ends: its last one is an ordinary to-do, and nothing comes after', () => {
+  const day = (n, h = 12) => new Date(2027, 0, n, h).getTime(), start = () => { const s = L.empty(day(5)), [i] = L.capture(s, 'lab every tues 3pm until jan 20', day(5)); return { s, i }; };
+  let { s, i } = start(); assert.deepEqual([i.due, i.repeat.end], ['2027-01-05', '2027-01-20']);
+  assert.equal(L.clean(JSON.parse(JSON.stringify(s)), day(5)).items[0].repeat.end, '2027-01-20');
+  i.remind = L.moment(i); assert.deepEqual(L.notices(s, day(5), 'x').jobs.map(j => new Date(j.at).getDate()).sort((a, b) => a - b), [5, 12, 19]);
+  L.move(s, i.id, 'done', day(5, 16)); assert.deepEqual([i.due, !!i.repeat], ['2027-01-12', true]);
+  L.move(s, i.id, 'done', day(12, 16)); assert.deepEqual([i.due, i.repeat, i.state], ['2027-01-19', null, 'later']);
+  L.move(s, i.id, 'done', day(19, 16)); assert.equal(i.state, 'done'); assert.equal(s.items.filter(x => x.state !== 'done').length, 0); assert.equal(s.items.length, 3);
+  ({ s, i } = start()); L.move(s, i.id, 'done', day(25)); assert.deepEqual([i.state, s.items.length], ['done', 1], 'finished late, after its end');
+  ({ s, i } = start()); L.skip(s, i.id, day(5)); L.skip(s, i.id, day(12)); assert.deepEqual([i.due, i.repeat], ['2027-01-19', null]);
+  ({ s, i } = start()); L.rollover(s, day(28)); assert.ok(i.due <= '2027-01-20', i.due);
+});

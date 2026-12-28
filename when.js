@@ -100,8 +100,26 @@
     return r.text !== own.trim() && /[^.]\.\s*$/.test(own) ? { ...r, text: r.text.replace(/([^.])\.$/, '$1') } : r;
   }
 
+  // "every tues until may 15": the day it stops. "until june" stops before June, and "through june" at its end.
+  function ending(raw, now, opts) {
+    const m = /^(.*\S)\s+(until|till?|thru|through|ending)\s+(\S.*)$/i.exec(raw);
+    if (!m || /^(?:\d{1,2}(?::\d\d)?\s*(?:[ap]\.?m)?|noon|midnight)[\s.!]*$/i.test(m[3]) || (/^th/i.test(m[2]) && new RegExp(`^${DAY}(?:\\s|$)`, 'i').test(m[3]))) return null; // "every mon thru fri"
+    let r = read(m[1], now, opts), last = null;
+    if (!r.repeat) return null;
+    const today = date(ymd(new Date(now))), mo = new RegExp(`^(?:(?:the\\s+)?end\\s+of\\s+)?(${MONTH})[\\s.!]*$`, 'i').exec(m[3]);
+    if (mo) { const d = onDay(today, monthNo(mo[1]), 1) || today; last = { due: ymd(/^th/i.test(m[2]) || /end/i.test(mo[0]) ? new Date(d.getFullYear(), d.getMonth() + 1, 0) : plus(d, -1)), at: '', pri: 0, topic: '' }; }
+    else for (const x of [`x ${m[3]}`, `x on ${m[3]}`]) { const y = read(x, now, opts); if (y.text === 'x' && y.due && !y.repeat && !y.long) { last = y; break; } }
+    if (!last) return null;
+    if (last.at && !r.at) r = read(`${m[1]} at ${last.at}`, now, opts);
+    if (last.due < r.due) return null;
+    return { ...r, pri: r.pri || last.pri, topic: r.topic || last.topic, repeat: repeat({ ...r.repeat, end: last.due }, r.due) };
+  }
   // `not` lists kinds to leave in the words: date, repeat, pri, topic.
-  function read(raw, now, { not = [], dmy = false } = {}) {
+  function read(raw, now, opts) {
+    const { not = [] } = opts || {};
+    return (!not.includes('repeat') && !not.includes('date') && ending(raw, now, opts)) || plainly(raw, now, opts);
+  }
+  function plainly(raw, now, { not = [], dmy = false } = {}) {
     if (UNSURE.test(` ${raw}`)) not = [...not, 'date', 'repeat'];
     const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     let t = ` ${raw} `, d = null, sameDay = null;
@@ -149,13 +167,13 @@
       // "every monday night football" keeps its name.
       t = t.replace(new RegExp(`(?<=\\s)every\\s+(${DAY})(?=\\s+(?:morning|afternoon|evening|night)\\s+[a-z])`, 'i'), (m, w) => { set(1, 'week', [dayNo(w)]); return `\ue010${w}`; }); // the mark keeps the day from being read again
       out.repeat || take(`every\\s+day|everyday${OFTEN}`, () => set(1, 'day'))
+        // Only with a time: "trip mon-fri" is more likely one week.
+        || take(`(?:every\\s+|on\\s+)?(?:mon(?:day)?\\s*(?:-|–|to|thru|through)\\s*fri(?:day)?|m\\s?[-–]\\s?f)(?=[\\s,]+(?:(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, () => set(1, 'week', [1, 2, 3, 4, 5]))
         || take('(?:every\\s+weekdays?|weekdays)', () => set(1, 'week', [1, 2, 3, 4, 5]))
         || take('every\\s+weekend', () => set(1, 'week', [0, 6]))
         || take(`every\\s+(other\\s+|2nd\\s+)?(${list})`, m => set(m[1] ? 2 : 1, 'week', [...new Set(m[2].match(new RegExp(DAY, 'gi')).map(dayNo))].sort()))
         || take(`(?:repeat(?:s|ing)?|recurring|weekly)\\s+(?:on\\s+)?(${list})`, onDays, true)
         || take(`(?:on\\s+)?((?:sun|mon|tues|wednes|thurs|fri|satur)days(?:\\s*(?:,|&|\\+|/|and)\\s*(?:sun|mon|tues|wednes|thurs|fri|satur)days)*)${OFTEN}`, onDays)
-        // Only with a time: "trip mon-fri" is more likely one week.
-        || take(`(?:every\\s+|on\\s+)?(?:mon(?:day)?\\s*(?:-|–|to|thru|through)\\s*fri(?:day)?|m\\s?[-–]\\s?f)(?=[\\s,]+(?:(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, () => set(1, 'week', [1, 2, 3, 4, 5]))
         // "gym mon wed fri" with no "every". Two days side by side ("fri sat") could be just one weekend, so they don't count.
         || take(`(?:on\\s+)?(${DAY}(?:(?:\\s*[,/&+]\\s*|\\s+(?:and\\s+)?)${DAY})+|${DAY}(?:\\s*,\\s*${DAY})+,?\\s+and\\s+${DAY})${OFTEN}`, m => { const k = [...new Set(m[1].match(new RegExp(DAY, 'gi')).map(dayNo))]; return k.length < 2 || (k.length === 2 && [1, 6].includes(Math.abs(k[0] - k[1]))) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : onDays(m); })
         || take('every\\s+(other|\\d{1,2})\\s+(day|week|month|year)s?', m => { const n = m[1].toLowerCase() === 'other' ? 2 : +m[1]; if (!n) return false; set(n, m[2].toLowerCase()); })
@@ -325,7 +343,10 @@
     const n = Number.isInteger(r.n) && r.n > 0 && r.n < 100 ? r.n : 1;
     const days = r.unit === 'week' && Array.isArray(r.days) ? [...new Set(r.days.filter(d => Number.isInteger(d) && d >= 0 && d < 7))].sort() : [];
     const on = ['month', 'year'].includes(r.unit) ? (Number.isInteger(r.on) && r.on > 0 && r.on < 32 ? r.on : due ? date(due).getDate() : 0) : 0;
-    return { n, unit: r.unit, days, on };
+    const out = { n, unit: r.unit, days, on };
+    if (!valid(r.end)) return out;
+    // With no more to come before its end, what's left is one ordinary thing.
+    return due && next(out, due, date(due).getTime() + 432e5) > r.end ? null : { ...out, end: r.end };
   }
   // The next date after both the last one and today, so missed ones never pile up.
   // Today lasts until 4am, as it does in logic.js: finishing just after midnight mustn't skip a day.
@@ -350,6 +371,7 @@
   const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // With its date, a plain weekly repeat can say which day it means.
   function repeatText(r, due) {
+    if (r?.end) { const { end, ...x } = r, d = date(end), y = due && end.slice(0, 4) !== due.slice(0, 4) && d - date(due) > 31e9; return `${repeatText(x, due)} until ${d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(y && { year: 'numeric' }) })}`; }
     if (r && r.unit === 'week' && r.n < 3 && !r.days.length && due) r = { ...r, days: [date(due).getDay()] };
     if (!r) return '';
     const k = r.days.join('');

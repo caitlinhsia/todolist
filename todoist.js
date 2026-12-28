@@ -87,7 +87,7 @@
     }
     t = t.toLowerCase().replace(/^(?:ev|every)\s*!?\s+/, 'every ').replace(/\bquarter\b/, '3 months').replace(/\bwork ?day\b/, 'weekday');
     let ok = true, start = '', at = '';
-    t = t.replace(/\s+(?:until|till|ending|end|for) .*$/, () => { ok = false; return ''; }); // the app's repeats don't end
+    t = t.replace(/\s+(?:until|till|ending|end|for) .*$/, () => { ok = false; return ''; }); // an ending isn't read from Todoist
     const repeats = /^every /.test(t) || /^(?:daily|weekly|monthly|yearly)\b/.test(t);
     // The time comes out first. Todoist's 7:30 is in the morning, where someone typing it here might mean the evening.
     t = t.replace(/(?:^|\s)(?:(?:at|@)\s*)?(\d{1,2}):(\d\d)(?:\s*([ap])\.?m\.?)?(?=\s|$)|(?:^|\s)(?:(?:at|@)\s*)?(\d{1,2})\s*([ap])\.?m\.?(?=\s|$)|\s(?:at|@)\s*(\d{1,2})(?=\s|$)/, (all, h, m, half, h2, half2, h3) => {

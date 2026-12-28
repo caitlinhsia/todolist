@@ -42,3 +42,9 @@ test('more ways to say that something repeats', () => {
   assert.deepEqual(rep('swim mon 9-11'), ['swim 9-11', '2026-12-28', '09:00', null]); assert.deepEqual(rep('read ch 3-5 thursday'), ['read ch 3-5', '2026-12-31', '', null]);
   for (const t of ['check mail every weekday but friday', 'report monthly on 5 clients', 'bi-weekly meeting', 'watch nightly news', 'score was 3-5']) assert.deepEqual(rep(t), [t, '', '', null], t);
 });
+test('repeats that end', () => {
+  const rep = t => { const r = W.parse(t, at(7)); return [r.text, r.due, r.at, r.repeat && W.repeatText(r.repeat, r.due)]; };
+  assert.deepEqual(rep('bio lab every tues until may 15 at 3pm'), ['bio lab', '2026-12-29', '15:00', 'Every Tuesday until May 15']); assert.deepEqual(rep('call gran every sun until june'), ['call gran', '2026-12-27', '', 'Every Sunday until May 31']);
+  assert.deepEqual(rep('piano wednesdays through june'), ['piano', '2026-12-30', '', 'Every Wednesday until Jun 30']); assert.deepEqual(rep('run every tue until wed'), ['run', '2026-12-29', '', null]);
+  assert.deepEqual(rep('call bank every mon thru fri 9am'), ['call bank', '2026-12-28', '09:00', 'Every weekday']); assert.equal(rep('read every day until 5pm')[3], 'Every day'); assert.equal(rep('read every day until end of semester')[3], 'Every day');
+});

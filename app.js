@@ -647,7 +647,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (i.due === day || !i.repeat) return i.due === day;
     let d = i.base || i.due;
     for (let k = 0; k < 800 && d < day; k++) d = When.next(i.repeat, d, When.date(d).getTime() + L.DAY / 2);
-    return d === day;
+    return d === day && !(i.repeat.end && day > i.repeat.end);
   };
   const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && ((i.due < day && !L.lapsed(s, i, t)) || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
   function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><span class="slot">${face(i)}</span><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing planned. That’s fine.</li>'; }
@@ -1520,7 +1520,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       const i = L.get(s, d.id), timed = s.focus?.id === d.id, had = timed ? L.spentOn(s, i, Date.now()) : 0, took = had >= 6e4 ? ` in ${LookBack.minutes(had)}` : '';
       Remind.clear('i-' + i.id);
       if (timed) Voice.quiet();
-      change(() => L.move(s, d.id, 'done', Date.now()), () => [i.repeat ? `Done${took}. Next: ${whenDay(L.get(s, d.id))}` : `Done${took}: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
+      change(() => L.move(s, d.id, 'done', Date.now()), () => [L.get(s, d.id)?.state === 'later' ? `Done${took}. Next: ${whenDay(L.get(s, d.id))}` : `Done${took}: ${cut(i.text)}`, timed ? '<button data-a="rest">Take a break</button>' : '']);
       play('done');
       say([`Done: ${i.text}`], true);
       Scene.glow();
