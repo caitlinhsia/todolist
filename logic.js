@@ -707,8 +707,11 @@
     return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !rested(i, now) && !early(i, now) && !resting(i, now))
       .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? !a.due || !b.due ? !a.due - !b.due : near(a, b) : 0) || rankPri(a) - rankPri(b) || b.touched - a.touched);
   }
-  function pickForMe(s, now, rnd = Math.random) {
-    const all = suggest(s, now);
+  // `not` is the one that's up already. What's left of today comes before anything that's for another day, even if it was up before.
+  function pickForMe(s, now, rnd = Math.random, not = '') {
+    const all = suggest(s, now).filter(i => i.id !== not), today = addDays(now, 0), ahead = i => !i || (i.due > today && !(i.remind > 0 && i.remind <= now));
+    const left = ahead(all[0]) ? s.items.filter(i => i.state === 'today' && i.id !== not && !rested(i, now)) : [];
+    if (left.length) return left[Math.floor(rnd() * left.length)];
     if (!all.length) return null;
     return pressing(all[0], now) || all[0].carried ? all[0] : all[Math.floor(rnd() * all.length)];
   }

@@ -1531,7 +1531,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       Scene.glow();
       if (tab === 'timer') scrollTo(0, 0);
     },
-    pick: () => { const i = L.pickForMe(s, Date.now()); if (!i) return; resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
+    pick: () => { const up = s.focus ? null : current(), i = L.pickForMe(s, Date.now(), Math.random, s.focus?.id || up?.id) || up; if (!i) { if (sheet.open) sheet.close(); return toast('Nothing else for now'); } resume = ''; if (s.focus) return go(i.id); if (sheet.open) sheet.close(); tab = 'timer'; fresh = ''; change(() => { delete s.rest; L.bringUp(s, i.id, Date.now(), true); }); play('pick'); scrollTo(0, 0); },
     note: d => { sheet.close(); change(() => { L.move(s, d.id, 'note', Date.now()); const i = L.get(s, d.id); if (i && !i.parent && !i.onmap) i.apart = true; if (L.get(s, i?.parent)?.list) i.kept = true; }, 'Now a note'); },
     task: d => { sheet.close(); change(() => asTask(d.id), 'Now a to-do'); },
     recap: d => { const over = LookBack.recap(s, Date.now()), w = d.k ? LookBack.recap(s, Date.now(), true) : over; if (!w) return; open(LookBack.recapSheet(w, esc, lasted)); sheet.querySelector('.recap').classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 2);

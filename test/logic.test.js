@@ -382,3 +382,13 @@ test('a repeat that ends: its last one is an ordinary to-do, and nothing comes a
   ({ s, i } = start()); L.toDay(s, i.id, '2027-01-22', day(5)); assert.equal(L.clean(JSON.parse(JSON.stringify(s)), day(5)).items[0].repeat.end, '2027-01-20', 'one moved past the end leaves the rest');
   ({ s, i } = start()); L.rollover(s, day(28)); assert.ok(i.due <= '2027-01-20', i.due);
 });
+
+test('picking for you stays with today until it’s done, and never picks what’s up already', () => {
+  const now = new Date(2026, 11, 28, 15).getTime(), s = L.empty(now);
+  for (const x of ['quiz today', 'essay today', 'dentist tomorrow 2pm', 'pay rent fri']) L.capture(s, x, now);
+  let up = '', seen = new Set();
+  for (let k = 0; k < 20; k++) { const i = L.pickForMe(s, now + k, Math.random, up); assert.ok(['quiz', 'essay'].includes(i.text), i.text); assert.notEqual(i.id, up); L.bringUp(s, i.id, now + k, true); up = i.id; seen.add(i.text); }
+  assert.equal(seen.size, 2);
+  for (const i of s.items.filter(i => i.state === 'today')) L.move(s, i.id, 'done', now);
+  assert.equal(L.pickForMe(s, now).text, 'dentist', 'then what’s next');
+});

@@ -560,3 +560,8 @@ test('Undo keeps what’s been typed since', opts, () => app({ items: [it('a', '
   if (await p.locator('[data-a=undo]').count()) await p.locator('[data-a=undo]').click(); await p.waitForTimeout(900);
   assert.match(JSON.stringify((await t.saved())), /Physics/);
 }));
+
+test('Pick for me always answers, even with nothing else to pick', opts, () => { const d = k => new Date(now + k * 864e5).toLocaleDateString('sv'); return app({ items: [it('a', 'Quiz', { due: d(0), state: 'today' }), it('b', 'Gym', { state: 'later', due: d(6), repeat: { n: 1, unit: 'week', days: [], on: 0 } })] }, async t => {
+  const { p } = t; await t.to('timer'); await p.click('#doing'); await p.locator('[data-a=pick]').click(); await p.waitForTimeout(300); assert.ok(!await p.locator('dialog[open]').count()); assert.match(await p.innerText('#view'), /Quiz/);
+  await p.locator('#view .main', { hasText: 'Start' }).first().click(); await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'pick'; b.id = 'tryit'; document.querySelector('#view').append(b); b.click(); }); await p.waitForTimeout(300); assert.match(await p.innerText('body'), /Nothing else for now/);
+}); });
