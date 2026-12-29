@@ -610,7 +610,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   /* Home: the next thing, then what else is for today or, one tap away, what's coming this week. */
   // What you were in the middle of, and where you got to. Its name opens it, like any other.
-  const named = i => `<div class="named p${i.pri}"><button class="tick" id="h-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><h2><button id="hn-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}</button></h2></div>`;
+  const named = i => `<div class="named p${i.pri}${i.text.length > 48 ? ' wordy' : ''}"><button class="tick" id="h-${esc(i.id)}" data-a="finish" data-id="${esc(i.id)}" aria-label="Done: ${esc(i.text)}"></button><h2><button id="hn-${esc(i.id)}" data-a="edit" data-id="${esc(i.id)}"><span>${esc(i.text)}</span></button></h2></div>`;
   function midway(i) {
     const at = [i.left ? `You left off: ${i.left}` : stepText(i), sofar(i)].filter(Boolean).join(' · ');
     return `<div class="upnext"><p>You were doing</p>${named(i)}<div class="under"><p>${esc(at)}</p>${lit(i)}</div>

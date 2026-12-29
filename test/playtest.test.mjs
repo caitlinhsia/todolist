@@ -572,3 +572,9 @@ test('on a small phone, Today, Upcoming and Lists stay on one line, whatever els
   await t.to('todo'); await flat(); await p.click('[data-a=planday]'); await p.locator('dialog .main').click(); await t.to('todo'); await flat(); assert.equal(await p.locator('#bydate').count(), 0, 'a plan has its own order');
   await p.click('#as-soon'); await flat(); assert.equal(await p.locator('#bydate').count(), 0);
 }));
+
+test('a very long to-do doesn’t take over Home', opts, () => app({ items: [it('a', 'Email the financial aid office about the scholarship form and ask whether the deadline moved because of the holiday break, then tell mom what they said'), it('b', 'Quiz')] }, async t => {
+  const { p } = t; await p.setViewportSize({ width: 360, height: 740 });
+  const at = await p.locator('.upnext h2').boundingBox(), tick = await p.locator('.named .tick').boundingBox(); assert.ok(at.height < 110, at.height); assert.ok(Math.abs(tick.y + tick.height / 2 - (at.y + 14)) < 8, 'the tick is beside its first line');
+  assert.ok(await p.locator('#new').evaluate(e => e.getBoundingClientRect().bottom < innerHeight - 60)); await p.click('.upnext h2 button'); assert.match(await p.inputValue('#e-text'), /what they said$/);
+}));

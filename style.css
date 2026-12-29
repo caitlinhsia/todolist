@@ -269,7 +269,7 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 /* Home */
 .hero{min-height:min(58dvh,500px);padding:84px max(var(--side),calc((100vw - 760px)/2)) 34px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
 .hello h1{font-size:clamp(1.25rem,2vw,1.5rem);font-weight:400;letter-spacing:0}
-.upnext{max-width:620px}.upnext h2{font-size:clamp(1.75rem,3.4vw,2.5rem);font-weight:300;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}.upnext p{margin-top:8px}.named{display:flex;align-items:flex-start;gap:4px}.named.p0{--ring:currentColor}.named .tick{margin-top:max(-4px,calc((clamp(1.75rem,3.4vw,2.5rem)*1.25 - 44px)/2))}.running{margin-top:14px}.running span{overflow-wrap:anywhere}.running small{display:block;color:var(--soft)}.running .line{flex:none}.upnext .row{margin-top:20px}
+.upnext{max-width:620px}.upnext h2{font-size:var(--big,clamp(1.75rem,3.4vw,2.5rem));font-weight:300;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}.upnext p{margin-top:8px}.named{display:flex;align-items:flex-start;gap:4px}.named.p0{--ring:currentColor}.named .tick{margin-top:max(-4px,calc((var(--big,clamp(1.75rem,3.4vw,2.5rem))*1.25 - 44px)/2))}.running{margin-top:14px}.running span{overflow-wrap:anywhere}.running small{display:block;color:var(--soft)}.running .line{flex:none}.upnext .row{margin-top:20px}
 .hero .ja{top:88px;right:max(var(--side),calc((100vw - 760px)/2))}
 .home{display:grid;grid-template-columns:minmax(0,1fr);gap:34px;padding:14px max(var(--side),calc((100vw - 760px)/2)) 40px}
 .home>div{display:grid;gap:30px;align-content:start}
@@ -313,6 +313,8 @@ body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
 /* Long names keep to a couple of lines here; the whole of it is a tap away. */
 .clip,.doing small,.going .task h1,.upnext h2,.upnext p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .doing small{-webkit-line-clamp:1}.upnext h2{-webkit-line-clamp:3;padding-bottom:.08em}
+/* The title is a button, which can't be cut off between lines from outside, so the words in it are. A long one is set smaller. */
+.upnext h2 button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding-bottom:.08em}.wordy{--big:clamp(1.375rem,2.6vw,1.75rem)}
 /* A phone on its side: the dial on the left, the rest beside it. */
 @media(max-height:500px) and (min-width:560px){
   .now{--rest:140px;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:safe center;gap:12px clamp(20px,5vw,56px);padding-top:56px}
