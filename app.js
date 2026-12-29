@@ -1388,7 +1388,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     // Added to a day in Upcoming. Its box stays, for the next one.
     onto: (day, text, box) => { change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy }))); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
     busy: () => drag.busy(), here: () => tab === 'todo' });
-  Notes.use({ s: () => s, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
+  Notes.use({ s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.

@@ -578,3 +578,9 @@ test('a very long to-do doesn’t take over Home', opts, () => app({ items: [it(
   const at = await p.locator('.upnext h2').boundingBox(), tick = await p.locator('.named .tick').boundingBox(); assert.ok(at.height < 110, at.height); assert.ok(Math.abs(tick.y + tick.height / 2 - (at.y + 14)) < 8, 'the tick is beside its first line');
   assert.ok(await p.locator('#new').evaluate(e => e.getBoundingClientRect().bottom < innerHeight - 60)); await p.click('.upnext h2 button'); assert.match(await p.inputValue('#e-text'), /what they said$/);
 }));
+
+test('a note or a map can be deleted from the list of them, and put back', opts, () => app({ items: [it('m', 'School', { state: 'note', hub: true }), it('c', 'chem', { state: 'note', parent: 'm' })], pages: [{ id: 'p1', kind: 'page', text: 'Biology', a: 'plants', made: now, touched: now }] }, async t => {
+  const { p } = t; await t.to('notes'); const names = async () => (await p.locator('.n-open b').allTextContents()).sort(), had = await names(); assert.equal(had.length, 2);
+  await p.locator('.n-card', { hasText: 'Biology' }).hover(); await p.click('.n-card .bin[aria-label="Delete: Biology"]'); assert.deepEqual(await names(), ['School']); await p.click('[data-a=undo]'); assert.deepEqual(await names(), had);
+  await p.locator('.n-card', { hasText: 'School' }).hover(); await p.click('.n-card .bin[aria-label="Delete: School"]'); assert.deepEqual(await names(), ['Biology']); await p.click('[data-a=undo]'); assert.deepEqual(await names(), had);
+}));

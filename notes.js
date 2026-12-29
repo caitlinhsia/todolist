@@ -142,7 +142,7 @@
     const s = all().map(p => ({ id: p.id, kind: p.kind, name: title(p), touched: p.touched, p }));
     return [...s, ...maps()].sort((a, b) => b.touched - a.touched);
   }
-  const card = e => `<li class="n-card"><button type="button" class="n-open" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><b>${A.esc(e.name)}</b>${e.kind === 'map' ? `${pic('map')}<span class="sr">, mind map</span>` : ''}</button></li>`;
+  const card = e => `<li class="n-card"><button type="button" class="n-open" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><b>${A.esc(e.name)}</b>${e.kind === 'map' ? `${pic('map')}<span class="sr">, mind map</span>` : ''}</button><button type="button" class="play bin" data-a="note-drop" data-nid="${A.esc(e.id)}" data-kind="${e.kind}" aria-label="Delete: ${A.esc(e.name)}" title="Delete">${A.bin}</button></li>`;
   // Notes with these words, for the search here and the one on To do. The to-dos on a map are found as to-dos.
   function search(q) {
     const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || '' }));
