@@ -1365,7 +1365,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (!L.capture(clone(s), text, Date.now(), {}, { dmy }).length) return $('head').focus();
     try { localStorage.removeItem(HEAD); } catch {}
     sheet.close();
-    change(() => { made = L.capture(s, text, Date.now(), {}, { dmy }); alarm(made); }, () => `Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`);
+    // Shown where all of them can be seen, or a page with only today's could look as if they were lost.
+    change(() => { made = L.capture(s, text, Date.now(), {}, { dmy }); alarm(made); if (tab === 'todo' && ['today', 'soon'].includes(Lists.view()) && made.some(i => i.due !== L.addDays(Date.now(), 0))) Lists.to('all'); }, () => `Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`);
     play('add');
   }
   const whenDay = i => { const d = dayText(i.due).replace(/^From /, ''); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };

@@ -528,3 +528,11 @@ test('Escape leaves the add box, keeping what’s typed, and then the keys work'
   await p.keyboard.press('2'); await p.waitForTimeout(200); assert.match(await p.innerText('#view h1'), /To do/); assert.equal(await p.inputValue('#new'), 'half a tho');
   await p.keyboard.press('f'); await p.keyboard.type('ess'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Shift+?'); await p.waitForTimeout(200); assert.match(await p.innerText('dialog h1'), /Keyboard/);
 }));
+
+test('after emptying your head, what was added is in sight', opts, () => app({ items: [it('a', 'Old one')] }, async t => {
+  const { p } = t, pour = async x => { await p.click('#head-open'); await p.fill('#head', x); await p.click('dialog .main'); await p.waitForTimeout(250); };
+  await t.to('todo'); await pour('call mom tomorrow\nmath hw fri\nbuy milk');
+  for (const x of ['call mom', 'math hw', 'buy milk']) assert.ok(await p.locator('main .todo', { hasText: x }).first().isVisible(), x);
+  await p.click('#as-today'); await pour('laundry today\ndishes today'); assert.equal(await p.getAttribute('#as-today', 'aria-current') ?? await p.getAttribute('#as-today', 'aria-pressed') ?? await p.getAttribute('#as-today', 'aria-selected'), 'true', 'all for today, so it stays');
+  assert.ok(await p.locator('main .todo', { hasText: 'dishes' }).first().isVisible());
+}));
