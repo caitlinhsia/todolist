@@ -536,3 +536,12 @@ test('after emptying your head, what was added is in sight', opts, () => app({ i
   await p.click('#as-today'); await pour('laundry today\ndishes today'); assert.equal(await p.getAttribute('#as-today', 'aria-current') ?? await p.getAttribute('#as-today', 'aria-pressed') ?? await p.getAttribute('#as-today', 'aria-selected'), 'true', 'all for today, so it stays');
   assert.ok(await p.locator('main .todo', { hasText: 'dishes' }).first().isVisible());
 }));
+
+test('a pasted list is one to-do for each line, in every box, just as if it was typed there', opts, () => app({ items: [it('l', 'Groceries', { state: 'note', list: 'do' }), it('x', 'Bread', { parent: 'l' })] }, async t => {
+  const { p } = t, paste = (sel, text) => p.locator(sel).first().evaluate((e, text) => { e.focus(); const d = new DataTransfer(); d.setData('text', text); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
+  const of = async x => { await p.waitForTimeout(300); return (await t.saved()).items.find(i => i.text === x); }, day = new Date(now).toLocaleDateString('sv');
+  await t.to('todo'); await p.click('#new'); await p.keyboard.type('zero '); await paste('#new', 'one\r\n- two\n\nthree');
+  for (const x of ['zero one', 'two', 'three']) { assert.equal((await of(x))?.due, day, x); assert.ok(await p.locator('main .todo', { hasText: x }).first().isVisible()); }
+  await p.click('#as-lists'); await p.locator('main button', { hasText: 'Groceries' }).first().click(); await paste('.ladd input', 'eggs\nmilk'); assert.equal((await of('eggs')).parent, 'l'); assert.equal((await of('milk')).parent, 'l');
+  await t.to('todo'); await p.click('#as-soon'); await p.locator('[data-a=dayadd]').nth(1).click(); await paste('.ladd input', 'call sam\ncall jo'); assert.equal((await of('call jo')).due, new Date(now + 864e5).toLocaleDateString('sv')); assert.ok(await of('call sam'));
+}));

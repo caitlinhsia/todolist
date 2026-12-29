@@ -241,7 +241,7 @@
   document.addEventListener('submit', e => {
     const f = e.target;
     if (f.matches('.ladd')) {
-      const box = f.querySelector('input'), text = box.value, id = current(), sec = f.dataset.sec;
+      const box = f.querySelector('input'), text = box.dataset.many || box.value, id = current(), sec = f.dataset.sec;
       if (!text.trim()) return;
       if (f.dataset.day) return A.onto(f.dataset.day, text, box.id);
       box.value = '';

@@ -1794,21 +1794,22 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (i) replan(i); else { at.innerHTML = fields(draft(), 'n'); Ink.paint(); }
     (at.querySelector(`select[data-p=${name}]`))?.focus();
   });
+  const inBox = e => e.dataset.many || e.value; // several lines, if they were pasted
   document.addEventListener('submit', e => {
     const f = e.target;
     if (f.method === 'dialog') return;
     e.preventDefault();
     if (f.id === 'stepadd') moreSteps();
     else if (f.id === 'capture') {
-      if (!box.value.trim()) return;
-      const text = box.value;
+      if (!inBox(box).trim()) return;
+      const text = inBox(box);
       box.value = ''; typed.set('park');
       change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), s.focus ? 'Parked. Back to it.' : 'Added to your list');
       play('add');
     } else if (f.id === 'add') {
-      put($('new').value, f.dataset.day);
+      put(inBox($('new')), f.dataset.day);
     } else if (f.id === 'jot') {
-      const text = $('jotbox').value;
+      const text = inBox($('jotbox'));
       if (!text.trim()) return $('jotbox').focus();
       $('jotbox').removeAttribute('id'); // added, so closing has nothing to keep
       sheet.close();
@@ -1828,7 +1829,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       change(() => { [made] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([made]); if (!s.focus) L.bringUp(s, made.id, Date.now(), true); });
       s.focus ? go(made.id) : actions['take-up']({ id: made.id });
     } else if (f.id === 'dayform') {
-      const text = $('daybox').value, day = f.dataset.day;
+      const text = inBox($('daybox')), day = f.dataset.day;
       if (!text.trim()) return $('daybox').focus();
       change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy })));
       play('add'); typed.set(`day ${day}`);
@@ -1866,15 +1867,17 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   });
   // A pasted list becomes separate thoughts, even in the one-line box.
   document.addEventListener('paste', e => {
-    if (e.target !== box && !['new', 'stepbox'].includes(e.target.id)) return;
+    const add = e.target.matches?.('#new,#jotbox,#daybox,.ladd input');
+    if (e.target !== box && !add && e.target.id !== 'stepbox') return;
     const text = e.clipboardData.getData('text');
     if (!text.trim().includes('\n')) return;
     e.preventDefault();
     if (e.target.id === 'stepbox') { const el = e.target; for (const t of text.split('\n')) { el.value = t; moreSteps(); } el.value = ''; return; }
-    if (e.target !== box) return put(text);
-    play('add');
-    const made = L.add(clone(s), text, Date.now()).length;
-    change(() => L.add(s, text, Date.now()), `Added ${made} things`);
+    // A box keeps to one line, so all of them are handed over beside it, with whatever was typed already, as if Add was pressed.
+    const el = e.target;
+    el.dataset.many = el.value.slice(0, el.selectionStart) + text + el.value.slice(el.selectionEnd);
+    el.form.requestSubmit();
+    delete el.dataset.many;
   });
   // Single keys, for a computer. Never while typing, with a sheet open, or with Ctrl, Alt or Cmd held.
   // D and L only work on a to-do that has been moved to, so typing with no box open can't finish anything.
