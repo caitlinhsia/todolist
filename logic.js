@@ -93,7 +93,7 @@
         spent: Math.max(0, num(r.spent, 0)), carried: !!r.carried,
         at: /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at) && W.valid(r.due) ? r.at : '',
         pri: [1, 2, 3].includes(r.pri) ? r.pri : 0,
-        repeat: W.valid(r.due) && r.state !== 'done' ? W.repeat(r.repeat, r.due) : null,
+        repeat: W.valid(r.due) && r.state !== 'done' ? W.repeat(r.repeat, W.valid(r.base) ? r.base : r.due) : null,
         parent: str(r.parent),
         // Only there when used, so that a save from before they existed doesn't look changed to sync.js.
         ...(num(r.again, 0) > 0 && { again: r.again }), ...(num(r.late?.at, 0) > 0 && num(r.late.of, 0) > 0 && { late: { at: r.late.at, of: r.late.of } }), ...(r.state === 'done' && str(r.of) && { of: r.of }),
