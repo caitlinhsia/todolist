@@ -614,3 +614,12 @@ test('on a small phone held sideways, the tabs stay in sight', opts, () => app({
     }
   }
 }));
+
+test('Undo, taken along to the timer, covers nothing you can press', opts, () => app({ items: [it('a', 'Essay'), it('b', 'Quiz'), it('c', 'Finish the long history essay about the causes of the war')] }, async t => {
+  const { p } = t;
+  for (const [width, height] of [[360, 664], [360, 740], [390, 844]]) {
+    await p.setViewportSize({ width, height }); await t.to('todo'); await p.locator('.todo .bin').first().click(); await t.to('timer'); await p.waitForTimeout(200);
+    const hit = await p.evaluate(() => { const b = document.querySelector('#toast').getBoundingClientRect(); return [b.height > 20, ...[...document.querySelectorAll('header button, nav button, #view button, #view input, #view select')].filter(e => e.checkVisibility()).filter(e => { const r = e.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map(e => e.innerText || e.id)]; });
+    assert.deepEqual(hit, [true], `${width}x${height}`); await p.click('[data-a=undo]');
+  }
+}));
