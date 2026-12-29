@@ -512,3 +512,12 @@ test('typing a topic on a phone’s map doesn’t push the others off the side',
   const off = await p.evaluate(() => [...document.querySelectorAll('.map-node'), document.getElementById('map-type')].filter(e => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth; }).map(e => e.textContent || 'the box'));
   assert.deepEqual(off, []);
 }));
+
+test('the day a repeat ends can be picked, changed and cleared', opts, () => { const d = k => new Date(now + k * 864e5).toLocaleDateString('sv'); return app({ items: [it('a', 'Lab', { state: 'later', due: d(1), repeat: { n: 1, unit: 'week', days: [], on: 0 } }), it('b', 'Essay')] }, async t => {
+  const { p } = t, end = async () => (await t.saved()).items.find(i => i.id === 'a').repeat.end, set = v => p.locator('#e-end').evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  await t.to('todo'); await p.click('#as-soon'); await p.locator('main .item', { hasText: 'Lab' }).first().click(); await p.evaluate(() => document.querySelectorAll('dialog details').forEach(x => x.open = true));
+  await set(d(3)); assert.match(await p.innerText('#e-no-end'), /or later/); assert.equal(await end(), undefined);
+  await set(d(30)); assert.equal(await end(), d(30)); assert.match(await p.locator('select[data-p=repeat]').evaluate(e => e.selectedOptions[0].text), / until /); assert.ok(!await p.isVisible('#e-no-end'));
+  await set(''); assert.equal(await end(), undefined); assert.ok(await p.isVisible('#e-no-end'));
+  await p.selectOption('select[data-p=repeat]', ''); assert.equal(await p.locator('#e-end').count(), 0);
+}); });

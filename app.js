@@ -857,7 +857,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent, i.est]);
   // What's folded away still says what's in it.
   const kept = i => [i.pri && `${PRI[i.pri]} priority`, atText(i), i.est && lasting(i.est), L.topicOf(s, i)?.text].filter(Boolean).join(' · ');
-  const replan = i => { $('e-plan').innerHTML = fields(i, 'e', 'due'); $('e-rest').innerHTML = fields(i, 'e', 'rest'); $('e-kept').textContent = kept(i); $('e-spread').innerHTML = spreadRow(i); };
+  const replan = i => { $('e-plan').innerHTML = fields(i, 'e', 'due'); $('e-rest').innerHTML = fields(i, 'e', 'rest'); $('e-kept').textContent = kept(i); $('e-spread').innerHTML = spreadRow(i); $('e-stop').innerHTML = stopRow(i); };
+  // The day a repeat ends, if it does. It has to leave room for at least one more.
+  const secondOf = i => When.next(i.repeat, i.base || i.due, When.date(i.base || i.due).getTime() + L.DAY / 2);
+  const stopRow = i => i.repeat && i.due ? `<label><span>Repeats until <small id="e-no-end"${i.repeat.end ? ' hidden' : ''}>no end</small></span><input id="e-end" type="date" min="${secondOf(i)}" value="${esc(i.repeat.end || '')}"></label>` : '';
   // Which section of its list it's in, if the list has any.
   const inSection = i => { const secs = L.get(s, i.parent)?.secs; return secs ? `<label>Section<select id="e-sec"><option value="">None</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === i.sec ? ' selected' : ''}>${esc(x.text)}</option>`).join('')}</select></label>` : ''; };
   function edit(i) {
@@ -872,6 +875,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       <details><summary><span>Priority, time and list<small id="e-kept">${esc(kept(i))}</small></span></summary><div class="stackup">
         <div class="pills" id="e-rest" data-id="${id}">${fields(i, 'e', 'rest')}</div>
         <div class="pair"><label><span>Time <small id="e-no-at" ${i.at ? 'hidden' : ''}>not set</small></span><input id="e-at" type="time" value="${esc(i.at)}"></label><label>List<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
+        <div id="e-stop">${stopRow(i)}</div>
         <label>How long it takes<select id="e-est">${lengths(i.est).map(([v, l]) => `<option value="${v}" ${v === String(i.est || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <datalist id="e-topics">${topics.map(x => `<option value="${esc(x.text)}">`).join('')}</datalist><span id="e-in">${inSection(i)}</span>
         <div class="row between" id="e-place">${place(i)}</div>
@@ -1753,6 +1757,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (el.id === 'e-est') {
       const i = L.get(s, $('e-plan').dataset.id);
       span(i, +el.value); i.touched = t; save(); $('e-kept').textContent = kept(i);
+      return;
+    }
+    if (el.id === 'e-end') {
+      const i = L.get(s, $('e-plan').dataset.id), day = el.value, first = secondOf(i), say = (words, shown) => { $('e-no-end').textContent = words; $('e-no-end').hidden = !shown; };
+      if (day && day < '2000') return; // still typing the year
+      if (day && day < first) return say(`needs ${dayText(first)} or later`, true);
+      const { end, ...rest } = i.repeat;
+      i.repeat = day ? { ...rest, end: day } : rest; i.touched = t; save();
+      say('no end', !day); $('e-plan').innerHTML = fields(i, 'e', 'due');
       return;
     }
     if (el.id === 'e-sec') { const i = L.get(s, $('e-plan').dataset.id); Lists.place(s, i.id, i.parent, el.value, undefined, t); return save(); }
