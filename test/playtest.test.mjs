@@ -590,3 +590,7 @@ test('a long step in a routine can be read to the end', opts, () => app({ items:
   await p.locator('dialog button', { hasText: 'Morning' }).first().click(); await p.fill('dialog textarea', 'Drink a whole glass of water before you look at your phone, even if you want to check it'); await p.locator('dialog .main').first().click();
   const h = p.locator('.run h1'); assert.match(await h.innerText(), /check it$/); assert.ok(await h.evaluate(e => e.scrollHeight <= e.clientHeight + 2), 'nothing is cut off');
 }));
+
+test('what’s tapped doesn’t flash bright blue', opts, () => app({ items: [it('a', 'Essay')] }, async t => {
+  const c = await t.p.evaluate(() => getComputedStyle(document.querySelector('nav button')).webkitTapHighlightColor); assert.match(c, /0\.09\)|\/ 0\.09/, c);
+}));

@@ -118,6 +118,8 @@ body:has(footer[hidden]){--foot:0px}
   .now.going{--rest:350px;padding-bottom:88px}.now.going:has(.stepnow,.stepdone){--rest:428px}
 }
 /* A strip of the scene above the lists */
+/* What's tapped answers with a hint of ink, not the browser's bright blue. */
+html{-webkit-tap-highlight-color:color-mix(in srgb,var(--ink) 9%,transparent)}
 .strip,.hero{position:relative;isolation:isolate}
 /* The scene melts into the page instead of stopping at a line. */
 :is([data-scene=sea],[data-scene=peak]) :is(.strip,.hero)::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) calc(60% - 45%*var(--night,0)),transparent),color-mix(in srgb,var(--bg) calc(40% - 32%*var(--night,0)),transparent) 48px,color-mix(in srgb,var(--bg) calc(6% - 6%*var(--night,0)),transparent) 34%,color-mix(in srgb,var(--bg) calc(56% - 28%*var(--night,0)),transparent) 62%,var(--bg) 98%)}
