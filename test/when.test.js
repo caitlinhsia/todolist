@@ -161,7 +161,7 @@ test('nothing is lost or left half said', () => {
   assert.deepEqual(p('read 3:16'), ['read 3:16', '', '', '']);
   assert.deepEqual(p('fix bug #42'), ['fix bug #42', '', '', '']);
   assert.deepEqual(p('sums #4maths'), ['sums', '', '', '4maths']);
-  for (const x of ['shop sat or sun', 'call today or tomorrow at 5', 'report every last friday', 'club first monday of the month']) assert.deepEqual(p(x), [x, '', '', '']);
+  for (const x of ['shop sat or sun', 'call today or tomorrow at 5', 'report every second friday', 'club first monday of the month']) assert.deepEqual(p(x), [x, '', '', '']);
   assert.deepEqual(p('tidy or shop sat'), ['tidy or shop', '2027-01-02', '', '']);
   for (const x of ['stretch daily for 10 min', 'stretch daily 10 min']) { const r = W.parse(x, now); assert.deepEqual([r.text, r.repeat?.unit, r.long], ['stretch', 'day', 10]); }
   assert.equal(W.parse('sort the daily 5 news', now).repeat, null);
@@ -255,4 +255,24 @@ test('330pm, @ 3, the last day of the month and on weekends', () => {
   const w = W.parse('vacuum on weekends', t); assert.equal(w.text, 'vacuum'); assert.deepEqual(w.repeat.days, [0, 6]);
   // These aren't times or repeats.
   for (const x of ['buy eggs @ 3', 'read page 330', 'run 400 am I crazy', 'plan the last day of the month party', 'stop working on weekends so much', 'email sam@3dprint.com']) assert.deepEqual(p(x), [x, '', ''], x);
+});
+
+test('every first monday, and the last day of every month', () => {
+  const t = new Date(2026, 11, 28, 10, 0).getTime(), p = x => W.parse(x, t); // a Monday, the last one of the month
+  const run = (r, due, n) => { const out = []; for (let k = 0; k < n; k++) out.push(due = W.next(r, due, W.date(due).getTime() + 432e5)); return out; };
+  for (const x of ['club every first monday', 'club every 1st mon', 'club first monday of every month', 'club on the first monday of each month', 'club every first monday of the month', 'club monthly on the first monday']) {
+    const r = p(x); assert.deepEqual([r.text, r.due, r.repeat.which, r.repeat.days], ['club', '2027-01-04', 1, [1]], x);
+    assert.deepEqual(run(r.repeat, r.due, 3), ['2027-02-01', '2027-03-01', '2027-04-05']); assert.equal(W.repeatText(r.repeat, r.due), 'First Monday of every month');
+  }
+  let r = p('pay sam every last friday 5pm'); assert.deepEqual([r.text, r.due, r.at], ['pay sam', '2027-01-29', '17:00']); assert.deepEqual(run(r.repeat, r.due, 3), ['2027-02-26', '2027-03-26', '2027-04-30']);
+  assert.equal(p('x last monday of every month').due, '2026-12-28');
+  for (const x of ['rent every last day of the month', 'rent last day of every month', 'rent on the last day of each month', 'rent end of every month']) {
+    r = p(x); assert.deepEqual([r.text, r.due], ['rent', '2026-12-31'], x); assert.deepEqual(run(r.repeat, r.due, 4), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']); assert.equal(W.repeatText(r.repeat, r.due), 'Last day of every month');
+  }
+  r = p('club every first monday until march 10'); assert.equal(r.repeat.end, '2027-03-10'); assert.equal(r.repeat.which, 1); assert.equal(W.repeatText(r.repeat, r.due), 'First Monday of every month until Mar 10');
+  // Every other one, as before, and things that only sound like it.
+  assert.deepEqual(p('call every 2nd monday').repeat, { n: 2, unit: 'week', days: [1], on: 0 });
+  assert.equal(p('read every last page').repeat, null); assert.equal(p('first monday back at school').repeat, null);
+  // Nothing half right gets through.
+  assert.equal(W.repeat({ n: 1, unit: 'month', days: [9], which: 1 }, '2027-01-04').which, undefined); assert.equal(W.repeat({ n: 1, unit: 'week', days: [1], which: 1 }, '2027-01-04').which, undefined);
 });

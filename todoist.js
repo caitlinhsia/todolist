@@ -98,8 +98,8 @@
     }).trim();
     const look = (words, base) => { const r = W.parse(`x ${words}`, base, { dmy, not: ['pri', 'topic', 'long'] }); return r.text === 'x' && r.due ? r : null; };
     if (repeats) t = t.replace(/\s+(?:starting|start|from)\s+(?:on\s+)?(.+)$/, (all, d) => { start = look(d, then)?.due || ''; if (!start) ok = false; return ''; }).trim();
-    // "every 3rd friday" is one Friday a month, which the app can't do.
-    if (/^every (?:\d+(?:st|nd|rd|th)|first|second|third|fourth|last) [a-z]/.test(t) && !look(t.slice(6), now)) return { ...NONE, ok: false };
+    // "every 3rd friday" is one Friday a month. Here "every 2nd friday" is every other one, so that isn't guessed at.
+    if (!look(t, now)?.repeat?.which && /^every (?:\d+(?:st|nd|rd|th)|first|second|third|fourth|last) [a-z]/.test(t) && !look(t.slice(6), now)) return { ...NONE, ok: false };
     const time = at ? ` at ${at}` : '';
     let r = look(t + time, repeats ? now : then);
     if (repeats && !r?.repeat) {
@@ -111,13 +111,13 @@
     let { due, repeat } = r;
     if (start && repeat) {
       // Its first turn on or after that day, and still to come.
-      const day = W.date(start), days = repeat.days;
+      const day = W.date(repeat.which ? look(t, W.date(start).getTime() + 432e5).due : start), days = repeat.days;
       if (days.length) while (!days.includes(day.getDay())) day.setDate(day.getDate() + 1);
       due = W.ymd(day);
       repeat = W.repeat({ ...repeat, on: 0 }, due);
       if (due < L.addDays(now, 0)) due = W.next(repeat, due, now - L.DAY);
     }
-    const vague = !!repeat && !start && (repeat.n > 1 || (repeat.unit === 'week' && !repeat.days.length) || (['month', 'year'].includes(repeat.unit) && !/\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/.test(t)));
+    const vague = !!repeat && !start && (repeat.n > 1 || (repeat.unit === 'week' && !repeat.days.length) || (['month', 'year'].includes(repeat.unit) && !repeat.which && !/\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/.test(t)));
     return { due, at, repeat, ok, vague };
   }
 

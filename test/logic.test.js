@@ -392,3 +392,12 @@ test('picking for you stays with today until it’s done, and never picks what�
   for (const i of s.items.filter(i => i.state === 'today')) L.move(s, i.id, 'done', now);
   assert.equal(L.pickForMe(s, now).text, 'dentist', 'then what’s next');
 });
+
+const W = require('../when.js');
+test('a to-do for every first Monday comes round, and one can be moved on its own', () => {
+  const at = (y, m, d) => new Date(y, m, d, 12).getTime(), s = L.empty(at(2026, 11, 28)); L.add(s, 'Club', at(2026, 11, 28)); const i = s.items.find(x => x.text === 'Club'); L.plan(i, { due: '2027-01-04' }, at(2026, 11, 28));
+  i.repeat = W.repeat({ n: 1, unit: 'month', days: [1], which: 1 }, i.due); const open = () => s.items.filter(x => x.text === 'Club' && x.state !== 'done');
+  L.move(s, i.id, 'done', at(2027, 0, 4)); assert.equal(open().length, 1); assert.equal(open()[0].due, '2027-02-01'); assert.equal(open()[0].repeat.which, 1);
+  const back = L.clean(JSON.parse(JSON.stringify(s)), at(2027, 0, 5)); assert.equal(back.items.find(x => x.due === '2027-02-01').repeat.which, 1);
+  L.plan(open()[0], { due: '2027-02-02' }, at(2027, 0, 5)); L.move(s, open()[0].id, 'done', at(2027, 1, 2)); assert.equal(open()[0].due, '2027-03-01');
+});

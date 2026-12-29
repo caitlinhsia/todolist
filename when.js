@@ -17,6 +17,8 @@
   const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|(?:for\\s+)?(?:half\\s+an|an?|\\d{1,3})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)(?:\\s|$)|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m|\\d{1,2}(?::\\d\\d)?\\s*[-–]\\s*\\d{1,2}(?::\\d\\d)?\\s*$))';
   // Days it can't settle on, so they stay in the words: "sat or sun", "the first monday of the month".
   const ANY = `(?:${DAY}|today|tonight|tomorrow|tmrw?)`, UNSURE = new RegExp(`\\s${ANY}\\s+or\\s+${ANY}(?=[\\s,.;!?]|$)|\\s(?:first|second|third|fourth|last|(?:day|night|morning)\\s+before|after)\\s+${DAY}(?=[\\s,.;!?]|$)`, 'i');
+  // The ways of saying "every first monday" that are sure. "every second monday" isn't: it may be every other one.
+  const MONTHLY = new RegExp(`\\s(?:(?:every|each)\\s+(?:first|third|fourth|last)\\s+${DAY}|(?:every|each)\\s+second\\s+${DAY}(?=\\s+(?:of|in)\\s+(?:the|every|each)\\s+month)|(?:first|second|third|fourth|last)\\s+${DAY}\\s+(?:of|in)\\s+(?:every|each)\\s+month|monthly\\s+on\\s+(?:the\\s+)?(?:first|second|third|fourth|last)\\s+${DAY})(?=[\\s,.;!?]|$)`, 'gi');
   const dayNo = w => ['su', 'm', 't', 'w', 'th', 'f', 'sa'].reduce((n, x, k) => w.toLowerCase().startsWith(x) ? k : n, -1), monthNo = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
   // The next such weekday after today.
   const coming = (today, n) => plus(today, ((n - today.getDay() + 6) % 7) + 1);
@@ -30,6 +32,11 @@
       if (y !== undefined) return null;
     }
     return null;
+  }
+  // The first (1) to fourth, or last (-1), of a weekday in a month.
+  function whichDay(y, m, which, day) {
+    if (which < 0) { const x = new Date(y, m + 1, 0); return plus(x, -((x.getDay() - day + 7) % 7)); }
+    const x = new Date(y, m, 1); return plus(x, (day - x.getDay() + 7) % 7 + 7 * (which - 1));
   }
   function dayOfMonth(today, d) {
     for (let k = 0; k < 13; k++) { const x = new Date(today.getFullYear(), today.getMonth() + k, d); if (x.getDate() === d && x >= today) return x; }
@@ -124,7 +131,7 @@
     return (!not.includes('repeat') && !not.includes('date') && ending(raw, now, opts)) || plainly(raw, now, opts);
   }
   function plainly(raw, now, { not = [], dmy = false } = {}) {
-    if (UNSURE.test(` ${raw}`)) not = [...not, 'date', 'repeat'];
+    if (UNSURE.test(` ${raw}`.replace(MONTHLY, ' '))) not = [...not, 'date', 'repeat'];
     const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
     let t = ` ${raw} `, d = null, sameDay = null;
     // Tries a pattern as a whole word; fn returns false when it isn't what it looked like.
@@ -145,7 +152,7 @@
       if (/\s(?:every|each)\s+\S+\s+(?:but|except)\s/i.test(t)) not = [...not, 'date', 'repeat']; // it can't leave days out, so the words stay
       else {
         t = t.replace(/(?<=\s)(?:(?:due|on|by)\s+)*(?:the\s+)?(?:(\d{1,2})(?:st|nd|rd|th)|(first))\s+(?:(?:day\s+)?of\s+)?(?:every|each)\s+month(?=[\s,.;!?])/i, (m, n) => `every ${n || 1}th`)
-          .replace(/(?<=\s)monthly\s+on\s+(?:the\s+)?(?:(\d{1,2})(?:st|nd|rd|th|(?=\s*$))|first)(?=[\s,.;!?])/i, (m, n) => `every ${n || 1}th`)
+          .replace(new RegExp(`(?<=\\s)monthly\\s+on\\s+(?:the\\s+)?(?:(\\d{1,2})(?:st|nd|rd|th|(?=\\s*$))|first)(?!\\s+${DAY}(?:[\\s,.;!?]|$))(?=[\\s,.;!?])`, 'i'), (m, n) => `every ${n || 1}th`)
           .replace(/(?<=\s)yearly\s+on(?=\s)/i, 'every year on')
           .replace(new RegExp(`(?<=\\s)(?:bi-?weekly|fortnightly)\\s+(?:on\\s+)?(?=${DAY}[\\s,.;!?])`, 'i'), 'every other ')
           .replace(/(?<=\s)every\s+fortnight(?=[\s,.;!?])/i, 'every 2 weeks')
@@ -170,6 +177,19 @@
       t = t.replace(new RegExp(`(?<=\\s)(?:(?:repeat(?:s|ing)?|recurring)\\s+)?(?:every|each|evry|evrey|eveyr|evey)(?:\\s+(?=(?:${unit})(?:[\\s,.;!?&+/]|$))|(?=${DAY}(?:[\\s,.;!?&+/]|$)))`, 'gi'), 'every ');
       // "every monday night football" keeps its name.
       t = t.replace(new RegExp(`(?<=\\s)every\\s+(${DAY})(?=\\s+(?:morning|afternoon|evening|night)\\s+[a-z])`, 'i'), (m, w) => { set(1, 'week', [dayNo(w)]); return `\ue010${w}`; }); // the mark keeps the day from being read again
+      // "every first monday", "last friday of every month", "last day of every month". "every 2nd monday" on its own is every other one.
+      const WHICH = '(first|1st|second|2nd|third|3rd|fourth|4th|last)', EACH = '\\s+(?:of|in)\\s+(?:the|every|each)\\s+month';
+      const nthDay = (w, day) => {
+        const which = /^l/i.test(w) ? -1 : { f: /^fi/i.test(w) ? 1 : 4, s: 2, t: 3 }[w[0].toLowerCase()] || +w[0];
+        const at = k => whichDay(today.getFullYear(), today.getMonth() + k, which, dayNo(day));
+        d = at(0) >= today ? at(0) : at(1); out.repeat = { n: 1, unit: 'month', days: [dayNo(day)], which };
+      };
+      const lastDay = () => { d = new Date(today.getFullYear(), today.getMonth() + 1, 0); out.repeat = { n: 1, unit: 'month', days: [], on: 31 }; };
+      out.repeat || take(`(?:every|each)\\s+${WHICH}\\s+(${DAY})${EACH}`, m => nthDay(m[1], m[2]))
+        || take(`(?:every|each)\\s+(first|1st|third|3rd|fourth|4th|last)\\s+(${DAY})`, m => nthDay(m[1], m[2]))
+        || take(`(?:(?:on|by|due)\\s+)*(?:the\\s+)?${WHICH}\\s+(${DAY})\\s+(?:of|in)\\s+(?:every|each)\\s+month`, m => nthDay(m[1], m[2]))
+        || take(`monthly\\s+on\\s+(?:the\\s+)?${WHICH}\\s+(${DAY})`, m => nthDay(m[1], m[2]))
+        || take('(?:(?:on|by|due)\\s+)*(?:(?:every|each)\\s+last\\s+day\\s+of\\s+(?:the|every|each)\\s+month|(?:the\\s+)?(?:last\\s+day|end)\\s+of\\s+(?:every|each)\\s+month)', lastDay);
       out.repeat || take(`every\\s+day|everyday${OFTEN}`, () => set(1, 'day'))
         // Only with a time: "trip mon-fri" is more likely one week.
         || take(`(?:every\\s+|on\\s+)?(?:mon(?:day)?\\s*(?:-|–|to|thru|through)\\s*fri(?:day)?|m\\s?[-–]\\s?f)(?=[\\s,]+(?:(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, () => set(1, 'week', [1, 2, 3, 4, 5]))
@@ -348,6 +368,8 @@
     const days = r.unit === 'week' && Array.isArray(r.days) ? [...new Set(r.days.filter(d => Number.isInteger(d) && d >= 0 && d < 7))].sort() : [];
     const on = ['month', 'year'].includes(r.unit) ? (Number.isInteger(r.on) && r.on > 0 && r.on < 32 ? r.on : due ? date(due).getDate() : 0) : 0;
     const out = { n, unit: r.unit, days, on };
+    // `which` is for "every first monday": a month, one weekday, and which of them.
+    if (r.unit === 'month' && [1, 2, 3, 4, -1].includes(r.which) && Array.isArray(r.days) && r.days.length === 1 && [0, 1, 2, 3, 4, 5, 6].includes(r.days[0])) Object.assign(out, { days: [r.days[0]], on: 0, which: r.which });
     if (!valid(r.end)) return out;
     // With no more to come before its end, what's left is one ordinary thing.
     return due && next(out, due, date(due).getTime() + 432e5) > r.end ? null : { ...out, end: r.end };
@@ -366,7 +388,7 @@
         if (!r.days.includes(d.getDay()) || weeks % r.n) continue;
       } else {
         const m = start.getMonth() + k * r.n * (r.unit === 'year' ? 12 : 1), y = start.getFullYear();
-        d = new Date(y, m, Math.min(r.on || start.getDate(), lastOf(y, m)));
+        d = r.which ? whichDay(y, m, r.which, r.days[0]) : new Date(y, m, Math.min(r.on || start.getDate(), lastOf(y, m)));
       }
       if (ymd(d) > today) return ymd(d);
     }
@@ -379,6 +401,8 @@
     if (r && r.unit === 'week' && r.n < 3 && !r.days.length && due) r = { ...r, days: [date(due).getDay()] };
     if (!r) return '';
     const k = r.days.join('');
+    if (r.which) return `${{ 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', [-1]: 'Last' }[r.which]} ${NAMES[r.days[0]]} of ${r.n === 1 ? 'every month' : `every ${r.n} months`}`;
+    if (r.unit === 'month' && r.n === 1 && r.on === 31) return 'Last day of every month';
     if (r.unit === 'week' && r.n === 1 && k === '12345') return 'Every weekday';
     if (r.unit === 'week' && r.n === 1 && k === '06') return 'Every weekend';
     if (r.unit === 'week' && r.days.length) return `Every ${r.n === 2 ? 'other ' : r.n > 2 ? `${r.n} weeks on ` : ''}${r.days.length === 1 ? NAMES[r.days[0]] : r.days.map(d => NAMES[d].slice(0, 3)).join(', ')}`;

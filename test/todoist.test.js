@@ -32,15 +32,15 @@ test('dates in Todoist’s words', () => {
     'every day at 7:30': ['2026-06-18', '07:30', '1 day', true, false], 'every! day': ['2026-06-17', '', '1 day', true, false], 'every mon, wed 6pm': ['2026-06-17', '18:00', '1 week 13', true, false], 'every weekday': ['2026-06-17', '', '1 week 12345', true, false], 'every workday at 08:15': ['2026-06-18', '08:15', '1 week 12345', true, false],
     'every 15th': ['2026-07-15', '', '1 month', true, false], 'every 5 jan': ['2027-01-05', '', '1 year', true, false], 'every month': ['2026-06-17', '', '1 month', true, true], 'every quarter': ['2026-06-17', '', '3 month', true, true], 'every 2 weeks': ['2026-06-17', '', '2 week', true, true],
     'every 2 weeks starting 1 jul': ['2026-07-01', '', '2 week', true, false], 'every fri starting 2026-05-01': ['2026-06-19', '', '1 week 5', true, false], 'every day until 1 jul': ['2026-06-17', '', '1 day', false, false],
-    'every 3rd friday': ['', '', null, false, false], 'every last day': ['', '', null, false, false], 'every 2 hours': ['', '', null, false, false], 'jeden Tag': ['', '', null, false, false], '2026-02-31': ['', '', null, false, false] };
+    'every 3rd friday': ['2026-06-19', '', '1 month 5', true, false], 'every last mon 9:00': ['2026-06-29', '09:00', '1 month 1', true, false], 'every 3rd friday starting 2026-08-25': ['2026-09-18', '', '1 month 5', true, false], 'every 2nd friday': ['', '', null, false, false], 'every last day': ['', '', null, false, false], 'every 2 hours': ['', '', null, false, false], 'jeden Tag': ['', '', null, false, false], '2026-02-31': ['', '', null, false, false] };
   for (const [t, want] of Object.entries(cases)) assert.deepEqual(d(t), want, t);
   assert.equal(d('tomorrow', new Date(2026, 5, 10, 9).getTime())[0], '2026-06-11'); // from when the file was made
 });
 test('what can’t be read is said, and kept', () => {
-  const s = L.empty(NOW), p = school(task('Club', { date: 'every 3rd friday' }), task('Trip', { mins: 2, unit: 'day', who: 'Sam (22)', date: '2026-06-30', end: '2026-07-02' }));
-  assert.deepEqual(T.plan(s, p, NOW).unread, [['Club', 'every 3rd friday']]);
+  const s = L.empty(NOW), p = school(task('Club', { date: 'every 5 hours' }), task('Trip', { mins: 2, unit: 'day', who: 'Sam (22)', date: '2026-06-30', end: '2026-07-02' }));
+  assert.deepEqual(T.plan(s, p, NOW).unread, [['Club', 'every 5 hours']]);
   T.add(s, p, NOW);
-  assert.deepEqual([by(s, 'Club').desc, by(s, 'Trip').desc], ['Date in Todoist: every 3rd friday', 'Deadline: 2026-07-02\nTakes 2 days\nFor Sam']);
+  assert.deepEqual([by(s, 'Club').desc, by(s, 'Trip').desc], ['Date in Todoist: every 5 hours', 'Deadline: 2026-07-02\nTakes 2 days\nFor Sam']);
 });
 test('days that have gone don’t fill Today unless asked', () => {
   const p = school(task('Old', { date: '2026-06-15T09:00:00' }), task('Now', { date: '2026-06-17' }));
