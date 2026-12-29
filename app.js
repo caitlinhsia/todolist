@@ -1406,7 +1406,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   let ticked = { id: '', at: 0 };
   const actions = {
     ...Lists.actions, ...Routines.actions, ...Stickies.actions, ...Notes.actions,
-    go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); else Notes.unfind(); if (tab === 'todo' && d.to === 'todo') Lists.home(); tab = d.to; picking = null; query = ''; welcome = ''; toast(''); render(true); scrollTo(0, 0); },
+    go: d => { if (Routines.leave()) save(); if (tab === 'notes' && d.to === 'notes') Notes.home(); else Notes.unfind(); if (tab === 'todo' && d.to === 'todo') Lists.home(); tab = d.to; picking = null; query = ''; welcome = ''; if (!undoTo) toast(''); render(true); scrollTo(0, 0); },
     settings, choose, keys, notify,
     scenes: d => scenes(d.from),
     hear: d => hear(d.from),

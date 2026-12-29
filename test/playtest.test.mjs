@@ -545,3 +545,8 @@ test('a pasted list is one to-do for each line, in every box, just as if it was 
   await p.click('#as-lists'); await p.locator('main button', { hasText: 'Groceries' }).first().click(); await paste('.ladd input', 'eggs\nmilk'); assert.equal((await of('eggs')).parent, 'l'); assert.equal((await of('milk')).parent, 'l');
   await t.to('todo'); await p.click('#as-soon'); await p.locator('[data-a=dayadd]').nth(1).click(); await paste('.ladd input', 'call sam\ncall jo'); assert.equal((await of('call jo')).due, new Date(now + 864e5).toLocaleDateString('sv')); assert.ok(await of('call sam'));
 }));
+
+test('Undo is still there after going to another page', opts, () => app({ items: [it('a', 'Essay', { state: 'today' }), it('b', 'Quiz', { state: 'today' })] }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('#b-a'); await t.to('home'); await t.to('notes'); assert.ok(!(await t.saved()).items.some(i => i.id === 'a'));
+  await p.locator('[data-a=undo]').click(); assert.ok((await t.saved()).items.some(i => i.id === 'a')); assert.equal(await p.getAttribute('nav [data-to=notes]', 'aria-current'), 'page');
+}));
