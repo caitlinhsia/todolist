@@ -522,7 +522,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const crowded = () => !s.focus && !planned().length && (L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0) > 5;
   // What else there is to do with a list, by name, in one line at the end of it.
   function tools(open) {
-    const all = [['Empty your head', 'id="head-open" data-a="head" aria-haspopup="dialog"'], open > 1 && !s.focus && !crowded() && ['Plan my day', 'data-a="planday"'], !Routines.on() && (open || s.routines?.length || cleared()) && ['Routines', 'id="r-open" data-a="routines" aria-haspopup="dialog"']].filter(Boolean);
+    const all = [['Empty your head', 'id="head-open" data-a="head" aria-haspopup="dialog"'], open > 1 && !s.focus && !crowded() && ['Plan my day', 'data-a="planday"'], !Routines.on() && (open || s.routines?.length || cleared()) && ['Routines', 'id="r-open" data-a="routines" aria-haspopup="dialog"'], Lists.view() === 'today' && !!byHand().length && ['Sort by date', 'id="bydate" data-a="bydate"']].filter(Boolean);
     const inside = `<div class="tools">${all.map(([name, a]) => `<button class="quiet" ${a}>${name}</button>`).join('')}</div>`, tidy = Tidy.line();
     return `${tidy ? `<section class="list tools">${tidy}</section>` : ''}<section class="list">${inside}</section>`;
   }
@@ -558,7 +558,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     return Lists.page(!at ? null : at === 'soon' ? { html: board(), acts: ordered() } : at === 'today' ? todayPage() : wholeList());
   }
   // A way back to the order by date, once something was moved by hand.
-  const byHand = () => { const t = Date.now(), v = Lists.view(), all = L.groups(s, t); return v === 'soon' ? days(t).flatMap(d => d.has).filter(i => i.pin || (i.pos && dayOfIt(i.id) === L.addDays(t, 0))) : (v === 'today' ? all.filter(g => g.key === 'today') : all).flatMap(g => g.items).filter(i => i.pos); };
+  const byHand = () => { const t = Date.now(), v = Lists.view(), all = L.groups(s, t); return v === 'soon' ? days(t).flatMap(d => d.has).filter(i => i.pin || (i.pos && !(i.state === 'today' && i.mins) && dayOfIt(i.id) === L.addDays(t, 0))) : (v === 'today' ? all.filter(g => g.key === 'today') : all).flatMap(g => g.items).filter(i => i.pos && !(i.state === 'today' && i.mins)); }; // a day's plan is in its own order
   const ordered = () => byHand().length ? '<button class="quiet" id="bydate" data-a="bydate">Sort by date</button>' : '';
   // The start of today's list, and what's from before that. The rest is in the lists.
   const former = t => (L.groups(s, t).find(g => g.key === 'some')?.items || []).filter(i => L.lapsed(s, i, t));
@@ -566,7 +566,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const t = Date.now(), items = L.groups(s, t).find(g => g.key === 'today')?.items || [], plans = planned(), old = former(t), first = plans.length ? plans : items, open = list().length;
     const rows = all => `<ul role="list">${all.map(i => todoRow(i, 'today')).join('')}</ul>`;
     return {
-      sub: welcome || (!open && cleared() ? 'All done for now.' : ''), acts: ordered() + (items.length + old.length > 1 ? pickBtn : ''),
+      sub: welcome || (!open && cleared() ? 'All done for now.' : ''), acts: items.length + old.length > 1 ? pickBtn : '',
       html: `<section class="list top">${adder(open, L.addDays(t, 0))}<div class="pills" id="plan">${s.draft ? plan(open) : ''}</div>${underway()}${crowded() && !s.draft ? '<button class="line few" data-a="planday">Plan my day</button>' : ''}${Routines.on() ? Routines.line() : ''}</section>
         <div id="found"><section class="list" data-group="today"><h2 class="sr">Today</h2>${rows(first)}${items.length ? '' : `<p class="none">${cleared() ? 'All done for today.' : 'Nothing for today.'}</p>`}</section>${plans.length ? spare({ key: 'today', items }, plans) : ''}
         ${old.length ? `<section class="list fold">${fold('former', 'Overdue', old.length, old.map(i => i.text), rows(old))}</section>` : ''}${howto(items.length)}${tray()}${tools(open)}</div>`

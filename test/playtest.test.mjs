@@ -565,3 +565,10 @@ test('Pick for me always answers, even with nothing else to pick', opts, () => {
   const { p } = t; await t.to('timer'); await p.click('#doing'); await p.locator('[data-a=pick]').click(); await p.waitForTimeout(300); assert.ok(!await p.locator('dialog[open]').count()); assert.match(await p.innerText('#view'), /Quiz/);
   await p.locator('#view .main', { hasText: 'Start' }).first().click(); await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'pick'; b.id = 'tryit'; document.querySelector('#view').append(b); b.click(); }); await p.waitForTimeout(300); assert.match(await p.innerText('body'), /Nothing else for now/);
 }); });
+
+test('on a small phone, Today, Upcoming and Lists stay on one line, whatever else is there', opts, () => app({ items: ['a', 'b', 'c', 'd'].map(k => it(k, `To-do ${k}`, { due: new Date(now).toLocaleDateString('sv') })) }, async t => {
+  const { p } = t; await p.setViewportSize({ width: 360, height: 740 });
+  const flat = async () => assert.equal(new Set(await p.evaluate(() => ['as-today', 'as-soon', 'as-lists'].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top)))).size, 1);
+  await t.to('todo'); await flat(); await p.click('[data-a=planday]'); await p.locator('dialog .main').click(); await t.to('todo'); await flat(); assert.equal(await p.locator('#bydate').count(), 0, 'a plan has its own order');
+  await p.click('#as-soon'); await flat(); assert.equal(await p.locator('#bydate').count(), 0);
+}));
