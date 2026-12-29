@@ -602,3 +602,15 @@ test('the menu can repeat something on its weekday of the month, or the last day
   m = await edit('b'); assert.equal(await m.locator('option', { hasText: 'Last Sunday of every month' }).count(), 1); await m.selectOption({ label: 'Last day of every month' }); i = await saved('b'); assert.deepEqual([i.due, i.repeat.on], ['2027-02-28', 31]); assert.equal(await m.locator('option:checked').innerText(), 'Last day of every month'); await p.keyboard.press('Escape');
   m = await edit('c'); assert.equal(await m.locator('option', { hasText: 'Last day of every month' }).count(), 1); await m.selectOption({ label: 'Last day of every month' }); assert.equal(await m.locator('option:checked').innerText(), 'Last day of every month');
 }));
+
+test('on a small phone held sideways, the tabs stay in sight', opts, () => app({ items: Array.from({ length: 14 }, (_, k) => it('a' + k, 'Thing ' + k)) }, async t => {
+  const { p } = t;
+  for (const [width, height] of [[667, 331], [740, 340], [740, 400]]) {
+    await p.setViewportSize({ width, height });
+    for (const to of ['home', 'todo', 'timer', 'notes', 'done']) {
+      await t.to(to); await p.evaluate(() => scrollTo(0, 0));
+      const out = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), all = [...document.querySelectorAll('header .logo, nav button, .acts button')].filter(e => e.checkVisibility()).map(r).sort((a, b) => a.left - b.left); return { low: all.some(b => b.bottom > innerHeight || b.top < 0), over: all.some((b, k) => k && b.left < all[k - 1].right - 1), n: all.length }; });
+      assert.ok(!out.low && !out.over && out.n >= 7, `${to} at ${width}x${height}: ${JSON.stringify(out)}`);
+    }
+  }
+}));

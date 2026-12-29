@@ -76,3 +76,12 @@ dialog:has(.recap){position:fixed}dialog .sea{position:absolute;left:0;top:0;wid
 #add .ink{padding-left:33px;font-size:1.125rem}.ink span{flex:none}
 .ink mark{color:inherit;background:var(--square);box-shadow:0 0 0 1.5px var(--square);padding-block:1px;border-radius:2px;--square:light-dark(color-mix(in srgb,var(--ink) 14%,transparent),#00000070)}
 @media(forced-colors:active){.ink mark{outline:1px solid CanvasText;outline-offset:2px}}
+/* A smaller phone on its side: the tabs go along the top, as on a laptop, where they're always in sight. In em too, so not with very large text. */
+@media(max-height:500px) and (min-width:640px) and (min-width:40em) and (max-width:759px){
+  html:not([style*=font-size]) body{--nav:0px;padding-bottom:0}
+  html:not([style*=font-size]) header b i,html:not([style*=font-size]) #sticky-new .long{display:none}html:not([style*=font-size]) #sticky-new .short{display:inline}html:not([style*=font-size]) .acts{gap:2px}
+  html:not([style*=font-size]) body>nav{position:absolute;inset:max(8px,env(safe-area-inset-top)) auto auto 50%;translate:-50%;height:auto;min-height:0;padding:0;gap:0;grid-auto-columns:auto;background:none}
+  html:not([style*=font-size]) nav button,html:not([style*=font-size]) nav [aria-current]{color:var(--top);padding-inline:9px}html:not([style*=font-size]) nav [aria-current]::after{bottom:1px}html:not([style*=font-size]) nav #count{position:static}
+  html[data-tab=map]:not([style*=font-size]) nav button,html:not([style*=font-size]) [data-tab=map] nav button{color:var(--ink)}
+  html:not([style*=font-size]) body:has(.now) #toast{top:auto;bottom:calc(12px + env(safe-area-inset-bottom));left:auto;right:var(--side);translate:none;transform:none;margin:0}
+}
