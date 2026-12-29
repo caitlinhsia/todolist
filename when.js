@@ -46,6 +46,10 @@
   function heard(raw) {
     const to12 = h => (h + 11) % 12 + 1, hour = w => /\d/.test(w) ? +w : count(w), THEN = `(?=[\\s,.;!?]*(?:$|(?:on|every|next|this|in the|today|tonight|tomorrow|${DAY}|${MONTH})(?:\\s|$)))`;
     let t = raw;
+    t = t.replace(/(?<=[\s–-])(1[0-2]|[1-9])([0-5]\d)(?=[ap]\.?m\b|\s+pm\b|\s+am[\s,.;!?]*$)/gi, '$1:$2'); // "330pm"
+    if (new RegExp(`(?<=\\s)(?:${DAY}|today|${TOMORROW})(?=[\\s,.;!?@]|$)`, 'i').test(t)) t = t.replace(/(?<=\s)@\s*(?=\d{1,2}(?::\d\d)?(?:\s|[,.;!?]*$))/, 'at '); // "lab thurs @ 3", but not "eggs @ 3"
+    t = t.replace(/(?<=\s)(?<!\b(?:every|each)\s+)((?:due|by|on)\s+)?(?:the\s+)?last\s+day\s+of\s+(?:the|this)\s+month(?=[\s,.;!?]*$)/i, 'end of the month');
+    t = t.replace(/(?<=\s)on\s+(?:the\s+)?weekends(?=[\s,.;!?]*(?:$|(?:at|@)\s*\d|\d{1,2}(?::\d\d)?\s*[ap]\.?m))/i, 'every weekend');
     t = swap(t, `(?:at\\s+|by\\s+)?(half|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => { const half = /half/i.test(a); return half && /to/i.test(way) ? m : `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:45` : `${hour(h)}:${half ? 30 : 15}`}`; });
     t = swap(t, `(?:at|by)\\s+(five|ten|twenty(?:[ -]five)?)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:${60 - count(a)}` : `${hour(h)}:${pad(count(a))}`}`);
     const MINS = '(?:[ -](fifteen|thirty|forty[ -]five|ten|twenty|fifty))?', time = (h, m) => `${count(h)}${m ? `:${pad(count(m))}` : ''}`;

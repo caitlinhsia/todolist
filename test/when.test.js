@@ -244,3 +244,15 @@ test('a day that is talked about keeps its place in the words', () => {
   assert.deepEqual(p('ask if saturday is still on'), ['ask if saturday is still on', '']);
   assert.deepEqual(p('saturday is moms birthday'), ['saturday is moms birthday', '2027-01-02']);
 });
+
+test('330pm, @ 3, the last day of the month and on weekends', () => {
+  const t = new Date(2026, 11, 28, 10, 0).getTime(), p = x => { const r = W.parse(x, t); return [r.text, r.due, r.at]; };
+  assert.deepEqual(p('call at 330pm'), ['call', '2026-12-28', '15:30']);
+  assert.deepEqual(p('dentist tomorrow 1130 am'), ['dentist', '2026-12-29', '11:30']);
+  assert.deepEqual(p('lab thurs @ 3'), ['lab', '2026-12-31', '15:00']);
+  assert.deepEqual(p('call mom @3 tomorrow'), ['call mom', '2026-12-29', '15:00']);
+  assert.deepEqual(p('rent last day of the month'), ['rent', '2026-12-31', '']);
+  const w = W.parse('vacuum on weekends', t); assert.equal(w.text, 'vacuum'); assert.deepEqual(w.repeat.days, [0, 6]);
+  // These aren't times or repeats.
+  for (const x of ['buy eggs @ 3', 'read page 330', 'run 400 am I crazy', 'plan the last day of the month party', 'stop working on weekends so much', 'email sam@3dprint.com']) assert.deepEqual(p(x), [x, '', ''], x);
+});
