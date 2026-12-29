@@ -584,3 +584,9 @@ test('a note or a map can be deleted from the list of them, and put back', opts,
   await p.locator('.n-card', { hasText: 'Biology' }).hover(); await p.click('.n-card .bin[aria-label="Delete: Biology"]'); assert.deepEqual(await names(), ['School']); await p.click('[data-a=undo]'); assert.deepEqual(await names(), had);
   await p.locator('.n-card', { hasText: 'School' }).hover(); await p.click('.n-card .bin[aria-label="Delete: School"]'); assert.deepEqual(await names(), ['Biology']); await p.click('[data-a=undo]'); assert.deepEqual(await names(), had);
 }));
+
+test('a long step in a routine can be read to the end', opts, () => app({ items: [] }, async t => {
+  const { p } = t; await p.setViewportSize({ width: 360, height: 740 }); await t.to('todo'); await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'routines'; document.querySelector('#view').append(b); b.click(); });
+  await p.locator('dialog button', { hasText: 'Morning' }).first().click(); await p.fill('dialog textarea', 'Drink a whole glass of water before you look at your phone, even if you want to check it'); await p.locator('dialog .main').first().click();
+  const h = p.locator('.run h1'); assert.match(await h.innerText(), /check it$/); assert.ok(await h.evaluate(e => e.scrollHeight <= e.clientHeight + 2), 'nothing is cut off');
+}));

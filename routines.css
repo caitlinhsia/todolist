@@ -9,6 +9,8 @@
 .r-off{margin-left:auto}#r-form .line{padding-inline:14px}
 .now.run{--rest:348px;align-content:safe center}
 .run .task{gap:16px}.going.run .task h1{font-size:clamp(1.75rem,3.4vw,2.625rem);font-weight:300;line-height:1.25}
+/* The words line up beside the picture, and a long step can be read to the end. */
+.going.run .task h1{-webkit-line-clamp:5;overflow-wrap:anywhere;padding-bottom:.12em}.going.run .task h1:has(.pic){padding-left:1.35em;text-indent:-1.35em}
 .run{user-select:none;-webkit-user-select:none}
 .run .task>p{font-size:1.0625rem}
 .run .row+.row{margin-top:-4px}
