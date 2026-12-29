@@ -86,8 +86,9 @@
       return W.valid(iso[1]) && (iso[2] || '00:00') < '24:00' ? { due: iso[1], at: iso[2] || '', repeat: null, ok: true } : { ...NONE, ok: false };
     }
     t = t.toLowerCase().replace(/^(?:ev|every)\s*!?\s+/, 'every ').replace(/\bquarter\b/, '3 months').replace(/\bwork ?day\b/, 'weekday');
-    let ok = true, start = '', at = '';
-    t = t.replace(/\s+(?:until|till|ending|end|for) .*$/, () => { ok = false; return ''; }); // an ending isn't read from Todoist
+    let ok = true, start = '', at = '', until = '';
+    t = t.replace(/\s+(?:until|till|ending|end)\s+(?:on\s+)?(.+?)(?=\s+(?:starting|start|from)\s|$)/, (all, d) => { until = d; return ''; });
+    t = t.replace(/\s+for .*$/, () => { ok = false; return ''; }); // "for 3 weeks" isn't read
     const repeats = /^every /.test(t) || /^(?:daily|weekly|monthly|yearly)\b/.test(t);
     // The time comes out first. Todoist's 7:30 is in the morning, where someone typing it here might mean the evening.
     t = t.replace(/(?:^|\s)(?:(?:at|@)\s*)?(\d{1,2}):(\d\d)(?:\s*([ap])\.?m\.?)?(?=\s|$)|(?:^|\s)(?:(?:at|@)\s*)?(\d{1,2})\s*([ap])\.?m\.?(?=\s|$)|\s(?:at|@)\s*(\d{1,2})(?=\s|$)/, (all, h, m, half, h2, half2, h3) => {
@@ -118,6 +119,10 @@
       if (due < L.addDays(now, 0)) due = W.next(repeat, due, now - L.DAY);
     }
     const vague = !!repeat && !start && (repeat.n > 1 || (repeat.unit === 'week' && !repeat.days.length) || (['month', 'year'].includes(repeat.unit) && !repeat.which && !/\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/.test(t)));
+    if (until) {
+      const end = look(until, then)?.due;
+      if (!repeat || !end || end < due) ok = false; else repeat = W.repeat({ ...repeat, end }, due); // on its last day it's an ordinary to-do
+    }
     return { due, at, repeat, ok, vague };
   }
 

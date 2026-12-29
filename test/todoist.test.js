@@ -31,7 +31,7 @@ test('dates in Todoist’s words', () => {
   const cases = { '': ['', '', null, true, false], '2026-06-01': ['2026-06-01', '', null, true, false], '5 Jul 2026': ['2026-07-05', '', null, true, false], 'Mar 5 2026 7:30': ['2026-03-05', '07:30', null, true, false], 'tomorrow at 9': ['2026-06-18', '09:00', null, true, false],
     'every day at 7:30': ['2026-06-18', '07:30', '1 day', true, false], 'every! day': ['2026-06-17', '', '1 day', true, false], 'every mon, wed 6pm': ['2026-06-17', '18:00', '1 week 13', true, false], 'every weekday': ['2026-06-17', '', '1 week 12345', true, false], 'every workday at 08:15': ['2026-06-18', '08:15', '1 week 12345', true, false],
     'every 15th': ['2026-07-15', '', '1 month', true, false], 'every 5 jan': ['2027-01-05', '', '1 year', true, false], 'every month': ['2026-06-17', '', '1 month', true, true], 'every quarter': ['2026-06-17', '', '3 month', true, true], 'every 2 weeks': ['2026-06-17', '', '2 week', true, true],
-    'every 2 weeks starting 1 jul': ['2026-07-01', '', '2 week', true, false], 'every fri starting 2026-05-01': ['2026-06-19', '', '1 week 5', true, false], 'every day until 1 jul': ['2026-06-17', '', '1 day', false, false],
+    'every 2 weeks starting 1 jul': ['2026-07-01', '', '2 week', true, false], 'every fri starting 2026-05-01': ['2026-06-19', '', '1 week 5', true, false], 'every day until 1 jul': ['2026-06-17', '', '1 day', true, false], 'every day for 3 weeks': ['2026-06-17', '', '1 day', false, false], 'every day until whenever': ['2026-06-17', '', '1 day', false, false], 'every mon until 2026-06-22': ['2026-06-22', '', null, true, false], 'every mon until 2026-06-18': ['2026-06-22', '', '1 week 1', false, false],
     'every 3rd friday': ['2026-06-19', '', '1 month 5', true, false], 'every last mon 9:00': ['2026-06-29', '09:00', '1 month 1', true, false], 'every 3rd friday starting 2026-08-25': ['2026-09-18', '', '1 month 5', true, false], 'every 2nd friday': ['', '', null, false, false], 'every last day': ['', '', null, false, false], 'every 2 hours': ['', '', null, false, false], 'jeden Tag': ['', '', null, false, false], '2026-02-31': ['', '', null, false, false] };
   for (const [t, want] of Object.entries(cases)) assert.deepEqual(d(t), want, t);
   assert.equal(d('tomorrow', new Date(2026, 5, 10, 9).getTime())[0], '2026-06-11'); // from when the file was made
@@ -161,4 +161,13 @@ test('marks like **this** go, now and from an earlier import, and the same file 
   assert.deepEqual(L.clean(s, NOW), s); assert.equal(T.plan(s, p(), NOW).items.length, 0);
   by(s, 'Joy book').text = '**Joy** book'; assert.ok(by(L.clean(s, NOW), 'Joy book')); // brought in before this
   const [mine] = L.add(s, '**mine**', NOW); assert.equal(L.clean(s, NOW).items.find(i => i.id === mine.id).text, '**mine**');
+});
+test('an end date comes along too', () => {
+  const end = t => { const r = T.when(t, NOW); return [r.due, r.repeat?.end, r.ok]; };
+  assert.deepEqual(end('every day until 1 jul'), ['2026-06-17', '2026-07-01', true]);
+  assert.deepEqual(end('every day at 7:30 ending 5 aug'), ['2026-06-18', '2026-08-05', true]);
+  assert.deepEqual(end('every 2 weeks starting 1 jul until 2026-09-01'), ['2026-07-01', '2026-09-01', true]);
+  assert.deepEqual(end('every 2 weeks until 2026-09-01 starting 1 jul'), ['2026-07-01', '2026-09-01', true]);
+  assert.deepEqual(end('every last fri until dec 1'), ['2026-06-26', '2026-12-01', true]);
+  assert.deepEqual(end('every day'), ['2026-06-17', undefined, true]);
 });
