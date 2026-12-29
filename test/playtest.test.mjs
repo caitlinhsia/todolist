@@ -594,3 +594,11 @@ test('a long step in a routine can be read to the end', opts, () => app({ items:
 test('what’s tapped doesn’t flash bright blue', opts, () => app({ items: [it('a', 'Essay')] }, async t => {
   const c = await t.p.evaluate(() => getComputedStyle(document.querySelector('nav button')).webkitTapHighlightColor); assert.match(c, /0\.09\)|\/ 0\.09/, c);
 }));
+
+test('the menu can repeat something on its weekday of the month, or the last day', opts, () => app({ items: [it('a', 'Club', { due: '2027-01-04', state: 'later' }), it('b', 'Rent', { due: '2027-02-28', state: 'later' }), it('c', 'Bins', { due: '2027-01-31', state: 'later' })] }, async t => {
+  const { p } = t; const edit = async id => { await p.evaluate(id => { const b = document.createElement('button'); b.dataset.a = 'edit'; b.dataset.id = id; document.querySelector('#view').append(b); b.click(); }, id); return p.locator('#e-repeat'); };
+  const saved = id => p.evaluate(id => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /"items"/.test(localStorage[k])))).items.find(i => i.id === id), id);
+  let m = await edit('a'); await m.selectOption({ label: 'First Monday of every month' }); let i = await saved('a'); assert.deepEqual([i.due, i.repeat.which, i.repeat.days], ['2027-01-04', 1, [1]]); assert.equal(await m.locator('option:checked').innerText(), 'First Monday of every month'); await p.keyboard.press('Escape');
+  m = await edit('b'); assert.equal(await m.locator('option', { hasText: 'Last Sunday of every month' }).count(), 1); await m.selectOption({ label: 'Last day of every month' }); i = await saved('b'); assert.deepEqual([i.due, i.repeat.on], ['2027-02-28', 31]); assert.equal(await m.locator('option:checked').innerText(), 'Last day of every month'); await p.keyboard.press('Escape');
+  m = await edit('c'); assert.equal(await m.locator('option', { hasText: 'Last day of every month' }).count(), 1); await m.selectOption({ label: 'Last day of every month' }); assert.equal(await m.locator('option:checked').innerText(), 'Last day of every month');
+}));

@@ -381,7 +381,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const t = Date.now(), mon = L.addDays(t, (8 - new Date(t).getDay()) % 7 || 7);
     const days = [['', 'No date'], [L.addDays(t, 0), 'Today'], [L.addDays(t, 1), 'Tomorrow'], [mon, 'Next week']];
     if (v.due) { const have = days.find(d => d[0] === v.due), at = atText(v); if (!have) days.push([v.due, dayText(v.due) + (at && `, ${at}`)]); else if (at) have[1] += `, ${at}`; }
-    const on = v.base || v.due, said = When.repeatText(v.repeat, on), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).map(([k, r]) => [k, When.repeatText(r, on)])];
+    const on = v.base || v.due, said = When.repeatText(v.repeat, on), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).flatMap(([k, r]) => [[k, When.repeatText(k === 'month' ? When.repeat(r, on) : r, on)], ...(k === 'month' ? monthly(on) : [])])];
     const rep = !said ? '' : reps.find(r => r[1] === said)?.[0] || 'keep';
     if (rep === 'keep') reps.push(['keep', said]);
     const asked = part || wider, less = id === 'n' && !wider && !(v.pri && rep);
@@ -398,7 +398,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const x = L.empty(0), [i] = L.capture(x, s.draft.split('\n')[0], Date.now(), chosen, { dmy, keep: Ink.plain() });
     return i || { due: '', at: '', pri: 0, repeat: null, ...chosen };
   }
-  const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? REPEATS[v] : null };
+  // "First Monday of every month", for a to-do that's on one, and "Last day of every month". Which one is in the value itself.
+  const monthly = on => {
+    if (!on) return [];
+    const d = When.date(on), n = d.getDate(), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return [`nth ${n + 7 > last ? -1 : Math.ceil(n / 7)} ${d.getDay()}`, ...(n === last && n < 31 ? ['last'] : [])].map(k => [k, When.repeatText(oftenOf(k), on)]);
+  };
+  const oftenOf = k => { const [a, which, day] = k.split(' '); return a === 'nth' ? { n: 1, unit: 'month', days: [+day], which: +which } : a === 'last' ? { n: 1, unit: 'month', days: [], on: 31 } : REPEATS[k]; };
+  const chose = (name, v) => name === 'due' ? { due: v } : name === 'pri' ? { pri: +v } : name === 'est' ? { est: +v } : { repeat: v ? oftenOf(v) : null };
   // The day, in words, with a colour of its own. The words say it all, so the colour is never the only sign.
   function whenTag(i) {
     if (!i.due) return '';
