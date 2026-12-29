@@ -632,3 +632,11 @@ test('Today, Upcoming and Lists stay on one line, with large text too', opts, ()
     assert.deepEqual(o, { rows: 1, over: false }, `${width} ${size}`);
   }
 }));
+
+test('typing on a map adds to the map, not to the to-do list', opts, () => app({ items: [it('m', 'School', { state: 'note', hub: true }), it('c', 'cells', { state: 'note', parent: 'm' })] }, async t => {
+  const { p } = t; const kids = () => p.evaluate(() => { const all = JSON.parse(localStorage['just-this']).items, name = id => all.find(i => i.id === id)?.text || ''; return all.map(i => `${i.text}<${name(i.parent)}:${i.state}`).sort(); });
+  await t.to('notes'); await p.click('.n-open:has-text("School")'); await p.locator('.map-node', { hasText: 'cells' }).focus();
+  await p.keyboard.type('mitochondria and so on'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+  assert.deepEqual(await kids(), ['School<:note', 'cells<School:note', 'mitochondria and so on<cells:note']); assert.equal(await p.locator('dialog[open]').count(), 0);
+  await p.locator('.map-node.hub, .map-node', { hasText: 'School' }).first().focus(); await p.keyboard.type('new one'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(600); assert.ok((await kids()).some(k => /^new one<(School)?:note$/.test(k)), String(await kids()));
+}));

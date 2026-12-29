@@ -1890,7 +1890,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // D and L only work on a to-do that has been moved to, so typing with no box open can't finish anything.
   const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
   const KEYS = [['Anywhere', [['N', 'Note a thought, without leaving the page'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Notes, Done'], ['Esc', 'Leave the box you’re typing in, so these work'], [MAC ? '⌘ Z' : 'Ctrl Z', 'Undo, while Undo is showing']]],
-    ['In your list', [['↑ ↓', 'Move from one to the next'], ['Enter', 'Open it'], ['S', 'Start it'], ['D', 'Done'], ['L', 'Later: move it on a day'], ['Delete', 'Delete it']]]];
+    ['In your list', [['↑ ↓', 'Move from one to the next'], ['Enter', 'Open it'], ['S', 'Start it'], ['D', 'Done'], ['L', 'Later: move it on a day'], ['Delete', 'Delete it']]],
+    ['On a map', [['A – Z', 'Just type, to add under the chosen topic'], ['↑ ↓', 'Move from one to the next'], ['← →', 'Fold it up, or open it'], ['Delete', 'Delete it']]]];
   function keys() {
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1>${KEYS.map(([name, all]) => `<section><h2>${name}</h2><dl class="keys">${all.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl></section>`).join('')}
       <label class="check"><input type="checkbox" id="keys" ${s.keys === false ? '' : 'checked'}><span>Use these keys</span></label>

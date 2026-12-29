@@ -671,6 +671,12 @@
       if (knot && e.key === 'Tab' && !e.shiftKey && bar && knot.dataset.tie === view.tie) { e.preventDefault(); return bar.querySelector('button').focus(); }
       const b = e.target.closest('button.map-node'), all = [...nodes.values()], n = b && listed.get(b.dataset.map);
       if (!b || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Typing on a topic starts another one under it, so the letters aren't taken for shortcuts.
+      if (/^\p{L}$/u.test(e.key) && !e.repeat && !e.isComposing && n?.item.state !== 'done' && !view.linking && !view.moving && !view.wipe) {
+        e.preventDefault(); e.stopPropagation(); write(b.dataset.map);
+        const box = el.querySelector('#map-type'); if (box) { box.value = e.key; box.dispatchEvent(new Event('input')); box.setSelectionRange(1, 1); }
+        return;
+      }
       const shut = n && view.closed.has(n.item.id);
       let to;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (n) del(n.item.id); return; }
