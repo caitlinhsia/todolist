@@ -38,7 +38,7 @@
   .strip:has(+.ltwo){min-height:0;padding:96px max(var(--side),calc((100vw - 1010px)/2)) 6px}
   .ltwo>div>.list:first-child,#found .lhead{padding-top:14px}.ltwo .lrow{min-height:56px}
 }
-.list.ltabs{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ltabs>.h-acts{margin:0 -8px 0 0}.ltabs>.h-acts .quiet{color:var(--ink)}
+.list.ltabs{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:4px 12px}.ltabs>.h-acts{margin:0 -8px 0 auto}.ltabs>.h-acts .quiet{color:var(--ink)}
 .lrow{justify-content:space-between}.lrow small{flex:none}
 .lmore [aria-current]{color:var(--ink);font-weight:500}
 .url{text-decoration:underline 1px;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}@media(hover:hover){.url:hover{text-decoration-thickness:2px}}

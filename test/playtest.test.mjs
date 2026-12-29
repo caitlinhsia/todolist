@@ -623,3 +623,12 @@ test('Undo, taken along to the timer, covers nothing you can press', opts, () =>
     assert.deepEqual(hit, [true], `${width}x${height}`); await p.click('[data-a=undo]');
   }
 }));
+
+test('Today, Upcoming and Lists stay on one line, with large text too', opts, () => app({ items: [it('a', 'Essay'), it('b', 'Quiz')] }, async t => {
+  const { p } = t;
+  for (const [width, size] of [[320, ''], [360, ''], [360, '120%'], [390, '150%'], [740, '']]) {
+    await p.setViewportSize({ width, height: 740 }); await p.evaluate(z => { document.documentElement.style.fontSize = z; }, size); await t.to('todo');
+    const o = await p.evaluate(() => { const bs = ['Today', 'Upcoming', 'Lists'].map(n => [...document.querySelectorAll('.ltabs button')].find(b => b.innerText.trim() === n).getBoundingClientRect()); return { rows: new Set(bs.map(b => Math.round(b.top))).size, over: document.documentElement.scrollWidth > innerWidth }; });
+    assert.deepEqual(o, { rows: 1, over: false }, `${width} ${size}`);
+  }
+}));
