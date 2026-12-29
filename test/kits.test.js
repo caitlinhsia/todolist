@@ -8,7 +8,8 @@ test('school work has ready-made steps that fit it', () => {
     ['Get it out, with something to mark your place', 'read chapter 4', 'finish reading gatsby'],
     ['Read what it asks for', 'science project', 'history presentation', 'final project'],
     ['Open a blank page and write the title', 'history report', 'write final paper'],
-    ['Open the form', 'college app'], ['Get it out and set up', 'practice piano'], ['Get the box out', 'pack lunch']
+    ['Open the form', 'college app'], ['Get it out and set up', 'practice piano'], ['Get the box out', 'pack lunch'], ['Open it', 'proofread my essay', 'fill out fafsa', 'renew passport'], ['Open the question', 'discussion post for english'],
+    ['Open a blank page and write the title', 'research paper'], ['Open the last one, or a blank page', 'write cover letter', 'update resume'], ['Find the number', 'make a doctor appointment'], ['Find it, and what it came in', 'return package'], ['Pick something easy', 'make dinner'], ['Put it all on the bed', 'fold laundry']
   ]) for (const x of said) assert.equal(first(x), start, x);
 });
 
@@ -18,7 +19,7 @@ test('one email is written, a pile of them is gone through', () => {
 });
 
 test('nothing is offered where the steps would be wrong', () => {
-  for (const x of ['take covid test', 'test the smoke alarm', 'read to my brother', 'print slides', 'watch presentation', 'delete app', 'bread', 'practice', 'return library book']) assert.equal(K.find(x), null, x);
+  for (const x of ['take covid test', 'test the smoke alarm', 'read to my brother', 'print slides', 'watch presentation', 'delete app', 'bread', 'practice', 'return library book', 'buy laundry detergent', 'study group', 'make lunch plans', 'check report card', 'check essay grade', 'resume guitar lessons', 'research paper towels']) assert.equal(K.find(x), null, x);
 });
 
 test('every step is short enough to read at a glance', () => {
