@@ -550,3 +550,13 @@ test('Undo is still there after going to another page', opts, () => app({ items:
   const { p } = t; await t.to('todo'); await p.click('#b-a'); await t.to('home'); await t.to('notes'); assert.ok(!(await t.saved()).items.some(i => i.id === 'a'));
   await p.locator('[data-a=undo]').click(); assert.ok((await t.saved()).items.some(i => i.id === 'a')); assert.equal(await p.getAttribute('nav [data-to=notes]', 'aria-current'), 'page');
 }));
+
+test('Undo keeps what’s been typed since', opts, () => app({ items: [it('a', 'Essay', { state: 'today' }), it('b', 'Quiz', { state: 'today' })] }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('#b-a'); await t.to('home'); await p.click('#new'); await p.keyboard.type('buy milk to');
+  await p.locator('[data-a=undo]').click(); assert.ok((await t.saved()).items.some(i => i.id === 'a')); assert.equal(await p.inputValue('#new'), 'buy milk to');
+  await p.fill('#new', ''); await p.click('#new'); await p.keyboard.type('read'); await p.keyboard.press('Enter'); await p.locator('[data-a=undo]').click(); assert.ok(!(await t.saved()).items.some(i => i.text === 'read'));
+  // a sticky note, and a timer's own page, after a delete
+  await p.click('#b-b'); await t.to('notes'); await p.getByRole('button', { name: 'New note' }).first().click(); await p.keyboard.type('Physics'); await p.waitForTimeout(900);
+  if (await p.locator('[data-a=undo]').count()) await p.locator('[data-a=undo]').click(); await p.waitForTimeout(900);
+  assert.match(JSON.stringify((await t.saved())), /Physics/);
+}));

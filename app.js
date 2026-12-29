@@ -1458,7 +1458,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     close: () => sheet.close(),
     tour: () => { sheet.close(); Welcome.greet(true); },
     renew: () => { save(); location.reload(); },
-    undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { s = undoTo; save(); toast(''); render(); settle(); } },
+    undo: () => { ticked.id = ''; if (putBack) Google.unhide(putBack); if (undoTo) { const { draft } = s; s = undoTo; if (draft) s.draft = draft; save(); /* what's half typed stays */ toast(''); render(); settle(); } },
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
     // With rounds on, each to-do is a whole set of them. What's kept is the usual length, for when rounds are off again.
