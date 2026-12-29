@@ -521,3 +521,10 @@ test('the day a repeat ends can be picked, changed and cleared', opts, () => { c
   await set(''); assert.equal(await end(), undefined); assert.ok(await p.isVisible('#e-no-end'));
   await p.selectOption('select[data-p=repeat]', ''); assert.equal(await p.locator('#e-end').count(), 0);
 }); });
+
+test('Escape leaves the add box, keeping what’s typed, and then the keys work', opts, () => app({ items: [it('a', 'Essay')] }, async t => {
+  const { p } = t; await p.click('#new'); await p.keyboard.type('half a tho'); await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(() => document.activeElement.id), ''); assert.equal(await p.inputValue('#new'), 'half a tho');
+  await p.keyboard.press('2'); await p.waitForTimeout(200); assert.match(await p.innerText('#view h1'), /To do/); assert.equal(await p.inputValue('#new'), 'half a tho');
+  await p.keyboard.press('f'); await p.keyboard.type('ess'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Shift+?'); await p.waitForTimeout(200); assert.match(await p.innerText('dialog h1'), /Keyboard/);
+}));

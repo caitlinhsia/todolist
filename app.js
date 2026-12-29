@@ -1878,7 +1878,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // Single keys, for a computer. Never while typing, with a sheet open, or with Ctrl, Alt or Cmd held.
   // D and L only work on a to-do that has been moved to, so typing with no box open can't finish anything.
   const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
-  const KEYS = [['Anywhere', [['N', 'Note a thought, without leaving the page'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Notes, Done'], [MAC ? '⌘ Z' : 'Ctrl Z', 'Undo, while Undo is showing']]],
+  const KEYS = [['Anywhere', [['N', 'Note a thought, without leaving the page'], ['S', 'Start, pause or carry on'], ['F', 'Find in your list'], ['1 – 5', 'Home, To do, Timer, Notes, Done'], ['Esc', 'Leave the box you’re typing in, so these work'], [MAC ? '⌘ Z' : 'Ctrl Z', 'Undo, while Undo is showing']]],
     ['In your list', [['↑ ↓', 'Move from one to the next'], ['Enter', 'Open it'], ['S', 'Start it'], ['D', 'Done'], ['L', 'Later: move it on a day'], ['Delete', 'Delete it']]]];
   function keys() {
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keyboard shortcuts</h1>${KEYS.map(([name, all]) => `<section><h2>${name}</h2><dl class="keys">${all.map(([k, what]) => `<div><dt><kbd>${k}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl></section>`).join('')}
@@ -1932,6 +1932,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     // Down from an empty add box goes into the list.
     if (arrow) { if (!e.shiftKey && ['home', 'todo'].includes(tab) && (!typing || (typing.id === 'new' && !typing.value && arrow > 0)) && step(arrow)) e.preventDefault(); return; }
     if (picking && !typing && ['escape', 'delete', 'backspace'].includes(k)) { e.preventDefault(); return k === 'escape' ? actions.unselect() : actions.dropchosen(); }
+    // Out of a box, so these keys work again. What was typed stays. (Escape empties a search box by itself first.)
+    if (k === 'escape' && typing?.matches('#view input') && !(typing.type === 'search' && typing.value)) { e.preventDefault(); typing.blur(); return; }
     if (typing || e.repeat || (picking && ['s', 'd', 'l'].includes(k))) return;
     const to = ['home', 'todo', 'timer', 'notes', 'done'][k - 1], id = chosenId();
     const page = to => actions.go({ to });
