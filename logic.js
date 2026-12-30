@@ -491,6 +491,27 @@
     seat(list, at < 0 ? list.length : at, i);
     return true;
   }
+  // Several at once, to a day, or to no day at all (''). They sort themselves there. Returns how many moved, and how many had to stay:
+  // what the timer is on, and what repeats, which needs a day.
+  function moveAll(s, ids, day, now) {
+    const today = addDays(now, 0), out = { moved: 0, stayed: 0 };
+    for (const id of ids) {
+      const i = get(s, id);
+      if (!i || (day ? i.due === day && !i.off : !i.due && i.state !== 'today')) continue;
+      if ((s.focus?.id === id && day !== today) || (!day && i.repeat)) { out.stayed++; continue; }
+      // One that's spread out keeps the day it's due. Only today's share is taken up or left.
+      if (spreading(i) && day === today) again(i, now);
+      else if (spreading(i) && day === addDays(now, 1)) i.off = dayOf(now);
+      else {
+        const { repeat, base = i.due } = i;
+        delete i.off; plan(i, { due: day }, now);
+        if (repeat) { i.repeat = repeat; if (base !== day) i.base = base; }
+      }
+      if (day !== today) { if (i.state === 'today') i.state = 'later'; delete i.mins; }
+      i.carried = false; i.touched = now; out.moved++;
+    }
+    return out;
+  }
   // Puts something on a day. Only this one moves: the rest of a repeat stays on its own days.
   // before: the one it goes above, '' for last, or nothing to let it sort itself.
   function toDay(s, id, day, now, before) {
@@ -903,7 +924,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

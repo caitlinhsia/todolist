@@ -377,9 +377,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const REPEATS = { day: { n: 1, unit: 'day', days: [] }, weekday: { n: 1, unit: 'week', days: [1, 2, 3, 4, 5] }, week: { n: 1, unit: 'week', days: [] }, month: { n: 1, unit: 'month', days: [] }, year: { n: 1, unit: 'year', days: [] } };
   const lasting = m => m < 60 || m % 30 ? `${m} min` : m === 60 ? '1 hour' : `${m / 60} hours`;
   const lengths = now => [['', 'No set length'], ...[...new Set([5, 10, 15, 25, 30, 45, 60, 90, 120, ...(now ? [now] : [])])].sort((a, b) => a - b).map(m => [String(m), lasting(m)])];
+  const soonest = (t = Date.now()) => [['', 'No date'], [L.addDays(t, 0), 'Today'], [L.addDays(t, 1), 'Tomorrow'], [L.addDays(t, (8 - new Date(t).getDay()) % 7 || 7), 'Next week']];
   function fields(v, id, part = '') {
-    const t = Date.now(), mon = L.addDays(t, (8 - new Date(t).getDay()) % 7 || 7);
-    const days = [['', 'No date'], [L.addDays(t, 0), 'Today'], [L.addDays(t, 1), 'Tomorrow'], [mon, 'Next week']];
+    const days = soonest();
     if (v.due) { const have = days.find(d => d[0] === v.due), at = atText(v); if (!have) days.push([v.due, dayText(v.due) + (at && `, ${at}`)]); else if (at) have[1] += `, ${at}`; }
     const on = v.base || v.due, said = When.repeatText(v.repeat, on), reps = [['', 'Doesn’t repeat'], ...Object.entries(REPEATS).flatMap(([k, r]) => [[k, When.repeatText(k === 'month' ? When.repeat(r, on) : r, on)], ...(k === 'month' ? monthly(on) : [])])];
     const rep = !said ? '' : reps.find(r => r[1] === said)?.[0] || 'keep';
@@ -545,10 +545,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function pickPage() {
     const all = pickable(), ids = all.flatMap(g => g.items.map(i => i.id)), n = (picking = new Set(ids.filter(id => picking.has(id)))).size;
     const row = (i, key) => { const sub = under(i, Lists.on() ? 'list' : key, true); return `<li class="todo pick"><button class="item" role="checkbox" aria-checked="${picking.has(i.id)}" id="p-${esc(i.id)}" data-a="choice" data-id="${esc(i.id)}"><i class="box" aria-hidden="true"></i><span>${esc(i.text)}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`; };
-    return `${strip('Select', 'Tap what you want to delete.')}
+    return `${strip('Select', 'Tap what you want to move or delete.')}
       <section class="list top"><div class="row between picks"><button class="quiet" id="pick-all" data-a="chooseall">${n && n === ids.length ? 'Select none' : 'Select all'}</button>${query || Lists.view() !== 'all' ? '' : menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, true)}<button class="quiet" data-a="unselect">Cancel</button></div></section>
       <div id="found">${all.map(g => { const whole = g.items.every(i => picking.has(i.id)); return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span>${all.length > 1 ? `<span class="h-acts"><button class="quiet" id="pg-${esc(g.key)}" data-a="choosegroup" data-k="${esc(g.key)}" aria-label="${whole ? 'None' : 'All'} of these: ${esc(g.title)}">${whole ? 'None' : 'All'} of these</button></span>` : ''}</h2><ul role="list">${g.items.map(i => row(i, g.key)).join('')}</ul></section>`; }).join('')}</div>
-      <div class="pickbar"><span role="status">${n ? `${n} selected` : 'None selected'}</span><button class="main" id="pick-drop" data-a="dropchosen"${n ? '' : ' disabled'}>Delete${n ? ` ${n}` : ''}</button></div>`;
+      <div class="pickbar"><span role="status">${n ? `${n} selected` : 'None selected'}</span><span class="row">${n ? menu('Move to', 'Move', 'id="pick-move"', '', [['', 'Move to…'], ...soonest().slice(1), ['none', 'No date']], false) : ''}<button class="main" id="pick-drop" data-a="dropchosen"${n ? '' : ' disabled'}>Delete${n ? ` ${n}` : ''}</button></span></div>`;
   }
   const adder = (open, day) => `<form id="add" class="adder"${day ? ` data-day="${day}"` : ''}><label class="sr" for="new">Add something${day ? ' for today' : ' to do'}</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="${day ? 'Add for today…' : open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>`;
   function howto(open) {
@@ -1568,6 +1568,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     choice: d => { if (!picking.delete(d.id)) picking.add(d.id); render(); },
     chooseall: () => { const ids = pickable().flatMap(g => g.items.map(i => i.id)); picking = new Set(ids.every(id => picking.has(id)) ? [] : ids); render(); },
     choosegroup: d => { const ids = (pickable().find(g => g.key === d.k)?.items || []).map(i => i.id), all = ids.every(id => picking.has(id)); for (const id of ids) picking[all ? 'delete' : 'add'](id); render(); },
+    movechosen: ({ day }) => {
+      const ids = [...picking], to = day === 'none' ? '' : day, name = to ? dayText(to).replace(/^T(?=oday|omorrow)/, 't') : 'Any time'; let r;
+      if (!ids.length) return;
+      picking = null;
+      change(() => { r = L.moveAll(s, ids, to, Date.now()); }, () => `${r.moved ? `Moved ${r.moved} to ${name}` : r.stayed ? 'Nothing moved' : 'Already there'}${r.stayed ? `. ${r.stayed} stayed: ${r.stayed > 1 ? 'they repeat' : 'it repeats'}, or the timer is on` : ''}`);
+      view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0);
+    },
     dropchosen: () => { const ids = [...picking]; if (!ids.length) return; picking = null; trash(ids); view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0); },
     edit: d => { const i = L.get(s, d.id); edit(i); say([i.text, dueText(i), i.state !== 'done' && !i.tally && L.doNext(i)]); },
     stuck: d => stuck(L.get(s, d.id)),
@@ -1709,6 +1716,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       return saveSoon();
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }
+    else if (el.id === 'pick-move') { if (el.value) actions.movechosen({ day: el.value }); return; }
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
     else if (el.id === 'voice') {
       if (!el.checked) { delete s.voice; Voice.quiet(); }

@@ -162,3 +162,14 @@ test('a late to-do says where it went once, and again only for a new date', () =
   by(s, 'essay').due = '2026-06-16'; assert.deepEqual(said(at(21)), ['essay']);
   for (const i of s.items) i.state = 'done'; assert.deepEqual(said(at(22)), []); assert.ok(!('slid' in s));
 });
+
+test('several move to a day at once, and what can’t stays', () => {
+  const now = at(9), s = L.empty(now), day = n => L.addDays(now, n), add = (text, more = {}) => { const [i] = L.capture(s, text, now, {}); return Object.assign(i, more).id; };
+  const a = add('essay today 5pm'), b = add('laundry', { state: 'today' }), c = add('gym every day'), d = add('dentist tomorrow'), e = add('read'), all = [a, b, c, d, e], of = id => L.get(s, id);
+  assert.deepEqual(L.moveAll(s, all, day(1), now), { moved: 4, stayed: 0 }, 'the dentist was already there');
+  for (const id of all) assert.equal(of(id).due, day(1)); assert.equal(of(a).at, '17:00'); assert.ok(of(c).repeat, 'still repeats'); assert.deepEqual(all.filter(id => of(id).state === 'today'), []);
+  assert.equal(L.groups(s, now).find(g => g.key === 'tom').items.length, 5);
+  assert.deepEqual(L.moveAll(s, all, '', now), { moved: 4, stayed: 1 }, 'what repeats needs a day'); assert.equal(of(c).due, day(1)); assert.equal(of(a).due, '');
+  L.moveAll(s, [a, b], day(0), now); assert.deepEqual(L.groups(s, now).find(g => g.key === 'today').items.map(i => i.id).sort(), [a, b].sort());
+  s.focus = { id: a, since: null, left: 1e5, total: 1e5 }; assert.deepEqual(L.moveAll(s, [a, b], day(7), now), { moved: 1, stayed: 1 }, 'the timer is on it');
+});

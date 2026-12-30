@@ -689,3 +689,10 @@ test('Plan my day says when each thing is due', opts, () => { const x = new Date
     assert.match((await p.locator('#dp-a').innerText()).replace(/\s+/g, ' '), /Lab <b>report<\/b> From yesterday/); assert.equal(await p.locator('#dp-i0 small').count(), 0);
     await p.click('#dp-a'); await p.click('#dp-a'); await p.click('#dp-go'); await p.waitForTimeout(300); assert.ok((await t.saved()).items.filter(i => i.mins).length);
   }); });
+
+test('several chosen at once can be moved, with a way back', opts, () => app({ items: some(4) }, async t => {
+  const { p } = t, dues = async () => (await t.saved()).items.map(i => i.due || '').filter(Boolean).length; await t.to('todo'); await p.click('#select');
+  assert.equal(await p.locator('#pick-move').count(), 0, 'nothing chosen yet'); await p.click('#p-i0'); await p.click('#p-i2');
+  await p.selectOption('#pick-move', { label: 'Tomorrow' }); await p.waitForTimeout(300); assert.equal(await dues(), 2); assert.match(await p.locator('#toast').innerText(), /^Moved 2 to tomorrow/); assert.equal(await p.locator('.todo').count(), 2);
+  await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); assert.equal(await dues(), 0); assert.equal(await p.locator('.todo').count(), 4);
+}));
