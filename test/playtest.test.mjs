@@ -377,7 +377,7 @@ test('Upcoming has the days side by side: add to one, move between them, and go 
     assert.match(await day(0).innerText(), /^Today/); assert.match(await day(2).innerText(), /Essay\s+Inbox \/ Events/); assert.match(await day(8).innerText(), /Cello/); assert.equal(await day(8).locator('.tick').count(), 0); assert.doesNotMatch(await p.innerText('#found'), /Scarf/);
     await day(3).locator('.badd').click(); await p.keyboard.type('Pack'); await p.keyboard.press('Enter'); await p.keyboard.type('Sweep'); await p.keyboard.press('Enter');
     assert.deepEqual((await t.saved()).items.slice(-2).map(i => [i.text, i.due]), [['Pack', on(3)], ['Sweep', on(3)]]);
-    await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => { document.getElementById('found').scrollLeft = 0; scrollTo(0, 0); });
+    await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => { document.getElementById('found').scrollLeft = 0; scrollTo(0, 0); }); await p.waitForTimeout(200); // the page is drawn again for its new size
     const a = await p.locator('.todo[data-id=a]').boundingBox(), b = await day(1).boundingBox();
     await p.mouse.move(a.x + 100, a.y + 15); await p.mouse.down(); await p.mouse.move(a.x + 80, a.y + 25, { steps: 3 }); await p.mouse.move(b.x + 100, b.y + 150, { steps: 5 }); await p.mouse.up();
     assert.equal((await get('a')).due, on(1)); await p.click('#toast [data-a=undo]'); assert.equal((await get('a')).due, on(2));
@@ -719,4 +719,11 @@ test('a list in a note goes on by itself', opts, () => app({ items: some(1) }, a
   await kb.press('Enter'); await kb.type('- a'); await kb.press('Enter'); await kb.type('- b'); await kb.press('Enter'); await kb.type('[] c'); await kb.press('Enter'); await kb.type('5'); assert.equal(await p.inputValue('#n-a'), 'Cells\n- one\n- two\nafter\n- a\n- b\n[] c\n[] 5', 'a dash typed by hand isn’t doubled');
   await t.to('todo'); await p.click('.todo .item'); if (!await p.locator('#e-desc').isVisible()) await p.locator('dialog button', { hasText: /Details|More/ }).first().click();
   await p.click('#e-desc'); await kb.type('1. a'); await kb.press('Enter'); await kb.type('b'); assert.equal(await p.inputValue('#e-desc'), '1. a\n2. b');
+}));
+
+test('the end of a routine says when it comes back, and it does', opts, () => app({ items: some(1), routines: [{ id: 'r1', text: 'Morning', steps: [{ text: 'Water' }] }] }, async t => {
+  const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
+  await t.to('todo'); await press({ a: 'routine-start', rid: 'r1' }); await p.locator('main .main').first().click(); await p.getByText('It’ll be on Home around this time tomorrow.').waitFor();
+  await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']), d = new Date(); d.setDate(d.getDate() - 1); s.ran.r1.day = d.toLocaleDateString('sv'); localStorage['just-this'] = JSON.stringify(s); });
+  await t.again(); await t.to('home'); await p.getByRole('button', { name: 'Start Morning' }).waitFor();
 }));

@@ -124,7 +124,7 @@
   // One step, over the scene, in the place of the list.
   const face = ms => { const over = ms <= 0; return `<p class="ends">${over ? 'No rush' : ''}</p>`; };
   function screen() {
-    if (ended) return `<section class="band now going run"><div class="task"><p>${A.esc(ended)}</p><h1 tabindex="-1">All done</h1><div class="row"><button class="main" data-a="routine-leave">Back to my list</button></div></div></section>`;
+    if (ended) return `<section class="band now going run"><div class="task"><p>${A.esc(ended)}</p><h1 tabindex="-1">All done</h1><p>It’ll be on Home around this time tomorrow.</p><div class="row"><button class="main" data-a="routine-leave">Back to my list</button></div></div></section>`;
     const s = A.s(), run = showing && active();
     if (!run) { showing = false; return ''; }
     const r = find(s, run.id), x = r.steps[run.n], ms = left({ ...s, run }, Date.now());
