@@ -682,3 +682,10 @@ test('a note left on stopping is kept', opts, () => app({ items: some(2), focus:
   await p.getByRole('button', { name: 'Leave a note' }).click(); await p.fill('#leftoff textarea, #leftoff input', 'Start on page two'); await p.click('#leftoff .main'); await p.waitForTimeout(300);
   assert.equal((await t.saved()).items.find(i => i.id === 'i0').left, 'Start on page two');
 }));
+
+test('Plan my day says when each thing is due', opts, () => { const x = new Date(now - 864e5), day = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  return app({ items: [it('a', 'Lab <b>report</b>', { due: day }), ...some(3)] }, async t => {
+    const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'planday'; document.body.append(b); b.click(); b.remove(); });
+    assert.match((await p.locator('#dp-a').innerText()).replace(/\s+/g, ' '), /Lab <b>report<\/b> From yesterday/); assert.equal(await p.locator('#dp-i0 small').count(), 0);
+    await p.click('#dp-a'); await p.click('#dp-a'); await p.click('#dp-go'); await p.waitForTimeout(300); assert.ok((await t.saved()).items.filter(i => i.mins).length);
+  }); });

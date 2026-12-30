@@ -43,7 +43,7 @@
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const long = m => m === 60 ? '1 hour' : m > 60 ? [`${Math.floor(m / 60)} hr`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ') : `${m} min`;
   const DATE = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500h15v13h-15zM4.500 10.500h15M8.500 4v4M15.500 4v4"/></svg>';
-  // o: { items: in list order, picked: what's in today already, mins: the usual length, exact: not to be rounded, events: from the calendar, face(item): its picture, open(html), sheet, clock(t), done(picks) }
+  // o: { items: in list order, picked: what's in today already, mins: the usual length, exact: not to be rounded, events: from the calendar, face(item): its picture, when(item): when it's due, as HTML, open(html), sheet, clock(t), done(picks) }
   function open(o) {
     const usual = o.exact ? Math.min(180, o.mins) : near(o.mins); // with rounds on, one to-do is a whole set of them
     const lasts = id => !o.exact && o.items.find(i => i.id === id)?.est;
@@ -88,7 +88,7 @@
       const show = all ? o.items : o.items.filter((i, k) => k < FEW || picks.some(p => p.id === i.id));
       ul.innerHTML = show.map(i => {
         const n = picks.findIndex(p => p.id === i.id);
-        return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span>${o.face(i)}</button></li>`;
+        return `<li><button type="button" id="dp-${esc(i.id)}" data-pick="${esc(i.id)}" aria-pressed="${n >= 0}"><i aria-hidden="true">${n < 0 ? '' : n + 1}</i><span class="dp-name"><span>${n < 0 ? '' : `<span class="sr">Number ${n + 1}: </span>`}${esc(i.text)}</span>${o.when(i) ? ` <small>${o.when(i)}</small>` : ''}</span>${o.face(i)}</button></li>`;
       }).join('');
       if (picks.length) say();
       if (at) document.getElementById(at)?.focus({ preventScroll: true });
