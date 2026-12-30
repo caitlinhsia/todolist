@@ -58,6 +58,7 @@
     t = t.replace(/(?<=\s)(?<!\b(?:every|each)\s+)((?:due|by|on)\s+)?(?:the\s+)?last\s+day\s+of\s+(?:the|this)\s+month(?=[\s,.;!?]*$)/i, 'end of the month');
     t = t.replace(/(?<=\s)on\s+(?:the\s+)?weekends(?=[\s,.;!?]*(?:$|(?:at|@)\s*\d|\d{1,2}(?::\d\d)?\s*[ap]\.?m))/i, 'every weekend');
     t = t.replace(/(?<=\s)\(\s*((?:due|by)\s[^()]+?)\s*\)/i, '$1'); // "essay (due fri)"
+    t = t.replace(new RegExp(`^\\s*((?:due\\s+(?:(?:${DAY}),?\\s+)?\\d{1,2}/\\d{1,2}|(?:due\\s+)?(?:(?:${DAY}),?\\s+)?(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?))\\s*:\\s+(\\S.*?)\\s*$`, 'i'), '$2 $1'); // "due mon 1/4: essay"
     t = t.replace(new RegExp(`^\\s*due\\s+(?=(?:${DAY})\\s*:)`, 'i'), '').replace(new RegExp(`^(\\s*)(?:due\\s+)?(today|tonight|${TOMORROW})\\s*:\\s+(?=\\S)`, 'i'), '$1$2 ');
     if (new RegExp(`(?<=\\s)(?:due|${DAY}|today|tonight|${TOMORROW})(?=\\s)`, 'i').test(t)) t = t.replace(/(?<=\s)11:59(?=[\s,.;!?]*$)/, '11:59pm'); // when homework is due
     t = swap(t, `(?:at\\s+|by\\s+)?(half|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => { const half = /half/i.test(a); return half && /to/i.test(way) ? m : `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:45` : `${hour(h)}:${half ? 30 : 15}`}`; });
@@ -153,7 +154,7 @@
     const own = told(raw), as = heard(own), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long]);
     let r = plain;
     // The words are only changed where that found something.
-    if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain)) r = x; }
+    if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain) || (x.due && /^\s*due\s[^:]*\d:\s/i.test(own))) r = x; }
     // A full stop left behind by what was taken out.
     return r.text !== own.trim() && /[^.]\.\s*$/.test(own) ? { ...r, text: r.text.replace(/([^.])\.$/, '$1') } : r;
   }
@@ -270,8 +271,8 @@
     if (lasts) take(`for\\s+(half\\s+an|an?|\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => length(m[1], m[2]));
     if (!not.includes('date')) {
       // Right beside a time, a short name is a day wherever it is: "essay fri 3pm about bees".
-      const TIME = '(?:(?:at|from)\\s+|@\\s*)?(?:\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?\\s*(?:[-–]|to)\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
-      if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
+      const TIME = '(?:(?:(?:at|from)\\s+|@\\s*)?(?:\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?\\s*(?:[-–]|to)\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b|(?:(?:at|by)\\s+)?(?:noon|midnight)\\b|\\d(?:st|nd|rd|th)\\s+(?:period|hour|block)\\b|(?:period|block)\\s+\\d)', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
+      if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms|i|he|she|we|they|you|who)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
       let bare = false, later = ''; // a time with no am or pm
       const clock = (h, m, half) => {
         h = +h; m = +(m || 0);
@@ -313,7 +314,7 @@
       let named = false; // a plain weekday
       const day = n => { named = true; return is(coming(today, n)); };
       // Short names that are more likely something else: "in the sun", "dr sun", "SAT prep".
-      const short = m => (m[1] === 'SAT' && raw !== raw.toUpperCase()) || /\b(?:the|an?|in|my|dr|mrs?|ms)\s*$/i.test(t.slice(0, m.index)) ? false : day(dayNo(m[1]));
+      const short = m => (m[1] === 'SAT' && raw !== raw.toUpperCase()) || /\b(?:the|an?|in|my|dr|mrs?|ms|i|he|she|we|they|you|who)\s*$/i.test(t.slice(0, m.index)) ? false : day(dayNo(m[1]));
       // The name of something, not when it is: "the sunday game", "re: friday meeting".
       const partOf = m => new RegExp(`^${DAY}`, 'i').test(m[0]) && /(?:\bre:|\b(?:the|an?|my|our|your|about))\s*$/i.test(t.slice(0, m.index)) && /^\s+[a-z]/i.test(t.slice(m.index + m[0].length));
       const dayPart = (src, days) => {
@@ -330,6 +331,11 @@
       // "exam jan 5-7", "break dec 20 - jan 3": its first day, or today once it's going on. The words stay, as they say how long it is.
       const trip = lead && !out.repeat && new RegExp(`(?<=\\s)(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:[-–]|(?:to|through|thru|until|till)\\s)\\s*(?:(${MONTH})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?=[\\s,.;!?])(?!\\s*[ap]\\.?m\\b)`, 'i').exec(t);
       const starts = trip && onDay(today, monthNo(trip[1]), +trip[2]), ends = trip && onDay(today, monthNo(trip[3] || trip[1]), +trip[4]);
+      // "due mon 1/4", "monday, jan 4": the day only says the date again, so it goes too. One that doesn't match stays, so it can be seen.
+      if (lead && !out.repeat && !starts) {
+        const DATE = `(?:(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})/(\\d{1,2})(?=(?:/(?:20)?\\d\\d)?[\\s,.;!?]*(?:$|\\s\\d)))(?!\\d)`, says = (w, mo, da, a, b) => (mo ? onDay(today, monthNo(mo), +da) : onDay(today, ...((dmy && b <= 12) || a > 12 ? [b - 1, +a] : [a - 1, +b])))?.getDay() === dayNo(w);
+        t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|dr|mrs?|ms)\\.?\\s+)(${DAY}),?\\s+(${DATE})`, 'i'), (m, w, all, ...n) => says(w, ...n) ? all : m).replace(new RegExp(`(?<=\\s)(${DATE}),?\\s+(${DAY})(?=[\\s,.;!?])`, 'i'), (m, all, mo, da, a, b, w) => says(w, mo, da, a, b) ? all : m);
+      }
       if (starts && ends && (trip[3] || +trip[4] > +trip[2])) is(ends < starts ? today : starts);
       else if (lead) take(weeks, m => {
         const n = +m[1] || { two: 2, three: 3, four: 4 }[m[1].toLowerCase()] || 1, w = m[3].toLowerCase(), k = dayNo(w);

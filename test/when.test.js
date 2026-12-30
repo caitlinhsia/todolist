@@ -313,3 +313,14 @@ test('a stretch of days or hours is for when it starts, and keeps its words', ()
   for (const x of ['read john 3:16-18', 'read pages 5-7', 'count from 1 to 10', 'math 1-20 odd', 'won 3-2', 'chapters 3 to 5', 'read luke 5:10-12']) assert.deepEqual(p(x), [x, '', ''], x);
   assert.equal(p('read pages 5-7 fri')[2], ''); assert.equal(p('read john 3:16-18 sunday')[2], '');
 });
+
+test('a short day beside noon or a class period, and a day that only says the date again', () => {
+  const now = new Date(2026, 11, 30, 15).getTime(), W = require('../when.js'), r = t => { const x = W.parse(t, now); return [x.text, x.due, x.at]; };
+  for (const [t, ...want] of [
+    ['lunch w sam sat noon', 'lunch w sam', '2027-01-02', '12:00'], ['chem quiz fri 3rd period', 'chem quiz 3rd period', '2027-01-01', ''], ['quiz fri period 3', 'quiz period 3', '2027-01-01', ''],
+    ['hw 7 due mon 1/4 8am', 'hw 7', '2027-01-04', '08:00'], ['quiz tuesday jan 5', 'quiz', '2027-01-05', ''], ['quiz jan 5th, tuesday 3pm', 'quiz', '2027-01-05', '15:00'], ['hw due mon 1/4/27', 'hw', '2027-01-04', ''],
+    ['due mon 1/4: essay', 'essay', '2027-01-04', ''], ['due 1/4: essay', 'essay', '2027-01-04', ''], ['jan 8: lab report', 'lab report', '2027-01-08', ''],
+    ['quiz mon 1/5', 'quiz mon', '2027-01-05', ''], // that's a Tuesday, so the words stay to be seen
+    ['ask dr sun jan 3', 'ask dr sun', '2027-01-03', ''], ['buy sun 1/2 cup', 'buy sun 1/2 cup', '', ''], ['we sat at noon', 'we sat', '2026-12-31', '12:00'], ['the sun noon', 'the sun noon', '', ''], ['3/4: done', '3/4: done', '', ''],
+  ]) assert.deepEqual(r(t), want, t);
+});
