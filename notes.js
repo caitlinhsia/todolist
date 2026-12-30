@@ -115,7 +115,15 @@
     let room = 8000;
     return parts.filter(x => (room -= x.length) > 0);
   }
-  const pure = { KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
+  // A list being typed goes on by itself: what Enter should put on the next line, or how much to take away where a line has nothing after its dash. null for plain writing.
+  function carry(v, at) {
+    const from = v.lastIndexOf('\n', at - 1) + 1, end = v.indexOf('\n', at), m = /^(\s*)([-*•]\s+\[[ xX]?\]|[-*•]|\[[ xX]?\]|(\d{1,3})([.)]))(\s+)(.*)$/.exec(v.slice(from, at));
+    if (!m) return null;
+    if (!(m[6] + v.slice(at, end < 0 ? v.length : end)).trim()) return { cut: at - from };
+    if (!m[6]) return null; // right after the dash: only a new line
+    return { add: `\n${m[1]}${m[3] ? +m[3] + 1 + m[4] : m[2].replace(/[xX](?=\])/, ' ')}${m[5]}` };
+  }
+  const pure = { carry, KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. A is what app.js lends. */
@@ -146,7 +154,7 @@
   // Notes with these words, for the search here and the one on To do. The to-dos on a map are found as to-dos.
   function search(q) {
     const hits = entries().filter(e => match(e.p ? words(e.p).join(' ') : [e.name, ...e.topics].join(' '), q)).map(e => ({ ...e, line: e.p ? excerpt(e.p, q) : e.topics.find(t => match(t, q)) || '' }));
-    return hits.length ? `<section class="list n-hits"><h2>Notes <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(e => `<li><button type="button" class="item" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><span class="clip">${A.esc(e.name)}</span><small>${A.esc([KINDS[e.kind][0], e.line].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul></section>` : '';
+    return hits.length ? `<section class="list n-hits"><h2>Notes <span class="n">${hits.length}</span></h2><ul role="list">${hits.slice(0, 50).map(e => `<li><button type="button" class="item" data-a="note-open" data-nid="${A.esc(e.id)}" data-kind="${e.kind}"><span class="clip">${A.esc(e.name)}</span>${[e.kind !== 'page' && KINDS[e.kind][0], e.line].some(Boolean) ? `<small>${A.esc([e.kind !== 'page' && KINDS[e.kind][0], e.line].filter(Boolean).join(' · '))}</small>` : ''}</button></li>`).join('')}</ul></section>` : '';
   }
   const texts = () => entries().flatMap(e => e.p ? words(e.p) : [e.name, ...e.topics]);
   // By when each was last changed, newest first.
@@ -293,6 +301,25 @@
     const p = page();
     if (p) view.querySelector('.n-note').classList.toggle('n-fresh', blank(p));
     if (p && bare(p)) { if (!reading) next(p).forEach(([a,, on]) => { const b = view.querySelector(`#n-best [data-a=${a}]`); if (b) b.disabled = !on; }); }
+  });
+  let added = null; // the dash or number put there last: { t, from, n }
+  document.addEventListener('beforeinput', e => {
+    const t = e.target;
+    if (e.inputType !== 'insertLineBreak' || e.isComposing || !e.cancelable || t.selectionStart !== t.selectionEnd || !t.matches?.('.n-note textarea, #e-desc, #l-desc')) return;
+    const c = carry(t.value, t.selectionStart);
+    if (!c) return;
+    e.preventDefault();
+    if (c.cut) t.setSelectionRange(t.selectionStart - c.cut, t.selectionStart);
+    document.execCommand(c.cut ? 'delete' : 'insertText', false, c.add); // this way the phone's own undo still works
+    added = c.add ? { t, from: t.selectionStart - c.add.length + 1, n: c.add.length - 1 } : null;
+  });
+  // Someone who types the dash themselves gets theirs, not two.
+  document.addEventListener('input', e => {
+    const { t, from, n } = added || {};
+    if (!t || e.target !== t || e.isComposing) return;
+    const own = t.value.slice(from + n, t.selectionStart);
+    if (/^(?:[-*•]|\[[ xX]?\]|\d{1,3}[.)])\s$/.test(own)) { added = null; t.setSelectionRange(from, from + n); document.execCommand('delete'); t.setSelectionRange(from + own.length, from + own.length); }
+    else if (own.length > 5 || t.selectionStart < from + n) added = null;
   });
   // Enter in the title goes on to the note.
   view.addEventListener('keydown', e => { if (e.target.id === 'n-text' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); view.querySelectorAll('.n-note textarea')[1]?.focus(); } });

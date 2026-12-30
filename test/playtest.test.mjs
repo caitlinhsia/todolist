@@ -712,3 +712,11 @@ test('the sky stays while choosing on a short page', opts, () => app({ items: so
   const solid = await p.evaluate(() => [...document.querySelectorAll('.pickbar, footer')].filter(e => { for (let x = e; x; x = x.parentElement) if (+getComputedStyle(x).opacity < 1) return false; return true; }).map(e => e.className || e.tagName));
   assert.deepEqual(solid, []);
 }));
+
+test('a list in a note goes on by itself', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t, kb = p.keyboard; await t.to('notes'); await p.click('#n-new'); await kb.type('Cells'); await kb.press('Enter'); await kb.type('- one'); await kb.press('Enter'); await kb.type('two'); await kb.press('Enter'); await kb.press('Enter'); await kb.type('after');
+  assert.equal(await p.inputValue('#n-a'), 'Cells\n- one\n- two\nafter'); await p.waitForTimeout(900); assert.equal((await t.saved()).pages[0].a, 'Cells\n- one\n- two\nafter');
+  await kb.press('Enter'); await kb.type('- a'); await kb.press('Enter'); await kb.type('- b'); await kb.press('Enter'); await kb.type('[] c'); await kb.press('Enter'); await kb.type('5'); assert.equal(await p.inputValue('#n-a'), 'Cells\n- one\n- two\nafter\n- a\n- b\n[] c\n[] 5', 'a dash typed by hand isn’t doubled');
+  await t.to('todo'); await p.click('.todo .item'); if (!await p.locator('#e-desc').isVisible()) await p.locator('dialog button', { hasText: /Details|More/ }).first().click();
+  await p.click('#e-desc'); await kb.type('1. a'); await kb.press('Enter'); await kb.type('b'); assert.equal(await p.inputValue('#e-desc'), '1. a\n2. b');
+}));

@@ -110,3 +110,11 @@ test('a search with a slip in it finds the nearest word, and leaves strangers al
   for (const [q, want] of [['essya', 'essay'], ['trsh', 'trash'], ['trash essai', 'trash essay'], ['mitocondira', 'mitochondria'], ['powerhuose', 'powerhouse'], ['cultrue', 'culture'], ['mitochonx', 'mitochondria']]) assert.equal(near(q), want, q);
   for (const q of ['zzz', 'gum', 'essay', 'xylophone', '', '"', 'trash zebra']) assert.equal(near(q), '', q);
 });
+
+test('Enter carries a list on, and stops it on an empty line', () => {
+  const at = (v, k = v.length) => N.carry(v, k);
+  assert.deepEqual([at('- milk'), at('intro\n* a'), at('  • deep'), at('1. one'), at('9) nine'), at('[] call'), at('- [x] done')], [{ add: '\n- ' }, { add: '\n* ' }, { add: '\n  • ' }, { add: '\n2. ' }, { add: '\n10) ' }, { add: '\n[] ' }, { add: '\n- [ ] ' }]);
+  assert.deepEqual([at('- milk\n- '), at('1. one\n2. ')], [{ cut: 2 }, { cut: 3 }]);
+  assert.deepEqual(at('- milk and eggs', 6), { add: '\n- ' }, 'splitting a line keeps both halves in the list');
+  for (const [v, k] of [['just words'], ['-5 degrees'], ['2024. A year'], ['- milk\nwords'], ['- milk', 2], ['- milk', 0], ['']]) assert.equal(at(v, k), null, v);
+});
