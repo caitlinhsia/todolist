@@ -1060,7 +1060,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   const why = {
     install: 'Reminders need Just This on your Home Screen. In Safari, tap Share, then Add to Home Screen, and open it from there. It opens with an empty list. To bring yours, copy a backup first, in Settings under Your data.',
-    blocked: 'Notifications are blocked. Allow them in your browser or phone settings.',
+    get blocked() { return `Notifications are blocked. ${Remind.unblock()}`; },
+    closed: 'Notifications are still off. Try again, and choose Allow when it asks.',
     unsupported: 'This browser can’t show notifications. Try Chrome, Edge, Firefox or Safari.',
     setup: 'Reminders aren’t set up on this site yet.',
     offline: 'You’re offline. Try again when you’re connected.',

@@ -735,3 +735,14 @@ test('“See it all” is there only when some of a map is out of sight', opts, 
   await p.getByRole('button', { name: 'New topic' }).click(); await add(2, 16); await all.waitFor(); await all.click(); await all.waitFor({ state: 'hidden' });
   assert.equal(await p.evaluate(() => document.activeElement.classList.contains('map-node')), true, 'the keyboard keeps its place');
 }));
+
+test('when notifications are blocked, it says where to allow them on this device', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t, at = (ua, own, apple) => p.evaluate(x => Remind.unblock(...x), [ua, own, apple]), droid = 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile Safari/537.36';
+  assert.match(await at('Mozilla/5.0 (iPhone) Safari/604.1', true, true), /Settings, tap Notifications, then Just This/); assert.match(await at(droid, true, false), /Apps, then Just This/); assert.match(await at(droid, false, false), /left of the web address, then Permissions/);
+  assert.match(await at('Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15', false, false), /Safari menu/); assert.match(await at('Mozilla/5.0 (Windows NT 10.0) Chrome/130 Safari/537.36', false, false), /^Click the icon/);
+  for (const [answer, words] of [['denied', /^Notifications are blocked\. Click the icon/], ['default', /^Notifications are still off/]]) {
+    await p.evaluate(a => { Notification.requestPermission = async () => a; }, answer);
+    await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'notify'; document.body.append(b); b.click(); b.remove(); });
+    await p.locator('dialog button', { hasText: 'Turn on' }).first().click(); await p.locator('#said', { hasText: words }).waitFor(); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  }
+}));

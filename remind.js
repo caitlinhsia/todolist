@@ -10,6 +10,15 @@
   const fail = why => Object.assign(new Error(why), { why });
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  // Where to allow notifications again, on this device: once they're refused, a site can't ask.
+  function unblock(ua = navigator.userAgent, own = matchMedia('(display-mode: standalone)').matches, apple = ios) {
+    const then = 'Then come back and try again.';
+    if (apple) return `Open your phone or tablet’s Settings, tap Notifications, then Just This, and turn on Allow Notifications. ${then}`;
+    if (/Android/.test(ua)) return own ? `Open your phone’s Settings, tap Apps, then Just This, then Notifications, and turn them on. ${then}` : `Tap the icon to the left of the web address, then Permissions, and turn on Notifications. ${then}`;
+    if (/Safari\//.test(ua) && !/Chrom|Edg|Firefox/.test(ua)) return `In the Safari menu, choose Settings, then Websites, then Notifications, and pick Allow for this site. ${then}`;
+    return `Click the icon to the left of the web address and allow notifications. ${then}`;
+  }
+
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const isOn = () => read().on && supported() && Notification.permission === 'granted';
 
@@ -40,7 +49,8 @@
   // Call from a tap: browsers only show the permission question then.
   async function enable() {
     if (!supported()) throw fail(ios ? 'install' : 'unsupported');
-    if (await Notification.requestPermission() !== 'granted') throw fail('blocked');
+    const said = await Notification.requestPermission();
+    if (said !== 'granted') throw fail(said === 'denied' ? 'blocked' : 'closed');
     await subscribe();
   }
 
@@ -193,5 +203,5 @@
       return { shown, direct: got.has('testnow'), code: direct.sent || direct.failed, sent: !!direct.sent, queued, scheduled: got.has('test') };
     } finally { navigator.serviceWorker.removeEventListener('message', hear); }
   }
-  root.Remind = { presses, rings, cut, lost, enable, isOn, sync, test, clear };
+  root.Remind = { unblock, presses, rings, cut, lost, enable, isOn, sync, test, clear };
 })(globalThis);
