@@ -746,3 +746,14 @@ test('when notifications are blocked, it says where to allow them on this device
     await p.locator('dialog button', { hasText: 'Turn on' }).first().click(); await p.locator('#said', { hasText: words }).waitFor(); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   }
 }));
+
+test('a backup is saved as a file, and brings everything back', opts, () => app({ items: some(3), pages: [{ id: 'n1', kind: 'page', text: 'Bio', a: '- one', made: 5, touched: 5 }] }, async t => {
+  const { p } = t, press = a => p.evaluate(a => { const b = document.createElement('button'); b.dataset.a = a; document.body.append(b); b.click(); b.remove(); }, a);
+  const shown = async () => { await press('settings'); await p.waitForTimeout(200); await p.evaluate(() => { for (let e = document.getElementById('copied'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }); };
+  await p.setViewportSize({ width: 390, height: 700 }); await shown(); const was = await t.saved(), [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=savefile]')]), path = await d.path();
+  assert.match(d.suggestedFilename(), /^just-this-backup-\d{4}-\d\d-\d\d\.txt$/); const said = await p.locator('#copied', { hasText: 'Saved to your downloads.' }).boundingBox(); assert.ok(said.y + said.height <= 700, 'the answer is on the screen');
+  await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']); s.items = []; s.pages = []; localStorage['just-this'] = JSON.stringify(s); }); await t.again(); await shown();
+  await p.setInputFiles('#backupfile', path); await p.locator('#restored', { hasText: 'Ready' }).waitFor(); await p.click('[data-a=restore]'); await p.waitForTimeout(500);
+  const now = await t.saved(); assert.deepEqual([now.items.map(i => i.id), now.pages[0].a], [was.items.map(i => i.id), '- one']);
+  await shown(); await p.setInputFiles('#backupfile', { name: 'photo.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await p.locator('#restored', { hasText: 'Ready' }).waitFor(); await p.click('[data-a=restore]'); await p.locator('#restored', { hasText: 'Nothing changed' }).waitFor(); assert.equal((await t.saved()).items.length, 3);
+}));

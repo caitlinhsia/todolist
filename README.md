@@ -89,7 +89,7 @@ The words are plain, short and kind. Nothing says what wasn't done, and even the
 
 *Bring in*, in *Settings* under *Your data*, adds tasks from Todoist's exported files (`todoist.js`): a CSV for each project, or a ZIP backup. They're read on the device. Projects become lists with their sections, sub-tasks become steps, and descriptions and comments become details. Each task gets an id made from its project and name, so the same file never adds anything twice.
 
-Data is saved in the browser on that device. *Settings* can copy a backup of everything (to-dos, notes, sticky notes and routines) and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
+Data is saved in the browser on that device. *Settings*, under *Your data*, can save a backup of everything (to-dos, notes, sticky notes and routines) as a file or copy it, and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.
 
 ## Going back a version
 

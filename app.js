@@ -1150,9 +1150,10 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       ${group('backup', 'Your data', '', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
       <div class="row between"><span>Coming from Todoist?<small>Bring your tasks with you</small></span><button class="line" data-a="moving">Bring in</button></div>
-      <div class="row"><button class="line" data-a="copy">Copy backup</button><span id="copied" role="status"></span></div>
-      <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here"></textarea></label>
-      <div class="row"><button class="line" data-a="restore">Replace everything with this</button></div><p id="restored" role="status"></p>`)}
+      <p>A backup keeps a copy of everything, in case you lose this device.</p>
+      <div class="row"><button class="line" data-a="savefile">Save as a file</button><button class="quiet" data-a="copy">Copy backup</button></div><p id="copied" role="status"></p>
+      <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here, or choose the file"></textarea></label><input type="file" id="backupfile" accept=".txt,.json,text/plain,application/json" hidden>
+      <div class="row"><button class="line" data-a="openfile">Choose a file</button><button class="line" data-a="restore">Replace everything</button></div><p id="restored" role="status"></p>`)}
       ${group('help', 'Help', '', `<p>${MIC}</p>
       <div class="row"><button class="quiet" data-a="tour">Show me around</button>${matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="quiet" data-a="keys">Keyboard shortcuts</button>' : ''}</div>`)}</div>`;
     open(`<div class="stackup"><h1 tabindex="-1" autofocus>Settings</h1>
@@ -1663,10 +1664,22 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     }),
     copy: async () => {
       const text = JSON.stringify(s);
-      try { await navigator.clipboard.writeText(text); if ($('copied')) $('copied').textContent = 'Copied. Paste it somewhere safe.'; }
+      try { await navigator.clipboard.writeText(text); backedUp('Copied. Paste it somewhere safe.'); }
       catch { if (!$('restore')) return; // closed in the meantime
-        $('restore').value = text; $('restore').select(); $('copied').textContent = 'Couldn’t copy. Copy it from the box below.'; }
+        $('restore').value = text; $('restore').select(); backedUp('Couldn’t copy. Copy it from the box below.'); }
     },
+    // Phones get their own share menu, to put it in Files or send it. Plain text, as that's the one kind they all take.
+    savefile: async () => {
+      const name = `just-this-backup-${L.addDays(Date.now(), 0)}.txt`, file = new File([JSON.stringify(s)], name, { type: 'text/plain' });
+      if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return backedUp('Saved. Keep it somewhere safe.'); }
+        catch (e) { if (e.name === 'AbortError') return; } // closed without choosing
+      }
+      const a = document.createElement('a'), url = URL.createObjectURL(file);
+      a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      backedUp('Saved to your downloads.');
+    },
+    openfile: () => $('backupfile')?.click(),
     restore: () => {
       let next = null;
       try { next = L.clean(JSON.parse($('restore').value), Date.now()); } catch {}
@@ -1679,6 +1692,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       change(() => s = next, 'Backup restored');
     }
   };
+  const backedUp = said => { const e = $('copied'); if (e) { e.textContent = said; e.scrollIntoView({ block: 'nearest' }); } };
   // Once something's ticked off, the next one slides into its place. The second half of a double tap isn't meant for that one.
   let ticking = { at: 0, x: 0, y: 0 };
   const twice = e => { const was = ticking; ticking = { at: Date.now(), x: e.clientX, y: e.clientY }; return ticking.at - was.at < 300 && Math.hypot(ticking.x - was.x, ticking.y - was.y) < 24; };
@@ -1733,6 +1747,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       return saveSoon();
     }
     else if (el.id === 'by') { s.by = el.value; save(); return render(); }
+    else if (el.id === 'backupfile') {
+      const [file] = el.files; el.value = '';
+      if (file) file.text().then(text => { if (!$('restore')) return; $('restore').value = text; $('restored').textContent = `Ready: ${file.name}. Press “Replace everything”.`; $('restored').scrollIntoView({ block: 'nearest' }); const b = sheet.querySelector('[data-a=restore]'); delete b.dataset.sure; b.textContent = 'Replace everything'; }).catch(() => { $('restored').textContent = 'That file couldn’t be opened.'; });
+      return;
+    }
     else if (el.id === 'pick-move') { if (el.value) actions.movechosen({ day: el.value }); return; }
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
     else if (el.id === 'voice') {
