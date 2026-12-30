@@ -1044,7 +1044,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (k === 'not') { sheet.close(); return change(() => { const t = Date.now(), x = L.get(s, i.id); if (!x) return; L.move(s, x.id, 'later', t); if (x.follow) L.hush(x, L.tonight(t)); }, 'Back in the list'); }
     open(`<form id="smaller" data-id="${esc(i.id)}"><h1>What do you need to find out?</h1>
       <label>Finding out is your first step<input id="small" autocomplete="off" placeholder="Ask Sam which form it is"></label>
-      <button class="main">Start 5 min</button></form>`);
+      <div class="row"><button class="main">Start 5 min</button><button type="button" class="quiet back" data-a="stuck" data-id="${esc(i.id)}">Back</button></div></form>`);
     $('small').focus();
   }
   /* Reminders */
@@ -1112,7 +1112,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       <div class="row"><button class="main" data-a="start" data-m="5" data-id="${id}">Start 5 min</button><button class="line" data-a="setremind" data-id="${id}" data-at="${t + 6e5}">In 10 minutes</button><button class="line" data-a="didit" data-id="${id}">Done</button></div>
       ${also.length ? `<p>Then: ${esc(also.slice(0, 3).map(x => cut(x.text)).join(', '))}${also.length > 3 ? ` and ${also.length - 3} more` : ''}</p>` : ''}
       <p id="said" role="status"></p>
-      <div class="row"><button class="quiet" data-a="remind" data-id="${id}">Another time</button><button class="quiet" data-a="stuck" data-id="${id}">I’m stuck</button></div></div>`);
+      <div class="row"><button class="quiet" data-a="remind" data-id="${id}">Another time</button><button class="quiet" data-a="stuck" data-id="${id}">I’m stuck</button>${out()}</div></div>`);
   }
   // Done or Later, pressed on a notification without opening the app.
   function pressed(list) {
