@@ -276,3 +276,16 @@ test('every first monday, and the last day of every month', () => {
   // Nothing half right gets through.
   assert.equal(W.repeat({ n: 1, unit: 'month', days: [9], which: 1 }, '2027-01-04').which, undefined); assert.equal(W.repeat({ n: 1, unit: 'week', days: [1], which: 1 }, '2027-01-04').which, undefined);
 });
+
+test('said the way people say it', () => {
+  const t = new Date(2026, 11, 28, 15, 0).getTime(), p = x => { const r = W.parse(x, t); return [r.text, r.due, r.at]; };
+  for (const [x, ...want] of [
+    ['Remind me tomorrow at 5 to call mom', 'Call mom', '2026-12-29', '17:00'], ['remind me on friday to pay rent', 'pay rent', '2027-01-01', ''], ['Remind me in 30 minutes to check the oven', 'Check the oven', '2026-12-28', '15:30'],
+    ['Can you remind me to water the plants', 'Water the plants', '', ''], ['Set a reminder to take my meds at 8 p.m.', 'Take my meds', '2026-12-28', '20:00'], ['Don’t forget to feed the cat at 6', 'Feed the cat', '2026-12-28', '18:00'], ['I need to finish my essay by Friday', 'Finish my essay', '2027-01-01', ''], ['remember to text grandma', 'text grandma', '', ''],
+    ['My essay is due on January 15th', 'My essay', '2027-01-15', ''], ['Submit project no later than Tuesday', 'Submit project', '2026-12-29', ''], ['Study for finals starting Monday', 'Study for finals', '2027-01-04', ''],
+    ['essay (due fri)', 'essay', '2027-01-01', ''], ['due friday: essay', 'essay', '2027-01-01', ''], ['tomorrow: laundry, dishes', 'laundry, dishes', '2026-12-29', ''], ['hw due tmr 11:59', 'hw', '2026-12-29', '23:59']
+  ]) assert.deepEqual(p(x), want, x);
+  // Not a way of saying it: the words themselves.
+  for (const x of ['ask who is due next', 'reminder app ideas', 'remind me why to try', 'song (due process)', 'i should', 'remember the milk']) assert.equal(p(x)[0], x, x);
+  assert.deepEqual(W.spans('Remind me tomorrow at 5 to call mom', t), [[10, 23]]); assert.deepEqual(W.spans('My essay is due on January 15th', t).at(-1).at(-1), 31);
+});

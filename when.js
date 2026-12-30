@@ -57,6 +57,9 @@
     if (new RegExp(`(?<=\\s)(?:${DAY}|today|${TOMORROW})(?=[\\s,.;!?@]|$)`, 'i').test(t)) t = t.replace(/(?<=\s)@\s*(?=\d{1,2}(?::\d\d)?(?:\s|[,.;!?]*$))/, 'at '); // "lab thurs @ 3", but not "eggs @ 3"
     t = t.replace(/(?<=\s)(?<!\b(?:every|each)\s+)((?:due|by|on)\s+)?(?:the\s+)?last\s+day\s+of\s+(?:the|this)\s+month(?=[\s,.;!?]*$)/i, 'end of the month');
     t = t.replace(/(?<=\s)on\s+(?:the\s+)?weekends(?=[\s,.;!?]*(?:$|(?:at|@)\s*\d|\d{1,2}(?::\d\d)?\s*[ap]\.?m))/i, 'every weekend');
+    t = t.replace(/(?<=\s)\(\s*((?:due|by)\s[^()]+?)\s*\)/i, '$1'); // "essay (due fri)"
+    t = t.replace(new RegExp(`^\\s*due\\s+(?=(?:${DAY})\\s*:)`, 'i'), '').replace(new RegExp(`^(\\s*)(?:due\\s+)?(today|tonight|${TOMORROW})\\s*:\\s+(?=\\S)`, 'i'), '$1$2 ');
+    if (new RegExp(`(?<=\\s)(?:due|${DAY}|today|tonight|${TOMORROW})(?=\\s)`, 'i').test(t)) t = t.replace(/(?<=\s)11:59(?=[\s,.;!?]*$)/, '11:59pm'); // when homework is due
     t = swap(t, `(?:at\\s+|by\\s+)?(half|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => { const half = /half/i.test(a); return half && /to/i.test(way) ? m : `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:45` : `${hour(h)}:${half ? 30 : 15}`}`; });
     t = swap(t, `(?:at|by)\\s+(five|ten|twenty(?:[ -]five)?)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:${60 - count(a)}` : `${hour(h)}:${pad(count(a))}`}`);
     const MINS = '(?:[ -](fifteen|thirty|forty[ -]five|ten|twenty|fifty))?', time = (h, m) => `${count(h)}${m ? `:${pad(count(m))}` : ''}`;
@@ -70,7 +73,15 @@
     return swap(t, `(on|by|due)\\s+the\\s+(${ORDINAL})(?=[\\s,.;!?]*$)`, (_, a, n) => `${a} the ${nth(n)}th`);
   }
   // "Remind me to" and "add … to my list" are said to the phone. They aren't part of the thing itself.
-  const told = raw => { const m = /^\s*(?:please\s+)?(?:remind me to\s+(\S.*?)|add\s+(\S.*?)\s+to (?:my|the) (?:to[- ]?do )?list)[\s.]*$/i.exec(raw), x = m && (m[1] || m[2]); return x ? raw.trim()[0] === raw.trim()[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x : raw; };
+  const LEAD_IN = /^\s*(?:(?:please|can you|could you|hey)\s+){0,2}(?:remind me to|(?:set|make) a reminder to|(?:don[’']?t|do not) forget to|remember to|i(?:[’']ve got| have| need| want|[’']d like| should| must| gotta) to|i (?:gotta|must|should))\s+(\S.*?)[\s.]*$/i;
+  // "Remind me tomorrow at 5 to call mom": when it is comes first.
+  const FIRST = /^\s*(?:(?:please|can you|could you)\s+){0,2}remind me\s+((?:on|at|by|in|every|each|next|this|tomorrow|tmrw?|today|tonight|sun|mon|tue|wed|thu|fri|sat)(?:day|s?day|r?s?day|nesday|urday)?\b.*?)\s+to\s+(\S.*?)[\s.]*$/i;
+  const told = raw => {
+    const m = LEAD_IN.exec(raw) || /^\s*(?:please\s+)?add\s+(\S.*?)\s+to (?:my|the) (?:to[- ]?do )?list[\s.]*$/i.exec(raw), f = !m && FIRST.exec(raw), y = f && plainly(`x ${f[1]}`, Date.now());
+    let t = m ? m[1] : f && y.text === 'x' && (y.due || y.repeat) ? `${f[2]} ${f[1]}` : '';
+    t = t ? raw.trim()[0] === raw.trim()[0].toUpperCase() ? t[0].toUpperCase() + t.slice(1) : t : raw;
+    return t.replace(new RegExp(`(?<=\\S)\\s+(?:is|are)\\s+due(?=\\s+(?:(?:on|by|at|in|this)\\s+)?(?:${DAY}|today|tonight|${TOMORROW}|the \\d|${MONTH}|\\d|next (?:${DAY}|week)))`, 'i'), ' due').replace(new RegExp(`(?<=\\s)(?:no|not) later than(?=\\s+(?:${DAY}|today|${TOMORROW}|the|${MONTH}|\\d))`, 'i'), 'by');
+  };
   // Words someone has asked to be left as they are (`keep`) go through as one mark each, which means nothing here, and come back at the end.
   const asWord = w => new RegExp(`(?<!\\S)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[\\s,.;!?]*(?:\\s|$))`, 'g');
   function parse(raw, now, opts = {}) {
@@ -83,7 +94,7 @@
   function spans(raw, now, opts) {
     const r = parse(raw, now, opts);
     if (!r.due && !r.pri && !r.topic && !r.long && !r.repeat) return [];
-    const own = told(raw), start = Math.max(0, raw.toLowerCase().indexOf(own.trim().toLowerCase())), end = start + own.trim().length;
+    const own = told(raw), at = raw.toLowerCase().indexOf(own.trim().toLowerCase()), first = at < 0 && FIRST.exec(raw), start = first ? raw.indexOf(first[1]) : Math.max(0, at), end = first ? start + first[1].length : at < 0 ? raw.length : start + own.trim().length;
     const cut = t => [...t.matchAll(/\S+/g)].map(m => { const w = m[0].replace(/[,.;!?]+$/, ''); return { from: m.index, to: m.index + w.length, w: w.toLowerCase(), stop: w !== m[0] }; });
     // "every morning" puts "in the morning" on the end, which wasn't typed.
     const added = / (?:in the (?:morning|afternoon|evening)|at night)(?=[.!?]*$)/i.exec(r.text)?.[0], text = added && !raw.toLowerCase().includes(added.trim().toLowerCase()) ? r.text.replace(added, '') : r.text;
@@ -343,6 +354,7 @@
     if (lasts && !out.long) take(`~?(\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => /\b(?:in|every|each|after|before|last|next|first|than|within|under|over|to|by|at|of|the)\s*$/i.test(t.slice(0, m.index)) ? false : length(m[1], m[2]), true);
     // "party sat 7:30pm", typed on a Saturday afternoon, is tonight.
     if (d && out.at && !out.repeat && sameDay) d = sameDay(d);
+    if (d) t = t.replace(/\s(?:starting|beginning)(?:\s+on)?\s*$/i, ' ');
     if (out.repeat && d) t = t.replace(/\s(?:starting|beginning|from)(?:\s+on)?\s*$/i, ' '); // "every fri starting jan 8"
     const text = t.replace(/\ue010/g, '').replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|(?:[\s,;]|\s[-–])+$/g, '');
     // Only a date and nothing else: it was the thing itself.
