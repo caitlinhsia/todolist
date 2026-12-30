@@ -81,7 +81,7 @@ dialog:has(.recap){position:fixed}dialog .sea{position:absolute;left:0;top:0;wid
   html:not([style*=font-size]) body{--nav:0px;padding-bottom:0}
   html:not([style*=font-size]) header b i,html:not([style*=font-size]) #sticky-new .long{display:none}html:not([style*=font-size]) #sticky-new .short{display:inline}html:not([style*=font-size]) .acts{gap:2px}
   html:not([style*=font-size]) body>nav{position:absolute;inset:max(8px,env(safe-area-inset-top)) auto auto 50%;translate:-50%;height:auto;min-height:0;padding:0;gap:0;grid-auto-columns:auto;background:none}
-  html:not([style*=font-size]) nav button,html:not([style*=font-size]) nav [aria-current]{color:var(--top);padding-inline:9px}html:not([style*=font-size]) nav [aria-current]::after{bottom:1px}html:not([style*=font-size]) nav :is(#count,#left){position:static}
+  html:not([style*=font-size]) nav button,html:not([style*=font-size]) nav [aria-current]{color:var(--top);padding-inline:9px}html:not([style*=font-size]) nav [aria-current]::after{bottom:1px}html:not([style*=font-size]) nav :is(#count,#minsleft){position:static}
   html[data-tab=map]:not([style*=font-size]) nav button,html:not([style*=font-size]) [data-tab=map] nav button{color:var(--ink)}
   html:not([style*=font-size]) body:has(.now) #toast{top:auto;bottom:calc(12px + env(safe-area-inset-bottom));left:auto;right:var(--side);translate:none;transform:none;margin:0}
 }

@@ -659,7 +659,7 @@ test('Find knows days and priority, after the words themselves', opts, () => { c
   }); });
 
 test('a running timer shows its minutes beside Timer on the other tabs', opts, () => app({ items: some(3), focus: { id: 'i0', since: Date.now() - 90000, left: 15 * 60000, total: 15 * 60000 } }, async t => {
-  const { p } = t, left = () => p.locator('#left').innerText().then(x => x.replace(/\s+/g, ' ').trim());
+  const { p } = t, left = () => p.locator('#minsleft').innerText().then(x => x.replace(/\s+/g, ' ').trim());
   await t.to('notes'); assert.match(await left(), /^14 ?, 14 min left$/); assert.ok(await p.locator('#count').isHidden());
   await t.to('timer'); assert.equal(await left(), ''); assert.ok(await p.locator('#count').isVisible());
 }));
@@ -675,3 +675,10 @@ test('choosing another day, or none, moves a to-do and says where', opts, async 
   });
   await go({ focus: { id: 'b', since: null, left: 6e5, total: 9e5 } }, async ({ to, one, pick }) => { await to('todo'); await pick('b', 'No date'); assert.deepEqual(await one('b'), ['today', ''], 'its timer is on'); });
 });
+
+test('a note left on stopping is kept', opts, () => app({ items: some(2), focus: { id: 'i0', since: null, left: 6e5, total: 9e5 } }, async t => {
+  const { p } = t; await t.to('timer');
+  await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'stop'; document.body.append(b); b.click(); b.remove(); });
+  await p.getByRole('button', { name: 'Leave a note' }).click(); await p.fill('#leftoff textarea, #leftoff input', 'Start on page two'); await p.click('#leftoff .main'); await p.waitForTimeout(300);
+  assert.equal((await t.saved()).items.find(i => i.id === 'i0').left, 'Start on page two');
+}));

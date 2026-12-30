@@ -1264,7 +1264,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // How many minutes are left, beside Timer, while another tab is showing. A break counts too.
   // How many there are to do can wait until then.
   function leftover() {
-    const t = Date.now(), ms = tab === 'timer' ? null : s.focus ? L.left(s.focus, t) : s.rest ? restLeft(t) : null, n = ms === null ? '' : String(Math.max(0, Math.ceil(ms / 6e4))), e = $('left');
+    const t = Date.now(), ms = tab === 'timer' ? null : s.focus ? L.left(s.focus, t) : s.rest ? restLeft(t) : null, n = ms === null ? '' : String(Math.max(0, Math.ceil(ms / 6e4))), e = $('minsleft');
     if ((e.dataset.n || '') !== n) { e.dataset.n = n; e.innerHTML = n && `<span aria-hidden="true">\u00a0${n > 99 ? `${Math.round(n / 60)}h` : n}</span><span class="sr">, ${n} min left</span>`; $('count').hidden = !!n; }
   }
   function tick() {

@@ -23,3 +23,8 @@ test('every script can be read', () => {
   const vm = require('node:vm'), root = path.join(__dirname, '..');
   for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js'))) assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
 });
+// What's always on the page can't share a name with something drawn later, or the wrong one is found.
+test('the names on the page itself are its own', () => {
+  const page = [...read('index.html').matchAll(/id="([\w-]+)"/g)].map(m => m[1]), drawn = fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.js')).map(read).join('\n');
+  assert.ok(page.length > 5); assert.deepEqual(page.filter((n, k) => page.indexOf(n) !== k || drawn.includes(`id="${n}"`)), []);
+});
