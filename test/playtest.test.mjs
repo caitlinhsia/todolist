@@ -770,3 +770,10 @@ test('links in a note are listed under it as it’s written, and open', opts, ()
   const a = p.locator('#n-links a'); assert.equal(await a.count(), 1); const [q] = await Promise.all([p.context().waitForEvent('page'), a.click()]); await q.waitForLoadState(); assert.equal(q.url(), 'https://example.com/one'); await q.close();
   await p.fill('#n-a', 'no link now'); assert.equal(await a.count(), 0); assert.equal(await p.locator('#n-links').isVisible(), false);
 }));
+
+test('a link on a sticky note opens', opts, () => app({ items: some(1), stickies: [{ id: 's1', text: 'Class https://example.com/zoom?a=1&b=2', tab: 'home', c: 0 }] }, async t => {
+  const { p } = t; await p.context().route('https://example.com/**', r => r.fulfill({ contentType: 'text/html', body: 'hello' })); await p.setViewportSize({ width: 390, height: 844 });
+  await p.getByRole('button', { name: /^Sticky note/ }).first().click(); await p.locator('dialog button', { hasText: 'Class' }).first().click(); const a = p.locator('#sticky-link a');
+  const [q] = await Promise.all([p.context().waitForEvent('page'), a.click()]); await q.waitForLoadState(); assert.equal(q.url(), 'https://example.com/zoom?a=1&b=2'); await q.close();
+  await p.fill('#sticky-text', 'Class'); assert.equal(await a.count(), 0); await p.fill('#sticky-text', 'now https://example.com/two'); assert.equal(await a.getAttribute('href'), 'https://example.com/two');
+}));

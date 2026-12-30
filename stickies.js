@@ -112,10 +112,13 @@
       <label class="sr" for="sticky-text">What it says</label><textarea id="sticky-text" class="paper c${n.c || 0}" rows="4" maxlength="${LONG}" placeholder="A few words" autofocus>${A.esc(n.text)}</textarea>
       <fieldset class="papers"><legend class="sr">Color</legend>${COLOURS.map((name, k) => `<label class="c${k}"><input type="radio" name="paper" value="${k}" ${k === (n.c || 0) ? 'checked' : ''}><span class="sr">${name}</span></label>`).join('')}</fieldset>
       <div class="row between"><button class="main">Done</button>${id ? '<button type="button" class="quiet" data-a="sticky-drop">Delete</button>' : ''}</div>
-      ${id ? '<button type="button" class="line" data-a="sticky-todo">Make it a to-do</button>' : ''}</form>`);
+      ${id ? '<button type="button" class="line" data-a="sticky-todo">Make it a to-do</button>' : ''}<span id="sticky-link">${linkOf(n.text)}</span></form>`);
     writing = { ...n, id: n.id || A.newId(), fresh: !id };
     const t = $('sticky-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   }
+  // A box you type in can't have a link, so it's under the note.
+  function linkOf(text) { const [u] = root.Notes.urls({ text }); return u ? `<a class="source line" href="${A.esc(u)}" target="_blank" rel="noopener noreferrer">Open the link<span class="sr">, in a new tab</span></a>` : ''; }
+  sheet.addEventListener('input', e => { if (e.target.id !== 'sticky-text') return; const now = linkOf(e.target.value), box = $('sticky-link'); if (box.innerHTML !== now) box.innerHTML = now; });
   const colour = () => +sheet.querySelector('[name=paper]:checked')?.value || 0;
   sheet.addEventListener('change', e => { if (e.target.name === 'paper') $('sticky-text').className = `paper c${e.target.value}`; });
   // Kept as it's typed too, in case the page goes away before it's closed.
