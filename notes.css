@@ -10,7 +10,7 @@
 .n-open b{font-weight:400;font-size:1.1875rem;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 @media(hover:hover){.n-open:hover b{text-decoration:underline 1px;text-underline-offset:5px}}
 /* Nothing but the page, until something's written */
-.n-fresh :is(#n-best,#n-menu,.n-del){display:none}#n-best :disabled{display:none}.n-face[data-a]{cursor:pointer}.n-note.n-fresh .n-paper textarea{min-height:128px}#n-best{display:flex;gap:4px}
+.n-fresh :is(#n-best,#n-menu,.n-del){display:none}#n-best :disabled{display:none}.n-face[data-a]{cursor:pointer}.n-note.n-fresh .n-paper textarea{min-height:128px}#n-best{display:flex;flex-wrap:wrap;gap:4px}
 .n-hits small{display:block}
 .n-pic{flex:none;width:26px;height:26px;fill:none;stroke:var(--soft);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 /* Writing */
@@ -64,3 +64,6 @@
 .n-del{margin:32px 0 0}.n-del button{color:var(--soft);padding-inline:0}
 /* What was just done is said below the top line of a note, so it never covers what's pressed next */
 @media(max-width:759px){body:has(.n-note .n-bar) #toast{top:calc(118px + env(safe-area-inset-top))}}
+/* The links in a note, to open. One line each, cut short if it's long. */
+.n-links{display:grid;justify-items:start;margin:12px 0 0;padding:0;list-style:none}.n-links:empty{display:none}.n-links li{max-width:100%;padding:0;border:0;min-width:0}
+.n-links a{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:44px;color:inherit;text-underline-offset:4px}

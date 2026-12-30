@@ -125,3 +125,9 @@ test('lines with a box are picked first for to-dos, without it, and ticked ones 
   assert.deepEqual(N.lines(p), ['Bio ch 4', 'glycolysis', 'review friday', 'email Ms. Ray', 'read it', '[1] a source']);
   assert.equal(N.aloud(p).join(' ').includes('[ ]'), false); assert.equal(N.title({ ...p, a: '[] call mom' }), 'call mom');
 });
+test('the links in a note, each once, without the full stop after', () => {
+  const at = (a, more) => N.urls({ id: 'l', kind: 'page', text: 'Bio', a, ...more });
+  assert.deepEqual(at('see https://a.com/x?b=1. And (http://b.org/y), then https://a.com/x?b=1'), ['https://a.com/x?b=1', 'http://b.org/y']);
+  assert.deepEqual(at('nothing here, javascript:alert(1), a.com'), []);
+  assert.deepEqual(N.urls({ id: 'c', kind: 'cards', text: '', rows: [{ q: 'where', a: 'https://c.net' }] }), ['https://c.net']);
+});

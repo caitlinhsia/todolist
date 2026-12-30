@@ -763,3 +763,10 @@ test('a link in a to-do opens that page, and nothing opens over the app', opts, 
   await p.locator('nav [data-to=todo]').click(); const [q] = await Promise.all([p.context().waitForEvent('page'), p.locator('.url').first().click()]);
   await q.waitForLoadState(); assert.equal(q.url(), 'https://example.com/page'); assert.equal(await p.locator('dialog[open]').count(), 0); await q.close();
 }));
+
+test('links in a note are listed under it as it’s written, and open', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t; await p.context().route('https://example.com/**', r => r.fulfill({ contentType: 'text/html', body: 'hello' }));
+  await p.locator('nav [data-to=notes]').click(); await p.click('#n-new'); await p.fill('#n-text', 'Bio'); await p.fill('#n-a', 'read https://example.com/one, it <b>helps</b>');
+  const a = p.locator('#n-links a'); assert.equal(await a.count(), 1); const [q] = await Promise.all([p.context().waitForEvent('page'), a.click()]); await q.waitForLoadState(); assert.equal(q.url(), 'https://example.com/one'); await q.close();
+  await p.fill('#n-a', 'no link now'); assert.equal(await a.count(), 0); assert.equal(await p.locator('#n-links').isVisible(), false);
+}));

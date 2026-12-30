@@ -21,6 +21,8 @@
   const BOX = /^\[([ xX]?)\](?:\s+|$)/, lines = p => rawLines(p).map(x => x.replace(BOX, '')).filter(Boolean);
   // What could become a to-do. Lines with a box in front ("[] call Ms. Ray") were meant to be, so they're first. Ticked ones are done already.
   const boxes = p => rawLines(p).filter(x => /^\[ ?\]\s+\S/.test(x)).map(x => x.replace(BOX, ''));
+  // The web addresses in it, each one once. A box you type in can't have links, so they're listed under the note.
+  const urls = p => [...new Set(words(p).flatMap(x => x.match(/https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g) || []))].slice(0, 12);
   const chosen = p => { const all = rawLines(p); return [...new Set([...boxes(p), ...all.filter(x => x && !BOX.test(x))])]; };
   const title = p => p.text.trim() || (p.cols || []).map(c => c.trim()).filter(Boolean).join(' and ') || short(listed(lines(p)[0] || '')?.[0] || thoughts(lines(p))[0] || lines(p)[0] || 'Untitled', 60).replace(/:$/, '');
   // Accepts anything. Returns null if there never were any; an empty list means the last one was deleted on purpose.
@@ -127,7 +129,7 @@
     if (!m[6]) return null; // right after the dash: only a new line
     return { add: `\n${m[1]}${m[3] ? +m[3] + 1 + m[4] : m[2].replace(/[xX](?=\])/, ' ')}${m[5]}` };
   }
-  const pure = { chosen, carry, KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
+  const pure = { urls, chosen, carry, KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. A is what app.js lends. */
@@ -212,11 +214,13 @@
   const bare = p => p.kind === 'page';
   const next = p => [['note-lines', 'Make a to-do', lines(p).length], ['note-map', 'Make a map', points(p).length > 1]];
   const best = p => { if (bare(p) && !reading) return next(p).map(([a, label, on]) => `<button type="button" class="quiet" data-a="${a}" ${on ? '' : 'disabled'}>${label}</button>`).join(''); const b = study(p); return b ? `<button type="button" class="line" id="n-go" data-a="${b[0]}" ${b[2] ? '' : 'disabled'}>${b[1]}</button>` : ''; };
+  const linkList = p => urls(p).map(u => `<li><a href="${A.esc(u)}" target="_blank" rel="noopener noreferrer"><span class="sr">Open </span>${A.esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</a></li>`).join('');
   function sheetOf(p) {
     if (deal) return practise(p);
     return `<section class="list n-note n-is-${p.kind}${blank(p) ? ' n-fresh' : ''}"><h1 class="sr" tabindex="-1">${KINDS[p.kind][0]}</h1><div class="n-bar">${top}<span class="row"><span id="n-best">${best(p)}</span>${bare(p) ? '' : '<button type="button" class="quiet" id="n-menu" data-a="note-menu" aria-haspopup="dialog">More</button>'}</span></div>
       <label class="n-title"><span class="sr">Title</span><textarea id="n-text" data-f="text" rows="1" maxlength="${TITLE}" placeholder="Title">${A.esc(p.text)}</textarea></label>
       ${BODY[p.kind](p, rowsOf(p))}
+      <ul class="n-links" id="n-links" role="list" aria-label="Links in this note">${linkList(p)}</ul>
       <div class="row n-del">${bare(p) && root.Voice.supported() ? '<button type="button" class="quiet" data-a="note-read">Read it to me</button>' : ''}<button type="button" class="quiet" data-a="note-drop" data-nid="${p.id}" data-kind="${p.kind}">Delete this note</button></div></section>`;
   }
   const way = (a, label, sub = '', k = '') => `<button type="button" data-a="${a}"${k}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
@@ -304,6 +308,7 @@
     if (go && b) go.disabled = !b[2];
     const p = page();
     if (p) view.querySelector('.n-note').classList.toggle('n-fresh', blank(p));
+    if (p) { const now = linkList(p), box = $('n-links'); if (box && box.dataset.has !== now) { box.innerHTML = now; box.dataset.has = now; } }
     if (p && bare(p)) { if (!reading) next(p).forEach(([a,, on]) => { const b = view.querySelector(`#n-best [data-a=${a}]`); if (b) b.disabled = !on; }); }
   });
   let added = null; // the dash or number put there last: { t, from, n }
