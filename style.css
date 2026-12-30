@@ -465,7 +465,7 @@ h1[tabindex="-1"]:focus-visible{outline:0}
 /* A tall window has more of the scene, and less blank page under a short list. */
 @media(min-width:760px) and (min-height:900px){.strip{min-height:min(30dvh,380px)}}
 /* How many are for today hangs off its tab, so the tabs keep their places as it changes. */
-@media(min-width:760px){nav button{position:relative}#count{position:absolute}}
+@media(min-width:760px){nav button{position:relative}#count{position:absolute}html[style*=font-size] nav button{font-size:min(1rem,max(19px,1.9vw))}}
 /* Text made larger to match an iPhone's own setting (first.js): the top line and the tabs only grow as far as they fit */
 @media(max-width:600px){html[style*=font-size] :is(header b,header button){font-size:min(1em,max(17px,4.2vw))}html[style*=font-size] nav button{font-size:min(1rem,max(16px,4.1vw))}}
 /* A phone on its side: less empty space, so the first to-do and Start are in sight. */

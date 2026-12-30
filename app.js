@@ -1259,12 +1259,18 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   let cued = '';
+  // How many minutes are left, beside Timer, while another tab is showing. A break counts too.
+  // How many there are to do can wait until then.
+  function leftover() {
+    const t = Date.now(), ms = tab === 'timer' ? null : s.focus ? L.left(s.focus, t) : s.rest ? restLeft(t) : null, n = ms === null ? '' : String(Math.max(0, Math.ceil(ms / 6e4))), e = $('left');
+    if ((e.dataset.n || '') !== n) { e.dataset.n = n; e.innerHTML = n && `<span aria-hidden="true">\u00a0${n > 99 ? `${Math.round(n / 60)}h` : n}</span><span class="sr">, ${n} min left</span>`; $('count').hidden = !!n; }
+  }
   function tick() {
     if (early()) return;
     // Left open overnight: the new day starts by itself, unless something is going on.
     if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
     Routines.tick();
-    Stickies.quiet();
+    Stickies.quiet(); leftover();
     ambient();
     again(Date.now());
     paintFloat();

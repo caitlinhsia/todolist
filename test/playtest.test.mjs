@@ -657,3 +657,9 @@ test('Find knows days and priority, after the words themselves', opts, () => { c
     const said = async q => { await p.fill('#find', q); await p.waitForTimeout(350); return p.locator('#view li .item, #view .todo').evaluateAll(l => [...new Set(l.map(e => e.innerText.trim().split('\n')[0]))].filter(x => /^(Essay|Plan|Laundry)/.test(x))); };
     assert.deepEqual(await said('tomorrow'), ['Plan tomorrow', 'Essay']); assert.deepEqual(await said('high priority'), ['Essay']); assert.deepEqual(await said('school'), ['Essay']);
   }); });
+
+test('a running timer shows its minutes beside Timer on the other tabs', opts, () => app({ items: some(3), focus: { id: 'i0', since: Date.now() - 90000, left: 15 * 60000, total: 15 * 60000 } }, async t => {
+  const { p } = t, left = () => p.locator('#left').innerText().then(x => x.replace(/\s+/g, ' ').trim());
+  await t.to('notes'); assert.match(await left(), /^14 ?, 14 min left$/); assert.ok(await p.locator('#count').isHidden());
+  await t.to('timer'); assert.equal(await left(), ''); assert.ok(await p.locator('#count').isVisible());
+}));
