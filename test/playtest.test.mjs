@@ -727,3 +727,11 @@ test('the end of a routine says when it comes back, and it does', opts, () => ap
   await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']), d = new Date(); d.setDate(d.getDate() - 1); s.ran.r1.day = d.toLocaleDateString('sv'); localStorage['just-this'] = JSON.stringify(s); });
   await t.again(); await t.to('home'); await p.getByRole('button', { name: 'Start Morning' }).waitFor();
 }));
+
+test('“See it all” is there only when some of a map is out of sight', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t, kb = p.keyboard, add = async (from, to) => { for (let k = from; k < to; k++) { await kb.type(`A longer topic ${k}`); await kb.press('Enter'); await p.waitForTimeout(60); } for (let k = 0; k < 2; k++) { await kb.press('Escape'); await p.waitForTimeout(100); } };
+  await p.setViewportSize({ width: 390, height: 700 }); await t.to('notes'); await p.getByRole('button', { name: 'New map' }).click(); await kb.type('Biology'); await kb.press('Enter'); await add(0, 2);
+  const all = p.locator('.map-whole'); await all.waitFor({ state: 'attached' }); assert.equal(await all.isVisible(), false);
+  await p.getByRole('button', { name: 'New topic' }).click(); await add(2, 16); await all.waitFor(); await all.click(); await all.waitFor({ state: 'hidden' });
+  assert.equal(await p.evaluate(() => document.activeElement.classList.contains('map-node')), true, 'the keyboard keeps its place');
+}));

@@ -414,6 +414,13 @@
     let side = '';
     const place = () => {
       stage.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+      // "See it all" is only there when some of it is out of sight. Its place is kept, so nothing moves.
+      const whole = tools?.querySelector('.map-whole');
+      if (whole && drawn) {
+        const l = drawn.x * view.z + view.x, u = drawn.y * view.z + view.y, seen = l > -2 && u > -2 && l + drawn.w * view.z < port.clientWidth + 2 && u + drawn.h * view.z < port.clientHeight + 2;
+        if (seen && document.activeElement === whole) stage.querySelector('.map-node')?.focus({ preventScroll: true });
+        (whole.previousElementSibling ? whole : whole.parentElement).style.visibility = seen ? 'hidden' : '';
+      }
       const p = bar && !docked && (view.tie ? drawn?.ties[view.tie] : drawn?.at[view.on]);
       if (!p) return;
       // The buttons go by it, wherever they hide the least: usually right under it.
