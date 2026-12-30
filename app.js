@@ -862,6 +862,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function settle(at) { if (document.activeElement === document.body) ((at && document.querySelector(at)) || view.querySelector('h1'))?.focus({ preventScroll: true }); }
   // What a to-do was before its sheet opened, for Undo.
   let before = null;
+  // Where it is now, if that's another day, as it may have left the page.
+  const wentTo = (was, i) => (was?.due || '') === (i.due || '') || i.state === 'note' || (i.due && i.due < L.addDays(Date.now(), 0)) ? 'Changed' : `Moved to ${i.due ? dayText(i.due).replace(/^T(?=oday|omorrow)/, 't') : groupOf(i.id)?.key === 'today' ? 'today' : 'Any time'}`;
   const said = i => i && JSON.stringify([i.text, i.due, i.at, i.pri, i.repeat, i.parent, i.est]);
   // What's folded away still says what's in it.
   const kept = i => [i.pri && `${PRI[i.pri]} priority`, atText(i), i.est && lasting(i.est), L.topicOf(s, i)?.text].filter(Boolean).join(' · ');
@@ -1803,8 +1805,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     }
     if (el.type === 'date' && !(el.value >= '2000')) return;
     if (el.value === 'keep') return;
-    if (i) { L.plan(i, chose(name, el.value), t); i.touched = t; save(); showTime(i); }
-    else Object.assign(chosen, chose(name, el.value));
+    if (i) {
+      L.plan(i, chose(name, el.value), t);
+      if (name === 'due' && !i.due && i.state === 'today' && s.focus?.id !== i.id) i.state = 'later'; // no date isn't today
+      i.touched = t; save(); showTime(i);
+    } else Object.assign(chosen, chose(name, el.value));
     if (i) replan(i); else { at.innerHTML = fields(draft(), 'n'); Ink.paint(); }
     (at.querySelector(`select[data-p=${name}]`))?.focus();
   });
@@ -1977,7 +1982,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   sheet.addEventListener('close', () => { if (!sheet.open) { moreSteps(); // a step still in the box counts
     sheet.innerHTML = ''; render(); settle(openedBy);
     const b = before, now = b && L.get(s, b.id); before = null;
-    if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`Changed: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
+    if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`${wentTo(L.get(b.was, b.id), now)}: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
   addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); takePresses(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.

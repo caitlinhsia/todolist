@@ -663,3 +663,15 @@ test('a running timer shows its minutes beside Timer on the other tabs', opts, (
   await t.to('notes'); assert.match(await left(), /^14 ?, 14 min left$/); assert.ok(await p.locator('#count').isHidden());
   await t.to('timer'); assert.equal(await left(), ''); assert.ok(await p.locator('#count').isVisible());
 }));
+
+test('choosing another day, or none, moves a to-do and says where', opts, async () => {
+  const x = new Date(), today = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, items = [it('a', 'Lab report', { due: today }), it('b', 'Quiz', { due: today })];
+  const go = (more, fn) => app({ items, ...more }, t => { const { p } = t; return fn({ ...t, one: async id => { const i = (await t.saved()).items.find(i => i.id === id); return [i.state, i.due || '']; }, said: () => p.locator('#toast').innerText(),
+    pick: async (id, day) => { await p.evaluate(id => { const b = document.createElement('button'); Object.assign(b.dataset, { a: 'edit', id }); document.body.append(b); b.click(); b.remove(); }, id); await p.locator('dialog select').first().selectOption({ label: day }); await p.keyboard.press('Escape'); await p.waitForTimeout(400); } }); });
+  await go({}, async ({ p, to, one, said, pick }) => {
+    await to('todo'); await pick('a', 'Tomorrow'); assert.match(await said(), /^Moved to tomorrow: Lab report/);
+    await p.reload(); await to('todo'); await pick('b', 'No date'); assert.match(await said(), /^Moved to Any time: Quiz/); assert.deepEqual(await one('b'), ['later', '']); assert.equal(await p.locator('#o-b').count(), 0, 'not on Today');
+    await pick('b', 'Today'); assert.equal((await one('b'))[1], today); assert.equal(await p.locator('#o-b').count(), 1);
+  });
+  await go({ focus: { id: 'b', since: null, left: 6e5, total: 9e5 } }, async ({ to, one, pick }) => { await to('todo'); await pick('b', 'No date'); assert.deepEqual(await one('b'), ['today', ''], 'its timer is on'); });
+});
