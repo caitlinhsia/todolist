@@ -289,3 +289,16 @@ test('said the way people say it', () => {
   for (const x of ['ask who is due next', 'reminder app ideas', 'remind me why to try', 'song (due process)', 'i should', 'remember the milk']) assert.equal(p(x)[0], x, x);
   assert.deepEqual(W.spans('Remind me tomorrow at 5 to call mom', t), [[10, 23]]); assert.deepEqual(W.spans('My essay is due on January 15th', t).at(-1).at(-1), 31);
 });
+
+test('a search can ask for a day, a time or a priority', () => {
+  const now = new Date(2026, 11, 28, 15).getTime(), f = q => { const a = W.sought(q, now); return a && [a.words, a.from, a.to, a.at, a.pri]; }; // a Monday
+  for (const [q, ...want] of [
+    ['friday', '', '2027-01-01', '2027-01-01', '', 0], ['fri essay', 'essay', '2027-01-01', '2027-01-01', '', 0], ['dentist tue', 'dentist', '2026-12-29', '2026-12-29', '', 0], ['due jan 4', '', '2027-01-04', '2027-01-04', '', 0],
+    ['this week', '', '2026-12-28', '2027-01-03', '', 0], ['next week', '', '2027-01-04', '2027-01-10', '', 0], ['weekend', '', '2027-01-02', '2027-01-03', '', 0], ['january', '', '2027-01-01', '2027-01-31', '', 0], ['overdue', '', '0000-01-01', '2026-12-27', '', 0],
+    ['2pm', '', '', '', '14:00', 0], ['tomorrow 2pm', '', '2026-12-29', '2026-12-29', '14:00', 0], ['p1 school', 'school', '', '', '', 1], ['low priority', '', '', '', '', 3], ['no date', '', '', '', '', 0]
+  ]) assert.deepEqual(f(q), want, q);
+  for (const q of ['', 'sunscreen', 'march band', 'high', '2', 'buy 2 apples', 'every day', 'essay', 'lateral']) assert.equal(f(q), null, q);
+  const hit = (q, i) => W.fits({ due: '', at: '', pri: 0, state: 'later', ...i }, W.sought(q, now));
+  assert.ok(hit('monday', { due: '2026-12-28' })); assert.ok(hit('monday', { due: '2027-01-04' })); assert.ok(!hit('monday', { due: '2026-12-30' })); assert.ok(!hit('next monday', { due: '2026-12-28' }));
+  assert.ok(hit('today', { state: 'today' })); assert.ok(!hit('today', { due: '2026-12-29' })); assert.ok(!hit('friday', {})); assert.ok(hit('no date', {})); assert.ok(!hit('friday p1', { due: '2027-01-01' }));
+});

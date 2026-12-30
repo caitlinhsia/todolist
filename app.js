@@ -671,8 +671,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const tip = '<p>Try “gym every tue” or “essay fri 3pm”</p>', MIC = touch ? 'You can say it too: tap the microphone on your keyboard.' : `You can say it too: in any box, press ${/Mac/.test(navigator.platform) ? 'the microphone key' : 'Windows and H'}.`;
   const where = { note: 'Note', done: 'Done' };
   // What a to-do can be found by: its own words, and the names of its list and section.
-  const wordsOf = (by = new Map(s.items.map(i => [i.id, i])), short = alone()) => i => { if (i.state === 'note' && !i.kept && !short(i)) return null; const list = [by.get(i.parent)].find(x => x?.list); return [i.text, i.step, i.left, i.desc, ...(i.steps || []).map(x => x.text), list?.text, list?.secs?.find(x => x.id === i.sec)?.text].filter(Boolean).join(' '); };
-  const matches = (q = query) => { const words = wordsOf(); return s.items.filter(i => { const w = words(i); return w !== null && Notes.match(w, q); }).reverse().sort((a, b) => !!where[a.state] - !!where[b.state]); };
+  const wordsOf = (by = new Map(s.items.map(i => [i.id, i])), short = alone()) => i => { if (i.state === 'note' && !i.kept && !short(i)) return null; const list = [by.get(i.parent)].find(x => x?.list || (x && i.state !== 'note')); return [i.text, i.step, i.left, i.desc, ...(i.steps || []).map(x => x.text), list?.text, list?.secs?.find(x => x.id === i.sec)?.text].filter(Boolean).join(' '); };
+  // Its date, time and priority find it too, after those with the words themselves.
+  const matches = (q = query) => { const words = wordsOf(), a = When.sought(q, Date.now(), { dmy }), own = [], by = []; for (const i of [...s.items].reverse()) { const w = words(i); if (w === null) continue; if (Notes.match(w, q)) own.push(i); else if (a && !where[i.state] && When.fits(i, a) && (!a.words || Notes.match(w, a.words))) by.push(i); } return [...own, ...by.sort((x, y) => (x.due || '9').localeCompare(y.due || '9') || (x.at || '99').localeCompare(y.at || '99'))].sort((a, b) => !!where[a.state] - !!where[b.state]); };
   // One search for both tabs. The tab it's used on comes first. A map's topics are found with the map.
   // A search that finds nothing is tried again with the nearest words there are, and says so.
   function found(q = query, notesFirst = false, mended = false) {

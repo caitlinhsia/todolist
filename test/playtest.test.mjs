@@ -650,3 +650,10 @@ test('a sticky note has its own bin, on a laptop and on a phone', opts, () => ap
   await undo(); const n = (await t.saved()).stickies.find(n => n.id === 's1'); assert.deepEqual([n.x, n.y], [100, 200], 'back where it was');
   await p.focus('#st-s1'); await p.keyboard.press('Tab'); assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Delete sticky note: Locker 12');
 }));
+
+test('Find knows days and priority, after the words themselves', opts, () => { const d = n => { const x = new Date(now + n * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  return app({ items: [it('a', 'Essay', { state: 'later', due: d(1), pri: 1, parent: 'l' }), it('b', 'Plan tomorrow', { state: 'later' }), it('c', 'Laundry'), it('l', 'School', { state: 'note' }), ...some(5)] }, async t => {
+    const { p } = t; await t.to('todo'); await p.click('[data-v=lists], button:has-text("Lists")'); await p.getByRole('button', { name: /^Everything/ }).first().click(); await p.getByRole('button', { name: 'Find or sort' }).click();
+    const said = async q => { await p.fill('#find', q); await p.waitForTimeout(350); return p.locator('#view li .item, #view .todo').evaluateAll(l => [...new Set(l.map(e => e.innerText.trim().split('\n')[0]))].filter(x => /^(Essay|Plan|Laundry)/.test(x))); };
+    assert.deepEqual(await said('tomorrow'), ['Plan tomorrow', 'Essay']); assert.deepEqual(await said('high priority'), ['Essay']); assert.deepEqual(await said('school'), ['Essay']);
+  }); });

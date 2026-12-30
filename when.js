@@ -73,6 +73,42 @@
     return swap(t, `(on|by|due)\\s+the\\s+(${ORDINAL})(?=[\\s,.;!?]*$)`, (_, a, n) => `${a} the ${nth(n)}th`);
   }
   // "Remind me to" and "add … to my list" are said to the phone. They aren't part of the thing itself.
+  // What a search asks for besides words: "friday", "dentist tue", "overdue", "high priority", "2pm". Null if it's only words.
+  // { words, from, to, at, pri, none, now }: due from and to, both days counted. now: on Today's list too.
+  function sought(q, now, { dmy = false } = {}) {
+    const out = { words: '', from: '', to: '', at: '', pri: 0, none: false, now: false }, step = (d, n) => ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)), day = n => step(new Date(now), n), week = day((8 - new Date(now).getDay()) % 7 || 7);
+    let t = ` ${String(q).toLowerCase().trim().replace(/\s+/g, ' ')} `;
+    const take = (like, fn) => { t = t.replace(like, (...m) => { fn(m); return ' '; }); };
+    take(/ (?:(high|medium|low) priority|priority (high|medium|low)|priority ([123])|p([123]))(?= )/, m => { out.pri = { high: 1, medium: 2, low: 3 }[m[1] || m[2]] || +(m[3] || m[4]); });
+    take(/ (?:overdue|late|past due)(?= )/, () => { out.from = '0000-01-01'; out.to = day(-1); });
+    take(/ (?:no|without a?) ?(?:due )?date(?= )/, () => { out.none = true; });
+    if (!out.to && !out.none) {
+      take(/ (?:due )?this week(?= )/, () => { out.from = day(0); out.to = step(date(week), -1); });
+      take(/ (?:due )?next week(?= )/, () => { out.from = week; out.to = step(date(week), 6); });
+      take(/ (?:due )?(?:this |the )?weekend(?= )/, () => { out.to = step(date(week), -1); out.from = step(date(week), -2); });
+      if (!out.to) take(new RegExp(` (?:due )?(?:in )?(${MONTH})(?= $)`), m => {
+        const d = new Date(now), k = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[1].slice(0, 3)), y = d.getFullYear() + (k < d.getMonth());
+        out.from = ymd(new Date(y, k, 1)); out.to = ymd(new Date(y, k + 1, 0));
+      });
+    }
+    if (!out.to && !out.none && t.trim()) {
+      const w = t.trim().replace(/^due /, '').split(' '), read = x => { const r = parse(`x ${x}`, now, { dmy, not: ['pri', 'topic', 'long'] }); return !r.repeat && /^x(?: |$)/.test(r.text) && (r.due || r.at) ? r : null; };
+      let r = read(w.join(' '));
+      // "fri essay": the day comes first.
+      for (let n = Math.min(3, w.length - 1); !r && n; n--) { const f = read(w.slice(0, n).join(' ')); if (f?.text === 'x') r = { ...f, text: `x ${w.slice(n).join(' ')}` }; }
+      if (r) {
+        // A time by itself is that time on any day.
+        const anyDay = r.at && !new RegExp(` (?:${DAY}|today|tonight|${TOMORROW}|${MONTH}|next|in|\\d+[/-]\\d+)(?= )`).test(t);
+        out.at = r.at; if (!anyDay) out.from = out.to = r.due;
+        out.now = !anyDay && r.due === day(0);
+        if (r.due === day(7) && !/ next /.test(t) && new RegExp(` ${DAY} `).test(t)) out.or = day(0); // "monday", on a Monday
+        t = r.text.slice(1);
+      }
+    }
+    out.words = t.trim();
+    return out.to || out.at || out.pri || out.none ? out : null;
+  }
+  const fits = (i, a) => (!a.pri || i.pri === a.pri) && (!a.at || i.at === a.at) && (!a.none || !i.due) && (!a.to || (!!i.due && (i.due === a.or || (i.due >= a.from && i.due <= a.to))) || (a.now && i.state === 'today' && (!i.due || i.due < a.to)));
   const LEAD_IN = /^\s*(?:(?:please|can you|could you|hey)\s+){0,2}(?:remind me to|(?:set|make) a reminder to|(?:don[’']?t|do not) forget to|remember to|i(?:[’']ve got| have| need| want|[’']d like| should| must| gotta) to|i (?:gotta|must|should))\s+(\S.*?)[\s.]*$/i;
   // "Remind me tomorrow at 5 to call mom": when it is comes first.
   const FIRST = /^\s*(?:(?:please|can you|could you)\s+){0,2}remind me\s+((?:on|at|by|in|every|each|next|this|tomorrow|tmrw?|today|tonight|sun|mon|tue|wed|thu|fri|sat)(?:day|s?day|r?s?day|nesday|urday)?\b.*?)\s+to\s+(\S.*?)[\s.]*$/i;
@@ -424,7 +460,7 @@
   // A real date, not just something shaped like one.
   const valid = s => /^\d{4}-\d\d-\d\d$/.test(s) && ymd(date(s)) === s;
 
-  const api = { valid, date, parse, spans, asWord, repeat, next, repeatText, ymd };
+  const api = { valid, date, parse, spans, asWord, sought, fits, repeat, next, repeatText, ymd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.When = api;
 })(globalThis);
