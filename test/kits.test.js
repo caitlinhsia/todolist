@@ -9,7 +9,10 @@ test('school work has ready-made steps that fit it', () => {
     ['Read what it asks for', 'science project', 'history presentation', 'final project'],
     ['Open a blank page and write the title', 'history report', 'write final paper'],
     ['Open the form', 'college app'], ['Get it out and set up', 'practice piano'], ['Get the box out', 'pack lunch'], ['Open it', 'proofread my essay', 'fill out fafsa', 'renew passport'], ['Open the question', 'discussion post for english'],
-    ['Open a blank page and write the title', 'research paper'], ['Open the last one, or a blank page', 'write cover letter', 'update resume'], ['Find the number', 'make a doctor appointment'], ['Find it, and what it came in', 'return package'], ['Pick something easy', 'make dinner'], ['Put it all on the bed', 'fold laundry']
+    ['Open a blank page and write the title', 'research paper'], ['Open the last one, or a blank page', 'write cover letter', 'update resume'], ['Find the number', 'make a doctor appointment'], ['Find it, and what it came in', 'return package'], ['Pick something easy', 'make dinner'], ['Put it all on the bed', 'fold laundry'],
+    ['Open your notes from the lab', 'finish lab writeup', 'write lab conclusion', 'lab report'], ['Say the main point in one line', 'practice speech', 'write my graduation speech'], ['Pick five', 'memorize spanish vocab', 'learn my lines', 'memorize the formulas'], ['Phone away, timer out', 'sat practice test', 'do a practice exam'],
+    ['Get it out, with a pen', 'annotate the poem', 'analyze the article'], ['Get it open, with your notes', 'watch lecture 4', 'take notes on video'], ['Open it and run it', 'code the login page', 'debug my program'], ['Take everything out', 'organize backpack', 'clean out my locker'], ['Put the clothes on', 'go to the gym', 'gym', 'workout'],
+    ['Find the bill', 'pay phone bill', 'pay rent'], ['Pick a day and a place', 'plan birthday party'], ['Find out what’s on it', 'vocab quiz', 'study for spelling test']
   ]) for (const x of said) assert.equal(first(x), start, x);
 });
 
@@ -19,7 +22,7 @@ test('one email is written, a pile of them is gone through', () => {
 });
 
 test('nothing is offered where the steps would be wrong', () => {
-  for (const x of ['take covid test', 'test the smoke alarm', 'read to my brother', 'print slides', 'watch presentation', 'delete app', 'bread', 'practice', 'return library book', 'buy laundry detergent', 'study group', 'make lunch plans', 'check report card', 'check essay grade', 'resume guitar lessons', 'research paper towels']) assert.equal(K.find(x), null, x);
+  for (const x of ['take covid test', 'test the smoke alarm', 'read to my brother', 'print slides', 'watch presentation', 'delete app', 'bread', 'practice', 'return library book', 'buy laundry detergent', 'study group', 'make lunch plans', 'check report card', 'check essay grade', 'resume guitar lessons', 'research paper towels','group project meeting', 'submit lab report', 'buy gym shoes', 'gym membership refund', 'speech therapy', 'pay attention', 'code of conduct', 'learn to drive', 'lines', 'ask about party plans', 'print lab report', 'buy bag', 'review dates for trip', 'code red drill', 'practice act', 'do words with friends', 'finish lesson plan', 'code review for sam', 'plan party outfit', 'take the practice test back']) assert.equal(K.find(x), null, x);
 });
 
 test('every step is short enough to read at a glance', () => {
