@@ -382,7 +382,7 @@ test('Upcoming has the days side by side: add to one, move between them, and go 
     await p.mouse.move(a.x + 100, a.y + 15); await p.mouse.down(); await p.mouse.move(a.x + 80, a.y + 25, { steps: 3 }); await p.mouse.move(b.x + 100, b.y + 150, { steps: 5 }); await p.mouse.up();
     assert.equal((await get('a')).due, on(1)); await p.click('#toast [data-a=undo]'); assert.equal((await get('a')).due, on(2));
     await p.focus('#o-r'); await p.keyboard.press('Alt+ArrowRight'); const r = await get('r'); assert.deepEqual([r.due, r.base, !!r.repeat], [on(2), on(1), true]);
-    await p.evaluate(() => { window.open = (...x) => { window.went = x[0]; }; }); await p.click('#o-u .url'); assert.deepEqual([await p.evaluate(() => window.went), await t.open()], ['https://example.com/a?b=1', false]);
+    await p.context().route('https://example.com/**', r => r.fulfill({ contentType: 'text/html', body: 'hello' })); const [far] = await Promise.all([p.context().waitForEvent('page'), p.click('#o-u .url')]); await far.waitForLoadState(); assert.deepEqual([far.url(), await t.open()], ['https://example.com/a?b=1', false]); await far.close();
     await p.click('#b-next'); assert.equal(await day(0).getAttribute('data-group'), on(7)); await p.click('#b-today'); assert.equal(await day(0).getAttribute('data-group'), on(0));
     await p.click('#as-today'); await p.fill('#new', 'Call Sam'); await p.keyboard.press('Enter'); assert.equal((await t.saved()).items.at(-1).due, on(0)); assert.match(await p.innerText('.todo .d-now'), /^Today/);
   });
@@ -756,4 +756,10 @@ test('a backup is saved as a file, and brings everything back', opts, () => app(
   await p.setInputFiles('#backupfile', path); await p.locator('#restored', { hasText: 'Ready' }).waitFor(); await p.click('[data-a=restore]'); await p.waitForTimeout(500);
   const now = await t.saved(); assert.deepEqual([now.items.map(i => i.id), now.pages[0].a], [was.items.map(i => i.id), '- one']);
   await shown(); await p.setInputFiles('#backupfile', { name: 'photo.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await p.locator('#restored', { hasText: 'Ready' }).waitFor(); await p.click('[data-a=restore]'); await p.locator('#restored', { hasText: 'Nothing changed' }).waitFor(); assert.equal((await t.saved()).items.length, 3);
+}));
+
+test('a link in a to-do opens that page, and nothing opens over the app', opts, () => app({ items: some(1).map(i => ({ ...i, text: 'read https://example.com/page now' })) }, async t => {
+  const { p } = t; await p.context().route('https://example.com/**', r => r.fulfill({ contentType: 'text/html', body: 'hello' }));
+  await p.locator('nav [data-to=todo]').click(); const [q] = await Promise.all([p.context().waitForEvent('page'), p.locator('.url').first().click()]);
+  await q.waitForLoadState(); assert.equal(q.url(), 'https://example.com/page'); assert.equal(await p.locator('dialog[open]').count(), 0); await q.close();
 }));

@@ -1696,9 +1696,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // Once something's ticked off, the next one slides into its place. The second half of a double tap isn't meant for that one.
   let ticking = { at: 0, x: 0, y: 0 };
   const twice = e => { const was = ticking; ticking = { at: Date.now(), x: e.clientX, y: e.clientY }; return ticking.at - was.at < 300 && Math.hypot(ticking.x - was.x, ticking.y - was.y) < 24; };
+  // As a real link, since window.open is this file's own open(), which fills the sheet.
+  const visit = url => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click(); };
   const tap = e => {
     const go = e.target.closest?.('.url');
-    if (go && !sheet.contains(go)) { window.open(go.dataset.url, '_blank', 'noopener'); return; }
+    if (go && !sheet.contains(go)) { visit(go.dataset.url); return; }
     const b = e.target.closest('[data-a]');
     if (['finish', 'bin'].includes(b?.dataset.a) && e.detail && twice(e)) return; // no count: it came from a key
     // Another device may have removed it while this screen was waiting to be redrawn.
