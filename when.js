@@ -295,7 +295,12 @@
       const two = span ? null : /(?<=\s)(\d{1,2})(?::(\d\d))?\s*([ap])\.?m?\.?\s*(?:,|&|\+|\/|and|or|then)\s*(?:and\s+)?(?:at\s+)?(?:(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b)/i.exec(t);
       // "mon/wed 4-6", right after a day: hours. "read ch 3-5" isn't.
       const hours = !span && !two && new RegExp(`[\\s,/&+](?:${DAY}|today|${TOMORROW})\\s+(\\d{1,2})(?::(\\d\\d))?\\s*[-–]\\s*\\d{1,2}(?::\\d\\d)?\\s*$`, 'i').exec(` ${raw}`);
-      if (hours) { clock(hours[1], hours[2]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+\d{1,2}(?::\d\d)?\s*[-–])/i, m => whole[m.slice(0, 3).toLowerCase()]); }
+      // "class from 9 to 10:15 mon", "practice 3:30-5 tue": the start, where a day or a "from" says it's a time and not a verse or a score.
+      const dayish = new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW}|${MONTH}\\.?\\s+\\d{1,2})(?=[\\s,.;!?])`, 'i').test(t);
+      const loose = !span && !two && !hours && /(?<=\s)(from\s+)?(\d{1,2})(?::([0-5]\d))?\s*(?:[-–]|(?:to|until|till)\s)\s*(\d{1,2})(?::([0-5]\d))?(?=[\s,.;!?])/i.exec(t);
+      const slot = loose && +loose[2] > 0 && +loose[2] < 13 && +loose[4] > 0 && +loose[4] < 13 && (loose[3] || loose[5] ? loose[1] || dayish : loose[1] && dayish) ? loose : null;
+      if (slot) { clock(slot[2], slot[3]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+(?:from\s+)?\d{1,2}(?::\d\d)?\s*(?:[-–]|(?:to|until|till)\s))/i, m => whole[m.slice(0, 3).toLowerCase()]); }
+      else if (hours) { clock(hours[1], hours[2]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+\d{1,2}(?::\d\d)?\s*[-–])/i, m => whole[m.slice(0, 3).toLowerCase()]); }
       else if (two) { clock(two[4], two[5], two[6]); later = out.at; clock(two[1], two[2], two[3]); }
       else if (span) clock(span[1], span[2], span[3] || (+span[1] % 12 > +span[4] % 12 && /p/i.test(span[5]) ? 'a' : span[5]));
       else soon(true) || soon(false) || take('(?:(?:due|at|by)\\s+){0,2}(?:@\\s*)?(\\d{1,2})(?::(\\d\\d))?\\s*([ap])\\.?m\\.?', m => clock(m[1], m[2], m[3]))
@@ -322,7 +327,11 @@
       const slashed = m => { const [mo, da] = (dmy && m[2] <= 12) || m[1] > 12 ? [m[2], m[1]] : [m[1], m[2]]; return is(onDay(today, mo - 1, +da, m[3] && +m[3].padStart(4, '20'))); };
       // "a week from friday" counts from there, so it goes before the day on its own.
       const weeks = `${by}(an?|one|two|three|four|\\d{1,2})\\s+(day|week)s?\\s+from\\s+(today|now|${TOMORROW}|${DAY})`;
-      if (lead) take(weeks, m => {
+      // "exam jan 5-7", "break dec 20 - jan 3": its first day, or today once it's going on. The words stay, as they say how long it is.
+      const trip = lead && !out.repeat && new RegExp(`(?<=\\s)(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:[-–]|(?:to|through|thru|until|till)\\s)\\s*(?:(${MONTH})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?=[\\s,.;!?])(?!\\s*[ap]\\.?m\\b)`, 'i').exec(t);
+      const starts = trip && onDay(today, monthNo(trip[1]), +trip[2]), ends = trip && onDay(today, monthNo(trip[3] || trip[1]), +trip[4]);
+      if (starts && ends && (trip[3] || +trip[4] > +trip[2])) is(ends < starts ? today : starts);
+      else if (lead) take(weeks, m => {
         const n = +m[1] || { two: 2, three: 3, four: 4 }[m[1].toLowerCase()] || 1, w = m[3].toLowerCase(), k = dayNo(w);
         return is(plus(/^(?:today|now)$/.test(w) ? today : new RegExp(`^${TOMORROW}$`).test(w) ? plus(today, 1) : coming(today, k), n * (/^w/i.test(m[2]) ? 7 : 1)));
       }) || take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))

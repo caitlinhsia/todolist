@@ -302,3 +302,14 @@ test('a search can ask for a day, a time or a priority', () => {
   assert.ok(hit('monday', { due: '2026-12-28' })); assert.ok(hit('monday', { due: '2027-01-04' })); assert.ok(!hit('monday', { due: '2026-12-30' })); assert.ok(!hit('next monday', { due: '2026-12-28' }));
   assert.ok(hit('today', { state: 'today' })); assert.ok(!hit('today', { due: '2026-12-29' })); assert.ok(!hit('friday', {})); assert.ok(hit('no date', {})); assert.ok(!hit('friday p1', { due: '2027-01-01' }));
 });
+
+test('a stretch of days or hours is for when it starts, and keeps its words', () => {
+  const now = new Date(2026, 11, 29, 14).getTime(), p = x => { const r = W.parse(x, now); return [r.text, r.due, r.at]; }; // a Tuesday
+  for (const [x, ...want] of [
+    ['exam jan 5-7', 'exam jan 5-7', '2027-01-05', ''], ['jan 5-7 exam', 'jan 5-7 exam', '2027-01-05', ''], ['trip from jan 3 to jan 6', 'trip from jan 3 to jan 6', '2027-01-03', ''], ['conference jan 5 through 7', 'conference jan 5 through 7', '2027-01-05', ''], ['camp jan 30 – feb 2', 'camp jan 30 – feb 2', '2027-01-30', ''],
+    ['winter break dec 20-jan 3', 'winter break dec 20-jan 3', '2026-12-29', ''], ['fair jan 5-7 9am', 'fair jan 5-7', '2027-01-05', '09:00'],
+    ['class from 9 to 10:15 mon', 'class from 9 to 10:15', '2027-01-04', '09:00'], ['practice 3:30-5 tue', 'practice 3:30-5', '2026-12-29', '15:30'], ['tutoring wed 4:15 to 5', 'tutoring 4:15 to 5', '2026-12-30', '16:15'], ['lab fri from 9 to 10:15', 'lab from 9 to 10:15', '2027-01-01', '09:00'], ['class sat from 9 to 12', 'class from 9 to 12', '2027-01-02', '09:00'], ['work from 9 to 5 fri', 'work from 9 to 5', '2027-01-01', '09:00']
+  ]) assert.deepEqual(p(x), want, x);
+  for (const x of ['read john 3:16-18', 'read pages 5-7', 'count from 1 to 10', 'math 1-20 odd', 'won 3-2', 'chapters 3 to 5', 'read luke 5:10-12']) assert.deepEqual(p(x), [x, '', ''], x);
+  assert.equal(p('read pages 5-7 fri')[2], ''); assert.equal(p('read john 3:16-18 sunday')[2], '');
+});
