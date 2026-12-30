@@ -36,9 +36,11 @@
   let A, held = null, dragged = false, writing = null, spots = new Map();
   const all = () => A?.s().stickies || [], here = () => all().filter(n => n.tab === A.tab()), find = id => all().find(n => n.id === id);
   const paper = (n, more = '') => `<button type="button" class="sticky c${n.c || 0}" data-a="sticky" data-sid="${n.id}" ${more}><span class="sr">Sticky note: </span><span>${A.esc(n.text)}</span></button>`;
+  // Its bin comes right after it, as one button can't hold another.
+  const bin = n => `<button type="button" class="st-bin" data-a="sticky-bin" data-sid="${n.id}" aria-label="Delete sticky note: ${A.esc(n.text.slice(0, 60))}" title="Delete">${A.bin}</button>`;
   const middle = () => document.documentElement.clientWidth / 2;
   const within = (x, y, h) => ({ x: Math.max(8 - middle(), Math.min(middle() - W - 8, x)), y: Math.max(TOP, Math.min(Math.max(innerHeight, view.offsetTop + view.offsetHeight) - h - 8, y)) });
-  const set = (e, p) => { e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; };
+  const set = (e, p) => { for (const x of [e, e.nextElementSibling]) { x.style.left = `${p.x}px`; x.style.top = `${p.y}px`; } };
   // What a new note shouldn't land on.
   function taken(but) {
     const m = middle();
@@ -55,7 +57,7 @@
     hush();
     button.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3h14v9l-5 5H3zM17 12h-5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="long">${(wide.matches ? many : all().length) ? `Sticky notes ${all().length}` : 'Sticky note'}</span><span class="short" aria-hidden="true">${many ? `Notes ${wide.matches ? all().length : n}` : 'Note'}</span>`;
     if (!wide.matches || !n || layer.hidden) { layer.innerHTML = ''; return; }
-    layer.innerHTML = mine.map(x => paper(x, `id="st-${x.id}" aria-describedby="st-how" style="visibility:hidden"`)).join('') + '<span id="st-how" hidden>Press Enter to change it, or the arrow keys to move it.</span><span class="sr" role="status" id="st-said"></span>';
+    layer.innerHTML = mine.map(x => paper(x, `id="st-${x.id}" aria-describedby="st-how" style="visibility:hidden"`) + bin(x)).join('') + '<span id="st-how" hidden>Press Enter to change it, or the arrow keys to move it.</span><span class="sr" role="status" id="st-said"></span>';
     const els = [...layer.querySelectorAll('.sticky')];
     // Those with a place first, so the others can go around them.
     for (const own of [true, false]) mine.forEach((x, k) => {
@@ -144,11 +146,12 @@
     // A new one stays where it first lands.
     if (isNew && $('st-' + next.id)) { keep(next.id, at($('st-' + next.id))); }
   });
+  const row = n => `<div class="stuck">${paper(n)}${bin(n)}</div>`;
   function stack() {
     const mine = here(), others = all().filter(n => n.tab !== A.tab());
     if (!all().length || (wide.matches && !others.length)) return edit(); // here they're all in sight already
-    A.open(`<div class="stackup"><h1 tabindex="-1">Sticky notes</h1>${mine.length ? `<div class="stack">${mine.map(n => paper(n)).join('')}</div>` : ''}
-      ${Object.entries(TABS).map(([k, name]) => { const list = others.filter(n => n.tab === k); return list.length ? `<h2>On ${name}</h2><div class="stack">${list.map(n => paper(n)).join('')}</div>` : ''; }).join('')}
+    A.open(`<div class="stackup"><h1 tabindex="-1">Sticky notes</h1>${mine.length ? `<div class="stack">${mine.map(row).join('')}</div>` : ''}
+      ${Object.entries(TABS).map(([k, name]) => { const list = others.filter(n => n.tab === k); return list.length ? `<h2>On ${name}</h2><div class="stack">${list.map(row).join('')}</div>` : ''; }).join('')}
       <div class="row between"><button type="button" class="main" data-a="sticky-add">Add one</button><button type="button" class="quiet" data-a="close">Close</button></div></div>`);
     sheet.querySelector('h1').focus();
   }
@@ -158,6 +161,7 @@
   const actions = {
     'sticky-new': stack, 'sticky-add': () => edit(), sticky: d => edit(d.sid),
     'sticky-drop': () => leave(n => A.change(s => remove(s, n.id), 'Sticky note deleted')),
+    'sticky-bin': d => { if (sheet.open) sheet.close(); if (find(d.sid)) A.change(s => remove(s, d.sid), 'Sticky note deleted'); },
     'sticky-todo': () => leave((n, text) => A.todo(text.replace(/\s*\n\s*/g, ' '), s => remove(s, n.id)))
   };
   root.Stickies = { ...pure, actions, texts, search, draw, quiet, recover, use: tools => { A = tools; } };

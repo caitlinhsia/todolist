@@ -11,7 +11,7 @@ const routines = [...read('routines.js').matchAll(/^    '?(routine[\w-]*)'?: /gm
 const lent = f => { const t = read(f), at = t.indexOf('  const actions = {'); return [...t.slice(at, t.indexOf('\n  };', at)).matchAll(/(?:^    |, )'?(tidy[\w-]*|sticky[\w-]*|note-[\w-]+|moving[\w-]*)'?: /gm)].map(m => m[1]); };
 const extra = [...routines, ...lent('tidy.js'), ...lent('stickies.js'), ...lent('notes.js'), ...lent('todoist.js')];
 test('routines, tidy up and sticky notes bring their own names', () => {
-  assert.ok(routines.length > 5); assert.equal(lent('tidy.js').length, 5); assert.equal(lent('todoist.js').length, 4); assert.equal(lent('stickies.js').length, 5);
+  assert.ok(routines.length > 5); assert.equal(lent('tidy.js').length, 5); assert.equal(lent('todoist.js').length, 4); assert.equal(lent('stickies.js').length, 6);
   assert.deepEqual(extra.filter((n, k) => names.includes(n) || extra.indexOf(n) !== k), []);
 });
 test('every button does something', () => {

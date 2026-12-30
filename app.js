@@ -1388,7 +1388,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const typeFirst = () => { $('freshbox')?.focus(); toast('Type what you’re doing first'); };
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   Ink.use(() => ({ dmy, not: L.cleared(chosen) }));
-  Stickies.use({ half: typed, s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
+  Stickies.use({ bin: BIN, half: typed, s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
     todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
   // An Undo still on offer keeps whatever has been written in a note since.
   Lists.use({ s: () => s, esc, open, change, save, toast, render, strip, cut, dayText, about, under, links, linked, row: todoRow, bin: binOf, alarm, play, dmy, due: () => L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0, leave: () => { query = ''; seeking = false; picking = null; adding = ''; },

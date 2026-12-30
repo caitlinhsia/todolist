@@ -7,7 +7,14 @@
 .sticky{position:relative;display:block;width:184px;min-height:84px;padding:14px 14px 16px;text-align:start;font-size:1rem;font-weight:400;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere;text-shadow:none}
 .sticky>span:last-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
 #stickies .sticky{position:absolute;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-#stickies .lifted{cursor:grabbing;z-index:1}
+#stickies .lifted{cursor:grabbing;z-index:1}.lifted+.st-bin{visibility:hidden}
+/* Its bin, in the corner. With a mouse, only when the note is pointed at. */
+.st-bin{position:absolute;display:grid;place-items:center;width:44px;height:44px;padding:0;color:#1d2a33;text-shadow:none}
+.st-bin svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5}
+#stickies .st-bin{margin-left:140px}#stickies .sticky{padding-right:42px}
+.stuck{position:relative}.stuck .sticky{padding-right:52px}.stuck .st-bin{top:6px;right:4px}
+.st-bin:focus-visible{outline:2px solid #1d2a33;outline-offset:-6px}
+@media(hover:hover){#stickies .st-bin{opacity:0}#stickies :is(.sticky:is(:hover,:focus-visible)+.st-bin,.st-bin:is(:hover,:focus-visible)){opacity:1}}
 .sticky:focus-visible{outline:2px solid var(--ink);box-shadow:0 0 0 2px var(--bg);outline-offset:3px}
 .stack{display:grid;gap:10px}.stack .sticky{width:100%;min-height:56px}
 dialog textarea.paper{min-height:128px;padding:16px;border:0;font-size:1.125rem;resize:none}

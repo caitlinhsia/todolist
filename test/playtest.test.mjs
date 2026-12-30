@@ -640,3 +640,13 @@ test('typing on a map adds to the map, not to the to-do list', opts, () => app({
   assert.deepEqual(await kids(), ['School<:note', 'cells<School:note', 'mitochondria and so on<cells:note']); assert.equal(await p.locator('dialog[open]').count(), 0);
   await p.locator('.map-node.hub, .map-node', { hasText: 'School' }).first().focus(); await p.keyboard.type('new one'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.waitForTimeout(600); assert.ok((await kids()).some(k => /^new one<(School)?:note$/.test(k)), String(await kids()));
 }));
+
+test('a sticky note has its own bin, on a laptop and on a phone', opts, () => app({ items: some(2), stickies: [{ id: 's1', text: 'Locker 12', tab: 'home', c: 0, x: 100, y: 200 }, { id: 's2', text: 'Bring "pens"', tab: 'home', c: 1 }] }, async t => {
+  const { p } = t, left = async () => ((await t.saved()).stickies || []).map(n => n.id), undo = () => p.getByRole('button', { name: 'Undo' }).click();
+  await p.click('#sticky-new'); assert.equal(await p.locator('.stack .st-bin').count(), 2);
+  await p.click('.stack .st-bin[data-sid=s2]'); assert.deepEqual(await left(), ['s1']); assert.equal(await p.locator('dialog[open]').count(), 0);
+  await undo(); assert.deepEqual(await left(), ['s1', 's2']);
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.hover('#st-s1'); await p.click('#stickies .st-bin[data-sid=s1]'); assert.deepEqual(await left(), ['s2']);
+  await undo(); const n = (await t.saved()).stickies.find(n => n.id === 's1'); assert.deepEqual([n.x, n.y], [100, 200], 'back where it was');
+  await p.focus('#st-s1'); await p.keyboard.press('Tab'); assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Delete sticky note: Locker 12');
+}));
