@@ -118,3 +118,10 @@ test('Enter carries a list on, and stops it on an empty line', () => {
   assert.deepEqual(at('- milk and eggs', 6), { add: '\n- ' }, 'splitting a line keeps both halves in the list');
   for (const [v, k] of [['just words'], ['-5 degrees'], ['2024. A year'], ['- milk\nwords'], ['- milk', 2], ['- milk', 0], ['']]) assert.equal(at(v, k), null, v);
 });
+
+test('lines with a box are picked first for to-dos, without it, and ticked ones are left out', () => {
+  const p = { id: 'x', kind: 'page', text: '', a: 'Bio ch 4\n- glycolysis\n[] review friday\n- [ ] email Ms. Ray\n[x] read it\n[1] a source\n[] ' };
+  assert.deepEqual(N.chosen(p), ['review friday', 'email Ms. Ray', 'Bio ch 4', 'glycolysis', '[1] a source']);
+  assert.deepEqual(N.lines(p), ['Bio ch 4', 'glycolysis', 'review friday', 'email Ms. Ray', 'read it', '[1] a source']);
+  assert.equal(N.aloud(p).join(' ').includes('[ ]'), false); assert.equal(N.title({ ...p, a: '[] call mom' }), 'call mom');
+});

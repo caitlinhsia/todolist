@@ -17,7 +17,11 @@
   const rowed = k => ['cornell', 'cards', 'compare', 'steps'].includes(k);
   const words = p => [p.text, p.a, p.sum, ...(p.cols || []), ...(p.rows || []).flatMap(r => CELLS.map(c => r[c]))].filter(x => x && x.trim());
   const blank = p => !words(p).length;
-  const lines = p => [p.a, ...(p.rows || []).flatMap(r => CELLS.map(c => r[c])), p.sum].flatMap(x => str(x).split('\n')).map(x => x.replace(/^\s*(?:[-*•–]\s+|\d{1,2}[.)]\s+)/, '').trim()).filter(Boolean);
+  const rawLines = p => [p.a, ...(p.rows || []).flatMap(r => CELLS.map(c => r[c])), p.sum].flatMap(x => str(x).split('\n')).map(x => x.replace(/^\s*(?:[-*•–]\s+|\d{1,2}[.)]\s+)/, '').trim());
+  const BOX = /^\[([ xX]?)\](?:\s+|$)/, lines = p => rawLines(p).map(x => x.replace(BOX, '')).filter(Boolean);
+  // What could become a to-do. Lines with a box in front ("[] call Ms. Ray") were meant to be, so they're first. Ticked ones are done already.
+  const boxes = p => rawLines(p).filter(x => /^\[ ?\]\s+\S/.test(x)).map(x => x.replace(BOX, ''));
+  const chosen = p => { const all = rawLines(p); return [...new Set([...boxes(p), ...all.filter(x => x && !BOX.test(x))])]; };
   const title = p => p.text.trim() || (p.cols || []).map(c => c.trim()).filter(Boolean).join(' and ') || short(listed(lines(p)[0] || '')?.[0] || thoughts(lines(p))[0] || lines(p)[0] || 'Untitled', 60).replace(/:$/, '');
   // Accepts anything. Returns null if there never were any; an empty list means the last one was deleted on purpose.
   function tidy(raw, now = Date.now()) {
@@ -123,7 +127,7 @@
     if (!m[6]) return null; // right after the dash: only a new line
     return { add: `\n${m[1]}${m[3] ? +m[3] + 1 + m[4] : m[2].replace(/[xX](?=\])/, ' ')}${m[5]}` };
   }
-  const pure = { carry, KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
+  const pure = { chosen, carry, KINDS, points, branches, thoughts, aloud, match, mend, excerpt, tidy, put, remove, title, lines, blank, ready };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page. A is what app.js lends. */
@@ -347,7 +351,7 @@
     // Straight to writing. The title can wait. At once, or a phone wouldn't bring up its keyboard.
     view.querySelectorAll('.n-note textarea')[1]?.focus({ preventScroll: true });
   }
-  const picks = p => thoughts(lines(p)).slice(0, 200);
+  const picks = p => thoughts(chosen(p)).slice(0, 200);
   function pickLines() {
     const p = page() || draft, own = $('n-a'), [from, to] = own ? [own.selectionStart, own.selectionEnd] : [0, 0], said = own ? own.value.slice(from, to).trim() : '';
     // Words already picked out are the to-do.
