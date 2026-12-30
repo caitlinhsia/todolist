@@ -542,13 +542,21 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       : L.groups(s, t, s.by);
   };
   const pickable = () => Lists.on() ? Lists.groups() : query ? [{ key: 'found', title: 'Found', items: matches().filter(i => !where[i.state]) }].filter(g => g.items.length) : pickDays().filter(g => g.items.length);
+  // Where they can go: another day or another list. Notes have no days, so they only go to other lists of notes.
+  function mover() {
+    const here = Lists.on() ? Lists.current() : null, keep = !!here && L.get(s, here)?.list === 'keep', opt = ([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`;
+    const lists = Lists.all(s).lists.filter(l => l.keep === keep && l.id !== here).map(l => ['in:' + l.id, l.text]);
+    if (lists.length && here !== Lists.NONE && !keep) lists.push(['in:' + Lists.NONE, 'Not in a list']);
+    const group = (name, all) => all.length ? `<optgroup label="${name}">${all.map(opt).join('')}</optgroup>` : '';
+    return keep && !lists.length ? '' : `<label class="pill"><span class="sr">Move to</span><span aria-hidden="true">Move</span><select id="pick-move"><option value="" selected>Move to…</option>${keep ? '' : group('Day', [...soonest().slice(1), ['none', 'No date']])}${group('List', lists)}</select></label>`;
+  }
   function pickPage() {
     const all = pickable(), ids = all.flatMap(g => g.items.map(i => i.id)), n = (picking = new Set(ids.filter(id => picking.has(id)))).size;
     const row = (i, key) => { const sub = under(i, Lists.on() ? 'list' : key, true); return `<li class="todo pick"><button class="item" role="checkbox" aria-checked="${picking.has(i.id)}" id="p-${esc(i.id)}" data-a="choice" data-id="${esc(i.id)}"><i class="box" aria-hidden="true"></i><span>${esc(i.text)}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`; };
     return `${strip('Select', 'Tap what you want to move or delete.')}
       <section class="list top"><div class="row between picks"><button class="quiet" id="pick-all" data-a="chooseall">${n && n === ids.length ? 'Select none' : 'Select all'}</button>${query || Lists.view() !== 'all' ? '' : menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, true)}<button class="quiet" data-a="unselect">Cancel</button></div></section>
       <div id="found">${all.map(g => { const whole = g.items.every(i => picking.has(i.id)); return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span>${all.length > 1 ? `<span class="h-acts"><button class="quiet" id="pg-${esc(g.key)}" data-a="choosegroup" data-k="${esc(g.key)}" aria-label="${whole ? 'None' : 'All'} of these: ${esc(g.title)}">${whole ? 'None' : 'All'} of these</button></span>` : ''}</h2><ul role="list">${g.items.map(i => row(i, g.key)).join('')}</ul></section>`; }).join('')}</div>
-      <div class="pickbar"><span role="status">${n ? `${n} selected` : 'None selected'}</span><span class="row">${n ? menu('Move to', 'Move', 'id="pick-move"', '', [['', 'Move to…'], ...soonest().slice(1), ['none', 'No date']], false) : ''}<button class="main" id="pick-drop" data-a="dropchosen"${n ? '' : ' disabled'}>Delete${n ? ` ${n}` : ''}</button></span></div>`;
+      <div class="pickbar"><span role="status">${n ? `${n} selected` : 'None selected'}</span><span class="row">${n ? mover() : ''}<button class="main" id="pick-drop" data-a="dropchosen"${n ? '' : ' disabled'}>Delete${n ? ` ${n}` : ''}</button></span></div>`;
   }
   const adder = (open, day) => `<form id="add" class="adder"${day ? ` data-day="${day}"` : ''}><label class="sr" for="new">Add something${day ? ' for today' : ' to do'}</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="${day ? 'Add for today…' : open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>`;
   function howto(open) {
@@ -1569,7 +1577,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     chooseall: () => { const ids = pickable().flatMap(g => g.items.map(i => i.id)); picking = new Set(ids.every(id => picking.has(id)) ? [] : ids); render(); },
     choosegroup: d => { const ids = (pickable().find(g => g.key === d.k)?.items || []).map(i => i.id), all = ids.every(id => picking.has(id)); for (const id of ids) picking[all ? 'delete' : 'add'](id); render(); },
     movechosen: ({ day }) => {
-      const ids = [...picking], to = day === 'none' ? '' : day, name = to ? dayText(to).replace(/^T(?=oday|omorrow)/, 't') : 'Any time'; let r;
+      const list = day.startsWith('in:') && day.slice(3), chosen = [...picking];
+      if (list !== false) {
+        let n;
+        if (!chosen.length) return;
+        picking = null;
+        change(() => { n = Lists.placeAll(s, chosen, list, Date.now()); }, () => !n ? 'Already there' : list === Lists.NONE ? `Took ${n} out of ${n > 1 ? 'their lists' : 'its list'}` : `Moved ${n} to ${cut(L.get(s, list)?.text || '')}`);
+        view.querySelector('h1')?.focus({ preventScroll: true }); return scrollTo(0, 0);
+      }
+      const ids = chosen, to = day === 'none' ? '' : day, name = to ? dayText(to).replace(/^T(?=oday|omorrow)/, 't') : 'Any time'; let r;
       if (!ids.length) return;
       picking = null;
       change(() => { r = L.moveAll(s, ids, to, Date.now()); }, () => `${r.moved ? `Moved ${r.moved} to ${name}` : r.stayed ? 'Nothing moved' : 'Already there'}${r.stayed ? `. ${r.stayed} stayed: ${r.stayed > 1 ? 'they repeat' : 'it repeats'}, or the timer is on` : ''}`);

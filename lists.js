@@ -75,6 +75,19 @@
     i.touched = now;
     return true;
   }
+  // Several at once, into a list, or out of every list (NONE). What belongs to another one that's going comes along with it. Returns how many moved.
+  function placeAll(s, ids, listId, now) {
+    const going = new Set(ids), to = listId === NONE ? '' : listId; let n = 0;
+    if (to && !one(s, to)) return 0;
+    for (const id of ids) {
+      const i = L.get(s, id);
+      if (!i || i === L.get(s, to) || i.parent && going.has(i.parent) || (i.parent || '') === to) continue;
+      i.parent = to; for (const k of ['sec', 'ord', 'hand', 'spot']) delete i[k];
+      i.touched = now; n++;
+    }
+    if (n) L.untangle(s);
+    return n;
+  }
   // One step up or down, and on into the next section at the end of one. Returns the name of the section it's in, or null if there's nowhere to go.
   function step(s, id, listId, dir, now) {
     const l = one(s, listId), at = l ? l.secs.findIndex(x => x.items.some(n => n.item.id === id)) : -1;
@@ -149,7 +162,7 @@
     if (l?.item) L.remove(s, id);
     return gone.length;
   }
-  const pure = { NONE, all, one, flat, make, place, step, addTo, show, addSec, setSec, moveSec, dropSec, moveList, drop };
+  const pure = { NONE, all, one, flat, make, place, placeAll, step, addTo, show, addSec, setSec, moveSec, dropSec, moveList, drop };
   if (node) { module.exports = pure; return; }
 
   /* The page. A is what app.js lends. */
@@ -213,7 +226,7 @@
     const l = one(A.s(), current());
     if (!l?.item) return;
     A.open(`<form id="listform" class="stackup"><h1 class="sr" tabindex="-1" autofocus>Change this list</h1><label>Name<input id="l-name" maxlength="60" value="${esc(l.item.text)}" autocomplete="off"></label><label>Details<textarea id="l-desc" rows="2" maxlength="8000" placeholder="If you want">${esc(l.item.desc || '')}</textarea></label>${kinds(l.keep)}
-      <div class="ways"><button type="button" data-a="select">Select several<small>To delete them together</small></button>${moved(l) ? '<button type="button" data-a="bydate">Sort by date again<small>What you moved by hand goes back in order</small></button>' : ''}<button type="button" data-a="listdrop">Delete this list<small>And what’s in it. You can undo it.</small></button></div>
+      <div class="ways"><button type="button" data-a="select">Select several<small>To move or delete them together</small></button>${moved(l) ? '<button type="button" data-a="bydate">Sort by date again<small>What you moved by hand goes back in order</small></button>' : ''}<button type="button" data-a="listdrop">Delete this list<small>And what’s in it. You can undo it.</small></button></div>
       <div class="row"><button class="main">Save</button><button type="button" class="line" data-a="close">Cancel</button><button type="button" class="quiet" data-a="listmove" data-k="-1">Move up</button><button type="button" class="quiet" data-a="listmove" data-k="1">Move down</button></div></form>`);
   }
   function section(id) {

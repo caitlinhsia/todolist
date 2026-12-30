@@ -61,3 +61,9 @@ test('a list goes by date, then by how much it matters, and one moved by hand ke
 test('notes stay in the order they were written, whatever their dates', () => {
   const { s, id, add, see } = start(true); for (const t of ['c', 'a', 'b']) add(t); by(s, 'b').due = '2026-06-01'; assert.deepEqual(see()[0][1], ['c', 'a', 'b']);
 });
+test('several go to another list together, and their steps come along', () => {
+  const L = require('../logic.js'), P = require('../lists.js'), s = L.empty(0), a = P.make(s, 'A', false, 1), b = P.make(s, 'B', false, 1), [big] = L.add(s, 'big', 1), [step] = L.add(s, 'step', 1);
+  Object.assign(big, { state: 'inbox', parent: a.id, sec: 'q', ord: 3 }); Object.assign(step, { state: 'inbox', parent: big.id });
+  assert.equal(P.placeAll(s, [big.id, step.id], b.id, 2), 1); assert.deepEqual([big.parent, step.parent, big.sec, big.ord], [b.id, big.id, undefined, undefined]);
+  assert.equal(P.placeAll(s, [big.id], b.id, 2), 0, 'already there'); assert.equal(P.placeAll(s, [big.id], 'gone', 2), 0); assert.equal(P.placeAll(s, [big.id], P.NONE, 2), 1); assert.equal(big.parent, '');
+});

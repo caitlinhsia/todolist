@@ -696,3 +696,19 @@ test('several chosen at once can be moved, with a way back', opts, () => app({ i
   await p.selectOption('#pick-move', { label: 'Tomorrow' }); await p.waitForTimeout(300); assert.equal(await dues(), 2); assert.match(await p.locator('#toast').innerText(), /^Moved 2 to tomorrow/); assert.equal(await p.locator('.todo').count(), 2);
   await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); assert.equal(await dues(), 0); assert.equal(await p.locator('.todo').count(), 4);
 }));
+
+test('several chosen at once can go into a list, and out of it', opts, () => app({ items: [...some(3), { id: 'ls', text: 'School', state: 'note', list: 'do' }, { id: 'kp', text: 'Ideas', state: 'note', list: 'keep' }, { id: 'k1', text: 'An idea', state: 'note', kept: 1, parent: 'kp' }] }, async t => {
+  const { p } = t, inList = async () => (await t.saved()).items.filter(i => i.parent === 'ls').map(i => i.id).sort(); await t.to('todo'); await p.click('#select'); await p.click('#p-i0'); await p.click('#p-i2');
+  assert.equal(await p.locator('#pick-move option', { hasText: 'Ideas' }).count(), 0, 'to-dos don’t go into notes');
+  await p.selectOption('#pick-move', { label: 'School' }); await p.waitForTimeout(300); assert.deepEqual(await inList(), ['i0', 'i2']); assert.match(await p.locator('#toast').innerText(), /^Moved 2 to School/);
+  await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); assert.deepEqual(await inList(), []);
+  await p.click('#select'); await p.click('#p-i1'); await p.selectOption('#pick-move', { label: 'School' }); await p.waitForTimeout(300); assert.deepEqual(await inList(), ['i1']);
+  await p.click('#select'); await p.click('#p-i1'); await p.selectOption('#pick-move', { label: 'Not in a list' }); await p.waitForTimeout(300); assert.deepEqual(await inList(), []); assert.match(await p.locator('#toast').innerText(), /^Took 1 out of its list/);
+}));
+
+test('the sky stays while choosing on a short page', opts, () => app({ items: some(3) }, async t => {
+  const { p } = t; await t.to('todo'); await p.click('[data-a=select]'); await p.waitForTimeout(500);
+  // Chrome cuts the top off the scene if something fully solid covers its bottom edge.
+  const solid = await p.evaluate(() => [...document.querySelectorAll('.pickbar, footer')].filter(e => { for (let x = e; x; x = x.parentElement) if (+getComputedStyle(x).opacity < 1) return false; return true; }).map(e => e.className || e.tagName));
+  assert.deepEqual(solid, []);
+}));
