@@ -1483,7 +1483,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       sheet.querySelectorAll('[data-a=shade]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === d.k));
       $('shaded').textContent = s.shade ? '' : shaded();
     },
-    ambient: () => { s.ambient = !s.ambient; save(); render(); },
+    ambient: () => { s.ambient = !s.ambient; if (undoTo) undoTo.ambient = s.ambient; save(); render(); },
     signin: () => Auth.signIn(),
     link: d => { try { sessionStorage.setItem('just-this-asked', d.k); } catch {} Auth.connect(d.k); },
     unlink: async d => {
@@ -1591,7 +1591,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     again: d => send(d.id, 'later', 'Back in the list'),
     drop: d => { const day = came.id === d.id && $('e-text')?.dataset.id === d.id ? came.day : ''; sheet.close(); trash([d.id], day); },
     skipday: d => { sheet.close(); change(() => L.skipDay(s, d.id, d.day, Date.now()), `Skipped ${shortDay(d.day)}`); },
-    unskip: d => { const i = L.get(s, d.id); if (!i?.repeat) return; const { off, ...rest } = i.repeat; i.repeat = rest; i.touched = Date.now(); save(); $('e-stop').innerHTML = stopRow(i); $('e-end').focus({ preventScroll: true }); },
+    unskip: d => { const i = L.get(s, d.id); if (!i?.repeat) return; const { off, ...rest } = i.repeat; i.repeat = rest; i.touched = Date.now(); toast(''); save(); $('e-stop').innerHTML = stopRow(i); $('e-end').focus({ preventScroll: true }); },
     bin: d => onward(d.id, () => trash([d.id])),
     // Only the next one of a repeat, when all of it has just been deleted.
     justone: d => {
@@ -1847,6 +1847,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
   document.addEventListener('change', e => {
     if (sheet.contains(e.target) && astray()) return;
+    // An Undo from before this would take this back too, without saying so. Closing offers a new one.
+    if ($('e-text') && sheet.contains(e.target)) toast('');
     const el = e.target, name = el.dataset.p, t = Date.now();
     if (el.closest('.steps')) {
       const i = L.get(s, $('steps').dataset.id), list = L.stepsOf(i), n = +el.dataset.n;

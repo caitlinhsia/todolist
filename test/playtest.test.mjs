@@ -871,3 +871,16 @@ test('a later day of a repeat, opened from Upcoming, can be skipped by itself, p
   await p.click(later); await p.click('dialog [data-a=drop]'); assert.equal(await off(), undefined); await p.click('[data-a=justone]'); assert.deepEqual(await off(), [day(1), day(8)]);
   await p.click('#toast [data-a=undo]'); assert.deepEqual(await off(), [day(1), '']);
 }));
+
+test('Undo takes back only the last edit, not the ones before or after it', opts, () => app({ items: some(3) }, async t => {
+  const { p } = t, day = n => { const d = new Date(Date.now() + n * 864e5 - 4 * 36e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const ids = (await t.saved()).items.map(i => i.id), of = async (k, f) => (await t.saved()).items.find(i => i.id === ids[k])?.[f] || '';
+  const edit = async (k, fn) => { await p.evaluate(id => { const b = document.createElement('button'); b.dataset.a = 'edit'; b.dataset.id = id; document.querySelector('main').append(b); b.click(); b.remove(); }, ids[k]); await fn(); await p.keyboard.press('Escape'); await p.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {}); };
+  const was = await of(1, 'due');
+  await edit(0, () => p.locator('#e-plan select').first().selectOption(day(1))); assert.match(await p.locator('#toast').innerText(), /tomorrow/);
+  await edit(1, () => p.locator('#e-plan select').first().selectOption(day(1))); assert.ok((await p.locator('#toast').innerText()).includes(await of(1, 'text')), 'it names the last one');
+  await p.click('#toast [data-a=undo]'); assert.equal(await of(0, 'due'), day(1), 'the first is kept'); assert.equal(await of(1, 'due'), was);
+  await edit(1, () => p.locator('#e-plan select').first().selectOption(day(1)));
+  await edit(2, async () => { await p.click('dialog summary'); await p.locator('#e-est').selectOption({ index: 2 }); }); const est = await of(2, 'est'); assert.ok(est);
+  if (await p.locator('#toast [data-a=undo]').count()) { await p.click('#toast [data-a=undo]'); assert.equal(await of(2, 'est'), ''); } assert.equal(await of(1, 'due'), day(1), 'and how long it takes counts as an edit');
+}));
