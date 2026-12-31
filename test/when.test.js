@@ -324,3 +324,17 @@ test('a short day beside noon or a class period, and a day that only says the da
     ['ask dr sun jan 3', 'ask dr sun', '2027-01-03', ''], ['buy sun 1/2 cup', 'buy sun 1/2 cup', '', ''], ['we sat at noon', 'we sat', '2026-12-31', '12:00'], ['the sun noon', 'the sun noon', '', ''], ['3/4: done', '3/4: done', '', ''],
   ]) assert.deepEqual(r(t), want, t);
 });
+
+test('more ways a student might put it', () => {
+  const now = new Date(2026, 11, 30, 15).getTime(); // Wednesday 30 December 2026
+  const read = x => { const r = W.parse(x, now, {}); return [r.text, r.due, r.at]; };
+  for (const [x, ...want] of [
+    ['wake up at 6 tomorrow', 'wake up', '2026-12-31', '06:00'], ['wake up at 6:30', 'wake up', '2026-12-31', '06:30'], ['wake up at 6pm', 'wake up', '2026-12-30', '18:00'], ['wake up from nap at 5', 'wake up from nap', '2026-12-30', '17:00'], ['wake up 7 people', 'wake up 7 people', '', ''],
+    ['finish slides tonight by 10', 'finish slides', '2026-12-30', '22:00'], ['essay friday by 5', 'essay', '2027-01-01', '17:00'], ['read by 5 people today', 'read by 5 people', '2026-12-30', ''], ['read chapter by 5', 'read chapter by 5', '', ''],
+    ['birthday party 1/9 from 2 to 5', 'birthday party from 2 to 5', '2027-01-09', '14:00'], ['party 1/9 2-5pm', 'party 2-5pm', '2027-01-09', '14:00'], ['party 1/9 2:30-5', 'party 2:30-5', '2027-01-09', '14:30'], ['add 1/2 2-3 times', 'add 1/2 2-3 times', '', ''],
+    ['drivers ed 1/11-1/15', 'drivers ed 1/11-1/15', '2027-01-11', ''], ['camp 12/28 - 1/3', 'camp 12/28 - 1/3', '2026-12-30', ''], ['trip 1/2 to 1/4', 'trip 1/2 to 1/4', '2027-01-02', ''], ['sugar 1/2 - 3/4', 'sugar 1/2 - 3/4', '', ''], ['1/2 - 3/4 cup flour', '1/2 - 3/4 cup flour', '', ''],
+    ['track practice 3:30-5:30 weekdays', 'track practice 3:30-5:30', '2026-12-30', '15:30'], ['read 3-5 every day', 'read 3-5', '2026-12-30', ''],
+    ['scholarship due in 3 wks', 'scholarship', '2027-01-20', ''], ['email prof b4 friday', 'email prof', '2027-01-01', ''], ['photos b4 and after', 'photos b4 and after', '', ''],
+  ]) assert.deepEqual(read(x), want, x);
+  const dmy = W.parse('camp 28/12 - 3/1', now, { dmy: true }); assert.equal(dmy.due, '2026-12-30');
+});

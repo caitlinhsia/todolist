@@ -11,7 +11,7 @@
   const DAY = `(?:sun(?:day)?|mon(?:day)?|${TUE}|tues?|${WED}|weds?|${THU}|thu(?:rs?)?|fri(?:day)?|${SAT}|sat)s?`;
   const TOMORROW = '(?:tomm?orr?ow|tomoro|tmrw?|tmmrw?|tmw|2morr?ow|2moro)';
   const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-  const LEAD = '(?:(?:due|by|before|on|this|for)\\s+){0,2}', NTH = '(\\d{1,2})(?:st|nd|rd|th)?';
+  const LEAD = '(?:(?:due|by|before|b4|on|this|for)\\s+){0,2}', NTH = '(\\d{1,2})(?:st|nd|rd|th)?';
   const RANGE = new RegExp(`^\\s*(?:to|until|till|-|–)\\s*(?:\\d|(?:${DAY}|${MONTH})(?:\\s|$))`, 'i');
   // Where "everyday" and "daily" mean how often, not what kind: at the end, or just before a time.
   const OFTEN = '(?=[\\s,.;!?]*(?:$|(?:at|by|@)\\s*\\d|(?:for\\s+)?(?:half\\s+an|an?|\\d{1,3})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)(?:\\s|$)|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m|\\d{1,2}(?::\\d\\d)?\\s*[-–]\\s*\\d{1,2}(?::\\d\\d)?\\s*$))';
@@ -61,6 +61,10 @@
     t = t.replace(new RegExp(`^\\s*((?:due\\s+(?:(?:${DAY}),?\\s+)?\\d{1,2}/\\d{1,2}|(?:due\\s+)?(?:(?:${DAY}),?\\s+)?(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?))\\s*:\\s+(\\S.*?)\\s*$`, 'i'), '$2 $1'); // "due mon 1/4: essay"
     t = t.replace(new RegExp(`^\\s*due\\s+(?=(?:${DAY})\\s*:)`, 'i'), '').replace(new RegExp(`^(\\s*)(?:due\\s+)?(today|tonight|${TOMORROW})\\s*:\\s+(?=\\S)`, 'i'), '$1$2 ');
     if (new RegExp(`(?<=\\s)(?:due|${DAY}|today|tonight|${TOMORROW})(?=\\s)`, 'i').test(t)) t = t.replace(/(?<=\s)11:59(?=[\s,.;!?]*$)/, '11:59pm'); // when homework is due
+    t = t.replace(/(?<=\sin\s+\d{1,2}\s+)wks?(?=[\s,.;!?]|$)/i, 'weeks');
+    if (new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW})(?=[\\s,.;!?]|$)`, 'i').test(t)) t = t.replace(new RegExp(`(?<=\\s)by\\s+(?=(?:1[0-2]|[1-9])(?:[\\s,.;!?]*$|\\s+(?:on\\s+)?(?:${DAY}|today|tonight|${TOMORROW})[\\s,.;!?]*$))`, 'i'), 'at '); // "slides tonight by 10"
+    // Nobody means 6 in the evening by "wake up at 6".
+    if (/^\s*(?:wake|get)\s+up\b|\balarm\b/i.test(t) && !/\b(?:nap|tonight|afternoon|evening|night)\b/i.test(t)) t = t.replace(/(?<=\s(?:at|up|by)\s+)([4-7](?::[0-5]\d)?)(?=[\s,.;!?]|$)(?!\s*[ap]\.?m\b|\s+(?:min|hour|time|people|kids))/i, '$1am');
     t = swap(t, `(?:at\\s+|by\\s+)?(half|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => { const half = /half/i.test(a); return half && /to/i.test(way) ? m : `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:45` : `${hour(h)}:${half ? 30 : 15}`}`; });
     t = swap(t, `(?:at|by)\\s+(five|ten|twenty(?:[ -]five)?)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:${60 - count(a)}` : `${hour(h)}:${pad(count(a))}`}`);
     const MINS = '(?:[ -](fifteen|thirty|forty[ -]five|ten|twenty|fifty))?', time = (h, m) => `${count(h)}${m ? `:${pad(count(m))}` : ''}`;
@@ -297,7 +301,7 @@
       // "mon/wed 4-6", right after a day: hours. "read ch 3-5" isn't.
       const hours = !span && !two && new RegExp(`[\\s,/&+](?:${DAY}|today|${TOMORROW})\\s+(\\d{1,2})(?::(\\d\\d))?\\s*[-–]\\s*\\d{1,2}(?::\\d\\d)?\\s*$`, 'i').exec(` ${raw}`);
       // "class from 9 to 10:15 mon", "practice 3:30-5 tue": the start, where a day or a "from" says it's a time and not a verse or a score.
-      const dayish = new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW}|${MONTH}\\.?\\s+\\d{1,2})(?=[\\s,.;!?])`, 'i').test(t);
+      const dayish = new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW}|${MONTH}\\.?\\s+\\d{1,2}|\\d{1,2}/\\d{1,2}(?=\\s+(?:from\\s|\\d{1,2}(?::\\d\\d)?\\s*[-–]\\s*\\d)))(?=[\\s,.;!?])`, 'i').test(t) || !!out.repeat;
       const loose = !span && !two && !hours && /(?<=\s)(from\s+)?(\d{1,2})(?::([0-5]\d))?\s*(?:[-–]|(?:to|until|till)\s)\s*(\d{1,2})(?::([0-5]\d))?(?=[\s,.;!?])/i.exec(t);
       const slot = loose && +loose[2] > 0 && +loose[2] < 13 && +loose[4] > 0 && +loose[4] < 13 && (loose[3] || loose[5] ? loose[1] || dayish : loose[1] && dayish) ? loose : null;
       if (slot) { clock(slot[2], slot[3]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+(?:from\s+)?\d{1,2}(?::\d\d)?\s*(?:[-–]|(?:to|until|till)\s))/i, m => whole[m.slice(0, 3).toLowerCase()]); }
@@ -330,13 +334,16 @@
       const weeks = `${by}(an?|one|two|three|four|\\d{1,2})\\s+(day|week)s?\\s+from\\s+(today|now|${TOMORROW}|${DAY})`;
       // "exam jan 5-7", "break dec 20 - jan 3": its first day, or today once it's going on. The words stay, as they say how long it is.
       const trip = lead && !out.repeat && new RegExp(`(?<=\\s)(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:[-–]|(?:to|through|thru|until|till)\\s)\\s*(?:(${MONTH})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?=[\\s,.;!?])(?!\\s*[ap]\\.?m\\b)`, 'i').exec(t);
-      const starts = trip && onDay(today, monthNo(trip[1]), +trip[2]), ends = trip && onDay(today, monthNo(trip[3] || trip[1]), +trip[4]);
+      // "camp 1/11-1/15" too, but not "sugar 1/2 - 3/4": it's at the end, and dates that small are more likely fractions.
+      const cut = lead && !out.repeat && !trip && /(?<=\s)(\d{1,2})\/(\d{1,2})\s*(?:[-–]|(?:to|through|thru|until|till)\s)\s*(\d{1,2})\/(\d{1,2})[\s,.;!?]*$/i.exec(t), flip = cut && ((dmy && cut[2] < 13 && cut[4] < 13) || cut[1] > 12 || cut[3] > 12);
+      const from = cut && (/[a-z]/i.test(cut[0]) || cut.slice(1).some(n => n > 4)) && onDay(today, cut[flip ? 2 : 1] - 1, +cut[flip ? 1 : 2]), to = from && onDay(today, cut[flip ? 4 : 3] - 1, +cut[flip ? 3 : 4]);
+      const starts = trip ? onDay(today, monthNo(trip[1]), +trip[2]) : to ? from : null, ends = trip ? onDay(today, monthNo(trip[3] || trip[1]), +trip[4]) : to || null;
       // "due mon 1/4", "monday, jan 4": the day only says the date again, so it goes too. One that doesn't match stays, so it can be seen.
       if (lead && !out.repeat && !starts) {
         const DATE = `(?:(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})/(\\d{1,2})(?=(?:/(?:20)?\\d\\d)?[\\s,.;!?]*(?:$|\\s\\d)))(?!\\d)`, says = (w, mo, da, a, b) => (mo ? onDay(today, monthNo(mo), +da) : onDay(today, ...((dmy && b <= 12) || a > 12 ? [b - 1, +a] : [a - 1, +b])))?.getDay() === dayNo(w);
         t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|dr|mrs?|ms)\\.?\\s+)(${DAY}),?\\s+(${DATE})`, 'i'), (m, w, all, ...n) => says(w, ...n) ? all : m).replace(new RegExp(`(?<=\\s)(${DATE}),?\\s+(${DAY})(?=[\\s,.;!?])`, 'i'), (m, all, mo, da, a, b, w) => says(w, mo, da, a, b) ? all : m);
       }
-      if (starts && ends && (trip[3] || +trip[4] > +trip[2])) is(ends < starts ? today : starts);
+      if (starts && ends && (!trip || trip[3] || +trip[4] > +trip[2])) is(ends < starts ? today : starts);
       else if (lead) take(weeks, m => {
         const n = +m[1] || { two: 2, three: 3, four: 4 }[m[1].toLowerCase()] || 1, w = m[3].toLowerCase(), k = dayNo(w);
         return is(plus(/^(?:today|now)$/.test(w) ? today : new RegExp(`^${TOMORROW}$`).test(w) ? plus(today, 1) : coming(today, k), n * (/^w/i.test(m[2]) ? 7 : 1)));
@@ -369,9 +376,9 @@
         || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
         // Beside a time it needs no "on": "flight 6am the 2nd".
         || take('(?:(?:for|from)\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => out.at ? is(dayOfMonth(today, +m[1])) : false, true)
-        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, slashed, true)
+        || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, m => /\d\/\d{1,2}\s*(?:[-–]|to|through|thru|until|till)\s*$/i.test(t.slice(0, m.index)) ? false : slashed(m), true) // not the end of a range
         // Before a time, or after "due", it's a date wherever it is: "dentist 1/5 2:30", "due 12/31 taxes".
-        || take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?=\\s+(?:at\\s+)?\\d{1,2}:[0-5]\\d[\\s,.;!?]*$)', slashed)
+        || take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?=\\s+(?:(?:at\\s+)?\\d{1,2}:[0-5]\\d[\\s,.;!?]*$|from\\s+\\d|\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?\\s*(?:[-–]|to\\s)\\s*\\d{1,2}(?::\\d\\d|\\s*[ap]\\.?m\\b)|\\d{1,2}:\\d\\d\\s*(?:[-–]|to\\s)\\s*\\d))', slashed)
         || take('(?:due|by)\\s+(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?', slashed)
         // At the front only where it can't be a fraction: "12/25 thank you notes", not "1/2 cup flour".
         || take('(\\d{1,2})/(\\d{1,2})', m => { const [mo, da] = dmy ? [m[2], m[1]] : [m[1], m[2]]; return m.index > 1 || da < 13 || +da <= +mo || mo > 12 ? false : is(onDay(today, mo - 1, +da)); })
