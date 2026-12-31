@@ -82,6 +82,14 @@ test('a damaged repeat is refused or repaired', () => {
   assert.deepEqual(W.repeat({ n: -2, unit: 'week', days: [9, 1, 1, 'x'] }), { n: 1, unit: 'week', days: [1], on: 0 });
 });
 
+test('a day and a plain time in the middle of a sentence', () => {
+  // today is Wednesday, June 3, 2026
+  for (const [t, text, d, at] of [['dinner fri at 7 with mia', 'dinner with mia', '2026-06-05', '19:00'], ['dinner tomorrow at 7 with mia', 'dinner with mia', '2026-06-04', '19:00'], ['dinner at 7 with mia tomorrow', 'dinner with mia', '2026-06-04', '19:00'], ['soccer every sat at 9 with leo', 'soccer with leo', '2026-06-06', '09:00'],
+    ['every weekday 7:30 bus', 'bus', '2026-06-04', '07:30'], ['every day 7:30 reading', 'reading', '2026-06-03', '19:30'], ['every sunday 3:16 verse', '3:16 verse', '2026-06-07', ''],
+    ['project due end of july', 'project', '2026-07-31', ''], ['project by the end of june', 'project', '2026-06-30', ''], ['midterms week of june 15', 'midterms week of june 15', '2026-06-15', ''], ['due week of 6/15', 'due week of 6/15', '2026-06-15', ''],
+    ['call friday at 5 guys', 'call at 5 guys', '2026-06-05', ''], ['look at 3 for ideas friday', 'look at 3 for ideas', '2026-06-05', '']]) assert.deepEqual([p(t).text, p(t).due, p(t).at], [text, d, at], t);
+  for (const t of ['dinner at 7 with mia', 'sit in the sun at 7 with mia', 'report on the end of march', 'end of may', 'the week of may']) assert.deepEqual([p(t).text, p(t).due, p(t).at], [t, '', ''], t);
+});
 test('ranges keep their words', () => {
   for (const [t, at] of [['meeting from 5pm to 6pm', '17:00'], ['shift 5pm-6pm', '17:00'], ['shift 5-6pm', '17:00'], ['shift 11-1pm', '11:00']]) assert.deepEqual([p(t).text, p(t).at], [t, at]);
   due('trip june 5 to june 7', '2026-06-05', 'trip june 5 to june 7');
