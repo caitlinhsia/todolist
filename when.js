@@ -38,6 +38,22 @@
     if (which < 0) { const x = new Date(y, m + 1, 0); return plus(x, -((x.getDay() - day + 7) % 7)); }
     const x = new Date(y, m, 1); return plus(x, (day - x.getDay() + 7) % 7 + 7 * (which - 1));
   }
+  // Holidays by name, the next time each comes round. The ones that differ from country to country are the American ones, so they're left out where dates are written day first.
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+    return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+  }
+  const FEASTS = [
+    ['new\\s+year[’\']?s(?:\\s+day)?', y => new Date(y, 0, 1)], ['new\\s+year[’\']?s\\s+eve', y => new Date(y, 11, 31)], ['(?:christmas|xmas)(?:\\s+day)?', y => new Date(y, 11, 25)], ['(?:christmas|xmas)\\s+eve', y => new Date(y, 11, 24)],
+    ['halloween', y => new Date(y, 9, 31)], ['valentine[’\']?s?(?:\\s+day)?', y => new Date(y, 1, 14)], ['easter(?:\\s+sunday)?', easter], ['(?:st\\.?|saint)\\s+patrick[’\']?s\\s+day', y => new Date(y, 2, 17)],
+    ['thanksgiving(?:\\s+day)?', y => whichDay(y, 10, 4, 4), 1], ['mother[’\']?s\\s+day', y => whichDay(y, 4, 2, 0), 1], ['father[’\']?s\\s+day', y => whichDay(y, 5, 3, 0), 1], ['memorial\\s+day', y => whichDay(y, 4, -1, 1), 1], ['labor\\s+day', y => whichDay(y, 8, 1, 1), 1], ['(?:mlk|martin\\s+luther\\s+king(?:\\s+jr\\.?)?)\\s+day', y => whichDay(y, 0, 3, 1), 1]
+  ], FEAST = FEASTS.map(f => f[0]).sort((a, b) => b.length - a.length).join('|');
+  function feast(today, w, dmy, off = 0) {
+    const f = FEASTS.find(([like]) => new RegExp(`^(?:${like})$`, 'i').test(w));
+    if (!f || (f[2] && dmy)) return null;
+    for (let k = 0; k < 2; k++) { const d = plus(f[1](today.getFullYear() + k), off); if (d >= today) return d; }
+    return null;
+  }
   function dayOfMonth(today, d) {
     for (let k = 0; k < 13; k++) { const x = new Date(today.getFullYear(), today.getMonth() + k, d); if (x.getDate() === d && x >= today) return x; }
     return null;
@@ -382,6 +398,10 @@
         || take('(?:due|by)\\s+(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?', slashed)
         // At the front only where it can't be a fraction: "12/25 thank you notes", not "1/2 cup flour".
         || take('(\\d{1,2})/(\\d{1,2})', m => { const [mo, da] = dmy ? [m[2], m[1]] : [m[1], m[2]]; return m.index > 1 || da < 13 || +da <= +mo || mo > 12 ? false : is(onDay(today, mo - 1, +da)); })
+        // Holidays. "by halloween" is only when; in "costume for halloween" the words say what it's for, so they stay.
+        || take(`(?:(?:due|by|on|before)\\s+){0,2}(?:the\\s+)?(day|week)\\s+(before|after)\\s+(${FEAST})`, m => is(feast(today, m[3], dmy, (/^w/i.test(m[1]) ? 7 : 1) * (/^b/i.test(m[2]) ? -1 : 1))), true)
+        || take(`(?:(?:due|by|before|b4|on)\\s+){1,2}(${FEAST})`, m => /\b(?:nights?|days?|weeks?|eve)\s*$/i.test(t.slice(0, m.index)) ? false : is(feast(today, m[1], dmy)), true)
+        || take(`for\\s+(${FEAST})`, m => { is(feast(today, m[1], dmy)); return false; }, true)
         // Named days. The words stay, since they say what it's for.
         || holiday()
         // Whole names anywhere. Short ones that are also words ("sat", "sun") only at the end, or after "on" or "by".

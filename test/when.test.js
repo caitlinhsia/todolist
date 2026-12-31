@@ -338,3 +338,16 @@ test('more ways a student might put it', () => {
   ]) assert.deepEqual(read(x), want, x);
   const dmy = W.parse('camp 28/12 - 3/1', now, { dmy: true }); assert.equal(dmy.due, '2026-12-30');
 });
+
+test('holidays by name', () => {
+  const now = new Date(2026, 11, 30, 15).getTime(), read = (x, o = {}) => { const r = W.parse(x, now, o); return [r.text, r.due, r.at]; };
+  for (const [x, ...want] of [
+    ['finish cards by valentine’s day', 'finish cards', '2027-02-14', ''], ['essay due before thanksgiving', 'essay', '2027-11-25', ''], ['call grandma on easter', 'call grandma', '2027-03-28', ''], ['essay by valentines day at 5pm', 'essay', '2027-02-14', '17:00'], ['paper by new year\'s', 'paper', '2027-01-01', ''],
+    ['bake cookies the day before christmas', 'bake cookies', '2027-12-24', ''], ['egg hunt the week before easter', 'egg hunt', '2027-03-21', ''], ['project due the day after labor day', 'project', '2027-09-07', ''],
+    ['costume for halloween', 'costume for halloween', '2027-10-31', ''], ['gift for mother’s day', 'gift for mother’s day', '2027-05-09', ''], ['plan party for new year\'s eve', 'plan party for new year\'s eve', '2026-12-31', ''],
+    ...['buy christmas gifts', 'watch halloween', 'read the night before christmas', 'shop for christmas dinner', 'mlk day off', 'clean up after halloween'].map(x => [x, x, '', ''])
+  ]) assert.deepEqual(read(x), want, x);
+  assert.deepEqual([2024, 2025, 2026, 2028, 2030].map(y => W.parse('x on easter', new Date(y, 0, 2).getTime(), {}).due), ['2024-03-31', '2025-04-20', '2026-04-05', '2028-04-16', '2030-04-21']);
+  // Mother's Day isn't the same day everywhere.
+  assert.deepEqual(read('gift by mothers day', { dmy: true }), ['gift by mothers day', '', '']); assert.equal(read('cards by christmas', { dmy: true })[1], '2027-12-25');
+});
