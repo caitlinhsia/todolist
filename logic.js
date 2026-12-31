@@ -642,6 +642,14 @@
     Object.assign(i, { state: 'later', carried: false, touched: now, left: '' });
     return true;
   }
+  // Leaves out one that's further off. The rest still come round.
+  function skipDay(s, id, day, now) {
+    const i = get(s, id), from = i && (i.base || i.due);
+    if (!i?.repeat || !from) return false;
+    if (day <= from || day === i.due) return skip(s, id, now);
+    i.repeat = W.repeat({ ...i.repeat, off: [...i.repeat.off || [], day] }, from); i.touched = now;
+    return true;
+  }
   // Puts one of today's things at the front.
   function first(s, id) {
     const i = get(s, id);
@@ -954,7 +962,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

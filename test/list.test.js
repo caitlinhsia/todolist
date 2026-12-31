@@ -204,3 +204,14 @@ test('a reminder before something’s time is offered, and stays that far before
   const [q, tea] = make('tea every day 5pm'); tea.remind = now + 25 * M;
   L.move(q, tea.id, 'done', now); assert.equal(tea.remind, L.moment(tea), 'a one-off time isn’t kept');
 });
+test('one later day of a repeat can be left out, and the rest still come', () => {
+  const now = at(3), W = require('../when.js'), s = L.empty(now), [i] = L.capture(s, 'piano every thursday 4pm', now), days = n => { const out = [i.due]; while (out.length < n) out.push(W.next(i.repeat, out.at(-1), new Date(`${out.at(-1)}T12:00`).getTime())); return out.map(d => d.slice(5)); };
+  assert.deepEqual(days(4), ['06-04', '06-11', '06-18', '06-25']); i.remind = L.moment(i);
+  L.skipDay(s, i.id, '2026-06-18', now); assert.deepEqual(days(4), ['06-04', '06-11', '06-25', '07-02']);
+  assert.ok(!L.notices(s, now).jobs.some(j => new Date(j.at).getDate() === 18), 'and no reminder that day');
+  const kept = L.clean(JSON.parse(JSON.stringify(s)), now).items[0]; assert.deepEqual(kept.repeat.off, ['2026-06-18']);
+  L.move(s, i.id, 'done', now); L.move(s, i.id, 'done', at(11)); assert.equal(i.due, '2026-06-25', 'stepped over');
+  assert.equal(L.clean(s, at(11)).items.find(x => x.id === i.id).repeat.off, undefined, 'forgotten once it has gone by');
+  L.skipDay(s, i.id, i.due, at(12)); assert.equal(i.due, '2026-07-02', 'the next one moves on');
+  const [e] = L.capture(s, 'swim every other day', now); L.skipDay(s, e.id, '2026-06-05', now); assert.equal(W.next(e.repeat, e.due, now), '2026-06-07', 'keeps its rhythm');
+});

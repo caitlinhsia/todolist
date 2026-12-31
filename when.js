@@ -460,6 +460,9 @@
     const out = { n, unit: r.unit, days, on };
     // `which` is for "every first monday": a month, one weekday, and which of them.
     if (r.unit === 'month' && [1, 2, 3, 4, -1].includes(r.which) && Array.isArray(r.days) && r.days.length === 1 && [0, 1, 2, 3, 4, 5, 6].includes(r.days[0])) Object.assign(out, { days: [r.days[0]], on: 0, which: r.which });
+    // Single days it won't come round on. They're dropped once they've gone by.
+    const off = Array.isArray(r.off) ? [...new Set(r.off.filter(d => valid(d) && (!due || d > due)))].sort().slice(0, 60) : [];
+    if (off.length) out.off = off;
     if (!valid(r.end)) return out;
     // With no more to come before its end, what's left is one ordinary thing.
     return due && next(out, due, date(due).getTime() + 432e5) > r.end ? null : { ...out, end: r.end };
@@ -480,7 +483,7 @@
         const m = start.getMonth() + k * r.n * (r.unit === 'year' ? 12 : 1), y = start.getFullYear();
         d = r.which ? whichDay(y, m, r.which, r.days[0]) : new Date(y, m, Math.min(r.on || start.getDate(), lastOf(y, m)));
       }
-      if (ymd(d) > today) return ymd(d);
+      if (ymd(d) > today && !r.off?.includes(ymd(d))) return ymd(d);
     }
     return ymd(plus(date(today), 1));
   }

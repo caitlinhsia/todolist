@@ -108,12 +108,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   // Deletes without asking, because Undo is right there. One after another counts as one go, so Undo brings them all back.
   let binned = null; // { was, n }: what Undo goes back to, and how many it brings back
-  function trash(ids) {
+  // day: the one that was open, when it's a later one of a repeat.
+  function trash(ids, day = '') {
     const all = ids.map(id => L.get(s, id)).filter(Boolean), going = binned && undoTo && binned.was === undoTo ? binned : null, one = all.length === 1 && !going && all[0];
     if (!all.length) return;
     const n = all.length + (going?.n || 0), rest = one && one.repeat && one.due && one.state !== 'done';
     for (const i of all) Remind.clear('i-' + i.id);
-    change(() => { for (const i of all) L.remove(s, i.id); }, rest ? ['Deleted, with its repeats', `<button data-a="justone" data-k="${esc(one.id)}">Just this one</button>`] : n > 1 ? `${n} deleted` : 'Deleted');
+    change(() => { for (const i of all) L.remove(s, i.id); }, rest ? ['Deleted, with its repeats', `<button data-a="justone" data-k="${esc(one.id)}" data-day="${day}">${day ? `Just ${esc(shortDay(day))}` : 'Just this one'}</button>`] : n > 1 ? `${n} deleted` : 'Deleted');
     if (!undoTo) return; // it couldn't be saved, and that's what is being said
     if (going) undoTo = going.was;
     binned = { was: undoTo, n };
@@ -614,7 +615,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const id = esc(i.id), top = L.topicOf(s, i), sec = top?.secs?.find(x => x.id === i.sec)?.text, late = !d.n && i.due && i.due < d.day, sub = [late ? whenTag(i) : esc(past(i) ? `Was ${atText(i)}` : atText(i)), top && esc([top.text, sec].filter(Boolean).join(' / '))].filter(Boolean).join(' · ');
     const small = sub || i.repeat ? `<small>${i.repeat ? `${AGAIN}<span class="sr">Repeats. </span>` : ''}<span>${sub}</span></small>` : '';
     return its(i, d) ? `<li class="todo card p${i.pri}" data-id="${id}"><button class="tick" id="t-${id}" data-a="finish" data-id="${id}" aria-label="Done: ${esc(i.text)}">${face(i)}</button><button class="item" id="o-${id}" data-a="edit" data-id="${id}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight">${linked(i)}${small}</button>${binOf(i)}</li>`
-      : `<li class="card later"><button class="item" id="u-${d.day}-${id}" data-a="edit" data-id="${id}">${esc(i.text)}${small}</button></li>`;
+      : `<li class="card later"><button class="item" id="u-${d.day}-${id}" data-a="edit" data-id="${id}" data-day="${d.day}">${esc(i.text)}${small}</button></li>`;
   }
   function board() {
     const late = former(Date.now()).length;
@@ -667,7 +668,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     return d === day && !(i.repeat.end && day > i.repeat.end);
   };
   const onDay = (day, t) => ['inbox', 'today', 'later'].flatMap(st => L.inState(s, st)).filter(i => falls(i, day) || (day === L.addDays(t, 0) && i.due && ((i.due < day && !L.lapsed(s, i, t)) || (L.spreading(i) && !L.rested(i, t))))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99') || (a.pri || 9) - (b.pri || 9));
-  function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><span class="slot">${face(i)}</span><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing planned. That’s fine.</li>'; }
+  function dayList(day) { const has = onDay(day, Date.now()); return has.length ? has.map(i => { const sub = [atText(i), When.repeatText(i.repeat, i.base || i.due)].filter(Boolean).join(' · '); return `<li><span class="slot">${face(i)}</span><button type="button" class="item" data-a="edit" data-id="${esc(i.id)}" data-day="${day}">${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button></li>`; }).join('') : '<li class="none">Nothing planned. That’s fine.</li>'; }
   function monthSheet(day, at = 'day') { const today = L.addDays(Date.now(), 0); Month.open(day || today, at, { today, on: k => onDay(k, Date.now()), often: i => When.repeatText(i.repeat, i.base || i.due), esc, show: open }); }
   // From the month, Back goes back to it. A day gone by shows what was on it, but there's no use adding to it.
   function daySheet(day, from = '') {
@@ -880,10 +881,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const replan = i => { $('e-plan').innerHTML = fields(i, 'e', 'due'); $('e-rest').innerHTML = fields(i, 'e', 'rest'); $('e-kept').textContent = kept(i); $('e-spread').innerHTML = spreadRow(i); $('e-stop').innerHTML = stopRow(i); };
   // The day a repeat ends, if it does. It has to leave room for at least one more.
   const secondOf = i => When.next(i.repeat, i.base || i.due, When.date(i.base || i.due).getTime() + L.DAY / 2);
-  const stopRow = i => i.repeat && i.due ? `<label><span>Repeats until <small id="e-no-end"${i.repeat.end ? ' hidden' : ''}>no end</small></span><input id="e-end" type="date" min="${secondOf(i)}" value="${esc(i.repeat.end || '')}"></label>` : '';
+  const skips = i => i.repeat?.off ? `<p class="row between"><span>Not on ${esc(i.repeat.off.map(d => When.date(d).toLocaleDateString([], { month: 'short', day: 'numeric' })).join(', '))}</span><button type="button" class="quiet" data-a="unskip" data-id="${esc(i.id)}">Put back</button></p>` : '';
+  const stopRow = i => skips(i) + (i.repeat && i.due ? `<label><span>Repeats until <small id="e-no-end"${i.repeat.end ? ' hidden' : ''}>no end</small></span><input id="e-end" type="date" min="${secondOf(i)}" value="${esc(i.repeat.end || '')}"></label>` : '');
   // Which section of its list it's in, if the list has any.
   const inSection = i => { const secs = L.get(s, i.parent)?.secs; return secs ? `<label>Section<select id="e-sec"><option value="">None</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === i.sec ? ' selected' : ''}>${esc(x.text)}</option>`).join('')}</select></label>` : ''; };
-  function edit(i) {
+  const shortDay = day => When.date(day).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  let came = { id: '', day: '' }; // the day it was opened from, when that's a later one of a repeat
+  function edit(i, day = '') {
+    came = { id: i.id, day: day && i.repeat && day !== i.due && falls(i, day) ? day : '' };
     if (before?.id !== i.id) before = { id: i.id, was: clone(s) };
     const id = esc(i.id), note = i.state === 'note', plain = note || i.state === 'done', topics = s.items.filter(x => x.state === 'note' && !x.kept && x.id !== i.id), topic = L.topicOf(s, i)?.text || '';
     // Starting is the hard part, so it comes first. While something else is being timed, this one takes over, and the other keeps its place.
@@ -891,7 +896,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     // The heading takes focus, so opening this on a phone doesn't bring up the keyboard.
     open(`<form method="dialog" class="edit"><h1 class="sr" tabindex="-1" autofocus>${note ? 'Edit note' : 'Edit to-do'}</h1><label><span class="sr">What it is</span><textarea id="e-text" data-f="text" data-id="${id}" rows="2">${esc(i.text)}</textarea></label><label><span class="sr">Details</span><textarea id="e-desc" data-f="desc" data-id="${id}" rows="1" maxlength="16000" placeholder="Details">${esc(i.desc || '')}</textarea></label>
       ${source(i) || address(i)}${plain ? '' : `<div class="pills" id="e-plan" data-id="${id}">${fields(i, 'e', 'due')}</div>
-      <div class="ways onward"><button type="button" data-a="split" data-id="${id}">Break it down${!i.tally && stepText(i) ? `<small>${esc(stepText(i))}</small>` : ''}</button><span id="e-spread">${spreadRow(i)}</span><button type="button" data-a="remind" data-id="${id}">${i.remind ? 'Change the reminder' : 'Remind me'}${i.remind ? `<small>${esc(remindText(i))}</small>` : ''}</button></div>
+      <div class="ways onward">${came.day ? `<button type="button" data-a="skipday" data-id="${id}" data-day="${came.day}">Skip ${esc(shortDay(came.day))}<small>The others stay</small></button>` : ''}<button type="button" data-a="split" data-id="${id}">Break it down${!i.tally && stepText(i) ? `<small>${esc(stepText(i))}</small>` : ''}</button><span id="e-spread">${spreadRow(i)}</span><button type="button" data-a="remind" data-id="${id}">${i.remind ? 'Change the reminder' : 'Remind me'}${i.remind ? `<small>${esc(remindText(i))}</small>` : ''}</button></div>
       <details><summary><span>Priority, time and list<small id="e-kept">${esc(kept(i))}</small></span></summary><div class="stackup">
         <div class="pills" id="e-rest" data-id="${id}">${fields(i, 'e', 'rest')}</div>
         <div class="pair"><label><span>Time <small id="e-no-at" ${i.at ? 'hidden' : ''}>not set</small></span><input id="e-at" type="time" value="${esc(i.at)}"></label><label>List<input id="e-topic" list="e-topics" value="${esc(topic)}" placeholder="None" autocomplete="off"></label></div>
@@ -1584,14 +1589,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       { const c = sheet.querySelector('.sea'), a = () => sheet.getBoundingClientRect(), sky = sheet.querySelector('.sky'); Scene.view(c, window, () => { const b = sky.getBoundingClientRect(), hz = parseFloat(getComputedStyle(sheet).getPropertyValue('--sea')); return { wide: c.clientWidth, week: true, hz: s.scene === 'peak' && c.clientWidth < 760 ? hz * .46 : hz, x: b.left + b.width / 2 - a().left, foot: c.clientHeight, tall: innerHeight, text: [sheet.querySelector('h1').getBoundingClientRect().left - a().left, b.right - a().left], band: hz * 1.3, y: hz * (s.scene !== 'peak' ? .62 : c.clientWidth < 760 ? .25 : .36), r: 25 }; }); } if (over) s.recap = over.key; save(); render(); },
     lookmore: () => LookBack.more(),
     again: d => send(d.id, 'later', 'Back in the list'),
-    drop: d => { sheet.close(); trash([d.id]); },
+    drop: d => { const day = came.id === d.id && $('e-text')?.dataset.id === d.id ? came.day : ''; sheet.close(); trash([d.id], day); },
+    skipday: d => { sheet.close(); change(() => L.skipDay(s, d.id, d.day, Date.now()), `Skipped ${shortDay(d.day)}`); },
+    unskip: d => { const i = L.get(s, d.id); if (!i?.repeat) return; const { off, ...rest } = i.repeat; i.repeat = rest; i.touched = Date.now(); save(); $('e-stop').innerHTML = stopRow(i); $('e-end').focus({ preventScroll: true }); },
     bin: d => onward(d.id, () => trash([d.id])),
     // Only the next one of a repeat, when all of it has just been deleted.
     justone: d => {
       if (!undoTo || !L.get(undoTo, d.k)) return;
       const was = undoTo, back = clone(was);
-      L.skip(back, d.k, Date.now());
-      s = back; save(); render(); toast(`Deleted just this one. Next: ${whenDay(L.get(s, d.k))}`, was); settle();
+      if (d.day) L.skipDay(back, d.k, d.day, Date.now()); else L.skip(back, d.k, Date.now());
+      s = back; save(); render(); toast(d.day ? `Skipped ${shortDay(d.day)}` : `Deleted just this one. Next: ${whenDay(L.get(s, d.k))}`, was); settle();
     },
     select: () => { if (sheet.open) sheet.close(); picking = new Set(); seeking = false; toast(''); render(true); scrollTo(0, 0); },
     unselect: () => { picking = null; render(); ($('select') || view.querySelector('h1'))?.focus({ preventScroll: true }); },
@@ -1628,7 +1635,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0);
     },
     dropchosen: () => { const ids = [...picking]; if (!ids.length) return; picking = null; trash(ids); view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0); },
-    edit: d => { const i = L.get(s, d.id); edit(i); say([i.text, dueText(i), i.state !== 'done' && !i.tally && L.doNext(i)]); },
+    edit: d => { const i = L.get(s, d.id); edit(i, d.day); say([i.text, dueText(i), i.state !== 'done' && !i.tally && L.doNext(i)]); },
     stuck: d => stuck(L.get(s, d.id)),
     split: d => {
       // Something just typed on the Timer is what's meant, so it goes on the list first.

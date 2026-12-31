@@ -860,3 +860,14 @@ test('reopened during the break between rounds, or just after, it shows the brea
     assert.equal(await p.locator('nav [aria-current]').getAttribute('data-to'), tab, `${away} minutes on`); assert.match(await p.locator('main').innerText(), words); assert.equal(await p.getByText('Time for a break').count(), 0);
   });
 });
+
+test('a later day of a repeat, opened from Upcoming, can be skipped by itself, put back, or deleted by itself', opts, () => app({ items: [] }, async t => {
+  const { p } = t, day = n => { const d = new Date(Date.now() + n * 864e5 - 4 * 36e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  await p.addInitScript(d => { if (location.protocol === 'about:' || localStorage.put) return; localStorage.put = 1; const s = JSON.parse(localStorage['just-this']); s.items.push({ id: 'pia', text: 'Piano', state: 'later', made: Date.now(), touched: Date.now(), due: d, repeat: { unit: 'week', n: 1, days: [], on: 0 } }); localStorage['just-this'] = JSON.stringify(s); }, day(1)); await p.reload(); await t.ready();
+  const off = async () => { const i = (await t.saved()).items.find(x => x.id === 'pia'); return i && [i.due, (i.repeat.off || []).join()]; }, later = `#u-${day(8)}-pia`;
+  await t.to('todo'); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
+  await p.click(later); await p.click('[data-a=skipday]'); assert.deepEqual(await off(), [day(1), day(8)]); assert.equal(await p.locator(later).count(), 0);
+  await p.click('#o-pia'); assert.equal(await p.locator('[data-a=skipday]').count(), 0, 'not offered for the next one'); await p.click('dialog summary'); await p.click('[data-a=unskip]'); assert.deepEqual(await off(), [day(1), '']); await p.keyboard.press('Escape');
+  await p.click(later); await p.click('dialog [data-a=drop]'); assert.equal(await off(), undefined); await p.click('[data-a=justone]'); assert.deepEqual(await off(), [day(1), day(8)]);
+  await p.click('#toast [data-a=undo]'); assert.deepEqual(await off(), [day(1), '']);
+}));
