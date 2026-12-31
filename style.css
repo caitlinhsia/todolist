@@ -432,6 +432,8 @@ kbd{font:inherit;font-weight:500}
 .pickbar{position:fixed;z-index:3;inset:auto 0 calc(var(--nav) + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;padding:4px max(var(--side),calc((100vw - 760px)/2));background:var(--bg);border-top:1px solid var(--rule);opacity:.999}
 @media(max-width:759px){body:has(.pickbar) nav{background:var(--bg)}}.pickbar .pill{color:var(--ink)}
 .pickbar :disabled{opacity:.45;cursor:default}
+/* On the smallest phones the buttons need the room, and Delete says how many. Still read out. */
+@media(max-width:374px){.pickbar:has(#pick-done)>[role=status]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pickbar>.row{flex:1;justify-content:space-between}}
 main:has(.pickbar){padding-bottom:calc(var(--nav) + 90px)}
 @media(min-width:760px){.pickbar{bottom:0;padding-bottom:calc(4px + env(safe-area-inset-bottom))}}
 @media(forced-colors:active){[aria-checked=true] .box{background:CanvasText;forced-color-adjust:none}}

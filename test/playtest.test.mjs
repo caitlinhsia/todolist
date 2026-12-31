@@ -839,3 +839,10 @@ test('a to-do deleted in another tab closes its edit screen here, and says so', 
   await p.waitForTimeout(300); assert.equal(await p.locator('dialog[open]').count(), 0); assert.match(await p.locator('#toast').innerText(), /deleted/); assert.deepEqual(wrong, []);
   await q.close();
 }));
+
+test('several can be finished together, repeats move on, and Undo brings all of them back', opts, () => app({ items: some(3).map((i, k) => ({ ...i, text: ['Tea', 'Bins', 'Read'][k], state: 'later', due: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 - 4 * 36e5).toISOString().slice(0, 10), at: '', ...(k === 1 && { repeat: { every: 1, unit: 'day' } }) })) }, async t => {
+  const { p } = t, left = () => p.evaluate(() => JSON.parse(localStorage['just-this']).items.filter(i => i.state !== 'done').map(i => i.text).sort());
+  await t.to('todo'); await p.click('#select'); assert.equal(await p.locator('#pick-done').count(), 0); await p.click('#pick-all'); await p.click('#pick-done');
+  assert.deepEqual(await left(), ['Bins']); assert.match(await p.locator('#toast').innerText(), /3 done\. One repeats, and comes back/); assert.equal(await p.locator('.pickbar').count(), 0);
+  await p.click('#toast [data-a=undo]'); assert.deepEqual(await left(), ['Bins', 'Read', 'Tea']); assert.equal((await t.saved()).items.length, 3);
+}));

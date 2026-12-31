@@ -552,11 +552,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   function pickPage() {
     const all = pickable(), ids = all.flatMap(g => g.items.map(i => i.id)), n = (picking = new Set(ids.filter(id => picking.has(id)))).size;
+    const kept = Lists.on() && L.get(s, Lists.current())?.list === 'keep'; // notes, which can't be finished
     const row = (i, key) => { const sub = under(i, Lists.on() ? 'list' : key, true); return `<li class="todo pick"><button class="item" role="checkbox" aria-checked="${picking.has(i.id)}" id="p-${esc(i.id)}" data-a="choice" data-id="${esc(i.id)}"><i class="box" aria-hidden="true"></i><span>${esc(i.text)}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`; };
-    return `${strip('Select', 'Tap what you want to move or delete.')}
+    return `${strip('Select', kept ? 'Tap what you want to move or delete.' : 'Tap what you want to finish, move or delete.')}
       <section class="list top"><div class="row between picks"><button class="quiet" id="pick-all" data-a="chooseall">${n && n === ids.length ? 'Select none' : 'Select all'}</button>${query || Lists.view() !== 'all' ? '' : menu('Group', BY.find(b => b[0] === s.by)?.[1] || BY[0][1], 'id="by"', s.by, BY, true)}<button class="quiet" data-a="unselect">Cancel</button></div></section>
       <div id="found">${all.map(g => { const whole = g.items.every(i => picking.has(i.id)); return `<section class="list" data-group="${esc(g.key)}"><h2>${esc(g.title)} <span class="n">${g.items.length}</span>${all.length > 1 ? `<span class="h-acts"><button class="quiet" id="pg-${esc(g.key)}" data-a="choosegroup" data-k="${esc(g.key)}" aria-label="${whole ? 'None' : 'All'} of these: ${esc(g.title)}">${whole ? 'None' : 'All'} of these</button></span>` : ''}</h2><ul role="list">${g.items.map(i => row(i, g.key)).join('')}</ul></section>`; }).join('')}</div>
-      <div class="pickbar"><span role="status">${n ? `${n} selected` : 'None selected'}</span><span class="row">${n ? mover() : ''}<button class="main" id="pick-drop" data-a="dropchosen"${n ? '' : ' disabled'}>Delete${n ? ` ${n}` : ''}</button></span></div>`;
+      <div class="pickbar"><span role="status">${n ? `${n} selected` : 'None selected'}</span><span class="row">${n ? mover() : ''}${n && !kept ? '<button class="quiet" id="pick-done" data-a="donechosen">Finish</button>' : ''}<button class="main" id="pick-drop" data-a="dropchosen"${n ? '' : ' disabled'}>Delete${n ? ` ${n}` : ''}</button></span></div>`;
   }
   const adder = (open, day) => `<form id="add" class="adder"${day ? ` data-day="${day}"` : ''}><label class="sr" for="new">Add something${day ? ' for today' : ' to do'}</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="${day ? 'Add for today…' : open ? 'Add something…' : 'Clean my room'}" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form>`;
   function howto(open) {
@@ -1608,6 +1609,20 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       if (!ids.length) return;
       picking = null;
       change(() => { r = L.moveAll(s, ids, to, Date.now()); }, () => `${r.moved ? `Moved ${r.moved} to ${name}` : r.stayed ? 'Nothing moved' : 'Already there'}${r.stayed ? `. ${r.stayed} stayed: ${r.stayed > 1 ? 'they repeat' : 'it repeats'}, or the timer is on` : ''}`);
+      view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0);
+    },
+    donechosen: () => {
+      const ids = [...picking].filter(id => { const i = L.get(s, id); return i && i.state !== 'done' && i.state !== 'note'; });
+      if (!ids.length) return;
+      if (ids.length === 1) { picking = null; actions.finish({ id: ids[0] }); } // heard and said as when it's ticked
+      else {
+        picking = null;
+        for (const id of ids) Remind.clear('i-' + id);
+        if (ids.includes(s.focus?.id)) Voice.quiet();
+        let next = 0;
+        change(() => { for (const id of ids) { L.move(s, id, 'done', Date.now()); if (L.get(s, id)?.state !== 'done') next++; } }, () => `${ids.length} done${next ? `. ${next === 1 ? 'One repeats, and comes' : `${next} repeat, and come`} back` : ''}`);
+        play('done'); say([`${ids.length} done`], true); Scene.glow();
+      }
       view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0);
     },
     dropchosen: () => { const ids = [...picking]; if (!ids.length) return; picking = null; trash(ids); view.querySelector('h1')?.focus({ preventScroll: true }); scrollTo(0, 0); },
