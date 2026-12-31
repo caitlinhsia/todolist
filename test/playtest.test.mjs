@@ -892,4 +892,5 @@ test('something deleted can be put back after the Undo message has gone', opts, 
   assert.deepEqual(await texts(), had); assert.match(await p.locator('#said').innerText(), /Put back/); assert.equal(await p.getByRole('button', { name: /^Put back:/ }).count(), 0);
   await p.keyboard.press('Escape'); await p.waitForTimeout(300); assert.equal(await p.getByRole('button', { name: 'Recently deleted' }).count(), 0);
   await t.to('todo'); await p.locator('main').getByRole('button', { name: `Delete: ${first.text}` }).click(); await p.click('#toast [data-a=undo]'); await t.to('done'); assert.equal(await p.getByRole('button', { name: 'Recently deleted' }).count(), 0, 'not after Undo');
+  await t.to('todo'); await p.waitForTimeout(350); /* or it counts as a double tap */ await p.locator('main').getByRole('button', { name: `Delete: ${first.text}` }).click(); await t.to('done'); await p.getByRole('button', { name: 'Recently deleted' }).click(); assert.equal(await p.getByRole('button', { name: /^Put back:/ }).count(), 1, 'there once');
 }));

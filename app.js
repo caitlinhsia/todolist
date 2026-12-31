@@ -1454,7 +1454,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (missing(['Binned', 'DayPlan', 'Kits', 'MindMap', 'Tidy', 'Todoist'])) { incomplete(); throw Error('Part of the app is missing'); }
     Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
     Todoist.use({ s: () => s, esc, open, out, change, alarm, play, dmy, show: () => { if (Routines.leave()) save(); tab = 'todo'; query = ''; seeking = false; Lists.enter(); scrollTo(0, 0); } });
-    Binned.use({ s: () => s, esc, open, out, change, newId: L.newId });
+    Binned.use({ s: () => s, esc, open, out, change });
     Object.assign(actions, Tidy.actions, Todoist.actions, Binned.actions);
   }
   let ticked = { id: '', at: 0 };

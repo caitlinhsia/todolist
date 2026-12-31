@@ -1,14 +1,16 @@
 // Recently deleted. What was deleted here can be put back for 30 days, after the Undo message has gone.
 // Kept apart from the list, on this device only: it isn't synced or in a backup.
 (root => {
-  const KEY = 'just-this-binned', DAY = 864e5, KEEP = 30 * DAY, MOST = 100, ROOM = 2e5;
+  const KEY = 'just-this-binned', DAY = 864e5, KEEP = 30 * DAY, MOST = 100, ROOM = 5e5;
   const KINDS = ['items', 'pages', 'stickies', 'routines'];
   const all = e => KINDS.flatMap(k => e[k] || []);
   // What one change took away. Things deleted together stay together, such as a map with everything on it.
   function taken(was, now, at) {
-    const out = { at };
+    const out = { at }, due = (s, id) => (s.items || []).find(i => i.id === id)?.due;
+    // One of a repeat that wasn't done after all: its finished copy goes as the repeat takes that date back. Nothing was deleted.
+    const undone = x => x.state === 'done' && !!x.of && due(now, x.of) === x.due && due(was, x.of) !== x.due;
     for (const k of KINDS) {
-      const here = new Set((now[k] || []).map(x => x.id)), gone = (was[k] || []).filter(x => !here.has(x.id) && String(x.text || x.a || '').trim());
+      const here = new Set((now[k] || []).map(x => x.id)), gone = (was[k] || []).filter(x => !here.has(x.id) && !undone(x) && String(x.text || x.a || '').trim());
       if (gone.length) out[k] = structuredClone(gone);
     }
     return all(out).length ? out : null;
@@ -22,25 +24,24 @@
       return out;
     }).filter(e => all(e).length).sort((a, b) => b.at - a.at).slice(0, MOST);
   }
-  // As much as fits in its share of the browser's space. The oldest go first.
-  function fit(list) { let used = 0; return list.filter(e => (used += JSON.stringify(e).length) <= ROOM); }
-  // Back under new names, because sync remembers the old ones as deleted. What they point at follows.
-  function back(s, e, newId, now) {
-    const to = new Map(all(e).map(x => [x.id, newId(now)])), here = new Set(s.items.map(i => i.id)), at = id => to.get(id) || (here.has(id) ? id : '');
+  // As much as fits in its share of the browser's space. The oldest go first, and one too big to keep doesn't push out the rest.
+  function fit(list) { let used = 0; return list.filter(e => { const n = JSON.stringify(e).length; if (used + n > ROOM) return false; used += n; return true; }); }
+  // Back under the names they had, so that bringing in the same Todoist file again finds them. Sync goes by the latest change, so they stay back.
+  function back(s, e, now) {
+    const ids = new Set(all(e).map(x => x.id)), here = new Set(s.items.map(i => i.id)), at = id => ids.has(id) || here.has(id) ? id : '';
     for (const k of KINDS) if (e[k]) s[k] = [...(s[k] || []), ...structuredClone(e[k]).map(x => {
-      x.id = to.get(x.id);
       if (k !== 'items') return x;
-      if (x.links) { x.links = x.links.filter(l => !l.to || at(l.to)).map(l => ({ ...l, to: l.to && at(l.to) })); if (!x.links.length) delete x.links; }
-      if (x.of) x.of = at(x.of) || x.of;
+      if (x.links) { x.links = x.links.filter(l => !l.to || at(l.to)); if (!x.links.length) delete x.links; }
       return { ...x, parent: at(x.parent), touched: now, state: x.state === 'today' ? 'later' : x.state, remind: x.remind > now ? x.remind : 0 };
     })];
-    return [...to.values()];
+    if (s.gone) { s.gone = s.gone.filter(id => !ids.has(id)); if (!s.gone.length) delete s.gone; }
   }
+  const holds = (e, x) => x.state === 'note' && e.items.some(c => c.parent === x.id); // a list from before lists had a mark of their own
   const kind = (k, x) => k === 'pages' ? 'Note' : k === 'stickies' ? 'Sticky note' : k === 'routines' ? 'Routine' : x.list ? 'List' : x.hub ? 'Map' : x.state === 'note' ? 'Note' : 'To-do';
   // What to call it: the list or map itself, if there is one, or else the first thing.
   function label(e) {
-    const [k] = KINDS.filter(k => e[k]), x = e.items?.find(i => i.list || i.hub) || e[k][0], n = all(e).length;
-    return { text: String(x.text || x.a).split('\n')[0], kind: kind(e.items?.includes(x) ? 'items' : k, x), more: n - 1 };
+    const [k] = KINDS.filter(k => e[k]), x = e.items?.find(i => i.list || i.hub) || e.items?.find(i => holds(e, i)) || e[k][0], n = all(e).length;
+    return { text: String(x.text || x.a).split('\n')[0], kind: e.items?.includes(x) && !x.hub && holds(e, x) ? 'List' : kind(e.items?.includes(x) ? 'items' : k, x), more: n - 1 };
   }
   const pure = { taken, tidy, fit, back, label };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
@@ -50,7 +51,7 @@
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const write = list => { try { if (list.length) localStorage.setItem(KEY, JSON.stringify(fit(list))); else localStorage.removeItem(KEY); } catch { /* no room: the list itself matters more */ } };
   const list = () => tidy(read(), A.s(), Date.now());
-  function saw(was, now) { const e = taken(was, now, Date.now()); if (e) write([e, ...tidy(read(), now, Date.now())]); }
+  function saw(was, now) { const e = taken(was, now, Date.now()); if (e) write([e, ...tidy(read(), was, Date.now())]); } // by the list as it was: something deleted, undone and deleted again is there once
   const ago = at => { const n = Math.round((new Date().setHours(12, 0, 0, 0) - new Date(at).setHours(12, 0, 0, 0)) / DAY); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
   function show(said = '') {
     const { esc } = A, has = list();
@@ -64,7 +65,7 @@
     'binned-back': d => {
       const has = list(), e = has.find(x => x.at === +d.k);
       if (!e) return show();
-      A.change(s => back(s, e, A.newId, Date.now()));
+      A.change(s => back(s, e, Date.now()));
       write(has.filter(x => x !== e));
       show(`Put back: ${label(e).text.slice(0, 60)}`);
     },
