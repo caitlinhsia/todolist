@@ -1411,6 +1411,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     L.move(s, id, 'later', now);
     if (p.due && !i.due) { L.plan(i, { due: p.due, at: p.at, repeat: p.repeat }, now); alarm([i]); }
   }
+  // Something on the list already, by its name, so doing it doesn't add it twice. "essay for 45 min" is the essay, and 45 minutes is how long it takes. With another day or a repeat it's a new thing.
+  function sameAs(text) {
+    const t = Date.now(), low = x => x.trim().replace(/\s+/g, ' ').toLowerCase(), all = list(), exact = text.trim() && all.find(i => low(i.text) === low(text));
+    if (exact || !text.trim()) return exact || null;
+    const p = When.parse(text, t, { dmy }), i = !p.repeat && all.find(i => low(i.text) === low(p.text) && (!p.due || p.due === i.due || L.timed(i, text, p, t, { dmy })));
+    if (!i) return null;
+    const own = p.at && (L.timed(i, text, p, t, { dmy }) || { at: p.at });
+    if (p.long || p.pri || own) change(() => { if (p.long) span(i, p.long); if (p.pri || own) L.plan(i, { ...(p.pri && { pri: p.pri }), ...own }, t); if (own) alarm([i]); i.touched = t; });
+    return i;
+  }
   const typeFirst = () => { $('freshbox')?.focus(); toast('Type what you’re doing first'); };
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   Ink.use(() => ({ dmy, not: L.cleared(chosen) }));
@@ -1803,8 +1813,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // An empty time box can look like a set time in Safari (a grey 12:30), so the label says when there isn't one.
   const showTime = i => { $('e-at').value = i.at; $('e-no-at').hidden = !!i.at; };
   const span = (i, m) => { if (m) i.est = m; else delete i.est; };
+  // The one being edited was deleted somewhere else, such as in another tab. Its sheet can't save anything any more.
+  const astray = () => {
+    const id = sheet.open && $('e-text')?.dataset.id;
+    if (!id || L.get(s, id)) return false;
+    sheet.close(); render(); toast('That’s been deleted');
+    return true;
+  };
   // Date, priority and repeat menus, and the parts of the edit sheet that depend on them.
   document.addEventListener('change', e => {
+    if (sheet.contains(e.target) && astray()) return;
     const el = e.target, name = el.dataset.p, t = Date.now();
     if (el.closest('.steps')) {
       const i = L.get(s, $('steps').dataset.id), list = L.stepsOf(i), n = +el.dataset.n;
@@ -1892,10 +1910,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       const text = $('freshbox')?.value || '';
       // Straight to begin(), with nothing waited for: the mini player may only open right after a press.
       let id = current()?.id;
-      if (text.trim()) change(() => { const [i] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([i]); id = i.id; });
+      const same = sameAs(text);
+      if (same) id = same.id;
+      else if (text.trim()) change(() => { const [i] = L.capture(s, text, Date.now(), {}, { dmy }); alarm([i]); id = i.id; });
       if (id) go(id); else typeFirst();
     } else if (f.id === 'choose') {
-      const text = $('chosen').value.trim(), same = list().find(i => i.text.toLowerCase() === text.toLowerCase());
+      const text = $('chosen').value.trim(), same = sameAs(text);
       if (same) return s.focus && s.focus.id !== same.id ? go(same.id) : actions['take-up']({ id: same.id });
       if (!text) return $('chosen').focus();
       let made;
@@ -2038,7 +2058,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     sheet.innerHTML = ''; render(); settle(openedBy);
     const b = before, now = b && L.get(s, b.id); before = null;
     if (now && now.state !== 'done' && !s.focus && !toastBox.textContent && said(now) !== said(L.get(b.was, b.id))) toast(`${wentTo(L.get(b.was, b.id), now)}: ${cut(now.text)}`, b.was); } }); // it may have been reopened already
-  addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!sheet.open) render(); } });
+  addEventListener('storage', e => { if (e.key === KEY) { catchUp(); toast(''); if (!astray() && !sheet.open) render(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { if (arrive()) render(); else tick(); takePresses(); share(); refreshGoogle(); } });
   // Don't lose a change made just before the phone is locked.
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (saveTimer) save(); if (syncTimer) sync(); if (shareTimer) share(); } });

@@ -818,3 +818,24 @@ test('a time, a priority or a list typed into the words of a to-do is understood
     assert.deepEqual([i.text, i.due, i.at, i.pri, s.find(x => x.id === i.parent)?.text], ['Dentist', day, '16:00', 1, 'health']); assert.equal(await p.locator('#e-text').inputValue(), 'Dentist');
   });
 });
+
+test('naming something that is on the list already times that, and doesn’t add it twice', opts, () => app({ items: some(3).map((i, k) => ({ ...i, text: ['Essay', 'Lab report', 'Tea'][k], state: 'later', due: '', at: '' })) }, async t => {
+  const { p } = t, got = () => p.evaluate(() => JSON.parse(localStorage['just-this']).items.map(i => [i.text, i.est || 0, i.pri || 0].join()));
+  await p.locator('nav [data-to=timer]').first().click();
+  const name = async x => { if (await p.locator('#doing').count()) { await p.locator('#doing').click(); await p.locator('#chosen').fill(x); } else await p.locator('#freshbox').fill(x); await p.keyboard.press('Enter'); await p.waitForTimeout(150); if (await p.locator('dialog[open]').count()) await p.keyboard.press('Escape'); };
+  await name('lab  report for 45 min p1'); assert.deepEqual((await got()).sort(), ['Essay,0,0', 'Lab report,45,1', 'Tea,0,0']);
+  assert.match(await p.locator('main').innerText(), /45/);
+  await name('ESSAY'); assert.equal((await got()).length, 3);
+  await name('essay tomorrow'); assert.equal((await got()).length, 4, 'another day is another thing');
+}));
+
+test('a to-do deleted in another tab closes its edit screen here, and says so', opts, () => app({ items: some(2) }, async t => {
+  const { p } = t; await t.to('todo'); const wrong = []; p.on('pageerror', e => wrong.push(e.message));
+  await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'edit'; b.dataset.id = document.querySelector('main [data-id]').dataset.id; document.querySelector('main').append(b); b.click(); b.remove(); });
+  await p.locator('#e-text').waitFor();
+  const q = await p.context().newPage(); await q.goto(p.url()); await q.locator('nav [data-to=todo]').first().click();
+  await q.locator('main').getByRole('button', { name: /^Delete: / }).first().click(); await q.waitForTimeout(700);
+  assert.equal(await q.evaluate(() => JSON.parse(localStorage['just-this']).items.length), 1, 'deleted there');
+  await p.waitForTimeout(300); assert.equal(await p.locator('dialog[open]').count(), 0); assert.match(await p.locator('#toast').innerText(), /deleted/); assert.deepEqual(wrong, []);
+  await q.close();
+}));
