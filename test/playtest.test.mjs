@@ -724,7 +724,7 @@ test('a list in a note goes on by itself', opts, () => app({ items: some(1) }, a
 test('the end of a routine says when it comes back, and it does', opts, () => app({ items: some(1), routines: [{ id: 'r1', text: 'Morning', steps: [{ text: 'Water' }] }] }, async t => {
   const { p } = t, press = d => p.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); }, d);
   await t.to('todo'); await press({ a: 'routine-start', rid: 'r1' }); await p.locator('main .main').first().click(); await p.getByText('It’ll be on Home around this time tomorrow.').waitFor();
-  await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']), d = new Date(); d.setDate(d.getDate() - 1); s.ran.r1.day = d.toLocaleDateString('sv'); localStorage['just-this'] = JSON.stringify(s); });
+  await p.evaluate(() => { const s = JSON.parse(localStorage['just-this']); s.ran.r1.day = Logic.dayOf(Date.now() - 864e5); /* a day turns over at 4am */ localStorage['just-this'] = JSON.stringify(s); });
   await t.again(); await t.to('home'); await p.getByRole('button', { name: 'Start Morning' }).waitFor();
 }));
 

@@ -269,6 +269,8 @@ label.between{display:flex;align-items:center;gap:12px;font-size:1.0625rem;font-
 @media(pointer:coarse) and (max-width:759px){body:has(#freshbox:focus) nav{display:none}}
 /* What just happened stays in sight, however far down the sheet its button was */
 #said{position:sticky;bottom:-24px;z-index:1;padding-block:10px 24px;margin-bottom:-14px;background:var(--bg)}
+/* A short sheet doesn’t scroll, so nothing goes behind the words there, and the box would show against the sky. */
+:is(form:not(#remindform),.stackup:not(:has(details,.check))) #said{position:static;margin-bottom:0;padding-block:0;background:none}
 #nudgeat{flex:none;width:auto;min-width:8.2em}
 /* Home */
 .hero{min-height:min(58dvh,500px);padding:84px max(var(--side),calc((100vw - 760px)/2)) 34px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
