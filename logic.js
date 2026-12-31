@@ -962,7 +962,12 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  // Its time is when it happens, like a call or the dentist, and not when it has to be finished by. Only where the words make that clear.
+  const WORK = /^\s*(?:finish|write|study|prep(?:are)?|read|buy|get|make|cook|do|plan|email|text|send|submit|turn\s+in|hand\s+in|return|clean|pack|print|review|practice\s+for|book|schedule|cancel|sign|register|research|revise|edit|work|rsvp|pay|order|wrap|bring|ask|find|choose|pick\s+(?!up))\b|\b(?:essay|homework|hw|project|report|assignment|paper|worksheet|slides|draft|application|form|notes|due|by)\b/i;
+  const MEET = /^\s*(?:call|phone|facetime|zoom|meet|pick\s+up|drop\s+off|visit)\b|\b(?:dentist|doctor|orthodontist|therapy|therapist|haircut|appointment|appt|interview|meeting|party|dinner|lunch|brunch|movies?|concert|game|match|practice|rehearsal|recital|class|lesson|tutoring|gym|yoga|church|flight)\b/i;
+  const meets = i => !!i?.at && !!i.text && MEET.test(i.text) && !WORK.test(i.text);
+
+  const api = { meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

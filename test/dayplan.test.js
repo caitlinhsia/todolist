@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const L = require('../logic.js'), { lay, finish, tardy, near, toggle, shapes } = require('../dayplan.js');
+const L = require('../logic.js'), { lay, finish, tardy, near, toggle, shapes, around } = require('../dayplan.js');
 const at = (d, h = 10, m = 0) => new Date(2026, 5, d, h, m).getTime(), now = at(3); // Wednesday 3 June 2026
 const make = (...t) => { const s = L.empty(now); t.forEach((x, k) => L.capture(s, x, now + k)); return s; };
 const by = (s, t) => s.items.find(i => i.text === t), list = (s, t = now) => L.groups(s, t).find(g => g.key === 'today')?.items.map(i => i.text) || [];
@@ -133,4 +133,16 @@ test('a plan that would miss a time today says which', () => {
   assert.equal(tardy(p, now, [], due({})), undefined);
   assert.equal(tardy(p, now, [{ key: 'e', title: 'Class', at: at(3, 10, 30), end: at(3, 11, 30) }], due({ a: at(3, 11, 30) }))?.id, 'a', 'something in the calendar pushes it back');
   assert.equal(tardy(p, now, [{ key: 'e', title: 'Class', at: at(3, 10, 30), end: at(3, 11, 30) }], due({ a: at(3, 12), b: at(3, 12, 30) })), undefined);
+});
+test('something at a set time is kept for then, and the rest goes around it', () => {
+  const p = [{ id: 'a', mins: 60 }, { id: 'call', mins: 15 }, { id: 'b', mins: 30 }], set = o => id => o[id] || 0;
+  const late = around(p, now, [], set({ call: now + 5 * 36e5 })); assert.deepEqual(late.rest.map(x => x.id), ['a', 'b']); assert.equal(finish(late.rest, now, late.events).at, now + 90 * 6e4, 'done long before the call');
+  const soon = around(p, now, [], set({ call: now + 70 * 6e4 })); assert.equal(finish(soon.rest, now, soon.events).at, now + 105 * 6e4, 'stops for it, then carries on');
+  assert.equal(around(p, now, [], set({ call: now - 1 })).rest.length, 3, 'its time has gone');
+});
+test('a call happens at its time, and an essay is due by it', () => {
+  const at = '17:00';
+  for (const text of ['Call grandma', 'Dentist', 'Dinner with mia', 'Soccer practice', 'Pick up sam']) assert.ok(L.meets({ text, at }), text);
+  for (const text of ['Finish the essay', 'History class essay', 'Make dinner', 'Buy party stuff', 'Practice for recital', 'Book haircut', 'Trash']) assert.ok(!L.meets({ text, at }), text);
+  assert.ok(!L.meets({ text: 'Dentist', at: '' }));
 });

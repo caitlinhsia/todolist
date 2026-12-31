@@ -135,12 +135,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function dueText(i) {
     if (!i.due) return '';
     const now = Date.now(), [y, m, d] = i.due.split('-').map(Number), date = new Date(y, m - 1, d);
-    if (i.due === L.addDays(now, 0)) return 'Due today';
-    if (i.due === L.addDays(now, 1)) return 'Due tomorrow';
+    const by = x => L.meets(i) ? x[0].toUpperCase() + x.slice(1) : `Due ${x}`;
+    if (i.due === L.addDays(now, 0)) return by('today');
+    if (i.due === L.addDays(now, 1)) return by('tomorrow');
     const o = i.due > L.addDays(now, 0) && i.due < L.addDays(now, 7) ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' };
     // Said plainly, not as something missed.
     if (i.due < L.addDays(now, 0)) return `From ${i.due === L.addDays(now, -1) ? 'yesterday' : date.toLocaleDateString([], i.due > L.addDays(now, -7) ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
-    return 'Due ' + date.toLocaleDateString([], o);
+    return by(date.toLocaleDateString([], o));
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   function whenText(t) {
@@ -1516,7 +1517,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
     // With rounds on, each to-do is a whole set of them. What's kept is the usual length, for when rounds are off again.
-    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, when: whenTag, due: id => { const i = L.get(s, id); return i ? L.moment(i) : 0; }, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }); },
+    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, when: whenTag, meets: L.meets, due: id => { const i = L.get(s, id); return i ? L.moment(i) : 0; }, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }); },
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();

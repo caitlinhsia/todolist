@@ -901,3 +901,11 @@ test('a deleted note can be put back from Notes', opts, () => app({ items: some(
   await p.getByRole('button', { name: 'Delete: Cells' }).click(); await t.again(); await t.to('notes'); await link.click(); await p.getByRole('button', { name: 'Put back: Cells' }).click(); await p.keyboard.press('Escape');
   assert.equal(await p.getByRole('button', { name: 'Delete: Cells' }).count(), 1); assert.equal((await t.saved()).pages[0].a, 'walls'); assert.equal(await link.count(), 0);
 }));
+
+test('Plan my day keeps a call for its time, and Home does not call it due', opts, async () => {
+  const d = new Date(); d.setHours(10, 0, 0, 0); const due = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, [a, b] = some(2);
+  await app({ seen: d.getTime(), items: [{ ...b, text: 'Call grandma', due, at: '19:30', pri: 1 }, { ...a, text: 'Lab report', due }] }, async t => {
+    const { p } = t; await p.clock.setFixedTime(d); await t.again(); const home = await p.locator('main').innerText(); assert.match(home, /Call grandma\s+Today, 7:30/); assert.doesNotMatch(home, /Due today, 7:30/);
+    await t.to('todo'); await p.getByRole('button', { name: 'Plan my day' }).first().click(); assert.match(await p.locator('#dp-said').innerText(), /^Done by 10:15.* if you start now\. After that: Call grandma at 7:30/);
+  });
+});
