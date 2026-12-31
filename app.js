@@ -616,12 +616,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       : `<li class="card later"><button class="item" id="u-${d.day}-${id}" data-a="edit" data-id="${id}">${esc(i.text)}${small}</button></li>`;
   }
   function board() {
+    const late = former(Date.now()).length;
     const all = days(), first = all[0], name = d => !d.n ? 'Today' : d.n === 1 ? 'Tomorrow' : When.date(d.day).toLocaleDateString([], { weekday: 'long' }), date = d => When.date(d.day).toLocaleDateString([], { month: 'short', day: 'numeric' });
     return `<div class="lbar bbar"><button class="quiet" id="month" data-a="month" data-day="${first.day}" aria-haspopup="dialog">${esc(When.date(first.day).toLocaleDateString([], { month: 'long', year: 'numeric' }))}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
         <div class="bgo"><button class="quiet" id="b-prev" data-a="shift" data-k="-7" aria-label="A week back"${first.n ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button class="quiet" id="b-today" data-a="shift" data-k="0">Today</button><button class="quiet" id="b-next" data-a="shift" data-k="7" aria-label="A week on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div></div>
       <div class="board" id="found">${all.map(d => `<section class="bday" data-group="${d.day}"><h2><button class="day" id="d-${d.day}" data-a="day" data-day="${d.day}">${esc(name(d))} <small>${esc(date(d))}</small></button>${d.has.length ? `<span class="n">${d.has.length}<span class="sr"> to do</span></span>` : ''}</h2>
         <ul role="list">${d.has.map(i => card(i, d)).join('')}</ul>
-        ${adding === d.day ? `<form class="ladd" data-day="${d.day}"><label class="sr" for="dn-${d.day}">Add to ${esc(name(d))}</label><input id="dn-${d.day}" placeholder="Add…" autocomplete="off" enterkeyhint="done"></form>` : `<button class="badd" id="da-${d.day}" data-a="dayadd" data-day="${d.day}"><i aria-hidden="true"></i>Add<span class="sr"> to ${esc(name(d))}, ${esc(date(d))}</span></button>`}</section>`).join('')}</div>`;
+        ${adding === d.day ? `<form class="ladd" data-day="${d.day}"><label class="sr" for="dn-${d.day}">Add to ${esc(name(d))}</label><input id="dn-${d.day}" placeholder="Add…" autocomplete="off" enterkeyhint="done"></form>` : `<button class="badd" id="da-${d.day}" data-a="dayadd" data-day="${d.day}"><i aria-hidden="true"></i>Add<span class="sr"> to ${esc(name(d))}, ${esc(date(d))}</span></button>`}${d.day === L.dayOf(Date.now()) && late ? `<button type="button" class="quiet" id="late" data-a="anytime">See ${late} overdue</button>` : ''}</section>`).join('')}</div>`;
   }
   /* Home: the next thing, then what else is for today or, one tap away, what's coming this week. */
   // What you were in the middle of, and where you got to. Its name opens it, like any other.

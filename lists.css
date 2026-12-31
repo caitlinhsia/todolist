@@ -63,6 +63,7 @@
 .card::before{display:none}.card .bin{position:absolute;right:2px;top:2px;margin:0;background:var(--bg)}@media(hover:none){.card.card>.item{padding-right:36px}.card .bin{background:none}}
 .card.later{padding-left:45px;border-style:dashed;background:none}.card.later .item{color:var(--soft)}
 .badd{display:flex;align-items:center;gap:11.5px;width:100%;min-height:46px;margin-top:4px;padding:0 0 0 16.5px;color:var(--soft);font-weight:400;text-align:start}
+#late{margin-inline-start:43px;padding-inline:0}
 .badd i{width:15px;height:15px;background:linear-gradient(currentColor,currentColor) center/15px 1.2px no-repeat,linear-gradient(currentColor,currentColor) center/1.2px 15px no-repeat}@media(hover:hover){.badd:hover{color:var(--ink)}}
 .bday .ladd{margin-top:4px}.bday .ladd::before{left:14px}.bday .ladd input{padding-left:43px}.bday .land{margin:0}
 @media(min-width:760px){.strip:has(+.bwide){min-height:0;padding:96px max(var(--side),calc((100vw - 1400px)/2)) 6px}}

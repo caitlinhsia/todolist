@@ -790,3 +790,12 @@ test('lines in a note with a day in them come before the rest, when making to-do
   assert.deepEqual(await p.locator('.n-lines span').allInnerTexts(), ['study guide', 'quiz on friday', 'ask ms ray tomorrow at 3', 'mitosis makes 2', 'cells divide']);
   await p.locator('.n-lines button').nth(1).click(); assert.ok(await p.evaluate(() => JSON.parse(localStorage['just-this']).items.some(i => i.text === 'quiz' && i.due)));
 }));
+
+test('Upcoming says how many are overdue, and takes you to them', opts, () => {
+  const back = n => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  return app({ items: some(6).map((i, k) => ({ ...i, state: 'later', due: k < 4 ? back(9) : '', at: '' })) }, async t => {
+    const { p } = t; await p.locator('nav [data-to=todo]').first().click(); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
+    const n = +/\d+/.exec(await p.locator('#late').innerText())[0]; assert.ok(n > 0 && n <= 4);
+    await p.locator('#late').click(); assert.equal(await p.evaluate(() => document.activeElement.id), 'f-former'); assert.match(await p.locator('#f-former').innerText(), new RegExp(`Overdue\\s*${n}`)); assert.equal(await p.locator('.todo:visible').filter({ hasText: 'From' }).count() >= n, true);
+  });
+});
