@@ -79,6 +79,8 @@
     if (new RegExp(`(?<=\\s)(?:due|${DAY}|today|tonight|${TOMORROW})(?=\\s)`, 'i').test(t)) t = t.replace(/(?<=\s)11:59(?=[\s,.;!?]*$)/, '11:59pm'); // when homework is due
     t = t.replace(/(?<=\sin\s+\d{1,2}\s+)wks?(?=[\s,.;!?]|$)/i, 'weeks');
     if (new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW})(?=[\\s,.;!?]|$)`, 'i').test(t)) t = t.replace(new RegExp(`(?<=\\s)by\\s+(?=(?:1[0-2]|[1-9])(?:[\\s,.;!?]*$|\\s+(?:on\\s+)?(?:${DAY}|today|tonight|${TOMORROW})[\\s,.;!?]*$))`, 'i'), 'at '); // "slides tonight by 10"
+    // Or 9 in the morning by "movie at 9".
+    if (/\b(?:dinner|movies?|concert)\b/i.test(t) && !/\b(?:morning|breakfast|brunch|tickets?|buy|book)\b/i.test(t)) t = t.replace(/(?<=\sat\s+)((?:8|9|10)(?::[0-5]\d)?)(?=[\s,.;!?]|$)(?!\s*[ap]\.?m\b|\s+(?:in\s+the\s+morning|min|hour|people|kids))/i, '$1pm');
     // Nobody means 6 in the evening by "wake up at 6".
     if (/^\s*(?:wake|get)\s+up\b|\balarm\b/i.test(t) && !/\b(?:nap|tonight|afternoon|evening|night)\b/i.test(t)) t = t.replace(/(?<=\s(?:at|up|by)\s+)([4-7](?::[0-5]\d)?)(?=[\s,.;!?]|$)(?!\s*[ap]\.?m\b|\s+(?:min|hour|time|people|kids))/i, '$1am');
     t = swap(t, `(?:at\\s+|by\\s+)?(half|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR}|1[0-2]|[1-9])`, (m, a, way, h) => { const half = /half/i.test(a); return half && /to/i.test(way) ? m : `at ${/to/i.test(way) ? `${to12(hour(h) - 1)}:45` : `${hour(h)}:${half ? 30 : 15}`}`; });
@@ -291,7 +293,7 @@
     if (lasts) take(`for\\s+(half\\s+an|an?|\\d{1,3}(?:\\.5)?)\\s*${HOURS}`, m => length(m[1], m[2]));
     if (!not.includes('date')) {
       // "dinner fri at 7 with mia": what comes after says the number is a time.
-      const ALONG = '(?=\\s+(?:with|w/|for|vs\\.?|at|in|and)\\s+[a-z])';
+      const ALONG = '(?=\\s+(?:with|w/|for|vs\\.?|at|in|and)\\s+(?!(?:an?|one)\\s+(?:dollar|buck)|under\\b|over\\b|older|younger|up\\b|above|below)[a-z])';
       // Right beside a time, a short name is a day wherever it is: "essay fri 3pm about bees".
       const TIME = '(?:(?:(?:at|from)\\s+|@\\s*)?(?:\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?\\s*(?:[-–]|to)\\s*)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\b|(?:(?:at|by)\\s+)?(?:noon|midnight)\\b|\\d(?:st|nd|rd|th)\\s+(?:period|hour|block)\\b|(?:period|block)\\s+\\d|at\\s+\\d{1,2}(?::\\d\\d)?' + ALONG + ')', whole = { sun: 'sunday', mon: 'monday', wed: 'wednesday', fri: 'friday', sat: 'saturday' };
       if (!out.repeat) t = t.replace(new RegExp(`(?<=\\s)(?<!\\b(?:the|an?|in|my|dr|mrs?|ms|i|he|she|we|they|you|who)\\s+)(?:(sun|mon|weds?|fri|sat)(?=\\s+${TIME})|(?<=\\d\\s*[ap]m\\s+)(sun|mon|weds?|fri|sat)(?=[\\s,.;!?]))`, 'gi'), m => m === 'SAT' && raw !== raw.toUpperCase() ? m : whole[m.slice(0, 3).toLowerCase()]);
@@ -424,7 +426,7 @@
         || take(`${lead}(sun|mon|weds?|fri|sat)`, short, true);
       // "gym 6p tmr": only beside a day, or it could be a price.
       if (!out.at && d) take('(?:at\\s+)?(\\d{1,2})(?::(\\d\\d))?([ap])', m => clock(m[1], m[2], m[3]));
-      if (!out.at && (d || out.repeat)) take(`at\\s+(\\d{1,2})(?::(\\d\\d))?${ALONG}`, m => /\b(?:look|start?e|aim|arrive|is|are|stay)\s*$/i.test(t.slice(0, m.index)) ? false : clock(m[1], m[2]));
+      if (!out.at) take(`at\\s+(\\d{1,2})(?::(\\d\\d))?${ALONG}`, m => /\b(?:look(?:ing|s)?|star(?:e|ing)|aim|point|laugh|good|bad|is|are|was|were|stay|set|cap|buy|sell|kids|page|chapter|and|or|score[ds]?|temp(?:erature)?|oven|heat|bake)\s*$/i.test(t.slice(0, m.index)) || +m[1] > 12 ? false : clock(m[1], m[2]));
       // "every weekday 7:30 bus". A bus or a breakfast is in the morning.
       if (!out.at && (d || out.repeat)) take('(\\d{1,2}):([0-5][05])(?=\\s+[a-z])', m => t.slice(0, m.index).trim() ? false : clock(m[1], m[2], m[1] < 12 && /^\s+(?:(?:school\s+)?bus|breakfast|homeroom|alarm)\b/i.test(t.slice(m.index + m[0].length)) ? 'a' : undefined));
       if (!out.at) bareAt(); // "at 5 tomorrow": the 5 is at the end now the day has gone
