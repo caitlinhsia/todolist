@@ -893,4 +893,11 @@ test('something deleted can be put back after the Undo message has gone', opts, 
   await p.keyboard.press('Escape'); await p.waitForTimeout(300); assert.equal(await p.getByRole('button', { name: 'Recently deleted' }).count(), 0);
   await t.to('todo'); await p.locator('main').getByRole('button', { name: `Delete: ${first.text}` }).click(); await p.click('#toast [data-a=undo]'); await t.to('done'); assert.equal(await p.getByRole('button', { name: 'Recently deleted' }).count(), 0, 'not after Undo');
   await t.to('todo'); await p.waitForTimeout(350); /* or it counts as a double tap */ await p.locator('main').getByRole('button', { name: `Delete: ${first.text}` }).click(); await t.to('done'); await p.getByRole('button', { name: 'Recently deleted' }).click(); assert.equal(await p.getByRole('button', { name: /^Put back:/ }).count(), 1, 'there once');
+  await p.getByRole('button', { name: 'Clear these for good' }).click(); assert.equal(await p.getByRole('button', { name: /^Put back:/ }).count(), 1, 'one press only asks'); await p.waitForTimeout(350);
+  await p.getByRole('button', { name: 'Yes, clear it' }).click(); assert.equal(await p.getByRole('button', { name: /^Put back:/ }).count(), 0); assert.equal(await p.locator('#said').innerText(), 'Cleared');
+}));
+test('a deleted note can be put back from Notes', opts, () => app({ items: some(1), pages: [{ id: 'pg', kind: 'page', text: 'Cells', a: 'walls', made: Date.now(), touched: Date.now() }] }, async t => {
+  const { p } = t, link = p.getByRole('button', { name: 'Recently deleted' }); await t.to('notes'); assert.equal(await link.count(), 0);
+  await p.getByRole('button', { name: 'Delete: Cells' }).click(); await t.again(); await t.to('notes'); await link.click(); await p.getByRole('button', { name: 'Put back: Cells' }).click(); await p.keyboard.press('Escape');
+  assert.equal(await p.getByRole('button', { name: 'Delete: Cells' }).count(), 1); assert.equal((await t.saved()).pages[0].a, 'walls'); assert.equal(await link.count(), 0);
 }));

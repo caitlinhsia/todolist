@@ -53,12 +53,14 @@
   const list = () => tidy(read(), A.s(), Date.now());
   function saw(was, now) { const e = taken(was, now, Date.now()); if (e) write([e, ...tidy(read(), was, Date.now())]); } // by the list as it was: something deleted, undone and deleted again is there once
   const ago = at => { const n = Math.round((new Date().setHours(12, 0, 0, 0) - new Date(at).setHours(12, 0, 0, 0)) / DAY); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
+  // The way in, on Done and Notes. In Notes only for what was kept there.
+  const link = (notes = false) => list().some(e => !notes || e.pages || e.items?.some(i => i.hub)) ? '<section class="list"><button type="button" class="quiet flush" data-a="binned">Recently deleted</button></section>' : '';
   function show(said = '') {
     const { esc } = A, has = list();
     A.open(`<div class="stackup"><h1 tabindex="-1" autofocus>Recently deleted</h1><p>${has.length ? 'Kept for 30 days, on this device.' : 'Nothing here. What you delete can be put back for 30 days.'}</p>
       ${has.length ? `<ul role="list" class="binned">${has.map((e, k) => { const { text, kind, more } = label(e), name = text.length > 80 ? `${text.slice(0, 79)}…` : text; return `<li class="row between"><span>${esc(name)}<small>${kind}${more ? ` and ${more} more` : ''}, deleted ${ago(e.at)}</small></span><button type="button" class="line" data-a="binned-back" data-k="${e.at}" id="bk-${k}" aria-label="Put back: ${esc(name)}">Put back</button></li>`; }).join('')}</ul>` : ''}
       <p id="said" role="status">${esc(said)}</p>
-      <div class="row">${has.length ? '<button type="button" class="quiet" data-a="binned-clear">Clear these for good</button>' : ''}${A.out()}</div></div>`);
+      <div class="row">${has.length ? '<button type="button" class="quiet" data-a="binned-clear" id="bk-clear">Clear these for good</button>' : ''}${A.out()}</div></div>`);
   }
   const actions = {
     binned: () => show(),
@@ -69,7 +71,12 @@
       write(has.filter(x => x !== e));
       show(`Put back: ${label(e).text.slice(0, 60)}`);
     },
-    'binned-clear': () => { write([]); show('Cleared'); }
+    // There's no way back from this one, so it takes two.
+    'binned-clear': () => {
+      const b = document.getElementById('bk-clear'), n = list().length;
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, clear ${n === 1 ? 'it' : `all ${n}`}`; document.getElementById('said').textContent = 'This can’t be undone.'; return; }
+      write([]); show('Cleared');
+    }
   };
-  root.Binned = { ...pure, saw, count: () => list().length, actions, use: tools => { A = tools; } };
+  root.Binned = { ...pure, saw, link, actions, use: tools => { A = tools; } };
 })(globalThis);

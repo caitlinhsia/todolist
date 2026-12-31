@@ -172,7 +172,7 @@
   const shownAs = list => {
     if (find.trim()) return A.found(find.trim(), true);
     const some = every || list.length <= FIRST_FEW + 2 ? list : list.slice(0, FIRST_FEW), rest = list.length - some.length;
-    return `<section class="list n-list">${groups(some)}${rest ? `<button type="button" class="quiet rest" data-a="note-rest">Show ${rest} more</button>` : ''}</section>${A.loose()}`;
+    return `<section class="list n-list">${groups(some)}${rest ? `<button type="button" class="quiet rest" data-a="note-rest">Show ${rest} more</button>` : ''}</section>${A.loose()}${root.Binned?.actions && A.ready() ? root.Binned.link(true) : ''}`;
   };
   function list() {
     const every = entries(), many = every.length > 3 || (every.length && A.s().items.length > 5);

@@ -779,7 +779,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   /* Done */
   // How long it took: in words, and as a line of light right after them, in every scene. Nothing if it wasn't timed.
   const lasted = ms => LookBack.minutes(ms) ? `<small>${LookBack.minutes(ms)}</small>${shine(ms / 6e4)}` : '';
-  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` }) + (globalThis.Binned && allHere && Binned.count() ? '<section class="list"><button class="quiet flush" data-a="binned">Recently deleted</button></section>' : '');
+  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` }) + (allHere ? Binned.link() : '');
 
   let scene = '';
   function look() {
@@ -1441,7 +1441,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     // Added to a day in Upcoming. Its box stays, for the next one.
     onto: (day, text, box) => { addUnder(day, text); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
     busy: () => drag.busy(), here: () => tab === 'todo' });
-  Notes.use({ s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
+  Notes.use({ ready: () => allHere, s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js, binned.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
