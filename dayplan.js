@@ -24,6 +24,13 @@
     const { at } = lay(picks, now, events), d = new Date(now - 4 * 36e5);
     return { at, late: Math.floor(at / 6e4) * 6e4 > new Date(d.getFullYear(), d.getMonth(), d.getDate(), LATE).getTime() };
   }
+  // The first pick that would be finished after the time it's due, if that time is still to come. due(id) is when, or 0.
+  function tardy(picks, now, events, due) {
+    const { parts } = lay(picks, now, events), ends = new Map();
+    let at = now;
+    for (const p of parts) { if (p.event) at = Math.max(at, p.event.at); at += p.mins * 6e4; if (p.id) ends.set(p.id, at); }
+    return picks.find(p => due(p.id) > now && Math.floor(ends.get(p.id) / 6e4) > Math.floor(due(p.id) / 6e4));
+  }
   // The nearest of the lengths on offer.
   const near = mins => LENGTHS.reduce((a, b) => Math.abs(b - mins) < Math.abs(a - mins) ? b : a);
   function toggle(picks, id, mins) {
@@ -38,7 +45,7 @@
     const all = picks.reduce((n, p) => n + p.mins, 0), wide = picks.map(p => Math.max(least, p.mins / all * 100)), over = wide.reduce((a, b) => a + b, 0) - 100, room = wide.reduce((n, w) => n + w - least, 0);
     return wide.map(w => room ? w - over * (w - least) / room : w);
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { lay, finish, near, toggle, shapes }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { lay, finish, tardy, near, toggle, shapes }; return; }
 
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const long = m => m === 60 ? '1 hour' : m > 60 ? [`${Math.floor(m / 60)} hr`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ') : `${m} min`;
@@ -50,9 +57,9 @@
     let timing = false; // first what, then how long
     let picks = o.picked.slice(0, MOST).map(i => ({ id: i.id, mins: i.mins || (!o.exact && i.est) || usual })), all = o.items.length <= FEW + 1;
     const said = () => {
-      const now = Date.now(), { at, late } = finish(picks, now, o.events), met = lay(picks, now, o.events).parts.filter(p => p.event).map(p => p.event);
-      const name = e => `${esc(e.title.length > 40 ? `${e.title.slice(0, 38).trim()}…` : e.title)} at ${esc(o.clock(e.at))}`;
-      return `<b>Done by ${esc(o.clock(at))}</b> if you start now.${met.length > 2 ? ` That includes ${met.length} things in your calendar.` : met.length ? ` That includes ${met.map(name).join(' and ')}.` : ''}${late ? ` That’s a late one. ${picks.length > 1 ? 'Fewer is fine.' : 'Tomorrow is fine too.'}` : ''}`;
+      const now = Date.now(), { at, late } = finish(picks, now, o.events), met = lay(picks, now, o.events).parts.filter(p => p.event).map(p => p.event), missed = tardy(picks, now, o.events, o.due), it = missed && o.items.find(i => i.id === missed.id);
+      const short = t => esc(t.length > 40 ? `${t.slice(0, 38).trim()}…` : t), name = e => `${short(e.title)} at ${esc(o.clock(e.at))}`;
+      return `<b>Done by ${esc(o.clock(at))}</b> if you start now.${met.length > 2 ? ` That includes ${met.length} things in your calendar.` : met.length ? ` That includes ${met.map(name).join(' and ')}.` : ''}${late ? ` That’s a late one. ${picks.length > 1 ? 'Fewer is fine.' : 'Tomorrow is fine too.'}` : ''}${it ? ` That’s too late for “${short(it.text)}”, due at ${esc(o.clock(o.due(it.id)))}.${picks[0].id === it.id ? '' : ` <button type="button" class="line" data-first="${esc(it.id)}">Do it first</button>`}` : ''}`;
     };
     o.open(`<form id="dayplan" class="stackup"><h1 tabindex="-1" autofocus>Plan my day</h1><p id="dp-how"></p>
       <ul id="dp-list"></ul><button type="button" class="quiet" id="dp-all">Show all ${o.items.length}</button><div id="dp-day" aria-hidden="true"></div><p id="dp-said" role="status"></p>
@@ -94,11 +101,13 @@
       if (at) document.getElementById(at)?.focus({ preventScroll: true });
     }
     const say = () => { const x = said(); if (line.dataset.x !== x) { line.dataset.x = x; line.innerHTML = x; } };
+    const go = form.querySelector('#dp-go');
     const turn = on => { timing = on; draw(); o.sheet.scrollTop = 0; form.querySelector('h1').focus(); };
     form.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (b?.id === 'dp-back') turn(false); else if (b?.id === 'dp-long') turn(true);
       else if (b?.id === 'dp-all') { all = true; draw(); ul.querySelectorAll('[data-pick]')[FEW]?.focus(); }
+      else if (b?.dataset.first) { picks = [picks.find(p => p.id === b.dataset.first), ...picks.filter(p => p.id !== b.dataset.first)]; draw(); go.focus({ preventScroll: true }); }
       else if (b?.dataset.pick) { picks = toggle(picks, b.dataset.pick, lasts(b.dataset.pick) || usual); draw(); }
     });
     form.addEventListener('change', e => { const p = picks.find(p => p.id === e.target.dataset.long); if (p) { p.mins = +e.target.value; say(); shape(); } });

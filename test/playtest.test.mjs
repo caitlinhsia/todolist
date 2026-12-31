@@ -777,3 +777,10 @@ test('a link on a sticky note opens', opts, () => app({ items: some(1), stickies
   const [q] = await Promise.all([p.context().waitForEvent('page'), a.click()]); await q.waitForLoadState(); assert.equal(q.url(), 'https://example.com/zoom?a=1&b=2'); await q.close();
   await p.fill('#sticky-text', 'Class'); assert.equal(await a.count(), 0); await p.fill('#sticky-text', 'now https://example.com/two'); assert.equal(await a.getAttribute('href'), 'https://example.com/two');
 }));
+
+test('Plan my day says when something would be late, and puts it first', opts, () => app({ items: some(3).map((i, k) => ({ ...i, due: '', at: '' })) }, async t => {
+  const { p } = t; await p.evaluate(() => { const o = DayPlan.open; DayPlan.open = x => o({ ...x, due: id => id === x.items[2].id ? Date.now() + 20 * 6e4 : 0, picked: x.items.slice(0, 3) }); });
+  await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'planday'; document.body.append(b); b.click(); b.remove(); });
+  const third = await p.locator('#dp-list [data-pick]').nth(2).getAttribute('data-pick'), b = p.locator('#dp-said [data-first]'); assert.equal(await b.getAttribute('data-first'), third);
+  await b.click(); assert.match(await p.locator(`[id="dp-${third}"]`).innerText(), /^1/); assert.equal(await b.count(), 0); assert.doesNotMatch(await p.locator('#dp-said').innerText(), /too late/);
+}));

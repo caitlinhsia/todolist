@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const L = require('../logic.js'), { lay, finish, near, toggle, shapes } = require('../dayplan.js');
+const L = require('../logic.js'), { lay, finish, tardy, near, toggle, shapes } = require('../dayplan.js');
 const at = (d, h = 10, m = 0) => new Date(2026, 5, d, h, m).getTime(), now = at(3); // Wednesday 3 June 2026
 const make = (...t) => { const s = L.empty(now); t.forEach((x, k) => L.capture(s, x, now + k)); return s; };
 const by = (s, t) => s.items.find(i => i.text === t), list = (s, t = now) => L.groups(s, t).find(g => g.key === 'today')?.items.map(i => i.text) || [];
@@ -124,4 +124,13 @@ test('the app hands Plan my day everything it asks for', () => {
   const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
   const given = read('app.js').match(/DayPlan\.open\(\{(.*?)done: picks/)[1];
   for (const [, name] of read('dayplan.js').matchAll(/\bo\.(\w+)/g)) if (name !== 'done') assert.match(given, new RegExp(`\\b${name}\\b`), name);
+});
+test('a plan that would miss a time today says which', () => {
+  const p = [{ id: 'a', mins: 60 }, { id: 'b', mins: 30 }], due = o => id => o[id] || 0;
+  assert.equal(tardy(p, now, [], due({ b: at(3, 11) }))?.id, 'b');
+  assert.equal(tardy(p, now, [], due({ b: at(3, 11, 30) })), undefined, 'just in time');
+  assert.equal(tardy(p, now, [], due({ a: at(3, 9), b: at(2, 9) })), undefined, 'already past');
+  assert.equal(tardy(p, now, [], due({})), undefined);
+  assert.equal(tardy(p, now, [{ key: 'e', title: 'Class', at: at(3, 10, 30), end: at(3, 11, 30) }], due({ a: at(3, 11, 30) }))?.id, 'a', 'something in the calendar pushes it back');
+  assert.equal(tardy(p, now, [{ key: 'e', title: 'Class', at: at(3, 10, 30), end: at(3, 11, 30) }], due({ a: at(3, 12), b: at(3, 12, 30) })), undefined);
 });
