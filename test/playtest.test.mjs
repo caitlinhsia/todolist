@@ -851,3 +851,12 @@ test('Remind me offers the to-do’s own time and before it', opts, () => { cons
   const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'remind'; b.dataset.id = JSON.parse(localStorage['just-this']).items[0].id; document.querySelector('main').append(b); b.click(); b.remove(); });
   assert.match((await p.locator('#remindform .ways').innerText()).replace(/\s+/g, ' '), /^At its time .*2:00 PM 10 minutes before .*1:50 PM An hour before .*1:00 PM/); assert.equal(await p.getByRole('button', { name: /^In 10 minutes/ }).count(), 0);
 }); });
+
+test('reopened during the break between rounds, or just after, it shows the break', opts, async () => {
+  for (const [away, tab, words] of [[12, 'timer', /Taking a break/], [15, 'timer', /Ready for round 2/], [90, 'home', /Carry on/]]) await app({ items: some(2) }, async t => {
+    const { p } = t;
+    await p.addInitScript(m => { if (location.protocol === 'about:') return; const s = JSON.parse(localStorage['just-this']), t0 = Date.now() - m * 6e4; s.focus = { id: s.items[0].id, since: t0, used: 0, total: 6e5, r: { k: 1, of: 3, mins: 10, rest: 3 } }; localStorage['just-this'] = JSON.stringify(s); localStorage['just-this-left'] = t0 + 1000; }, away);
+    await p.reload(); await t.ready(); await p.waitForTimeout(1300);
+    assert.equal(await p.locator('nav [aria-current]').getAttribute('data-to'), tab, `${away} minutes on`); assert.match(await p.locator('main').innerText(), words); assert.equal(await p.getByText('Time for a break').count(), 0);
+  });
+});

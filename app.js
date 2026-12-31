@@ -1306,7 +1306,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       if (t - end < FRESH) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
       rang = false;
       L.rest(s, f.id, up.rest, t, end, up); save(); render();
-      if (tab !== 'timer') toast('Round done. Time for a break.');
+      if (tab !== 'timer') toast(restLeft(t) > 0 ? 'Round done. Time for a break.' : 'Round done');
       return;
     }
     if (ms <= 0 && !rang) { const end = endOf(f) || t; rang = true; chime(t, end); if (t - end < FRESH) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
@@ -1339,6 +1339,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (!f || !left || t - left < (going ? WANDER : AWAY) || t - left > 2 * L.DAY || Float.isOpen() || !L.get(s, f.id)) return false;
     if (Routines.leave()) save();
     if (s.focus && going) { tab = 'timer'; if (left > f.since) { asking = { id: f.id, since: f.since, left }; say(['Still on it?']); } }
+    // A round that ended meanwhile is followed by its break, so that's what to come back to, until ten minutes after it.
+    else if (Pace.next(f.r) && f.since !== null && t < endOf(f) + (f.r.rest + 10) * 6e4) { resume = ''; tab = 'timer'; }
     else { resume = f.id; tab = 'home'; welcome = ''; }
     return true;
   }
