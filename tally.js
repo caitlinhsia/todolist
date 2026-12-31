@@ -7,8 +7,18 @@
   // Words after which a number is a name: chapter 12, room 40.
   const NAMED = /(?:^|\s)(?:chapters?|ch|rooms?|units?|lessons?|sections?|weeks?|days?|years?|page|pages|pp?|no|number|question|problem|exercise|part|step|bus|gate|flight|route|highway|apt|for|at|by|in|under|over|every|until|till|before|after|[$£€#])\.?\s*$/i;
 
+  // "problems 1-20", "#5-15 odd", "read pages 45-60", the way homework is set. Only at the end or before a comma: "pages 10-20 notes" is about them.
+  const RANGE = /(?:(#)\s?|(?<![\w-])(problems?|questions?|exercises?|qs?|ex|nos?|numbers?|chapters?|ch|pages?|pgs?|pp?)\.?\s*#?)(\d{1,4})\s*(?:[-–]|to|through|thru)\s*(\d{1,4})(?:\s*,?\s*\(?(odds?|evens?)\)?(?:\s+only)?)?(?=\s*(?:$|[;.)]|,(?!\s*#?\d)))/i;
+  function range(text) {
+    const m = RANGE.exec(text), a = m && +m[3], b = m && +m[4];
+    if (!m || a < 1 || b <= a) return null;
+    const half = m[5] && (/^e/i.test(m[5]) ? 0 : 1), of = m[5] ? Math.floor((b + half) / 2) - Math.floor((a - 1 + half) / 2) : b - a + 1;
+    return of < 2 || of > MOST ? null : { of, what: /^p(?!r)/i.test(m[2]) ? 'pages' : /^ch/i.test(m[2]) ? 'chapters' : /^q/i.test(m[2]) ? 'questions' : 'problems' };
+  }
   // How many there are, and of what, or null. "40 math worksheets" allows a word or two in between.
   function find(text) {
+    const set = range(text);
+    if (set) return set;
     for (const m of text.matchAll(/(?<![\w.,:/$£€#-])(\d{1,3})\s+((?:[a-z][a-z'’-]*\s+){0,2}?)([a-z][a-z'’-]*s)(?![\w-])/gi)) {
       const of = +m[1], between = m[2].trim().split(/\s+/).filter(Boolean);
       if (of < 2 || of > MOST || NAMED.test(text.slice(0, m.index)) || [...between, m[3]].some(w => NOT.test(w)) || between.some(w => /^(?:for|of|to|at|in|on|and|or|with|from|by|the|this|is|are|x)$/i.test(w)) || /(?:ss|us|is|['’]s)$/i.test(m[3])) continue;
@@ -20,7 +30,7 @@
   const ERRAND = /\b(?:buy|get|grab|order|bring|pack|pick up|book|pay|return|invite|find|print|collect)\b/i;
   const dull = text => { const f = ERRAND.test(text) ? null : find(text); return f && f.of >= 8 ? f : null; };
   // How many one tap counts. Stopping at the end of every page would spoil the reading, so pages go five at a time.
-  const fives = i => /\bpages\b/i.test(i.text) && i.tally.of >= 20;
+  const fives = i => (range(i.text)?.what || (/\bpages\b/i.test(i.text) && 'pages')) === 'pages' && i.tally.of >= 20;
   const by = i => Math.min(fives(i) ? 5 - i.tally.n % 5 : 1, i.tally.of - i.tally.n);
   // And how many Undo takes off: what the last tap put on.
   const back = i => Math.min(fives(i) ? i.tally.n % 5 || 5 : 1, i.tally.n);

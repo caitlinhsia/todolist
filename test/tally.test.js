@@ -55,3 +55,8 @@ test('only writing one brings up the steps for writing, and only a room those fo
   for (const t of ['Report lost card to bank', 'Report the broken heater', 'Sign report card', 'Tidy up the budget', 'Submit essay', 'print the lab report']) assert.equal(K.long(t), null, t);
   for (const t of ['history essay', 'write the essay', 'book report', 'finish lab report', 'write my paper', 'tidy up', 'clean my room', 'clean up the house', 'weekly report']) assert.ok(K.long(t), t);
 });
+test('counts homework that is set as a range', () => {
+  for (const [text, of, what] of [['math p. 45 #1-20', 20, 'problems'], ['Math problems 1-12', 12, 'problems'], ['algebra #1-19 odd', 10, 'problems'], ['#2-20 evens', 10, 'problems'], ['questions 5 to 15, show work', 11, 'questions'], ['read pages 45–60', 16, 'pages'], ['apush pg 200-215', 16, 'pages'], ['read ch 3-5', 3, 'chapters']]) assert.deepEqual(T.find(text), { of, what }, text);
+  for (const text of ['pages 10-20 notes', '#1-20, 25', 'problems 20-1', 'work 4-9', 'shop 1-20', 'exercises 2.1-2.5', 'grade 9-12 dance', 'step 1-3', 'photosynthesis p 5']) assert.equal(T.find(text), null, text);
+  assert.equal(T.by({ text: 'read pages 1-60', tally: { of: 60, n: 0 } }), 5); assert.equal(T.by({ text: 'math pages 40-44 #1-30', tally: { of: 30, n: 0 } }), 1);
+});
