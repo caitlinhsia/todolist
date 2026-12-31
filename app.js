@@ -1813,12 +1813,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       else { L.setSteps(i, list.map((x, k) => k === n ? { ...x, text: el.value.replace(/\s*\n\s*/g, ' ') } : x)); i.touched = t; toast(''); save(); }
       return;
     }
-    // Adding "every thur" or "tmr" to the words of something already there sets it, as it does in the add box.
+    // Adding "every thur", "tmr", "p1" or "#school" to the words of something already there sets it, as it does in the add box. A time by itself keeps the day it has.
     if (el.id === 'e-text' && $('e-plan')) {
-      const i = L.get(s, el.dataset.id), read = x => When.parse(x, t, { dmy, not: ['pri', 'topic'] }), was = read(el.defaultValue), p = read(el.value);
-      if (!i || !(p.repeat || p.due || p.long) || (p.due === was.due && p.at === was.at && !!p.repeat === !!was.repeat && p.long === was.long)) return;
+      const i = L.get(s, el.dataset.id), read = x => When.parse(x, t, { dmy }), was = read(el.defaultValue), p = read(el.value), own = i && L.timed(i, el.value, p, t, { dmy });
+      if (!i || !(p.repeat || p.due || p.long || p.pri || p.topic) || (p.due === was.due && p.at === was.at && !!p.repeat === !!was.repeat && p.long === was.long && p.pri === was.pri && p.topic === was.topic)) return;
       if (p.long) { span(i, p.long); $('e-est').innerHTML = lengths(i.est).map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); $('e-est').value = i.est; }
-      if (p.due || p.repeat) L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }) }, t);
+      if (p.due || p.repeat) L.plan(i, { due: p.due, ...(p.at && { at: p.at }), ...(p.repeat && { repeat: p.repeat }), ...own }, t);
+      if (p.pri) L.plan(i, { pri: p.pri }, t);
+      if (p.topic) i.parent = L.topic(s, p.topic, t).id;
       i.text = el.value = el.defaultValue = p.text; i.touched = t;
       if (i.at) alarm([i]);
       save(); showTime(i); replan(i);

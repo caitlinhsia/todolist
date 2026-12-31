@@ -249,13 +249,25 @@
   const cleared = set => [['due', 'date'], ['repeat', 'repeat'], ['pri', 'pri'], ['est', 'long']].filter(([k]) => k in set && !set[k]).map(x => x[1]);
   // Words that mean today, wherever they're typed.
   const NOWISH = /\b(?:today|tonight|tonite|tdy|2day|2nite|in\s+(?:half\s+an|an?|\d+)\s*(?:hours?|hrs?|h|minutes?|mins?|m))\b/i;
+  // Whether words with no day of their own, or only a time, can be for this day. r is how they were read.
+  function suits(text, r, day, opts) {
+    const there = W.parse(text, W.date(day).getTime(), opts).due;
+    return !(r.due && NOWISH.test(text) && !NOWISH.test(r.text)) && (!there || there === day);
+  }
+  // A time added to something that has a day already: that day, if the time is still to come. "at 8" can be the evening. Null if the words say more than a time.
+  function timed(i, text, r, now, opts) {
+    if (!i.due || !r.at || r.repeat || !suits(text, r, i.due, opts)) return null;
+    const [h, m] = r.at.split(':'), bare = +h < 12 && !/\d\s*[ap](?:\.?m\.?)?(?=[\s,.;!?]|$)|morning|noon|\b0\d:/i.test(text);
+    const at = [r.at, ...(bare ? [`${+h + 12}:${m}`] : [])].find(at => moment({ due: i.due, at }) > now);
+    return at ? { due: i.due, at } : null;
+  }
   // opts.day: the day it's typed under. That's when it's for, unless the words name another ("eggs by friday"). A time by itself is on that day.
   function capture(s, text, now, set = {}, { day, ...opts } = {}) {
     const not = cleared(set);
     return text.split('\n').flatMap(line => {
       const made = add(s, line, now);
       for (const i of made) {
-        const r = W.parse(i.text, now, { ...opts, not }), there = day && W.parse(i.text, W.date(day).getTime(), { ...opts, not }).due, soon = NOWISH.test(i.text) && !NOWISH.test(r.text) && !!r.due, on = day && !soon && (!there || there === day) ? { due: day } : {};
+        const r = W.parse(i.text, now, { ...opts, not }), on = day && suits(i.text, r, day, { ...opts, not }) ? { due: day } : {};
         Object.assign(i, { text: r.text, due: r.due, at: r.at, pri: r.pri, repeat: r.repeat });
         if (r.long) i.est = r.long;
         if (set.est) i.est = set.est;
@@ -927,7 +939,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

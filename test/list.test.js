@@ -179,3 +179,10 @@ test('typed under a day it is for that day, unless the words name another', () =
   for (const [text, ...want] of [['eggs', 'eggs', '2026-06-04', '', ''], ['eggs by friday', 'eggs', '2026-06-05', '', ''], ['gym 5pm', 'gym', '2026-06-04', '17:00', ''], ['run 7am', 'run', '2026-06-04', '07:00', ''], ['call today', 'call', '2026-06-03', '', ''], ['call today at 5', 'call', '2026-06-03', '17:00', ''], ['call in 2 hours', 'call', '2026-06-03', '12:00', ''], ['watch the today show', 'watch the today show', '2026-06-04', '', ''], ['dentist jun 20 at 2', 'dentist', '2026-06-20', '14:00', ''], ['stretch every day', 'stretch', '2026-06-04', '', 'day'], ['trash every monday', 'trash', '2026-06-08', '', 'week'], ['essay p1', 'essay', '2026-06-04', '', '']])
     assert.deepEqual(add(text, '2026-06-04'), want, text);
 });
+test('a time added to something with a day keeps that day', () => {
+  const now = at(3) + 5 * 36e5, W = require('../when.js'), say = (text, due) => L.timed({ due }, text, W.parse(text, now, {}), now, {}); // Wednesday the 3rd, 3 in the afternoon
+  assert.deepEqual(say('dentist 4pm', '2026-06-04'), { due: '2026-06-04', at: '16:00' });
+  assert.deepEqual(say('dentist 9am', '2026-06-08'), { due: '2026-06-08', at: '09:00' });
+  assert.deepEqual(say('call at 8', '2026-06-03'), { due: '2026-06-03', at: '20:00' }, 'eight this morning has gone');
+  for (const [text, due] of [['essay 9am', '2026-06-03'], ['essay friday 5pm', '2026-06-04'], ['essay today 5pm', '2026-06-04'], ['gym every mon 5pm', '2026-06-04'], ['essay', '2026-06-04'], ['essay 5pm', '']]) assert.equal(say(text, due), null, text);
+});

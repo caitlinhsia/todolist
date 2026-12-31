@@ -808,3 +808,13 @@ test('a day typed under another one on Upcoming wins, and it says where it went'
   await p.locator('.bday .day').nth(2).click(); await p.locator('#daybox').fill('band in 6 days'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['band', 6]); assert.match(await p.locator('#said').innerText(), /^Added for/);
   await p.locator('#daybox').fill('tea'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['tea', 2]); assert.equal(await p.locator('#said').innerText(), '');
 }));
+
+test('a time, a priority or a list typed into the words of a to-do is understood, and it stays on its day', opts, () => {
+  const d = new Date(Date.now() + 3 * 864e5), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return app({ items: some(1).map(i => ({ ...i, text: 'Dentist', state: 'later', due: day, at: '', pri: 0 })) }, async t => {
+    const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'edit'; b.dataset.id = JSON.parse(localStorage['just-this']).items[0].id; document.querySelector('main').append(b); b.click(); b.remove(); });
+    await p.locator('#e-text').fill('Dentist 4pm p1 #health'); await p.locator('#e-text').blur();
+    const s = await p.evaluate(() => JSON.parse(localStorage['just-this']).items), i = s[0];
+    assert.deepEqual([i.text, i.due, i.at, i.pri, s.find(x => x.id === i.parent)?.text], ['Dentist', day, '16:00', 1, 'health']); assert.equal(await p.locator('#e-text').inputValue(), 'Dentist');
+  });
+});
