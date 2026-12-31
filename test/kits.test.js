@@ -16,6 +16,15 @@ test('school work has ready-made steps that fit it', () => {
   ]) for (const x of said) assert.equal(first(x), start, x);
 });
 
+test('the bigger jobs at school have steps of their own', () => {
+  for (const [start, ...said] of [
+    ['Look up what’s missing', 'catch up on missing work', 'catch up on math', 'make up missing assignments', 'makeup homework'], ['Read the rules and the due date', 'science fair project'], ['Open a blank page and paste your links', 'annotated bibliography', 'works cited page'],
+    ['Read the question twice', 'history dbq', 'apush leq'], ['Write your side in one line', 'debate speech', 'prep for debate'], ['Put all the clips in one place', 'edit video'], ['Put them all in one place', 'organize notes'], ['Write three things they like', 'birthday gift for mom', 'present for dad'],
+    ['Phone down', 'get ready for school'], ['Find the page', 'sign up for sat'], ['Open the form', 'college applications', 'finish common app'], ['Open a new email', 'email teacher about missing work']
+  ]) for (const x of said) assert.equal(first(x), start, x);
+  for (const x of ['catch up with sam', 'work late', 'late fee', 'do my makeup', 'submit missing work', 'go to science fair', 'buy science fair board', 'send bibliography to group', 'debate club', 'debate whether to go', 'make video call', 'video games', 'present for class', 'get ready for party', 'sign up sheet']) assert.equal(first(x), undefined, x);
+});
+
 test('one email is written, a pile of them is gone through', () => {
   for (const x of ['email mr lee', 'send an email to mom', 'reply to dads email']) assert.equal(first(x), 'Open a new email', x);
   for (const x of ['emails', 'check email', 'clear inbox', 'reply to emails']) assert.equal(first(x), 'Open your email', x);
