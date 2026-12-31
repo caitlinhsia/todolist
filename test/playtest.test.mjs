@@ -784,3 +784,9 @@ test('Plan my day says when something would be late, and puts it first', opts, (
   const third = await p.locator('#dp-list [data-pick]').nth(2).getAttribute('data-pick'), b = p.locator('#dp-said [data-first]'); assert.equal(await b.getAttribute('data-first'), third);
   await b.click(); assert.match(await p.locator(`[id="dp-${third}"]`).innerText(), /^1/); assert.equal(await b.count(), 0); assert.doesNotMatch(await p.locator('#dp-said').innerText(), /too late/);
 }));
+
+test('lines in a note with a day in them come before the rest, when making to-dos', opts, () => app({ items: some(1), pages: [{ id: 'nx', kind: 'page', text: 'Bio unit 4', a: 'mitosis makes 2\nquiz on friday\n[] study guide\ncells divide\nask ms ray tomorrow at 3', made: 1, touched: 1 }] }, async t => {
+  const { p } = t; await p.locator('nav [data-to=notes]').first().click(); await p.getByText('Bio unit 4').first().click(); await p.getByRole('button', { name: 'Make a to-do' }).first().click();
+  assert.deepEqual(await p.locator('.n-lines span').allInnerTexts(), ['study guide', 'quiz on friday', 'ask ms ray tomorrow at 3', 'mitosis makes 2', 'cells divide']);
+  await p.locator('.n-lines button').nth(1).click(); assert.ok(await p.evaluate(() => JSON.parse(localStorage['just-this']).items.some(i => i.text === 'quiz' && i.due)));
+}));

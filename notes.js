@@ -356,7 +356,11 @@
     // Straight to writing. The title can wait. At once, or a phone wouldn't bring up its keyboard.
     view.querySelectorAll('.n-note textarea')[1]?.focus({ preventScroll: true });
   }
-  const picks = p => thoughts(chosen(p)).slice(0, 200);
+  // The marked ones, then any with a day or a time in them, then the rest.
+  const picks = p => {
+    const all = thoughts(chosen(p)), first = new Set(thoughts(boxes(p))), when = x => { const r = root.When.parse(x.slice(0, 200), Date.now(), {}); return !!(r.due || r.at); };
+    return all.map(x => [x, first.has(x) ? 0 : when(x) ? 1 : 2]).sort((a, b) => a[1] - b[1]).map(x => x[0]).slice(0, 200);
+  };
   function pickLines() {
     const p = page() || draft, own = $('n-a'), [from, to] = own ? [own.selectionStart, own.selectionEnd] : [0, 0], said = own ? own.value.slice(from, to).trim() : '';
     // Words already picked out are the to-do.
