@@ -44,6 +44,7 @@
 .url{text-decoration:underline 1px;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}@media(hover:hover){.url:hover{text-decoration-thickness:2px}}
 /* The day under a name: each kind has its own quiet colour, and says it in words */
 :root{--d-late:light-dark(#9c3a22,#ffa08a);--d-now:light-dark(#234f2c,#a9d6a5);--d-tom:light-dark(#83500c,#f0c98a);--d-week:light-dark(#5b4a94,#c9bdf2);--d-far:var(--soft)}
+[data-scene=pond]{--d-late:light-dark(#842a14,#ffa08a)}
 .dw{color:var(--d-far)}.dw.d-late{color:var(--d-late)}.dw.d-now{color:var(--d-now)}.dw.d-tom{color:var(--d-tom)}.dw.d-week{color:var(--d-week)}
 /* Upcoming: days side by side. Each is a column as tall as the tallest, so a card can be dropped anywhere under its day. */
 .list.ltabs.bwide,.bbar{padding-inline:max(var(--side),calc((100vw - 1400px)/2))}
@@ -71,3 +72,5 @@
 .board .todo[data-id]{touch-action:pan-x pan-y}
 @media(max-width:759px){#found.board{grid-auto-columns:min(78vw,320px);gap:20px}}
 @media(forced-colors:active){.dot,.lstep[aria-checked=true] i{background:CanvasText;forced-color-adjust:none}}
+/* Over the brightest part of the sea, the ones that aren't chosen need a little more ink. */
+.due [aria-pressed=false]{color:color-mix(in srgb,var(--ink) 25%,var(--soft))}
