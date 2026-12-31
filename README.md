@@ -87,6 +87,8 @@ On Android, the installed app is also in the Share menu: what you share lands in
 
 The words are plain, short and kind. Nothing says what wasn't done, and even the blunt reminders only say to begin. Buttons keep to one name for one thing. *Close* leaves a sheet, *Back* goes to the sheet before, and *Cancel* drops what was picked; they're always last and plain. *Stop for now* keeps your place. *Put back* takes something out of Done. A screen has one solid button at most.
 
+*Recently deleted*, on *Done* and in *Settings* under *Your data*, keeps what was deleted for 30 days, on that device only (`binned.js`). It's put back under a new id, because sync remembers the old one as deleted.
+
 *Bring in*, in *Settings* under *Your data*, adds tasks from Todoist's exported files (`todoist.js`): a CSV for each project, or a ZIP backup. They're read on the device. Projects become lists with their sections, sub-tasks become steps, and descriptions and comments become details. Each task gets an id made from its project and name, so the same file never adds anything twice.
 
 Data is saved in the browser on that device. *Settings*, under *Your data*, can save a backup of everything (to-dos, notes, sticky notes and routines) as a file or copy it, and restore it. Two open tabs take in each other's changes before saving (`join()` in `logic.js`). A save that can't be read is put aside as `just-this-broken`, and the copy from the start of the day (`just-this-dayold`) is used.

@@ -46,6 +46,7 @@ button:active:enabled{opacity:.62}
 .line{padding-inline:12px;font-weight:400}
 .stackup>.main{justify-self:start}
 .quiet{padding-inline:8px;font-weight:400}
+.quiet.flush{margin-left:-8px}
 /* A hairline under the words says they can be pressed. Those at the very top, and in the map's own bar, are known by their place. */
 :is(.line,.quiet,:is(#toast,.toast) button):not(header *,.map-menu *,.map-tools *){text-decoration:underline 1px color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:.42em;text-decoration-skip-ink:none}
 @media(hover:hover){:is(.line,.quiet,:is(#toast,.toast) button):hover:enabled{text-decoration-color:currentColor}}

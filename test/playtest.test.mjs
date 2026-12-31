@@ -878,9 +878,18 @@ test('Undo takes back only the last edit, not the ones before or after it', opts
   const edit = async (k, fn) => { await p.evaluate(id => { const b = document.createElement('button'); b.dataset.a = 'edit'; b.dataset.id = id; document.querySelector('main').append(b); b.click(); b.remove(); }, ids[k]); await fn(); await p.keyboard.press('Escape'); await p.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {}); };
   const was = await of(1, 'due');
   await edit(0, () => p.locator('#e-plan select').first().selectOption(day(1))); assert.match(await p.locator('#toast').innerText(), /tomorrow/);
-  await edit(1, () => p.locator('#e-plan select').first().selectOption(day(1))); assert.ok((await p.locator('#toast').innerText()).includes(await of(1, 'text')), 'it names the last one');
+  await edit(1, () => p.locator('#e-plan select').first().selectOption(day(1))); await p.waitForFunction(w => document.getElementById('toast').innerText.includes(w), await of(1, 'text'), { timeout: 3000 }); // it names the last one, once the sheet has closed
   await p.click('#toast [data-a=undo]'); assert.equal(await of(0, 'due'), day(1), 'the first is kept'); assert.equal(await of(1, 'due'), was);
   await edit(1, () => p.locator('#e-plan select').first().selectOption(day(1)));
   await edit(2, async () => { await p.click('dialog summary'); await p.locator('#e-est').selectOption({ index: 2 }); }); const est = await of(2, 'est'); assert.ok(est);
   if (await p.locator('#toast [data-a=undo]').count()) { await p.click('#toast [data-a=undo]'); assert.equal(await of(2, 'est'), ''); } assert.equal(await of(1, 'due'), day(1), 'and how long it takes counts as an edit');
+}));
+
+test('something deleted can be put back after the Undo message has gone', opts, () => app({ items: some(2).map(i => ({ ...i, due: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 - 4 * 36e5).toISOString().slice(0, 10) })) }, async t => {
+  const { p } = t; await t.to('todo'); const [first] = (await t.saved()).items, texts = async () => (await t.saved()).items.map(i => i.text).sort(), had = await texts();
+  await p.locator('main').getByRole('button', { name: `Delete: ${first.text}` }).click(); assert.equal((await texts()).length, 1); await t.again();
+  await t.to('done'); await p.getByRole('button', { name: 'Recently deleted' }).click(); await p.getByRole('button', { name: `Put back: ${first.text}` }).click();
+  assert.deepEqual(await texts(), had); assert.match(await p.locator('#said').innerText(), /Put back/); assert.equal(await p.getByRole('button', { name: /^Put back:/ }).count(), 0);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); assert.equal(await p.getByRole('button', { name: 'Recently deleted' }).count(), 0);
+  await t.to('todo'); await p.locator('main').getByRole('button', { name: `Delete: ${first.text}` }).click(); await p.click('#toast [data-a=undo]'); await t.to('done'); assert.equal(await p.getByRole('button', { name: 'Recently deleted' }).count(), 0, 'not after Undo');
 }));

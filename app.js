@@ -31,7 +31,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const store = (key, text) => { try { localStorage.setItem(key, text); return true; } catch { return false; } };
   const parse = raw => { try { return L.clean(JSON.parse(raw), Date.now()); } catch { return null; } };
   // The spare copies go before anything new is turned away: the day-old one, then the one from keep.js.
-  const makeRoom = (key, text) => [DAYOLD, KEY + '-spare'].some(k => !!stored(k) && (localStorage.removeItem(k), store(key, text)));
+  const makeRoom = (key, text) => [DAYOLD, KEY + '-spare', KEY + '-binned'].some(k => !!stored(k) && (localStorage.removeItem(k), store(key, text)));
   let last = null, base = null; // what storage held when this tab last looked, and the list as it was then
   function load() {
     last = stored(KEY);
@@ -101,6 +101,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     welcome = '';
     fn(s);
     const kept = save();
+    if (kept) globalThis.Binned?.saw(before, s);
     render();
     if (!kept) return; // that warning matters more than what was done
     const [say, extra] = [typeof msg === 'function' ? msg() : msg].flat();
@@ -778,7 +779,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   /* Done */
   // How long it took: in words, and as a line of light right after them, in every scene. Nothing if it wasn't timed.
   const lasted = ms => LookBack.minutes(ms) ? `<small>${LookBack.minutes(ms)}</small>${shine(ms / 6e4)}` : '';
-  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` });
+  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` }) + (globalThis.Binned && allHere && Binned.count() ? '<section class="list"><button class="quiet flush" data-a="binned">Recently deleted</button></section>' : '');
 
   let scene = '';
   function look() {
@@ -1157,6 +1158,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       ${group('backup', 'Your data', '', `
       <p>${Auth.has('sync') ? 'Your to-dos and notes stay on your devices and in your own Google Drive.' : 'Your to-dos and notes stay in this browser, on this device.'} Reminders send a time to the server, never your words.</p>
       <div class="row between"><span>Coming from Todoist?<small>Bring your tasks with you</small></span><button class="line" data-a="moving">Bring in</button></div>
+      <div class="row between"><span>Recently deleted<small>Put something back, for 30 days</small></span><button class="line" data-a="binned">See it</button></div>
       <p>A backup keeps a copy of everything, in case you lose this device.</p>
       <div class="row"><button class="line" data-a="savefile">Save as a file</button><button class="quiet" data-a="copy">Copy backup</button></div><p id="copied" role="status"></p>
       <label>Restore a backup<textarea id="restore" rows="2" placeholder="Paste it here, or choose the file"></textarea></label><input type="file" id="backupfile" accept=".txt,.json,text/plain,application/json" hidden>
@@ -1442,17 +1444,18 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   Notes.use({ s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
-  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
+  // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js, binned.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
   let allHere = false;
   const early = () => !allHere && tab !== 'home'; // only Home can be drawn without them
   const fetched = (e, at, url) => new Promise(done => { e.onload = e.onerror = done; e[at] = url; });
   async function rest() {
     const styles = [...document.querySelectorAll('link[data-later]')].map(l => fetched(l, 'href', l.dataset.later));
-    await Promise.all([...styles, ...['map.js', 'kits.js', 'dayplan.js', 'tidy.js', 'todoist.js'].map(f => { const e = document.createElement('script'), here = fetched(e, 'src', f); document.head.append(e); return here; })]);
-    if (missing(['DayPlan', 'Kits', 'MindMap', 'Tidy', 'Todoist'])) { incomplete(); throw Error('Part of the app is missing'); }
+    await Promise.all([...styles, ...['map.js', 'kits.js', 'dayplan.js', 'tidy.js', 'todoist.js', 'binned.js'].map(f => { const e = document.createElement('script'), here = fetched(e, 'src', f); document.head.append(e); return here; })]);
+    if (missing(['Binned', 'DayPlan', 'Kits', 'MindMap', 'Tidy', 'Todoist'])) { incomplete(); throw Error('Part of the app is missing'); }
     Tidy.use({ s: () => s, esc, open, change, toast, play, about: i => [dueText(i), stepText(i)].filter(Boolean).join(' · '), clear: id => Remind.clear('i-' + id) });
     Todoist.use({ s: () => s, esc, open, out, change, alarm, play, dmy, show: () => { if (Routines.leave()) save(); tab = 'todo'; query = ''; seeking = false; Lists.enter(); scrollTo(0, 0); } });
-    Object.assign(actions, Tidy.actions, Todoist.actions);
+    Binned.use({ s: () => s, esc, open, out, change, newId: L.newId });
+    Object.assign(actions, Tidy.actions, Todoist.actions, Binned.actions);
   }
   let ticked = { id: '', at: 0 };
   const actions = {
