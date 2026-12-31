@@ -247,16 +247,19 @@
   // Adds typed lines, reading the dates and so on in them. `set` holds what was chosen by hand, which wins.
   // What was cleared by hand, which is left in the words.
   const cleared = set => [['due', 'date'], ['repeat', 'repeat'], ['pri', 'pri'], ['est', 'long']].filter(([k]) => k in set && !set[k]).map(x => x[1]);
-  function capture(s, text, now, set = {}, opts = {}) {
+  // Words that mean today, wherever they're typed.
+  const NOWISH = /\b(?:today|tonight|tonite|tdy|2day|2nite|in\s+(?:half\s+an|an?|\d+)\s*(?:hours?|hrs?|h|minutes?|mins?|m))\b/i;
+  // opts.day: the day it's typed under. That's when it's for, unless the words name another ("eggs by friday"). A time by itself is on that day.
+  function capture(s, text, now, set = {}, { day, ...opts } = {}) {
     const not = cleared(set);
     return text.split('\n').flatMap(line => {
       const made = add(s, line, now);
       for (const i of made) {
-        const r = W.parse(i.text, now, { ...opts, not });
+        const r = W.parse(i.text, now, { ...opts, not }), there = day && W.parse(i.text, W.date(day).getTime(), { ...opts, not }).due, soon = NOWISH.test(i.text) && !NOWISH.test(r.text) && !!r.due, on = day && !soon && (!there || there === day) ? { due: day } : {};
         Object.assign(i, { text: r.text, due: r.due, at: r.at, pri: r.pri, repeat: r.repeat });
         if (r.long) i.est = r.long;
         if (set.est) i.est = set.est;
-        plan(i, set, now);
+        plan(i, { ...on, ...set }, now);
         if (r.topic) i.parent = topic(s, r.topic, now).id;
       }
       return made;

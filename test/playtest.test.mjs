@@ -799,3 +799,12 @@ test('Upcoming says how many are overdue, and takes you to them', opts, () => {
     await p.locator('#late').click(); assert.equal(await p.evaluate(() => document.activeElement.id), 'f-former'); assert.match(await p.locator('#f-former').innerText(), new RegExp(`Overdue\\s*${n}`)); assert.equal(await p.locator('.todo:visible').filter({ hasText: 'From' }).count() >= n, true);
   });
 });
+
+test('a day typed under another one on Upcoming wins, and it says where it went', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t; await p.locator('nav [data-to=todo]').first().click(); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
+  const last = () => p.evaluate(() => { const i = JSON.parse(localStorage['just-this']).items.at(-1), d = new Date(Date.now() - 4 * 36e5); return [i.text, Math.round((new Date(`${i.due}T12:00`) - new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)) / 864e5)]; });
+  await p.locator('.badd').nth(1).click(); await p.locator('.ladd input').fill('eggs'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['eggs', 1]);
+  await p.locator('.ladd input').fill('milk in 5 days'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['milk', 5]); assert.match(await p.locator('#toast').innerText(), /Added for/);
+  await p.locator('.bday .day').nth(2).click(); await p.locator('#daybox').fill('band in 6 days'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['band', 6]); assert.match(await p.locator('#said').innerText(), /^Added for/);
+  await p.locator('#daybox').fill('tea'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['tea', 2]); assert.equal(await p.locator('#said').innerText(), '');
+}));

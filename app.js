@@ -672,7 +672,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function daySheet(day, from = '') {
     const gone = day < L.addDays(Date.now(), 0);
     open(`<form id="dayform" class="stackup" data-day="${day}" data-from="${from}"><h1 tabindex="-1" autofocus>${esc(When.date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
-      <ul role="list" id="daylist">${dayList(day)}</ul>
+      <ul role="list" id="daylist">${dayList(day)}</ul><p id="said" role="status"></p>
       ${gone ? '' : `<label><span class="sr">Add something to this day</span><span class="join"><input id="daybox" autocomplete="off" enterkeyhint="done" placeholder="Add to this day" value="${esc(typed.get(`day ${day}`) || '')}"><button class="line">Add</button></span></label>`}
       ${from ? `<button type="button" class="quiet back" data-a="month" data-day="${day}">Back</button>` : out()}</form>`);
   }
@@ -1354,6 +1354,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
 
   // Something with a time gets a reminder for it, once reminders are on.
   function alarm(made) { if (Remind.isOn()) for (const i of made) if (L.moment(i) > Date.now()) { i.remind = L.moment(i); i.follow = false; } }
+  // Typed under a day on Upcoming or the calendar. If the words named another day, it says where it went.
+  function addUnder(day, text) {
+    let made, away = '';
+    change(() => alarm(made = L.capture(s, text, Date.now(), {}, { dmy, day })), () => { const off = made.filter(i => i.due !== day); return away = off.length ? off.length > 1 ? `${off.length} went to other days` : `Added for ${whenDay(off[0])}` : ''; });
+    return away;
+  }
   // day: for when no other was said, as in Today.
   function put(text, day = '') {
     if (!text.trim()) return;
@@ -1413,7 +1419,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // An Undo still on offer keeps whatever has been written in a note since.
   Lists.use({ s: () => s, esc, open, change, save, toast, render, strip, cut, dayText, about, under, links, linked, row: todoRow, bin: binOf, alarm, play, dmy, due: () => L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0, leave: () => { query = ''; seeking = false; picking = null; adding = ''; },
     // Added to a day in Upcoming. Its box stays, for the next one.
-    onto: (day, text, box) => { change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy }))); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
+    onto: (day, text, box) => { addUnder(day, text); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
     busy: () => drag.busy(), here: () => tab === 'todo' });
   Notes.use({ s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
   Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
@@ -1897,7 +1903,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     } else if (f.id === 'dayform') {
       const text = inBox($('daybox')), day = f.dataset.day;
       if (!text.trim()) return $('daybox').focus();
-      change(() => alarm(L.capture(s, text, Date.now(), { due: day }, { dmy })));
+      $('said').textContent = addUnder(day, text);
       play('add'); typed.set(`day ${day}`);
       $('daybox').value = ''; $('daylist').innerHTML = dayList(day); $('daybox').focus();
     } else if (f.id === 'remindform') {

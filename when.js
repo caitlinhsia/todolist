@@ -364,7 +364,7 @@
         const n = +m[1] || { two: 2, three: 3, four: 4 }[m[1].toLowerCase()] || 1, w = m[3].toLowerCase(), k = dayNo(w);
         return is(plus(/^(?:today|now)$/.test(w) ? today : new RegExp(`^${TOMORROW}$`).test(w) ? plus(today, 1) : coming(today, k), n * (/^w/i.test(m[2]) ? 7 : 1)));
       }) || take(`${lead}(\\d{4})-(\\d\\d)-(\\d\\d)`, m => is(onDay(today, m[2] - 1, +m[3], +m[1])))
-        || take(`${by}(?:today|tdy|2day)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, () => is(today))
+        || take(`${by}(?:today|tdy|2day)(?!\\s+(?:in\\s+the\\s+)?(?:morning|afternoon|evening|night)[\\s,.;!?]*$)`, m => /\bthe\s*$/i.test(t.slice(0, m.index)) && /^\s*today/i.test(m[0]) && /^\s+[a-z]/i.test(t.slice(m.index + m[0].length)) ? false : is(today)) // "watch the today show"
         || take('(?:due|from)\\s+yesterday', () => is(plus(today, -1)))
         || take(`${by}tod`, () => is(today), true)
         || take('tod', m => m.index > 1 || /^T/.test(m[0]) ? false : is(today)) // "tod call mum", but not a person called Tod

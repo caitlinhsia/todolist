@@ -173,3 +173,9 @@ test('several move to a day at once, and what can’t stays', () => {
   L.moveAll(s, [a, b], day(0), now); assert.deepEqual(L.groups(s, now).find(g => g.key === 'today').items.map(i => i.id).sort(), [a, b].sort());
   s.focus = { id: a, since: null, left: 1e5, total: 1e5 }; assert.deepEqual(L.moveAll(s, [a, b], day(7), now), { moved: 1, stayed: 1 }, 'the timer is on it');
 });
+test('typed under a day it is for that day, unless the words name another', () => {
+  const now = at(3), add = (text, day) => { const s = L.empty(now), [i] = L.capture(s, text, now, {}, { day }); return [i.text, i.due, i.at, i.repeat?.unit || '']; };
+  // Wednesday the 3rd, typed under Thursday the 4th unless it says otherwise.
+  for (const [text, ...want] of [['eggs', 'eggs', '2026-06-04', '', ''], ['eggs by friday', 'eggs', '2026-06-05', '', ''], ['gym 5pm', 'gym', '2026-06-04', '17:00', ''], ['run 7am', 'run', '2026-06-04', '07:00', ''], ['call today', 'call', '2026-06-03', '', ''], ['call today at 5', 'call', '2026-06-03', '17:00', ''], ['call in 2 hours', 'call', '2026-06-03', '12:00', ''], ['watch the today show', 'watch the today show', '2026-06-04', '', ''], ['dentist jun 20 at 2', 'dentist', '2026-06-20', '14:00', ''], ['stretch every day', 'stretch', '2026-06-04', '', 'day'], ['trash every monday', 'trash', '2026-06-08', '', 'week'], ['essay p1', 'essay', '2026-06-04', '', '']])
+    assert.deepEqual(add(text, '2026-06-04'), want, text);
+});
