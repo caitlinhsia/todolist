@@ -279,7 +279,7 @@
   }
   // Changes the date, time, priority or repeat, keeping them in step: a repeat needs a date, and a time needs one too.
   function plan(i, set, now) {
-    const was = moment(i), day = i.due;
+    const was = moment(i), day = i.due, before = lead(i);
     for (const k of ['due', 'at', 'pri', 'repeat']) if (k in set) i[k] = set[k];
     if ('repeat' in set && i.repeat && !i.due) i.due = addDays(now, 0);
     // "Every weekday", picked on a Saturday, starts on Monday. A date picked with it is left alone.
@@ -291,7 +291,9 @@
     if ('due' in set || 'repeat' in set || !i.repeat) delete i.base;
     if (i.due !== day) { delete i.pos; delete i.mins; delete i.pin; } // a place among one day's things means nothing on another
     // A reminder for that time moves with it, even one already dealt with.
-    if (was && rung(i) === was) ring(i, moment(i), now);
+    const then = moment(i);
+    if (was && rung(i) === was) ring(i, then, now);
+    else if (before && then && then !== was) ring(i, then - before > now ? then - before : then, now);
   }
   /* Something big, spread over the days it has left. The sums are in pace.js. */
   const open = i => ['inbox', 'today', 'later'].includes(i.state);
@@ -340,11 +342,15 @@
   function ring(i, at, now) { i.remind = at > now ? at : 0; delete i.again; if (at && at <= now) i.again = at; }
   // When its reminder was really for. `late` is there when "Later" on a notification put it off for a few minutes, and counts only until the reminder is changed.
   const rung = i => (i.remind && i.late?.at === i.remind ? i.late.of : i.remind || i.again) || 0;
+  // How long before its time it rings, when "10 minutes before" or "An hour before" was picked. That's kept when the time changes, and for every repeat. 0 for any other.
+  const LEADS = [10 * MIN, 60 * MIN], lead = i => { const m = moment(i), r = rung(i); return m && r && LEADS.find(l => m - r === l) || 0; };
+  // The same for the ring that's coming, which "Later" may have put off to any time.
+  const near = i => (i.late?.at === i.remind ? 0 : lead(i));
   // Silences a reminder that is due by then. One that's further off still has its job to do.
   const hush = (i, by = Infinity) => { if (i.remind && i.remind <= by) { i.again = rung(i); i.remind = 0; } };
   // When a repeating thing's reminder rings for a given date: at its time, or as many days before as it was.
   function ringOn(i, due) {
-    if (i.at) return moment({ due, at: i.at });
+    if (i.at) return moment({ due, at: i.at }) - lead(i);
     const r = new Date(rung(i)), early = Math.min(0, Math.round((W.date(ymd(r)) - W.date(i.base || i.due)) / DAY)), d = W.date(due);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + early, r.getHours(), r.getMinutes()).getTime();
   }
@@ -372,7 +378,7 @@
     const had = rung(i), was = { ...i };
     if (i.base) { i.due = i.base; delete i.base; }
     do i.due = W.next(i.repeat, i.due, now); while (i.at && moment(i) <= now);
-    if (had) ring(i, ringOn(was, i.due), now);
+    if (had) { const at = ringOn(was, i.due); ring(i, at <= now && moment(i) > now ? moment(i) : at, now); }
     if (i.repeat.end && !over(i, i.due)) i.repeat = W.repeat(i.repeat, i.due); // the last one is an ordinary thing
   }
   function moment(i) { if (!i.due || !i.at) return 0; const [y, m, d] = i.due.split('-').map(Number), [h, n] = i.at.split(':').map(Number); return new Date(y, m - 1, d, h, n).getTime(); }
@@ -820,10 +826,15 @@
   // Ready-made times, so nobody has to work one out.
   function times(i, now) {
     const at = (days, h) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d.getTime(); };
-    const out = [['In 10 minutes', now + 6e5], ['In an hour', now + 36e5]];
-    if (new Date(now).getHours() < 17) out.push(['This evening', at(0, 18)]);
-    out.push(['Tomorrow morning', at(1, 9)]);
-    if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) out.push(['The morning it’s due', t]); }
+    // Something with a time to come is reminded of around it. The rest are left out once they'd be too late.
+    const m = moment(i), set = m > now, out = [];
+    if (set) { out.push(['At its time', m]); for (const [name, l] of [['10 minutes before', LEADS[0]], ['An hour before', LEADS[1]]]) if (m - l > now + MIN) out.push([name, m - l]); }
+    const add = (name, t) => { if (!set || t < m) out.push([name, t]); };
+    if (!set || dayOf(m) === dayOf(now)) add('In 10 minutes', now + 6e5);
+    if (!set) add('In an hour', now + 36e5);
+    if (new Date(now).getHours() < 17) add('This evening', at(0, 18));
+    add('Tomorrow morning', at(1, 9));
+    if (i.due) { const [y, m, d] = i.due.split('-').map(Number), t = new Date(y, m - 1, d, 9).getTime(); if (t > at(1, 9)) { const eve = new Date(y, m - 1, d - 1, 18).getTime(); if (eve > at(1, 9)) out.push(['The evening before', eve]); add('The morning it’s due', t); } }
     return out;
   }
   // What a check-in says. n is 0 at the chosen time, then 1 for the follow-up.
@@ -833,6 +844,9 @@
       : ['Time to start, if you’re ready.', 'My last reminder. 5 minutes now, or a new time?'];
     return i.step ? `${lines[n]} ${doNext(i)}` : lines[n];
   }
+  // An early one says when, not to start. If it's to be checked on, that's at its time.
+  const ahead = l => `In ${l === LEADS[0] ? '10 minutes' : 'an hour'}`, clockOf = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const followUp = (i, at, n, blunt, l) => (l ? { at: at + l, body: checkIn(i, 0, blunt) } : { at: at + FOLLOW[n] * MIN, body: checkIn(i, n + 1, blunt) });
   const idOf = key => /^(?:i|f[12]|n\d{1,2})-(.+)$/.exec(key)?.[1] || '';
 
   // What most things have nothing in. Left out of what's stored, which halves it, and put back by clean() and fill().
@@ -887,26 +901,27 @@
   function notices(s, now, tz, apart) {
     const jobs = [], words = {}, busy = s.focus && s.focus.since !== null ? s.focus.since + s.focus.total - s.focus.used : 0;
     for (const i of s.items) if (i.repeat && i.due && (i.remind || i.again) && ['inbox', 'today', 'later'].includes(i.state)) coming(i, now).forEach((at, k) => {
-      const key = `n${Date.parse(ymd(new Date(at))) / DAY % 16}-${i.id}`, say = n => ({ title: i.text, body: i.follow ? checkIn(i, n, s.blunt) : i.step ? doNext(i) : i.at ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow });
+      const key = `n${Date.parse(ymd(new Date(at))) / DAY % 16}-${i.id}`, l = lead(i), body = l ? `${ahead(l)}, at ${clockOf(at + l)}.` : i.follow ? checkIn(i, 0, s.blunt) : i.step ? doNext(i) : i.at ? 'It’s time.' : 'You asked for a reminder.';
       if (at > now + 350 * DAY) return;
-      jobs.push({ key, at }); words[key] = { ...say(0), at };
+      jobs.push({ key, at }); words[key] = { title: i.text, body, stay: i.follow, at };
       // The check-ins of the one before have to be over first: they share a name.
-      if (!k && i.follow && !(i.remind && i.remind + FOLLOW.at(-1) * MIN >= now)) FOLLOW.forEach((mins, n) => {
-        const key = `f${n + 1}-${i.id}`, then = at + mins * MIN;
-        jobs.push({ key, at: then }); words[key] = { ...say(n + 1), at: then };
+      if (!k && i.follow && !(i.remind && followUp(i, i.remind, FOLLOW.length - 1, s.blunt, near(i)).at >= now)) FOLLOW.forEach((mins, n) => {
+        const key = `f${n + 1}-${i.id}`, then = followUp(i, at, n, s.blunt, l);
+        jobs.push({ key, at: then.at }); words[key] = { title: i.text, stay: i.follow, ...then };
       });
     });
     // Nobody needs telling to start what the timer is already on.
     for (const i of s.items) if (i.remind && i.state !== 'done' && !(busy && s.focus.id === i.id && i.remind <= busy)) {
       const key = 'i-' + i.id;
-      words[key] = { title: i.text, body: i.follow ? checkIn(i, 0, s.blunt) : i.step ? doNext(i) : i.remind === moment(i) ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow, at: i.remind };
+      const l = near(i);
+      words[key] = { title: i.text, body: l ? `${ahead(l)}, at ${clockOf(i.remind + l)}.` : i.follow ? checkIn(i, 0, s.blunt) : i.step ? doNext(i) : i.remind === moment(i) ? 'It’s time.' : 'You asked for a reminder.', stay: i.follow, at: i.remind };
       // Ones nearly a year away are booked nearer the time: the server only looks 360 days ahead.
       if (i.remind > now + 350 * DAY) continue;
       if (i.remind > now) jobs.push({ key, at: i.remind });
       // Starting it, finishing it or picking a new time changes i.remind, which cancels these.
       if (i.follow) FOLLOW.forEach((mins, k) => {
-        const key = `f${k + 1}-${i.id}`, at = i.remind + mins * MIN;
-        words[key] = { title: i.text, body: checkIn(i, k + 1, s.blunt), stay: true, at };
+        const key = `f${k + 1}-${i.id}`, { at, body } = followUp(i, i.remind, k, s.blunt, l);
+        words[key] = { title: i.text, body, stay: true, at };
         if (at > now) jobs.push({ key, at });
       });
     }
@@ -939,7 +954,7 @@
     return { jobs: apart ? jobs : together(s, jobs, words, now), words };
   }
 
-  const api = { timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders

@@ -846,3 +846,8 @@ test('several can be finished together, repeats move on, and Undo brings all of 
   assert.deepEqual(await left(), ['Bins']); assert.match(await p.locator('#toast').innerText(), /3 done\. One repeats, and comes back/); assert.equal(await p.locator('.pickbar').count(), 0);
   await p.click('#toast [data-a=undo]'); assert.deepEqual(await left(), ['Bins', 'Read', 'Tea']); assert.equal((await t.saved()).items.length, 3);
 }));
+
+test('Remind me offers the to-do’s own time and before it', opts, () => { const d = new Date(Date.now() + 2 * 864e5); return app({ items: some(1).map(i => ({ ...i, text: 'Dentist', state: 'later', due: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, at: '14:00' })) }, async t => {
+  const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'remind'; b.dataset.id = JSON.parse(localStorage['just-this']).items[0].id; document.querySelector('main').append(b); b.click(); b.remove(); });
+  assert.match((await p.locator('#remindform .ways').innerText()).replace(/\s+/g, ' '), /^At its time .*2:00 PM 10 minutes before .*1:50 PM An hour before .*1:00 PM/); assert.equal(await p.getByRole('button', { name: /^In 10 minutes/ }).count(), 0);
+}); });

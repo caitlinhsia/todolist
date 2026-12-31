@@ -186,3 +186,21 @@ test('a time added to something with a day keeps that day', () => {
   assert.deepEqual(say('call at 8', '2026-06-03'), { due: '2026-06-03', at: '20:00' }, 'eight this morning has gone');
   for (const [text, due] of [['essay 9am', '2026-06-03'], ['essay friday 5pm', '2026-06-04'], ['essay today 5pm', '2026-06-04'], ['gym every mon 5pm', '2026-06-04'], ['essay', '2026-06-04'], ['essay 5pm', '']]) assert.equal(say(text, due), null, text);
 });
+test('a reminder before something’s time is offered, and stays that far before it', () => {
+  const now = at(3), H = 36e5, M = 6e4, make = (text, set = {}) => { const s = L.empty(now), [i] = L.capture(s, text, now); Object.assign(i, set); return [s, i]; };
+  const names = i => L.times(i, now).map(x => x[0]);
+  const [s, gym] = make('gym 5pm');
+  assert.deepEqual(names(gym), ['At its time', '10 minutes before', 'An hour before', 'In 10 minutes']);
+  assert.deepEqual(names(make('gym')[1]), ['In 10 minutes', 'In an hour', 'This evening', 'Tomorrow morning']);
+  assert.deepEqual(names(make('essay jun 9')[1]).slice(-2), ['The evening before', 'The morning it’s due']);
+  const m = L.moment(gym); gym.remind = m - H; gym.follow = true;
+  const { words } = L.notices(s, now), w = words['i-' + gym.id], f = words['f1-' + gym.id];
+  assert.match(w.body, /^In an hour, at 5:00\sPM\.$/); assert.equal(f.at, m, 'checked on at its time'); assert.match(f.body, /^Time to start/);
+  { const off = { ...gym, remind: m - 40 * M, late: { at: m - 40 * M, of: m - H } }, w = L.notices({ ...s, items: [off] }, now).words; assert.match(w['i-' + gym.id].body, /^Time to start/, 'put off with Later'); assert.equal(w['f1-' + gym.id].at, m - 25 * M); }
+  L.plan(gym, { at: '18:30' }, now); assert.equal(gym.remind, L.moment(gym) - H, 'moved with the time');
+  L.plan(gym, { at: '10:30' }, now); assert.equal(gym.remind, L.moment(gym), 'too late for an hour before, so at its time');
+  const [r, run] = make('run every day 5pm'); run.remind = L.moment(run) - 10 * M;
+  L.move(r, run.id, 'done', now); assert.equal(run.due, '2026-06-04'); assert.equal(run.remind, L.moment(run) - 10 * M, 'the next one too');
+  const [q, tea] = make('tea every day 5pm'); tea.remind = now + 25 * M;
+  L.move(q, tea.id, 'done', now); assert.equal(tea.remind, L.moment(tea), 'a one-off time isn’t kept');
+});
