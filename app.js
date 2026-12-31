@@ -649,7 +649,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     return `<section class="band hero"><p class="ja" lang="ja" aria-hidden="true" title="${en.split(',')[0]}">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${back ? midway(i) : i ? `<div class="upnext">${named(i)}<div class="under">${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : '<p></p>'}${lit(i)}</div>
-        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div></div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
+        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div>${nearly() ? `<div class="soonest">${ahead()}</div>` : ''}</div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${aside()}
@@ -795,13 +795,24 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // What the page was drawn for. It goes out of date when it's left open.
   const era = () => `${L.addDays(Date.now(), 0)} ${L.dayOf(Date.now())} ${greeting()[0]}`;
   let drawnFor = '';
+  // What on Home and in today's list depends on the time: which times have gone by, what's nearly here, and how long there is to start something before it.
+  const NEARLY = 30 * 6e4, nearly = () => { const e = nextUp(); return !!e && e.at - Date.now() <= NEARLY; };
+  const byNow = () => { const t = Date.now(), day = L.addDays(t, 0); return `${s.items.filter(i => i.at && i.due === day && i.state !== 'done' && L.moment(i) <= t).length} ${nearly()} ${nearly() && len(current())}`; };
+  let drawnBy = '', looked = 0;
+  // Once a minute, and never under someone's hands.
+  function passing() {
+    const m = Math.floor(Date.now() / 6e4);
+    if (m === looked) return;
+    looked = m;
+    if ((tab === 'home' || (tab === 'todo' && !upcoming() && !picking && !seeking && !view.querySelector('.run,details[open]'))) && !sheet.open && !typing() && drawnBy !== byNow()) render();
+  }
   function render(focusTop) {
     if (early()) return;
     if (drag.busy()) return drag.cancel(); // it draws again once let go
     if (sweep.busy()) return; // so does this
     if (s.focus && (s.focus.id !== resume || (s.focus.since !== null && L.left(s.focus, Date.now()) > 0))) resume = ''; // it's been carried on, or something else has begun
     if (resume !== onOffer()) keepOffer(resume);
-    drawnFor = era(); tints = null;
+    drawnFor = era(); drawnBy = byNow(); tints = null;
     const a = document.activeElement, same = spot(a), sel = a?.selectionStart, inView = view.contains(a);
     // Ticking something off moves on to the next one, not back to the top.
     const ticks = a?.matches('.todo .tick') ? [...view.querySelectorAll('.todo .tick')].filter(e => e.checkVisibility?.() ?? true) : [], near = (ticks[ticks.indexOf(a) + 1] || ticks.at(-2))?.id;
@@ -1291,6 +1302,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (early()) return;
     // Left open overnight: the new day starts by itself, unless something is going on.
     if (drawnFor && (drawnFor !== era() || s.day !== L.dayOf(Date.now())) && !s.focus && !s.rest && !sheet.open && !typing()) { arrive(); return render(); }
+    passing();
     Routines.tick();
     Stickies.quiet(); leftover();
     ambient();

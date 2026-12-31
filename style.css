@@ -110,6 +110,7 @@ body:has(footer[hidden]){--foot:0px}
 @media(hover:hover){.option:hover{background:var(--field)}}
 .next{text-align:center}.next:empty{display:none}
 .ahead{font-weight:500}.ahead small{display:block;color:inherit}
+.soonest{margin-top:20px}
 @media(min-width:760px){
   .now{--rest:352px}
   /* The box for stray thoughts sits under the task, on the scene itself. */

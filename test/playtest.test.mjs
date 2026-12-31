@@ -909,3 +909,14 @@ test('Plan my day keeps a call for its time, and Home does not call it due', opt
     await t.to('todo'); await p.getByRole('button', { name: 'Plan my day' }).first().click(); assert.match(await p.locator('#dp-said').innerText(), /^Done by 10:15.* if you start now\. After that: Call grandma at 7:30/);
   });
 });
+test('left open, Home keeps up with the time: what is nearly here, how long there is, and what has gone by', opts, async () => {
+  const d = h => { const x = new Date(); x.setHours(Math.floor(h), Math.round(h % 1 * 60), 0, 0); return x; }, n = d(12), due = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, [a, b] = some(2);
+  await app({ seen: n.getTime(), day: due, items: [{ ...a, text: 'Essay', due, at: '17:00', pri: 1 }, { ...b, text: 'Dentist', due, at: '16:00' }] }, async t => {
+    const { p } = t, says = async (h, x) => { await p.clock.setFixedTime(d(h)); await p.waitForFunction(x => new RegExp(x).test(document.querySelector('.hero').innerText.replace(/\s+/g, ' ')), x, { timeout: 4000 }); };
+    await p.clock.setFixedTime(d(12)); await t.again(); assert.equal(await p.locator('.hero .ahead').count(), 0, 'not hours before');
+    await says(15 + 50 / 60, 'Due today, 5:00 PM Start 5 min .*Dentist 4:00 PM, in 10 min');
+    await p.locator('#new').fill('half a thou'); await p.clock.setFixedTime(d(17.5)); await p.waitForTimeout(1300);
+    assert.match(await p.locator('.hero').innerText(), /Due today/, 'not under someone’s hands'); assert.equal(await p.locator('#new').inputValue(), 'half a thou');
+    await p.locator('h1').first().click(); await p.locator('#new').evaluate(e => e.blur()); await says(17 + 32 / 60, 'Was 5:00 PM'); assert.equal(await p.locator('.hero .ahead').count(), 0); assert.equal(await p.locator('#new').inputValue(), 'half a thou');
+  });
+});
