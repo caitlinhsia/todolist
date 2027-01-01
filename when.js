@@ -67,7 +67,7 @@
   const nth = w => { const [a, b] = w.toLowerCase().split(/[ -]/); return b ? (TENS.indexOf(a) + 2) * 10 + NTHS.indexOf(b) + 1 : { twentieth: 20, thirtieth: 30 }[a] || NTHS.indexOf(a) + 1; };
   const swap = (t, src, fn) => t.replace(new RegExp(`(?<![\\w'’-])${src}(?![\\w'’-])`, 'gi'), fn);
   // Other ways to say how often, put the usual way.
-  function often(t, now) {
+  function often(t, now, not) {
     const NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], TIMED = '(?=[\\s,]+(?:(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))';
     t = t.replace(/^\s*every\s+(morning|afternoon|evening|night)((?:\s+(?:at|@)\s*\d{1,2}(?::\d\d)?(?:\s*[ap]\.?m)?)?)\s+(?!(?:at|@|until|till|from|starting|except|but|for|and|or)\b)(\S.*?)\s*$/i, ' $3 every $1$2 ') // "every morning stretch"
       .replace(/(?<=\S\s+)in\s+the\s+(morning|afternoon|evening)s(?=[\s,.;!?]*$)/i, 'every $1')
@@ -81,6 +81,10 @@
         return `every ${NAMES.filter((_, k) => !off.includes(k)).join(', ')}`;
       });
     t = t.replace(/(?<=\s)(1[0-2]|[1-9])(?:\s*([ap])\.?m)?\s+or\s+(?=(?:1[0-2]|[1-9])(?::[0-5]\d)?\s*[ap]\.?m\b)/i, (m, h, half) => `${h}${half ? `${half}m` : ''}-`); // "call mom 3 or 4pm"
+    t = t.replace(/(?<=\s)(?<!\b(?:stop|come|drop|swing|drive|pass|go|stand)\s+)by\s+(?=(?:tonight|this\s+(?:morning|afternoon|evening))(?:[\s,.;!?]|$))/i, '') // "done by tonight", but not "stop by tonight"
+      .replace(/(?:\s*[,(–-]\s*|\s+)(?<!\b(?:is|are|was|be|this|that|not|so|very|really|a)\s+)(high|medium|low)\s+priority\)?(?=[\s.;!]*$)/i, (m, p) => not.includes('pri') ? m : ` p${{ h: 1, m: 2, l: 3 }[p[0].toLowerCase()]}`)
+      .replace(/(?<=\s)(\d)\s*h(?:(?:ou)?rs?)?\s*(?:and\s+)?([1-5]\d|5)\s*m(?:in(?:ute)?s?)?(?=[\s,.;!?]|$)/i, (m, h, n) => `${h * 60 + +n} min`) // "1h30m"
+      .replace(/(?<=\s)(?:(an)\s+hour\s+and\s+a\s+half|half\s+an\s+hour|(?:a\s+)?half\s+hour)(?=[\s,.;!?]*$)/i, (m, an) => an ? '90 min' : '30 min');
     // "trip mon to thurs" happens once, and starts on the Monday. "Mon-fri" could be every week, so it's left alone.
     if (!/^\s*(?:move|change|switch|swap|reschedule|push|shift)\b/i.test(t)) t = t.replace(new RegExp(`(?<=\\S\\s+)(?<!\\bevery\\s+)(?:(?:from|on)\\s+)?(${DAY})\\s*(?:-|–|to|thru|through)\\s*(${DAY})(?=[\\s,.;!?]*$)`, 'i'), (m, a, b) => dayNo(a) === dayNo(b) || (dayNo(a) === 1 && dayNo(b) === 5 && /[-–]/.test(m)) ? m : `${a}-${b} on ${a}`);
     // "every day for 10 days": the last one, from today.
@@ -90,9 +94,9 @@
     });
     return t;
   }
-  function heard(raw, now) {
+  function heard(raw, now, not = []) {
     const to12 = h => (h + 11) % 12 + 1, hour = w => /\d/.test(w) ? +w : count(w), THEN = `(?=[\\s,.;!?]*(?:$|(?:on|every|next|this|in the|today|tonight|tomorrow|${DAY}|${MONTH})(?:\\s|$)))`;
-    let t = often(raw, now);
+    let t = often(raw, now, not);
     t = t.replace(/(?<=[\s–-])(1[0-2]|[1-9])([0-5]\d)(?=[ap]\.?m\b|\s+pm\b|\s+am[\s,.;!?]*$)/gi, '$1:$2'); // "330pm"
     if (new RegExp(`(?<=\\s)(?:${DAY}|today|${TOMORROW})(?=[\\s,.;!?@]|$)`, 'i').test(t)) t = t.replace(/(?<=\s)@\s*(?=\d{1,2}(?::\d\d)?(?:\s|[,.;!?]*$))/, 'at '); // "lab thurs @ 3", but not "eggs @ 3"
     t = t.replace(/(?<=\s)(?<!\b(?:every|each)\s+)((?:due|by|on)\s+)?(?:the\s+)?last\s+day\s+of\s+(?:the|this)\s+month(?=[\s,.;!?]*$)/i, 'end of the month');
@@ -207,10 +211,10 @@
     return out;
   }
   function understand(raw, now, opts) {
-    const own = told(raw), as = heard(own, now), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long]);
+    const own = told(raw), as = heard(own, now, opts?.not), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long, r.pri]);
     let r = plain;
     // The words are only changed where that found something.
-    if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain) || (x.due && /^\s*due\s[^:]*\d:\s/i.test(own))) r = x; }
+    if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain) || (x.due && /\sby[\s.!]*$/i.test(plain.text) && !/\sby[\s.!]*$/i.test(x.text)) || (x.due && /^\s*due\s[^:]*\d:\s/i.test(own))) r = x; }
     // A full stop left behind by what was taken out.
     return r.text !== own.trim() && /[^.]\.\s*$/.test(own) ? { ...r, text: r.text.replace(/([^.])\.$/, '$1') } : r;
   }

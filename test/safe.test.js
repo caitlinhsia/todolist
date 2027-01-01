@@ -143,3 +143,9 @@ test('two times a day makes a to-do for each, so neither reminder is lost', () =
   assert.deepEqual(add('call mom 3 or 4pm'), ['call mom 3-4pm 01-05 15:00 false']);
   assert.equal(add('pills 8am and 8pm daily', { at: '09:00' }).length, 1, 'a time picked by hand wins'); assert.equal(add('pills 8am and 8pm daily', {}, false).length, 1);
 });
+
+test('"every morning and night" is two to-dos', () => {
+  const now = new Date(2027, 0, 4, 8).getTime(), add = x => L.capture(L.empty(now), x, now, {}, { each: true }).map(i => `${i.text}${i.repeat ? ' R' : ''}`);
+  for (const x of ['meds every morning and night', 'meds morning and night every day', 'meds in the morning and at night every day', 'meds daily morning and night']) assert.deepEqual(add(x), ['meds in the morning R', 'meds at night R'], x);
+  assert.equal(add('meds morning and night').length, 1); assert.equal(add('run every morning and fri').length, 1);
+});

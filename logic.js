@@ -264,6 +264,8 @@
   // opts.day: the day it's typed under. That's when it's for, unless the words name another ("eggs by friday"). A time by itself is on that day.
   // "pills 8am and 8pm daily" is two to-dos, so each one gets its own reminder and its own tick.
   function doses(line) {
+    const two = /^(.*?\S)\s+(?:every\s+morning\s+(?:and|&)\s+(?:every\s+)?(night|evening)|(?:every\s+day|daily|each\s+day)\s+(?:in\s+the\s+)?morning\s+(?:and|&)\s+(?:at\s+)?(night|evening)|(?:in\s+the\s+)?morning\s+(?:and|&)\s+(?:at\s+)?(night|evening)\s+(?:every\s*day|daily))\s*$/i.exec(line);
+    if (two) return [`${two[1]} every morning`, `${two[1]} every ${(two[2] || two[3] || two[4]).toLowerCase()}`];
     const T = '(?:(?:1[0-2]|[1-9])(?::[0-5]\\d)?(?:\\s*[ap]\\.?m\\b\\.?)?|noon)', m = new RegExp(`^(.*?\\S)\\s+((?:at|@)\\s*)?(${T}(?:(?:\\s*[,/&+]\\s*(?:and\\s+)?|\\s+and\\s+)(?:at\\s+)?${T})+)(?=\\s*$|\\s+(?:on|every|each|daily|today|tonight|tomorrow|tmrw?|until|for|this|next|mon|tue|wed|thu|fri|sat|sun))(.*)$`, 'i').exec(line.replace(new RegExp(`^\\s*(${T}(?:\\s*(?:[,/&+]|and)\\s*${T})+)\\s+(?!(?:on|every|each|daily|today|tomorrow)\\b)(\\S.*)$`, 'i'), '$2 $1')); // "8am and 8pm pills"
     if (!m) return [line];
     const all = m[3].match(new RegExp(T, 'gi')), half = t => /noon|[ap]\.?m/i.test(t);

@@ -392,3 +392,13 @@ test('more ways to say how often, and trips that run over several days', () => {
     ['piano mon-thurs 5pm', 'piano', '2027-01-04', 'Every Mon, Tue, Wed, Thu'], ['trip fri to sun', 'trip fri-sun', '2027-01-08', ''], ['trip mon to fri', 'trip mon-fri', '2027-01-11', ''], ['email everyone except mia', 'email everyone except mia', '', ''],
   ]) assert.deepEqual(p(t), want, t);
 });
+
+test('priorities in words, lengths in hours and minutes, and "by tonight"', () => {
+  const p = t => { const r = W.parse(t, new Date(2027, 0, 4, 16, 10).getTime(), {}); return [r.text, r.due, r.pri, r.long || 0]; };
+  for (const [t, ...want] of [
+    ['essay, due jan 20, high priority', 'essay', '2027-01-20', 1, 0], ['essay jan 20 medium priority', 'essay', '2027-01-20', 2, 0], ['essay (low priority)', 'essay', '', 3, 0], ['low priority stuff', 'low priority stuff', '', 0, 0], ['is this high priority', 'is this high priority', '', 0, 0],
+    ['study 1h30m', 'study', '', 0, 90], ['study 2 hours 15 min fri', 'study', '2027-01-08', 0, 135], ['study half an hour', 'study', '', 0, 30], ['study an hour and a half', 'study', '', 0, 90],
+    ['finish essay by tonight', 'finish essay', '2027-01-04', 0, 0], ['stop by tonight', 'stop by', '2027-01-04', 0, 0],
+  ]) assert.deepEqual(p(t), want, t);
+  { const r = W.parse('birthday sam every march 3 high priority', new Date(2027, 0, 4).getTime(), { not: ['pri'] }); assert.deepEqual([r.text, r.pri, !!r.repeat], ['birthday sam high priority', 0, true]); }
+});
