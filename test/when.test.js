@@ -382,3 +382,13 @@ test('a weekday said with its number, hours of work, and the eight o’clock sti
   ]) assert.deepEqual(p(t), want, t);
   assert.deepEqual(p('study at 8', 7).slice(1), ['2027-01-04', '08:00']); assert.deepEqual(p('study at 8', 21).slice(1), ['2027-01-05', '08:00']); assert.deepEqual(p('call dad at 10', 19).slice(1), ['2027-01-04', '22:00']);
 });
+
+test('more ways to say how often, and trips that run over several days', () => {
+  const p = t => { const r = W.parse(t, new Date(2027, 0, 4, 16, 10).getTime(), {}); return [r.text, r.due, r.repeat ? W.repeatText(r.repeat, r.due) : '']; }; // a Monday
+  for (const [t, ...want] of [
+    ['birthday sam every march 3', 'birthday sam', '2027-03-03', 'Every year'], ['gym every m w f', 'gym', '2027-01-04', 'Every Mon, Wed, Fri'], ['every morning stretch', 'stretch in the morning', '2027-01-04', 'Every day'],
+    ['pack lunch every school day', 'pack lunch', '2027-01-04', 'Every weekday'], ['essay about school days', 'essay about school days', '', ''], ['walk every day except sunday', 'walk', '2027-01-04', 'Every Mon, Tue, Wed, Thu, Fri, Sat'], ['walk daily except weekends', 'walk', '2027-01-04', 'Every weekday'],
+    ['antibiotics every day for 10 days', 'antibiotics', '2027-01-04', 'Every day until Jan 13'], ['every day for 2 weeks antibiotics', 'antibiotics', '2027-01-04', 'Every day until Jan 17'], ['read every day for 20 min', 'read', '2027-01-04', 'Every day'], ['save for 2 weeks trip', 'save for 2 weeks trip', '', ''],
+    ['piano mon-thurs 5pm', 'piano', '2027-01-04', 'Every Mon, Tue, Wed, Thu'], ['trip fri to sun', 'trip fri-sun', '2027-01-08', ''], ['trip mon to fri', 'trip mon-fri', '2027-01-11', ''], ['email everyone except mia', 'email everyone except mia', '', ''],
+  ]) assert.deepEqual(p(t), want, t);
+});

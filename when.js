@@ -66,9 +66,32 @@
   const count = w => w.toLowerCase().split(/[ -]/).reduce((n, x) => n + (ONES.indexOf(x) + 1 || (TENS.indexOf(x) + 2) * 10), 0);
   const nth = w => { const [a, b] = w.toLowerCase().split(/[ -]/); return b ? (TENS.indexOf(a) + 2) * 10 + NTHS.indexOf(b) + 1 : { twentieth: 20, thirtieth: 30 }[a] || NTHS.indexOf(a) + 1; };
   const swap = (t, src, fn) => t.replace(new RegExp(`(?<![\\w'’-])${src}(?![\\w'’-])`, 'gi'), fn);
-  function heard(raw) {
+  // Other ways to say how often, put the usual way.
+  function often(t, now) {
+    const NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], TIMED = '(?=[\\s,]+(?:(?:at|by|@)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))';
+    t = t.replace(/^\s*every\s+(morning|afternoon|evening|night)((?:\s+(?:at|@)\s*\d{1,2}(?::\d\d)?(?:\s*[ap]\.?m)?)?)\s+(?!(?:at|@|until|till|from|starting|except|but|for|and|or)\b)(\S.*?)\s*$/i, ' $3 every $1$2 ') // "every morning stretch"
+      .replace(/(?<=\S\s+)in\s+the\s+(morning|afternoon|evening)s(?=[\s,.;!?]*$)/i, 'every $1')
+      .replace(new RegExp(`(?<=\\s|^)every\\s+(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=[\\s,.;!?]|$)`, 'i'), 'every year on $1 $2') // "birthday every march 3"
+      .replace(/(?<=\s|^)(?:every|each|on)\s+school\s*days(?=[\s,.;!?]*$)|(?<=\s|^)(?:every|each)\s+school\s*day(?=[\s,.;!?]|$)/i, 'every weekday')
+      .replace(/(?<=\s|^)every\s+wk(?=[\s,.;!?]|$)/i, 'every week')
+      .replace(/(?<=\s|^)every\s+m[\s,/]+w[\s,/]+f(?=[\s,.;!?]|$)/i, 'every mon, wed, fri')
+      .replace(new RegExp(`(?<=\\s|^)(?:(every\\s+)|on\\s+)?mon(?:day)?\\s*(?:-|–|to|thru|through)\\s*(${WED}|weds?|${THU}|thu(?:rs?)?)(?=[\\s,.;!?]|$)`, 'i'), (m, every, end, at, all) => every || new RegExp(`^${TIMED}`, 'i').test(all.slice(at + m.length)) ? `every mon, tue, wed${/^t/i.test(end) ? ', thu' : ''}` : m)
+      .replace(new RegExp(`(?<=\\s|^)(?:every\\s*day|daily)\\s+(?:except|but\\s+not|but)\\s+(?:for\\s+|on\\s+)?(?:the\\s+)?(weekends?|${DAY}(?:(?:\\s*[,/&+]\\s*|\\s+(?:and|or)\\s+)${DAY})*)(?=[\\s,.;!?]|$)`, 'i'), (m, out) => {
+        const off = /^w\w*end/i.test(out) ? [0, 6] : out.match(new RegExp(DAY, 'gi')).map(dayNo);
+        return `every ${NAMES.filter((_, k) => !off.includes(k)).join(', ')}`;
+      });
+    // "trip mon to thurs" happens once, and starts on the Monday. "Mon-fri" could be every week, so it's left alone.
+    if (!/^\s*(?:move|change|switch|swap|reschedule|push|shift)\b/i.test(t)) t = t.replace(new RegExp(`(?<=\\S\\s+)(?<!\\bevery\\s+)(?:(?:from|on)\\s+)?(${DAY})\\s*(?:-|–|to|thru|through)\\s*(${DAY})(?=[\\s,.;!?]*$)`, 'i'), (m, a, b) => dayNo(a) === dayNo(b) || (dayNo(a) === 1 && dayNo(b) === 5 && /[-–]/.test(m)) ? m : `${a}-${b} on ${a}`);
+    // "every day for 10 days": the last one, from today.
+    if (now && /\b(?:every|daily)\b/i.test(t) && !/\b(?:until|till|starting|beginning|from)\b/i.test(t)) t = t.replace(/^\s*(every\s*day|daily)\s+(for\s+(?:the\s+next\s+)?(?:a|\d{1,2})\s+(?:day|week)s?)\s+(\S.*?)\s*$/i, '$3 $1 $2').replace(/(?<=\s)for\s+(?:the\s+next\s+)?(a|\d{1,2})\s+(day|week)s?(?=[\s,.;!?]*$)/i, (m, n, u) => {
+      const d = plus(new Date(now), (+n || 1) * (/^w/i.test(u) ? 7 : 1) - 1);
+      return `until ${['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][d.getMonth()]} ${d.getDate()}`;
+    });
+    return t;
+  }
+  function heard(raw, now) {
     const to12 = h => (h + 11) % 12 + 1, hour = w => /\d/.test(w) ? +w : count(w), THEN = `(?=[\\s,.;!?]*(?:$|(?:on|every|next|this|in the|today|tonight|tomorrow|${DAY}|${MONTH})(?:\\s|$)))`;
-    let t = raw;
+    let t = often(raw, now);
     t = t.replace(/(?<=[\s–-])(1[0-2]|[1-9])([0-5]\d)(?=[ap]\.?m\b|\s+pm\b|\s+am[\s,.;!?]*$)/gi, '$1:$2'); // "330pm"
     if (new RegExp(`(?<=\\s)(?:${DAY}|today|${TOMORROW})(?=[\\s,.;!?@]|$)`, 'i').test(t)) t = t.replace(/(?<=\s)@\s*(?=\d{1,2}(?::\d\d)?(?:\s|[,.;!?]*$))/, 'at '); // "lab thurs @ 3", but not "eggs @ 3"
     t = t.replace(/(?<=\s)(?<!\b(?:every|each)\s+)((?:due|by|on)\s+)?(?:the\s+)?last\s+day\s+of\s+(?:the|this)\s+month(?=[\s,.;!?]*$)/i, 'end of the month');
@@ -183,7 +206,7 @@
     return out;
   }
   function understand(raw, now, opts) {
-    const own = told(raw), as = heard(own), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long]);
+    const own = told(raw), as = heard(own, now), plain = read(own, now, opts), found = r => JSON.stringify([r.due, r.at, r.repeat, r.long]);
     let r = plain;
     // The words are only changed where that found something.
     if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain) || (x.due && /^\s*due\s[^:]*\d:\s/i.test(own))) r = x; }
