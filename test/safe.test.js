@@ -126,3 +126,9 @@ test('what is next is still said between midnight and four', () => {
   Object.assign(a, { due: '2026-06-03', at: '01:30' }); Object.assign(b, { text: 'Movie with Sam', due: '2026-06-02', at: '23:58' });
   assert.equal(L.nextUp(s, '', now, null)?.title, a.text); assert.equal(L.justBegun(s, '', new Date(2026, 5, 3, 0, 3).getTime())?.title, 'Movie with Sam');
 });
+
+test('an appointment is not something to start early or catch up on, but a missed call can still be made', () => {
+  const at = (d, h) => new Date(2027, 0, d, h).getTime(), s = L.empty(at(4, 9)); L.capture(s, 'dentist today 4pm p1\nlab report today\ncall grandma today 10am', at(4, 9)); const names = t => L.suggest(s, t).map(i => i.text), d = s.items.find(i => i.text === 'dentist');
+  assert.equal(names(at(4, 9)).at(-1) !== 'lab report' && names(at(4, 9))[0], 'lab report'); assert.equal(names(at(4, 16))[0], 'dentist', 'while it is on'); assert.equal(names(at(5, 9)).at(-1), 'dentist');
+  assert.equal(L.bygone(d, at(5, 9)), true); assert.equal(L.bygone(s.items.find(i => /grandma/.test(i.text)), at(5, 9)), false); assert.equal(L.waits(s.items.find(i => /lab/.test(i.text)), at(5, 9)), false);
+});

@@ -950,3 +950,12 @@ test('Find is right on Lists, and says when what you want was deleted', opts, ()
   assert.equal(await says('ukulele'), 'One match was deleted. Recently deleted'); assert.equal(await says('zzzz'), 'Nothing found.'); assert.doesNotMatch(await says('Thing 1'), /deleted/);
   await says('ukulele'); await p.click('#found [data-a=binned]'); assert.match(await p.locator('dialog[open]').innerText(), /ukulele/);
 }));
+test('Home suggests what can be started, not an appointment hours away or gone by', opts, async () => {
+  const items = [it('a', 'Dentist', { due: '2027-06-01', at: '16:00', state: 'later', pri: 1 }), it('b', 'Lab report', { due: '2027-06-01', state: 'later' })];
+  await app({ day: '2027-06-01', items }, async t => {
+    const { p } = t, hero = async () => (await p.locator('.hero .upnext').innerText()).replace(/\s+/g, ' ');
+    await p.clock.setFixedTime(new Date(2027, 5, 1, 10)); await t.again(); await t.to('home'); assert.match(await hero(), /^Lab report .*Start 15 min/);
+    await p.locator('.hero .tick').first().click(); await p.waitForFunction(() => /Dentist/.test(document.querySelector('.hero').innerText)); assert.doesNotMatch(await hero(), /Start/);
+    await p.clock.setFixedTime(new Date(2027, 5, 2, 10)); await t.again(); await t.to('todo'); assert.match((await p.locator('.todo').filter({ hasText: 'Dentist' }).first().innerText()).replace(/\s+/g, ' '), /Was yesterday, 4:00/);
+  });
+});

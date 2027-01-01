@@ -390,7 +390,8 @@ test('picking for you stays with today until it’s done, and never picks what�
   for (let k = 0; k < 20; k++) { const i = L.pickForMe(s, now + k, Math.random, up); assert.ok(['quiz', 'essay'].includes(i.text), i.text); assert.notEqual(i.id, up); L.bringUp(s, i.id, now + k, true); up = i.id; seen.add(i.text); }
   assert.equal(seen.size, 2);
   for (const i of s.items.filter(i => i.state === 'today')) L.move(s, i.id, 'done', now);
-  assert.equal(L.pickForMe(s, now).text, 'dentist', 'then what’s next');
+  for (let k = 0; k < 20; k++) assert.equal(L.pickForMe(s, now).text, 'pay rent', 'then what’s next, but not an appointment that can’t be started yet');
+  L.move(s, s.items.find(i => i.text === 'pay rent').id, 'done', now); assert.equal(L.pickForMe(s, now).text, 'dentist', 'unless that is all there is');
 });
 
 const W = require('../when.js');

@@ -140,7 +140,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (i.due === L.addDays(now, 1)) return by('tomorrow');
     const o = i.due > L.addDays(now, 0) && i.due < L.addDays(now, 7) ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' };
     // Said plainly, not as something missed.
-    if (i.due < L.addDays(now, 0)) return `From ${i.due === L.addDays(now, -1) ? 'yesterday' : date.toLocaleDateString([], i.due > L.addDays(now, -7) ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
+    if (i.due < L.addDays(now, 0)) return `${L.bygone(i, now) ? 'Was' : 'From'} ${i.due === L.addDays(now, -1) ? 'yesterday' : date.toLocaleDateString([], i.due > L.addDays(now, -7) ? { weekday: 'long' } : { day: 'numeric', month: 'short' })}`;
     return by(date.toLocaleDateString([], o));
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -263,7 +263,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const t = Date.now(), mine = L.inState(s, 'today').find(i => !L.rested(i, t));
     if (mine) return mine;
     // Lists go by time. What to do next goes by what matters most first, unless the first was put there by hand.
-    const all = list().filter(i => !L.rested(i, t) && !L.early(i, t)), now = new Set(L.groups(s, t).find(g => g.key === 'today')?.items || []), day = L.addDays(t, 0);
+    // An appointment isn't started early, so anything else comes before it.
+    const some = list().filter(i => !L.rested(i, t) && !L.early(i, t)), free = some.filter(i => !L.waits(i, t)), all = some[0]?.pos || !free.length ? some : free, now = new Set(L.groups(s, t).find(g => g.key === 'today')?.items || []), day = L.addDays(t, 0);
     return !all[0] || all[0].pos ? all[0] : all.filter(i => now.has(i) && !(i.due < day && i.pri !== 1)).reduce((a, b) => (b.pri || 4) < (a.pri || 4) ? b : a, all[0]);
   };
   // Rounds, when they're chosen on the Timer.
@@ -412,8 +413,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // The day, in words, with a colour of its own. The words say it all, so the colour is never the only sign.
   function whenTag(i) {
     if (!i.due) return '';
-    const n = Math.round((When.date(i.due) - When.date(L.addDays(Date.now(), 0))) / L.DAY), kind = n < 0 ? 'late' : !n ? 'now' : n === 1 ? 'tom' : n < 8 ? 'week' : 'far';
-    return `<span class="dw d-${kind}">${esc(dayText(i.due) + (past(i) ? `, was ${atText(i)}` : atText(i) ? `, ${atText(i)}` : ''))}</span>`;
+    const n = Math.round((When.date(i.due) - When.date(L.addDays(Date.now(), 0))) / L.DAY), gone = n < 0 && L.bygone(i, Date.now()), kind = gone ? 'far' : n < 0 ? 'late' : !n ? 'now' : n === 1 ? 'tom' : n < 8 ? 'week' : 'far';
+    return `<span class="dw d-${kind}">${esc((gone ? dayText(i.due).replace(/^From/, 'Was') : dayText(i.due)) + (past(i) ? `, was ${atText(i)}` : atText(i) ? `, ${atText(i)}` : ''))}</span>`;
   }
   // The line under a name: the day first, then the rest.
   const under = (i, g, apart, first = '') => [first && esc(first), i.state === 'note' ? '' : whenTag(i), esc(about(i, g, apart, true))].filter(Boolean).join(' · ');
@@ -649,7 +650,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     return `<section class="band hero"><p class="ja" lang="ja" aria-hidden="true" title="${en.split(',')[0]}">${ja}</p>
       <div class="hello"><h1 tabindex="-1">${en}</h1><p>${welcome || day}</p></div>
       ${back ? midway(i) : i ? `<div class="upnext">${named(i)}<div class="under">${f ? `<p>${[timing(f, t), esc(sofar(i))].filter(Boolean).join(' · ')}</p>` : about ? `<p>${esc(about)}</p>` : '<p></p>'}${lit(i)}</div>
-        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div>${nearly() ? `<div class="soonest">${ahead()}</div>` : ''}</div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
+        <div class="row">${f ? '<button class="main" data-a="go" data-to="timer">Back to it</button>' : `${L.waits(i, t) && i.state !== 'today' ? '' : act('start', i, s.rest?.r && s.rest.id === i.id ? `Start round ${s.rest.r.k}` : rounds() ? `Start ${rounds().of} rounds` : `Start ${len(i)} min`, 'main')}${every.length > 1 ? '<button class="line" data-a="choose">Something else</button>' : ''}`}</div>${nearly() ? `<div class="soonest">${ahead()}</div>` : ''}</div>` : `<div class="upnext"><h2>${cleared() ? 'All done for now' : 'What’s on your mind?'}</h2>${cleared() ? '<p>Rest, or add something.</p>' : ''}</div>`}</section>
       <div class="home">
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${aside()}

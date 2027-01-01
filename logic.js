@@ -751,7 +751,7 @@
 
   // What to offer when choosing: dates and reminders first, then what was left over, then the newest.
   function suggest(s, now) {
-    const today = addDays(now, 0), rank = i => pressing(i, now) || spreading(i) ? 0 : i.carried ? 1 : 2;
+    const today = addDays(now, 0), rank = i => waits(i, now) && !(i.remind > 0 && i.remind <= now) ? 3 : pressing(i, now) || spreading(i) ? 0 : i.carried ? 1 : 2;
     // What's due now comes before what slipped, and the latest slip before older ones.
     const near = (a, b) => (a.due < today) - (b.due < today) || (a.due < today ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due));
     return s.items.filter(i => (i.state === 'inbox' || i.state === 'later') && !rested(i, now) && !early(i, now) && !resting(i, now))
@@ -759,7 +759,7 @@
   }
   // `not` is the one that's up already. What's left of today comes before anything that's for another day, even if it was up before.
   function pickForMe(s, now, rnd = Math.random, not = '') {
-    const all = suggest(s, now).filter(i => i.id !== not), today = addDays(now, 0), ahead = i => !i || (i.due > today && !(i.remind > 0 && i.remind <= now));
+    const some = suggest(s, now).filter(i => i.id !== not), free = some.filter(i => !waits(i, now) || (i.remind > 0 && i.remind <= now)), all = free.length ? free : some, today = addDays(now, 0), ahead = i => !i || (i.due > today && !(i.remind > 0 && i.remind <= now));
     const left = ahead(all[0]) ? s.items.filter(i => i.state === 'today' && i.id !== not && !rested(i, now)) : [];
     if (left.length) return left[Math.floor(rnd() * left.length)];
     if (!all.length) return null;
@@ -972,7 +972,11 @@
   const MEET = /^\s*(?:call|phone|facetime|zoom|meet|pick\s+up|drop\s+off|visit)\b|\b(?:dentist|doctor|orthodontist|therapy|therapist|haircut|appointment|appt|interview|meeting|party|dinner|lunch|brunch|movies?|concert|game|match|practice|rehearsal|recital|class|lesson|tutoring|gym|yoga|church|flight)\b/i;
   const meets = i => !!i?.at && !!i.text && MEET.test(i.text) && !WORK.test(i.text);
 
-  const api = { justBegun, meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  // It has its own time, and this isn't it: nothing to start early, or to catch up on.
+  // A call that was missed can still be made.
+  const bygone = (i, now) => meets(i) && !/^\s*(?:call|phone|facetime)\b/i.test(i.text) && now - moment(i) >= 60 * MIN, waits = (i, now) => bygone(i, now) || (meets(i) && moment(i) > now);
+
+  const api = { waits, bygone, justBegun, meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
