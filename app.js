@@ -1388,13 +1388,20 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     change(() => alarm(made = L.capture(s, text, Date.now(), {}, { dmy, day })), () => { const off = made.filter(i => i.due !== day); return away = off.length ? off.length > 1 ? `${off.length} went to other days` : `Added for ${whenDay(off[0])}` : ''; });
     return away;
   }
+  // Before four in the morning, "tomorrow" often means the day that has already begun. It isn't guessed: the day is named, and the other one is a press away.
+  const weekday = day => When.date(day).toLocaleDateString([], { weekday: 'long' }), askRemind = i => `<button data-a="remind" data-id="${esc(i.id)}" data-at="${L.moment(i)}">Remind me</button>`;
+  function unslept(i, text) {
+    const t = Date.now(), today = L.addDays(t, 0);
+    return today !== L.dayOf(t) && i.due === L.addDays(t, 1) && !i.repeat && (!i.at || L.moment({ ...i, due: today }) > t) && /\b(?:tom|tmr|tmm|tmw|2mor?r?o)/i.test(text);
+  }
   // day: for when no other was said, as in Today.
   function put(text, day = '') {
     if (!text.trim()) return;
     let made = [];
     change(() => { made = L.capture(s, text, Date.now(), chosen, { dmy, keep: Ink.plain() }); if (day && !('due' in chosen)) for (const i of made) if (!i.due) L.plan(i, { due: day }, Date.now()); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
       const [i] = made, timed = made.length === 1 && L.moment(i) > Date.now() && !i.remind;
-      return made.length > 1 ? `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? `<button data-a="remind" data-id="${esc(i.id)}" data-at="${L.moment(i)}">Remind me</button>` : ''];
+      if (made.length === 1 && unslept(i, text)) return [`Added for ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, `<button data-a="daybefore" data-id="${esc(i.id)}">Make it ${weekday(L.addDays(Date.now(), 0))}</button>`];
+      return made.length > 1 ? `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
     });
     play('add');
     // Heard back, so what was said or typed can be checked without reading it.
@@ -1709,6 +1716,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     spice: d => spice(d.k, d.id),
     remind: d => { remind(L.get(s, d.id), sheet.open && $('e-text')?.dataset.id === d.id); if (d.at) setRemind(d.id, +d.at); },
     setremind: d => setRemind(d.id, +d.at),
+    daybefore: d => change(() => { const i = L.get(s, d.id); if (i) L.plan(i, { due: L.addDays(Date.now(), 0) }, Date.now()); }, () => { const i = L.get(s, d.id); return i ? [`Moved to today, ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, L.moment(i) > Date.now() && !i.remind ? askRemind(i) : ''] : ''; }),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
     noticeson: () => withNotices(() => { save(); notify(); const n = timely(); $('said').textContent = `Notifications are on.${n ? ` ${n === 1 ? 'The to-do' : `The ${n} to-dos`} with a time will remind you.` : ''}`; }),

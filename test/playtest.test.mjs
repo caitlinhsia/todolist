@@ -934,3 +934,12 @@ test('after midnight, before the day turns over, Upcoming still says what is ove
   const { p } = t; await p.clock.setFixedTime(new Date(2027, 0, 2, 1)); await t.again(); await t.to('todo'); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
   assert.match(await p.locator('#late').innerText(), /2/); assert.equal(await p.locator('.bday').first().locator('#late').count(), 1);
 }));
+test('typed after midnight, "tomorrow" says which day that is, and the one already begun is a press away', opts, () => app({ items: some(1) }, async t => {
+  const { p } = t, last = async () => { const i = (await t.saved()).items.at(-1); return [i.text, i.due, i.at || '']; }, add = async x => { await p.fill('#new', x); await p.press('#new', 'Enter'); await p.waitForTimeout(350); return (await p.locator('#toast').innerText()).replace(/\s+/g, ' '); };
+  await p.clock.setFixedTime(new Date(2027, 5, 1, 1)); await t.again(); await t.to('todo'); // a Tuesday
+  assert.match(await add('bio lab tomorrow 2pm'), /^Added for Wednesday, 2:00.PM Make it Tuesday Undo$/); assert.deepEqual(await last(), ['bio lab', '2027-06-02', '14:00']);
+  await p.click('#toast [data-a=daybefore]'); assert.deepEqual(await last(), ['bio lab', '2027-06-01', '14:00']); assert.match(await p.locator('#toast').innerText(), /^Moved to today, Tuesday/);
+  await p.click('#toast [data-a=undo]'); assert.deepEqual(await last(), ['bio lab', '2027-06-02', '14:00']);
+  for (const x of ['quiz wed', 'bus tomorrow 12:30am', 'stretch every day from tomorrow', 'read today']) { await add(x); assert.equal(await p.locator('#toast [data-a=daybefore]').count(), 0, x); }
+  await p.clock.setFixedTime(new Date(2027, 5, 1, 9)); await t.again(); await t.to('todo'); await add('gym tomorrow'); assert.equal(await p.locator('#toast [data-a=daybefore]').count(), 0);
+}));
