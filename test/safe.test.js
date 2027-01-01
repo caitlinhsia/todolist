@@ -114,3 +114,15 @@ test('finishing the first of several on one device leaves the others’ reminder
   assert.deepEqual(S.needless(s, book, [{ rings: r }], [], now).cut, []);
   assert.deepEqual(S.needless(s, book, [{ rings: { ...r, ['i-' + b.id]: { id: 'c:jt-b', at: at(2) } } }], [], now).cut, ['c:jt-a']);
 });
+
+test('an appointment that has just begun is still said, for ten minutes, and homework is not', () => {
+  const now = new Date(2026, 5, 2, 16, 4).getTime(), s = L.empty(now); L.capture(s, 'dentist today 4pm\nessay today 4:02pm', new Date(2026, 5, 2, 12).getTime()); const d = s.items.find(i => i.text === 'dentist');
+  assert.equal(L.justBegun(s, '', now).title, 'dentist'); assert.equal(L.justBegun(s, d.id, now), null, 'not the one being done'); assert.equal(L.justBegun(s, '', now + 7 * 6e4), null); assert.equal(L.justBegun(s, '', now - 5 * 6e4), null);
+  L.move(s, d.id, 'done', now); assert.equal(L.justBegun(s, '', now), null);
+});
+
+test('what is next is still said between midnight and four', () => {
+  const now = new Date(2026, 5, 3, 1).getTime(), s = L.empty(now); L.capture(s, 'Bus\nMovie', now); const [a, b] = s.items;
+  Object.assign(a, { due: '2026-06-03', at: '01:30' }); Object.assign(b, { text: 'Movie with Sam', due: '2026-06-02', at: '23:58' });
+  assert.equal(L.nextUp(s, '', now, null)?.title, a.text); assert.equal(L.justBegun(s, '', new Date(2026, 5, 3, 0, 3).getTime())?.title, 'Movie with Sam');
+});

@@ -210,7 +210,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       }
       // With small steps, the one to do now is what it says, and it can be ticked there.
       const n = i.step && i.steps?.length > 1 ? i.steps.findIndex(x => !x.done) + 1 : 0;
-      return show(i.step || i.text, L.left(f, t), over ? (n ? '' : btn('finish', 'Finish', 'main')) + btn('extend', more, n ? 'main' : 'line') + (n ? btn('ticked', 'Step done') : '') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
+      return show(i.step || i.text, L.left(f, t), over && pressing() ? btn('stop', 'Stop for now', 'main') + btn('extend', more) : over ? (n ? '' : btn('finish', 'Finish', 'main')) + btn('extend', more, n ? 'main' : 'line') + (n ? btn('ticked', 'Step done') : '') : held ? btn('pause', 'Carry on', 'main') + whole : n ? btn('ticked', 'Step done', 'main') + btn('pause', 'Pause') : btn('pause', 'Pause', 'main') + whole,
         { note, wait: over || held, stepping: !!n && !over && !held, count: n ? `Step ${n} of ${i.steps.length}` : i.steps?.length > 1 ? 'All steps done' : '' });
     }
     // A break, and what comes after it. Ten minutes on, it's an ordinary list again.
@@ -357,9 +357,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       ${met ? `<p class="met">That’s enough for today.</p>${got ? `<p>${got}</p>` : ''}
         <div class="row"><button class="main" data-a="enoughstop">Stop here</button><button class="quiet" data-a="enoughmore">Keep going</button></div>`
       : over && r ? `<p>${got || `${r.of} rounds done.`}</p>
-        <div class="row"><button class="main" data-a="extend">One more round</button>${one}<button class="line" data-a="stop">Stop for now</button>${act('finish', i, 'Finish', 'quiet')}</div>`
+        <div class="row">${pressing() ? '<button class="main" data-a="stop">Stop for now</button><button class="line" data-a="extend">One more round</button>' + one : '<button class="main" data-a="extend">One more round</button>' + one + '<button class="line" data-a="stop">Stop for now</button>'}${act('finish', i, 'Finish', 'quiet')}</div>`
       : over ? `${got ? `<p>${got}</p>` : `<p class="sofar">${sofar(i) || 'Stopping here counts.'}</p>`}
-        <div class="row">${more ? '<button class="main" data-a="extend">5 more minutes</button>' + one : act('finish', i, 'Finish', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>${more ? act('finish', i, 'Finish', 'quiet') : ''}</div>`
+        <div class="row">${pressing() ? '<button class="main" data-a="stop">Stop for now</button><button class="line" data-a="extend">5 more minutes</button>' + one + (more ? '' : act('finish', i, 'Finish')) : more ? '<button class="main" data-a="extend">5 more minutes</button>' + one : act('finish', i, 'Finish', 'main') + '<button class="line" data-a="extend">5 more minutes</button>'}${pressing() ? '' : '<button class="quiet" data-a="rest">Take a break</button><button class="quiet" data-a="stop">Stop for now</button>'}${more ? act('finish', i, 'Finish', 'quiet') : ''}</div>`
       : wondering(f) ? `<p class="met" role="status">Still on it?</p>
         <div class="row"><button class="main" data-a="still">Yes</button><button class="line" data-a="drifted">Fresh 5 minutes</button>${more ? '' : act('finish', i, 'Finish', 'quiet')}</div><p>Minds wander. Starting fresh is fine.</p>`
       : `${i.tally && !all && !held ? '' : `<div class="row">${held && !all ? '<button class="main" data-a="pause">Carry on</button>' : more ? stepOne(i, 'main') : act('finish', i, 'Finish', 'main')}</div>`}<div class="row aside" data-fades>${all ? '' : held ? i.tally ? '' : more ? stepOne(i, 'line') : act('finish', i, 'Finish') : '<button class="line" data-a="pause">Pause</button>'}${i.tally ? i.tally.n ? act('tallyback', i, Tally.back(i) > 1 ? 'Undo' : 'Undo one', 'quiet') : '' : split(i)}${act('more', i, 'More', 'quiet')}</div>`}
@@ -626,7 +626,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
         <div class="bgo"><button class="quiet" id="b-prev" data-a="shift" data-k="-7" aria-label="A week back"${first.n ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button class="quiet" id="b-today" data-a="shift" data-k="0">Today</button><button class="quiet" id="b-next" data-a="shift" data-k="7" aria-label="A week on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div></div>
       <div class="board" id="found">${all.map(d => `<section class="bday" data-group="${d.day}"><h2><button class="day" id="d-${d.day}" data-a="day" data-day="${d.day}">${esc(name(d))} <small>${esc(date(d))}</small></button>${d.has.length ? `<span class="n">${d.has.length}<span class="sr"> to do</span></span>` : ''}</h2>
         <ul role="list">${d.has.map(i => card(i, d)).join('')}</ul>
-        ${adding === d.day ? `<form class="ladd" data-day="${d.day}"><label class="sr" for="dn-${d.day}">Add to ${esc(name(d))}</label><input id="dn-${d.day}" placeholder="Add…" autocomplete="off" enterkeyhint="done"></form>` : `<button class="badd" id="da-${d.day}" data-a="dayadd" data-day="${d.day}"><i aria-hidden="true"></i>Add<span class="sr"> to ${esc(name(d))}, ${esc(date(d))}</span></button>`}${d.day === L.dayOf(Date.now()) && late ? `<button type="button" class="quiet" id="late" data-a="anytime">See ${late} overdue</button>` : ''}</section>`).join('')}</div>`;
+        ${adding === d.day ? `<form class="ladd" data-day="${d.day}"><label class="sr" for="dn-${d.day}">Add to ${esc(name(d))}</label><input id="dn-${d.day}" placeholder="Add…" autocomplete="off" enterkeyhint="done"></form>` : `<button class="badd" id="da-${d.day}" data-a="dayadd" data-day="${d.day}"><i aria-hidden="true"></i>Add<span class="sr"> to ${esc(name(d))}, ${esc(date(d))}</span></button>`}${!d.n && late ? `<button type="button" class="quiet" id="late" data-a="anytime">See ${late} overdue</button>` : ''}</section>`).join('')}</div>`;
   }
   /* Home: the next thing, then what else is for today or, one tap away, what's coming this week. */
   // What you were in the middle of, and where you got to. Its name opens it, like any other.
@@ -712,13 +712,18 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e), e.about].filter(Boolean).join(' · '))}</small></span><button class="line" id="o-${esc(e.key)}" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
   // The next event or to-do with a time today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
   const nextUp = (i = L.get(s, s.focus?.id) || current()) => L.nextUp(s, i?.id, Date.now(), Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null);
+  // What to show for it: one that has just begun goes first.
+  const atHand = () => L.justBegun(s, (L.get(s, s.focus?.id) || current())?.id, Date.now()) || nextUp();
+  // It would begin before going on for another turn was over.
+  const pressing = () => { const e = atHand(); return !!e && e.at - Date.now() < ((s.focus?.r?.mins || 5) + 1) * 6e4; };
   function soonText(e) {
     const m = Math.ceil((e.at - Date.now()) / 6e4);
+    if (m < 1) return `${clock(e.at)}, now`;
     return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}${e.at - Date.now() > 6e4 && !s.rest && s.focus?.since !== null && runs() > e.at ? '. This timer goes past it' : ''}`;
   }
   // When the timer on screen would end.
   const runs = () => Date.now() + (s.focus ? L.left(s.focus, Date.now()) : (rounds()?.mins || len(current())) * 6e4);
-  const ahead = () => { const e = nextUp(); return e ? `<p class="ahead" id="ahead"${e.at - Date.now() > 10 * 6e4 ? ' data-fades' : ''}>${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
+  const ahead = () => { const e = atHand(); return e ? `<p class="ahead" id="ahead"${e.at - Date.now() > 10 * 6e4 ? ' data-fades' : ''}>${esc(cut(e.title))}<small>${esc(soonText(e))}</small></p>` : ''; };
   // Everything on offer, kept out of the way in one folded line under the person's own list.
   let putBack = ''; // what Undo should offer again
   // Keeps the place in the offers, for a keyboard: the one after the one that's going, or the one before it.
@@ -796,15 +801,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const era = () => `${L.addDays(Date.now(), 0)} ${L.dayOf(Date.now())} ${greeting()[0]}`;
   let drawnFor = '';
   // What on Home and in today's list depends on the time: which times have gone by, what's nearly here, and how long there is to start something before it.
-  const NEARLY = 30 * 6e4, nearly = () => { const e = nextUp(); return !!e && e.at - Date.now() <= NEARLY; };
-  const byNow = () => { const t = Date.now(), day = L.addDays(t, 0); return `${s.items.filter(i => i.at && i.due === day && i.state !== 'done' && L.moment(i) <= t).length} ${nearly()} ${nearly() && len(current())}`; };
+  const NEARLY = 30 * 6e4, nearly = () => { const e = atHand(); return !!e && e.at - Date.now() <= NEARLY; };
+  const byNow = () => { const t = Date.now(), day = L.addDays(t, 0); return `${s.items.filter(i => i.at && i.due === day && i.state !== 'done' && L.moment(i) <= t).length} ${nearly()} ${nearly() && len(current())} ${pressing()}`; };
   let drawnBy = '', looked = 0;
   // Once a minute, and never under someone's hands.
   function passing() {
     const m = Math.floor(Date.now() / 6e4);
     if (m === looked) return;
     looked = m;
-    if ((tab === 'home' || (tab === 'todo' && !upcoming() && !picking && !seeking && !view.querySelector('.run,details[open]'))) && !sheet.open && !typing() && drawnBy !== byNow()) render();
+    if ((tab === 'home' || (tab === 'timer' && s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) <= 0) || (tab === 'todo' && !upcoming() && !picking && !seeking && !view.querySelector('.run,details[open]'))) && !sheet.open && !typing() && drawnBy !== byNow()) render();
   }
   function render(focusTop) {
     if (early()) return;
@@ -1308,7 +1313,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     ambient();
     again(Date.now());
     paintFloat();
-    { const e = $('ahead'), n = e && nextUp(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
+    { const e = $('ahead'), n = e && atHand(); if (e && !n) e.remove(); else if (n && e.textContent !== cut(n.title) + soonText(n)) e.outerHTML = ahead(); }
     if (!s.focus && s.rest) return tickRest(Date.now());
     if (!s.focus && shown && tab === 'timer' && !sheet.open && !typing() && !rounds() && shown.id === current()?.id && len(current()) !== shown.mins) return render();
     const f = s.focus, t = Date.now(), end = $('ends'), says = end && (!f ? endsAt((rounds()?.mins || len(current())) * 6e4) : f.since !== null && L.left(f, t) > 0 ? endsAt(L.left(f, t)) : '');

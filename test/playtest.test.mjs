@@ -802,7 +802,7 @@ test('Upcoming says how many are overdue, and takes you to them', opts, () => {
 
 test('a day typed under another one on Upcoming wins, and it says where it went', opts, () => app({ items: some(1) }, async t => {
   const { p } = t; await p.locator('nav [data-to=todo]').first().click(); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
-  const last = () => p.evaluate(() => { const i = JSON.parse(localStorage['just-this']).items.at(-1), d = new Date(Date.now() - 4 * 36e5); return [i.text, Math.round((new Date(`${i.due}T12:00`) - new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)) / 864e5)]; });
+  const last = () => p.evaluate(() => { const i = JSON.parse(localStorage['just-this']).items.at(-1), d = new Date(); return [i.text, Math.round((new Date(`${i.due}T12:00`) - new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)) / 864e5)]; });
   await p.locator('.badd').nth(1).click(); await p.locator('.ladd input').fill('eggs'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['eggs', 1]);
   await p.locator('.ladd input').fill('milk in 5 days'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['milk', 5]); assert.match(await p.locator('#toast').innerText(), /Added for/);
   await p.locator('.bday .day').nth(2).click(); await p.locator('#daybox').fill('band in 6 days'); await p.keyboard.press('Enter'); assert.deepEqual(await last(), ['band', 6]); assert.match(await p.locator('#said').innerText(), /^Added for/);
@@ -862,7 +862,7 @@ test('reopened during the break between rounds, or just after, it shows the brea
 });
 
 test('a later day of a repeat, opened from Upcoming, can be skipped by itself, put back, or deleted by itself', opts, () => app({ items: [] }, async t => {
-  const { p } = t, day = n => { const d = new Date(Date.now() + n * 864e5 - 4 * 36e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const { p } = t, day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   await p.addInitScript(d => { if (location.protocol === 'about:' || localStorage.put) return; localStorage.put = 1; const s = JSON.parse(localStorage['just-this']); s.items.push({ id: 'pia', text: 'Piano', state: 'later', made: Date.now(), touched: Date.now(), due: d, repeat: { unit: 'week', n: 1, days: [], on: 0 } }); localStorage['just-this'] = JSON.stringify(s); }, day(1)); await p.reload(); await t.ready();
   const off = async () => { const i = (await t.saved()).items.find(x => x.id === 'pia'); return i && [i.due, (i.repeat.off || []).join()]; }, later = `#u-${day(8)}-pia`;
   await t.to('todo'); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
@@ -873,7 +873,7 @@ test('a later day of a repeat, opened from Upcoming, can be skipped by itself, p
 }));
 
 test('Undo takes back only the last edit, not the ones before or after it', opts, () => app({ items: some(3) }, async t => {
-  const { p } = t, day = n => { const d = new Date(Date.now() + n * 864e5 - 4 * 36e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const { p } = t, day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const ids = (await t.saved()).items.map(i => i.id), of = async (k, f) => (await t.saved()).items.find(i => i.id === ids[k])?.[f] || '';
   const edit = async (k, fn) => { await p.evaluate(id => { const b = document.createElement('button'); b.dataset.a = 'edit'; b.dataset.id = id; document.querySelector('main').append(b); b.click(); b.remove(); }, ids[k]); await fn(); await p.keyboard.press('Escape'); await p.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {}); };
   const was = await of(1, 'due');
@@ -920,3 +920,17 @@ test('left open, Home keeps up with the time: what is nearly here, how long ther
     await p.locator('h1').first().click(); await p.locator('#new').evaluate(e => e.blur()); await says(17 + 32 / 60, 'Was 5:00 PM'); assert.equal(await p.locator('.hero .ahead').count(), 0); assert.equal(await p.locator('#new').inputValue(), 'half a thou');
   });
 });
+test('when a timer ends with something about to begin, stopping comes first', opts, async () => {
+  const d = h => { const x = new Date(); x.setHours(Math.floor(h), Math.round(h % 1 * 60), 0, 0); return x; }, n = d(15), due = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, [a, b] = some(2);
+  await app({ seen: n.getTime(), day: due, items: [{ ...a, text: 'Essay', due, pri: 1 }, { ...b, text: 'Dentist', due, at: '16:00' }] }, async t => {
+    const { p } = t, main = () => p.locator('.now .row .main').first().innerText(), until = (h, x) => p.clock.setFixedTime(d(h)).then(() => p.waitForFunction(x => document.querySelector('.now .row .main')?.innerText === x, x, { timeout: 4000 }));
+    await p.clock.setFixedTime(n); await t.again(); await t.to('home'); await p.getByRole('button', { name: /^Start 15/ }).first().click();
+    await until(15.5, '5 more minutes'); await until(15 + 56 / 60, 'Stop for now'); assert.match(await p.locator('#ahead').innerText(), /in 4 min/);
+    await p.clock.setFixedTime(d(16 + 3 / 60)); await p.waitForFunction(() => /Dentist\s+4:00\s?PM, now/.test(document.getElementById('ahead')?.innerText)); assert.equal(await main(), 'Stop for now');
+    await until(16.25, '5 more minutes');
+  });
+});
+test('after midnight, before the day turns over, Upcoming still says what is overdue', opts, () => app({ items: some(2).map(i => ({ ...i, state: 'later', due: '2026-12-20' })) }, async t => {
+  const { p } = t; await p.clock.setFixedTime(new Date(2027, 0, 2, 1)); await t.again(); await t.to('todo'); await p.getByRole('button', { name: 'Upcoming', exact: true }).first().click();
+  assert.match(await p.locator('#late').innerText(), /2/); assert.equal(await p.locator('.bday').first().locator('#late').count(), 1);
+}));

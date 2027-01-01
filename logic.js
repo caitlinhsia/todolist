@@ -779,8 +779,13 @@
   }
   // The next thing today that has a time: a to-do of one's own, or the event given. Not the one being done.
   function nextUp(s, id, now, event) {
-    const day = dayOf(now), mine = s.items.filter(i => i.id !== id && open(i) && i.at && i.due === day && !rested(i, now)).map(i => ({ title: i.text, at: moment(i) }));
+    const day = addDays(now, 0), mine = s.items.filter(i => i.id !== id && open(i) && i.at && i.due === day && !rested(i, now)).map(i => ({ title: i.text, at: moment(i) }));
     return [event, ...mine].filter(e => e && e.at > now).sort((a, b) => a.at - b.at)[0] || null;
+  }
+  // A call or an appointment that has just begun: still worth saying for ten minutes, when it's easiest to miss.
+  function justBegun(s, id, now) {
+    const i = s.items.filter(i => i.id !== id && open(i) && meets(i) && !rested(i, now) && moment(i) <= now && now - moment(i) < 10 * MIN).sort((a, b) => moment(b) - moment(a))[0];
+    return i ? { title: i.text, at: moment(i) } : null;
   }
   // A length that ends five minutes before what's next, in fives. With under ten minutes to go there's no point in shortening it.
   function fits(mins, next, now) {
@@ -967,7 +972,7 @@
   const MEET = /^\s*(?:call|phone|facetime|zoom|meet|pick\s+up|drop\s+off|visit)\b|\b(?:dentist|doctor|orthodontist|therapy|therapist|haircut|appointment|appt|interview|meeting|party|dinner|lunch|brunch|movies?|concert|game|match|practice|rehearsal|recital|class|lesson|tutoring|gym|yoga|church|flight)\b/i;
   const meets = i => !!i?.at && !!i.text && MEET.test(i.text) && !WORK.test(i.text);
 
-  const api = { meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { justBegun, meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
