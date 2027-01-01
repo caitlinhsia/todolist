@@ -714,15 +714,17 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   let problems = {};
   const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e), e.about].filter(Boolean).join(' · '))}</small></span><button class="line" id="o-${esc(e.key)}" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
   // The next event or to-do with a time today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
-  const nextUp = (i = L.get(s, s.focus?.id || s.rest?.id) || current()) => L.nextUp(s, i?.id, Date.now(), Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null);
+  // A routine isn't any one to-do, so nothing is left out while one is showing.
+  const busyOn = () => Routines.running() ? null : L.get(s, s.focus?.id || s.rest?.id) || current();
+  const nextUp = (i = busyOn()) => L.nextUp(s, i?.id, Date.now(), Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null);
   // What to show for it: one that has just begun goes first.
-  const atHand = () => L.justBegun(s, (L.get(s, s.focus?.id || s.rest?.id) || current())?.id, Date.now()) || nextUp();
+  const atHand = () => L.justBegun(s, busyOn()?.id, Date.now()) || nextUp();
   // It would begin before going on for another turn was over.
   const pressing = () => { const e = atHand(); return !!e && e.at - Date.now() < ((s.focus?.r?.mins || 5) + 1) * 6e4; };
   function soonText(e) {
     const m = Math.ceil((e.at - Date.now()) / 6e4);
     if (m < 1) return `${clock(e.at)}, now`;
-    return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}${e.at - Date.now() > 6e4 && !s.rest && s.focus?.since !== null && runs() > e.at ? '. This timer goes past it' : ''}`;
+    return `${clock(e.at)}, ${m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`}${e.at - Date.now() > 6e4 && !s.rest && !Routines.running() && s.focus?.since !== null && runs() > e.at ? '. This timer goes past it' : ''}`;
   }
   // When the timer on screen would end.
   const runs = () => Date.now() + (s.focus ? L.left(s.focus, Date.now()) : (rounds()?.mins || len(current())) * 6e4);
@@ -1480,7 +1482,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     onto: (day, text, box) => { addUnder(day, text); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
     busy: () => drag.busy(), here: () => tab === 'todo' });
   Notes.use({ ready: () => allHere, s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { each: true, dmy })), 'Now on your to-do list') });
-  Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
+  Routines.use({ soon: () => nearly() ? ahead() : '', warn: () => headsUp(nextUp(), Date.now()), half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js, binned.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
   let allHere = false;

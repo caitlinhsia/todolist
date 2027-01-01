@@ -132,7 +132,7 @@
       ${ms === null ? '' : `<div class="clock">${A.dial(ms, 1 - ms / (x.mins * MIN), face(ms))}</div>`}
       <div class="task"><p>${A.esc(r.text)}, step ${run.n + 1} of ${r.steps.length}</p>${bars(r, run.n)}<h1 tabindex="-1">${root.Pictures.draw(x.text)}${A.esc(x.text)}</h1>
         <div class="row"><button class="main" data-a="routine-next" data-done="1">Done</button></div>
-        <div class="row"><button class="quiet" data-a="routine-next">Skip</button>${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div></div></section>`;
+        <div class="row"><button class="quiet" data-a="routine-next">Skip</button>${run.n ? '<button class="quiet" data-a="routine-back">Back a step</button>' : ''}<button class="quiet" data-a="routine-leave">Stop for now</button></div>${A.soon()}</div></section>`;
   }
   // Each step out loud, if that's on. The first one comes with the routine's name.
   function speak() {
@@ -142,7 +142,8 @@
   // Once a second, from app.js.
   function tick() {
     const run = showing && !ended && active(), dial = run && document.querySelector('.run .dial');
-    if (!dial) return;
+    if (run) { A.warn(); if (!sheet.open && !!A.soon() !== !!$('ahead')) A.render(); } // the bus, while getting ready
+    if (!dial?.isConnected) return;
     const s = { ...A.s(), run }, ms = left(s, Date.now()), e = dial.querySelector('.time'), n = String(Math.ceil(ms / 1000)), key = `${run.id} ${run.n}`;
     if (ms === null || e.dataset.n === n) return;
     const all = find(s, run.id).steps[run.n].mins * MIN;
@@ -250,5 +251,5 @@
     },
     'routine-leave': () => { if (leave()) A.save(); A.render(true); scrollTo(0, 0); }
   };
-  root.Routines = { ...pure, actions, on: active, line, offer, screen, tick, leave, recover, use: tools => { A = tools; } };
+  root.Routines = { ...pure, actions, on: active, line, offer, screen, tick, leave, recover, running: () => showing && !ended && !!active(), use: tools => { A = tools; } };
 })(globalThis);

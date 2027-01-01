@@ -975,3 +975,13 @@ test('"pills 8am and 8pm daily", typed into Add, makes both', opts, async () => 
     await p.waitForFunction(() => /8:00.AM and 8:00.PM/.test(document.getElementById('toast').innerText), null, { timeout: 4000 });
   });
 });
+test('a routine says what is about to start, even when that is the next to-do', opts, async () => {
+  const d = (h, m, s = 0) => new Date(2027, 5, 1, h, m, s), items = [it('b', 'Bus', { due: '2027-06-01', at: '07:15' })];
+  await app({ day: '2027-06-01', items, routines: [{ id: 'r', text: 'Morning', steps: [{ text: 'Get dressed' }, { text: 'Eat', mins: 15 }] }] }, async t => {
+    const { p } = t; await p.clock.setFixedTime(d(6, 30)); await t.again(); await t.to('todo');
+    await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'routine-start'; b.dataset.rid = 'r'; document.querySelector('main').append(b); b.click(); b.remove(); });
+    await p.waitForFunction(() => /step 1 of 2/.test(document.body.innerText)); assert.equal(await p.locator('#ahead').count(), 0, 'too far off to say');
+    await p.clock.setFixedTime(d(6, 50)); await p.waitForFunction(() => /Bus\s+7:15.AM, in 25 min$/.test(document.getElementById('ahead')?.innerText), null, { timeout: 4000 });
+    await p.clock.setFixedTime(d(7, 10, 30)); await p.waitForFunction(() => /Bus in 5 min/.test(document.getElementById('toast').innerText), null, { timeout: 4000 }); assert.match(await p.locator('#view').innerText(), /step 1 of 2/);
+  });
+});
