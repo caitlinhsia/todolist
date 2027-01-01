@@ -372,3 +372,13 @@ test('the morning, a day in brackets, the 16th, @ 3 and the school bus', () => {
   ]) assert.deepEqual(p(t), want, t);
   assert.equal(p('pack bag in the morning', 1)[1], '2027-01-04', 'still up at one'); assert.equal(p('pack bag in the morning', 9)[1], '2027-01-05');
 });
+
+test('a weekday said with its number, hours of work, and the eight o’clock still to come', () => {
+  const p = (t, h = 16) => { const r = W.parse(t, new Date(2027, 0, 4, h, 10).getTime(), {}); return [r.text, r.due, r.at]; }; // a Monday
+  for (const [t, ...want] of [
+    ['field trip wednesday the 20th', 'field trip', '2027-01-20', ''], ['trip wed 20th at 9', 'trip', '2027-01-20', '09:00'], ['read the 20th page wed', 'read the 20th page', '2027-01-06', ''],
+    ['work 5 to 9 friday', 'work 5 to 9', '2027-01-08', '17:00'], ['shift sat 9 to 5', 'shift 9 to 5', '2027-01-09', '09:00'], ['read 5 to 9 friday', 'read 5 to 9', '2027-01-08', ''], ['dinner 6', 'dinner', '2027-01-04', '18:00'],
+    ['study at 8', 'study', '2027-01-04', '20:00'], ['text sam at 9 today', 'text sam', '2027-01-04', '21:00'], ['quiz at 9', 'quiz', '2027-01-05', '09:00'], ['call dad at 10', 'call dad', '2027-01-05', '10:00'], ['meds at 8 tomorrow', 'meds', '2027-01-05', '08:00'],
+  ]) assert.deepEqual(p(t), want, t);
+  assert.deepEqual(p('study at 8', 7).slice(1), ['2027-01-04', '08:00']); assert.deepEqual(p('study at 8', 21).slice(1), ['2027-01-05', '08:00']); assert.deepEqual(p('call dad at 10', 19).slice(1), ['2027-01-04', '22:00']);
+});

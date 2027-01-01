@@ -78,6 +78,10 @@
     // "dentist jan 14 @ 3". "eggs @ 3" is more likely a price.
     t = t.replace(/(?<=[a-z\d]\s+)@\s*((?:1[0-2]|[1-9])(:[0-5]\d)?)(?=[\s,.;!?]*$)/i, (m, n, min, at) => min || new RegExp(`(?:^|\\s)(?:${DAY}|today|tonight|${TOMORROW}|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})\\s+$`, 'i').test(t.slice(0, at)) || EVENT.test(t.slice(0, at)) ? `at ${n}` : m);
     t = t.replace(/(?<=\bin\s+the\s+(morning|afternoon|evening)\s+(?:at\s+)?)((?:1[0-2]|[1-9])(?::[0-5]\d)?)(?=[\s,.;!?]*$)/i, (m, part) => `${m}${/^m/i.test(part) ? 'a' : 'p'}m`); // "run in the morning at 7"
+    // "trip wednesday the 20th": the number is the day, and the name only says it again.
+    t = t.replace(new RegExp(`(?<=\\s)(?:on\\s+)?${DAY},?\\s+(?:the\\s+)?(\\d{1,2}(?:st|nd|rd|th))(?=[\\s,.;!?]*(?:$|(?:at|@|by|from)\\s*\\d|\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m))`, 'i'), (m, n) => +n.slice(0, -2) > 0 && +n.slice(0, -2) < 32 ? `on the ${n}` : m);
+    // "dinner 6"
+    t = t.replace(/(?<=\b(?:dinner|supper)\s+)([5-9](?::[0-5]\d)?)(?=[\s,.;!?]*$)/i, '$1pm');
     // The school bus is in the morning, unless it's the one home.
     if (!/\b(?:late|home|back|from|night|tonight|evening|afternoon)\b/i.test(t)) t = t.replace(/(?<=\b(?:bus|breakfast|homeroom)\s+(?:at\s+)?)([6-8](?::[0-5]\d)?)(?=[\s,.;!?]*$)/i, '$1am');
     t = t.replace(new RegExp(`^\\s*((?:due\\s+(?:(?:${DAY}),?\\s+)?\\d{1,2}/\\d{1,2}|(?:due\\s+)?(?:(?:${DAY}),?\\s+)?(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?))\\s*:\\s+(\\S.*?)\\s*$`, 'i'), '$2 $1'); // "due mon 1/4: essay"
@@ -206,6 +210,7 @@
     const { not = [] } = opts || {};
     return (!not.includes('repeat') && !not.includes('date') && ending(raw, now, opts)) || plainly(raw, now, opts);
   }
+  const SHIFT = /^\s*(?:work|shift|babysit(?:ting)?|volunteer(?:ing)?|camp|class|party|tutoring|practice|rehearsal)\s|\b(?:shift|practice|rehearsal|class|party)\s+\d/i; // hours, not pages
   const EVENT = /\b(?:party|birthday|bday|test|quiz|exam|final|midterm|essay|paper|project|homework|hw|report|presentation|lab|game|match|meeting|practice|rehearsal|recital|concert|show|dance|prom|trip|flight|dentist|doctor|appt|appointment|interview|rent|bill|sleepover|wedding|deadline|form|payment|shift)\s*$/i;
   const SOON = /^(?:first\s+thing\s+)?in\s+the\s+morning[\s,]+\S|\S\s+(?:first\s+thing\s+)?in\s+the\s+morning[\s.!]*$/i;
   function plainly(raw, now, { not = [], dmy = false } = {}) {
@@ -331,7 +336,7 @@
       // "class from 9 to 10:15 mon", "practice 3:30-5 tue": the start, where a day or a "from" says it's a time and not a verse or a score.
       const dayish = new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW}|${MONTH}\\.?\\s+\\d{1,2}|\\d{1,2}/\\d{1,2}(?=\\s+(?:from\\s|\\d{1,2}(?::\\d\\d)?\\s*[-–]\\s*\\d)))(?=[\\s,.;!?])`, 'i').test(t) || !!out.repeat;
       const loose = !span && !two && !hours && /(?<=\s)(from\s+)?(\d{1,2})(?::([0-5]\d))?\s*(?:[-–]|(?:to|until|till)\s)\s*(\d{1,2})(?::([0-5]\d))?(?=[\s,.;!?])/i.exec(t);
-      const slot = loose && +loose[2] > 0 && +loose[2] < 13 && +loose[4] > 0 && +loose[4] < 13 && (loose[3] || loose[5] ? loose[1] || dayish : loose[1] && dayish) ? loose : null;
+      const slot = loose && +loose[2] > 0 && +loose[2] < 13 && +loose[4] > 0 && +loose[4] < 13 && (loose[3] || loose[5] ? loose[1] || dayish : (loose[1] || SHIFT.test(t)) && dayish) ? loose : null;
       if (slot) { clock(slot[2], slot[3]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+(?:from\s+)?\d{1,2}(?::\d\d)?\s*(?:[-–]|(?:to|until|till)\s))/i, m => whole[m.slice(0, 3).toLowerCase()]); }
       else if (hours) { clock(hours[1], hours[2]); if (!out.repeat) t = t.replace(/(?<=\s)(sun|mon|weds?|fri|sat)(?=\s+\d{1,2}(?::\d\d)?\s*[-–])/i, m => whole[m.slice(0, 3).toLowerCase()]); }
       else if (two) { clock(two[4], two[5], two[6]); later = out.at; clock(two[1], two[2], two[3]); }
@@ -445,6 +450,8 @@
       if (!out.at) take('(?<=\\b(?:lunch|noon)\\s+)12', () => { out.at = '12:00'; }, true);
       if (later && !d && !out.repeat) { const passed = x => { const [h, m] = x.split(':'); return new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) <= now; }; if (passed(out.at) && !passed(later)) out.at = later; }
       if (named) sameDay = x => { const [h, m] = out.at.split(':'), w = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m); return w > now && ymd(x) === ymd(plus(today, 7)) ? today : x; };
+      // "study at 8", typed at four, is tonight: eight this morning has gone. Ten could still be tomorrow's until the evening.
+      if (bare && !part && !out.repeat && /^(?:08|09|1[01])/.test(out.at) && (!d || ymd(d) === ymd(today))) { const [h, m] = out.at.split(':'), at = k => new Date(today.getFullYear(), today.getMonth(), today.getDate(), +h + k, m).getTime(), hour = new Date(now).getHours(); if (at(0) <= now && at(12) > now && (d || hour >= (h < 10 ? 12 : 18)) && !/\b(?:bus|breakfast|school|class|quiz|test|exam|dentist|doctor|bank|office|appt|appointment|homeroom|alarm|wake)\b/i.test(t)) out.at = `${+h + 12}:${m}`; }
       if (bare && part && out.at) { const [h, m] = out.at.split(':'); out.at = `${pad(h % 12 + (part === 'morning' ? 0 : 12))}:${m}`; } // "at 8 tonight"
     }
     // With no "for", only at the end, and not where it's part of something else ("every 20 min", "run 5k in 30 min").
