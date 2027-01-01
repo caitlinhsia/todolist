@@ -215,6 +215,8 @@
     let r = plain;
     // The words are only changed where that found something.
     if (as !== own) { const x = read(as, now, opts); if (found(x) !== found(plain) || (x.due && /\sby[\s.!]*$/i.test(plain.text) && !/\sby[\s.!]*$/i.test(x.text)) || (x.due && /^\s*due\s[^:]*\d:\s/i.test(own))) r = x; }
+    // "history test is tues"
+    if (r.due && / (?:is|are)$/i.test(r.text) && !/ (?:is|are)[\s.!]*$/i.test(own) && !/^(?:who|what|where|when|why|how|if|see|ask|check)\b/i.test(r.text)) r = { ...r, text: r.text.replace(/ (?:is|are)$/i, '') };
     // A full stop left behind by what was taken out.
     return r.text !== own.trim() && /[^.]\.\s*$/.test(own) ? { ...r, text: r.text.replace(/([^.])\.$/, '$1') } : r;
   }

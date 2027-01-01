@@ -985,3 +985,11 @@ test('a routine says what is about to start, even when that is the next to-do', 
     await p.clock.setFixedTime(d(7, 10, 30)); await p.waitForFunction(() => /Bus in 5 min/.test(document.getElementById('toast').innerText), null, { timeout: 4000 }); assert.match(await p.locator('#view').innerText(), /step 1 of 2/);
   });
 });
+test('a run-on added in one go can still be split, from the message', opts, async () => {
+  await app({ day: '2027-06-01', items: [] }, async t => {
+    const { p } = t, says = x => p.waitForFunction(x => new RegExp(x).test(document.getElementById('toast').innerText), x, { timeout: 4000 }), names = () => p.evaluate(() => JSON.parse(localStorage.getItem('just-this-v1') || Object.values(localStorage).find(x => x.includes('"items"'))).items.map(i => i.text).join('|'));
+    await t.to('todo'); await p.locator('#new').fill('email mr lee and buy milk and wash my gym clothes'); await p.keyboard.press('Enter');
+    await says('Added 1 thing'); await p.locator('[data-a=unlump]').click(); await says('Added 3 things'); assert.equal(await names(), 'email mr lee|buy milk|wash my gym clothes');
+    await p.locator('#toast [data-a=undo]').click(); await p.waitForFunction(() => !document.getElementById('toast').innerText.includes('3 things')); assert.equal(await names(), '');
+  });
+});

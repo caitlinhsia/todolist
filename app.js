@@ -1413,10 +1413,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function put(text, day = '') {
     if (!text.trim()) return;
     let made = [];
+    const parts = Object.keys(chosen).length || text.includes('\n') ? [] : L.apart(text); // three or more in one go was probably typed in a rush
     change(() => { made = L.capture(s, text, Date.now(), chosen, { each: true, dmy, keep: Ink.plain() }); if (day && !('due' in chosen)) for (const i of made) if (!i.due) L.plan(i, { due: day }, Date.now()); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
       const [i] = made, timed = made.length === 1 && L.moment(i) > Date.now() && !i.remind;
       if (made.length === 1 && unslept(i, text)) return [`Added for ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, `<button data-a="daybefore" data-id="${esc(i.id)}">Make it ${weekday(L.addDays(Date.now(), 0))}</button>`];
-      return made.length > 1 ? manyTimes(made) || `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
+      return made.length > 1 ? manyTimes(made) || `Added ${made.length} things` : parts.length > 2 ? ['Added 1 thing', splitUp(parts, x => put(x, day))] : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
     });
     play('add');
     // Heard back, so what was said or typed can be checked without reading it.
@@ -1443,13 +1444,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     e.addEventListener('input', () => { try { localStorage.setItem(HEAD, e.value); } catch {} });
     e.addEventListener('keydown', x => { if (x.key === 'Enter' && (x.ctrlKey || x.metaKey)) { x.preventDefault(); e.form.requestSubmit(); } });
   }
+  // Added as one before it was split: that can still be done, from the message.
+  let lump = [], lumpBy = null;
+  const splitUp = (x, add) => { lump = x; lumpBy = add; return `<button data-a="unlump">Split into ${x.length}</button>`; };
   function pour(text) {
     let made = [];
     if (!L.capture(clone(s), text, Date.now(), {}, { dmy }).length) return $('head').focus();
     try { localStorage.removeItem(HEAD); } catch {}
     sheet.close();
     // Shown where all of them can be seen, or a page with only today's could look as if they were lost.
-    change(() => { made = L.capture(s, text, Date.now(), {}, { each: true, dmy }); alarm(made); if (tab === 'todo' && ['today', 'soon'].includes(Lists.view()) && made.some(i => i.due !== L.addDays(Date.now(), 0))) Lists.to('all'); }, () => `Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`);
+    change(() => { made = L.capture(s, text, Date.now(), {}, { each: true, dmy }); alarm(made); if (tab === 'todo' && ['today', 'soon'].includes(Lists.view()) && made.some(i => i.due !== L.addDays(Date.now(), 0))) Lists.to('all'); }, () => { const more = L.apart(text); return [`Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`, made.length === 1 && more.length > 1 ? splitUp(more, pour) : '']; });
     play('add');
   }
   const whenDay = i => { const d = dayText(i.due).replace(/^From /, ''); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
@@ -1731,6 +1735,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     spice: d => spice(d.k, d.id),
     remind: d => { remind(L.get(s, d.id), sheet.open && $('e-text')?.dataset.id === d.id); if (d.at) setRemind(d.id, +d.at); },
     setremind: d => setRemind(d.id, +d.at),
+    unlump: () => { const x = lump; lump = []; if (x.length < 2 || !undoTo) return; actions.undo(); lumpBy(x.join('\n')); },
     daybefore: d => change(() => { const i = L.get(s, d.id); if (i) L.plan(i, { due: L.addDays(Date.now(), 0) }, Date.now()); }, () => { const i = L.get(s, d.id); return i ? [`Moved to today, ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, L.moment(i) > Date.now() && !i.remind ? askRemind(i) : ''] : ''; }),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },

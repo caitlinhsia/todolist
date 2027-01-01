@@ -229,6 +229,11 @@
     // "oh and", "also", "then": hardly ever inside one thing, except after "should also" or "until then".
     parts = parts.flatMap(x => x.split(/,?\s+(?:and\s+)?(?:oh(?:\s+and)?(?:\s+also)?|(?<!\b(?:i|should|can|could|will|would|must|need|to|is|are|it|not|but)\s+(?:and\s+)?)also|(?<!\b(?:since|until|till|by|before|if|even|now|and|back)\s+)then|and\s+then)\s+(?=\S)/i));
     if (whole.length > 40) parts = parts.flatMap(x => x.split(/,?\s+(?<!\d\s+)plus\s+(?!\d)/i));
+    // "math hw due tmr english essay due fri"
+    parts = parts.flatMap(x => x.split(/(?<=\bdue\s+(?:on\s+|by\s+)?(?:today|tonight|tomorrow|tmrw?|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?))\s+(?!(?:and|or|but|at|by|in|on|with|for|from|to|before|after|noon|morning|night)\b)(?=[a-z]\S*(?:\s+\S+){0,4}\s+due\s)/i));
+    // "history test is tues and math test is wed": each has a day of its own.
+    const own = x => { const r = W.parse(x, Date.now(), {}), name = r.due || r.at ? r.text : ''; return name && x.trim().toLowerCase().startsWith(name.split(' ')[0].toLowerCase()) ? name : ''; };
+    const both = (a, b) => { const x = own(a.replace(FILLER, '')), y = own(b.replace(FILLER, '')); return !!x && !!y && (!STARTS.test(`${x} `) || /^i\b/i.test(x) || /\s(?:is|are|due)\s/i.test(b)); };
     const out = [];
     for (const part of parts) {
       // A comma or "and" starts a new one when something to do comes next. A plain list of things splits at its commas, unless it's what to buy or who to call.
@@ -237,7 +242,7 @@
       let cur = bits[0];
       for (let k = 1; k < bits.length; k += 2) {
         const next = bits[k + 1], starts = STARTS.test(`${next.replace(FILLER, '')} `) && next.trim().includes(' ');
-        if ((/^,/.test(bits[k]) && (starts || listed)) || (starts && cur.trim().includes(' '))) { out.push(cur); cur = next; } else cur += bits[k] + next;
+        if ((/^,/.test(bits[k]) && (starts || listed)) || (starts && cur.trim().includes(' ')) || (/and/i.test(bits[k]) && both(cur, next))) { out.push(cur); cur = next; } else cur += bits[k] + next;
       }
       out.push(cur);
     }
