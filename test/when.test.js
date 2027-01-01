@@ -360,3 +360,15 @@ test('holidays by name', () => {
   // Mother's Day isn't the same day everywhere.
   assert.deepEqual(read('gift by mothers day', { dmy: true }), ['gift by mothers day', '', '']); assert.equal(read('cards by christmas', { dmy: true })[1], '2027-12-25');
 });
+
+test('the morning, a day in brackets, the 16th, @ 3 and the school bus', () => {
+  const at = h => new Date(2027, 0, 4, h, 10).getTime(), p = (t, h = 21) => { const r = W.parse(t, at(h), {}); return [r.text, r.due, r.at]; }; // a Monday
+  for (const [t, ...want] of [
+    ['pack bag in the morning', 'pack bag in the morning', '2027-01-05', ''], ['in the morning pack bag', 'in the morning pack bag', '2027-01-05', ''], ['why am i tired in the morning', 'why am i tired in the morning', '', ''],
+    ['run in the morning at 7', 'run in the morning', '2027-01-05', '07:00'], ['(tues) return book', 'return book', '2027-01-05', ''], ['spanish quiz (wed)', 'spanish quiz', '2027-01-06', ''], ['quiz (fri 2pm)', 'quiz', '2027-01-08', '14:00'], ['ask mom (sun) hat', 'ask mom (sun) hat', '', ''],
+    ['bday party the 16th', 'bday party', '2027-01-16', ''], ['king henry the 8th', 'king henry the 8th', '', ''], ['walk to the 5th', 'walk to the 5th', '', ''],
+    ['dentist jan 14 @ 3', 'dentist', '2027-01-14', '15:00'], ['meet sam @ 4:30', 'meet sam', '2027-01-05', '16:30'], ['eggs @ 3', 'eggs @ 3', '', ''],
+    ['bus 7:15', 'bus', '2027-01-05', '07:15'], ['bus home 7:10', 'bus home', '2027-01-05', '19:10'], ['late bus 5:15', 'late bus', '2027-01-05', '17:15'],
+  ]) assert.deepEqual(p(t), want, t);
+  assert.equal(p('pack bag in the morning', 1)[1], '2027-01-04', 'still up at one'); assert.equal(p('pack bag in the morning', 9)[1], '2027-01-05');
+});

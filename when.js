@@ -74,6 +74,12 @@
     t = t.replace(/(?<=\s)(?<!\b(?:every|each)\s+)((?:due|by|on)\s+)?(?:the\s+)?last\s+day\s+of\s+(?:the|this)\s+month(?=[\s,.;!?]*$)/i, 'end of the month');
     t = t.replace(/(?<=\s)on\s+(?:the\s+)?weekends(?=[\s,.;!?]*(?:$|(?:at|@)\s*\d|\d{1,2}(?::\d\d)?\s*[ap]\.?m))/i, 'every weekend');
     t = t.replace(/(?<=\s)\(\s*((?:due|by)\s[^()]+?)\s*\)/i, '$1'); // "essay (due fri)"
+    t = t.replace(new RegExp(`^\\s*\\(\\s*(${DAY}|today|tonight|${TOMORROW})\\s*\\)\\s*(\\S.*?)\\s*$`, 'i'), ' $2 $1 ').replace(new RegExp(`(?<=\\S\\s+)\\(\\s*((?:${DAY}|today|tonight|${TOMORROW})(?:\\s+(?:at\\s+)?\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m)?)\\s*\\)\\s*$`, 'i'), '$1 '); // "(tues) return book", "quiz (wed)"
+    // "dentist jan 14 @ 3". "eggs @ 3" is more likely a price.
+    t = t.replace(/(?<=[a-z\d]\s+)@\s*((?:1[0-2]|[1-9])(:[0-5]\d)?)(?=[\s,.;!?]*$)/i, (m, n, min, at) => min || new RegExp(`(?:^|\\s)(?:${DAY}|today|tonight|${TOMORROW}|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})\\s+$`, 'i').test(t.slice(0, at)) || EVENT.test(t.slice(0, at)) ? `at ${n}` : m);
+    t = t.replace(/(?<=\bin\s+the\s+(morning|afternoon|evening)\s+(?:at\s+)?)((?:1[0-2]|[1-9])(?::[0-5]\d)?)(?=[\s,.;!?]*$)/i, (m, part) => `${m}${/^m/i.test(part) ? 'a' : 'p'}m`); // "run in the morning at 7"
+    // The school bus is in the morning, unless it's the one home.
+    if (!/\b(?:late|home|back|from|night|tonight|evening|afternoon)\b/i.test(t)) t = t.replace(/(?<=\b(?:bus|breakfast|homeroom)\s+(?:at\s+)?)([6-8](?::[0-5]\d)?)(?=[\s,.;!?]*$)/i, '$1am');
     t = t.replace(new RegExp(`^\\s*((?:due\\s+(?:(?:${DAY}),?\\s+)?\\d{1,2}/\\d{1,2}|(?:due\\s+)?(?:(?:${DAY}),?\\s+)?(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?))\\s*:\\s+(\\S.*?)\\s*$`, 'i'), '$2 $1'); // "due mon 1/4: essay"
     t = t.replace(new RegExp(`^\\s*due\\s+(?=(?:${DAY})\\s*:)`, 'i'), '').replace(new RegExp(`^(\\s*)(?:due\\s+)?(today|tonight|${TOMORROW})\\s*:\\s+(?=\\S)`, 'i'), '$1$2 ');
     if (new RegExp(`(?<=\\s)(?:due|${DAY}|today|tonight|${TOMORROW})(?=\\s)`, 'i').test(t)) t = t.replace(/(?<=\s)11:59(?=[\s,.;!?]*$)/, '11:59pm'); // when homework is due
@@ -200,6 +206,8 @@
     const { not = [] } = opts || {};
     return (!not.includes('repeat') && !not.includes('date') && ending(raw, now, opts)) || plainly(raw, now, opts);
   }
+  const EVENT = /\b(?:party|birthday|bday|test|quiz|exam|final|midterm|essay|paper|project|homework|hw|report|presentation|lab|game|match|meeting|practice|rehearsal|recital|concert|show|dance|prom|trip|flight|dentist|doctor|appt|appointment|interview|rent|bill|sleepover|wedding|deadline|form|payment|shift)\s*$/i;
+  const SOON = /^(?:first\s+thing\s+)?in\s+the\s+morning[\s,]+\S|\S\s+(?:first\s+thing\s+)?in\s+the\s+morning[\s.!]*$/i;
   function plainly(raw, now, { not = [], dmy = false } = {}) {
     if (UNSURE.test(` ${raw}`.replace(MONTHLY, ' '))) not = [...not, 'date', 'repeat'];
     const today = date(ymd(new Date(now))), out = { text: raw, due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
@@ -398,8 +406,8 @@
         || take(`${lead}(${MONTH})\\.?\\s+${NTH}(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[1]), +m[2], m[3] && +m[3])))
         || take(`${lead}(?:the\\s+)?${NTH}\\s+(?:of\\s+)?(${MONTH})(?:,?\\s+(20\\d\\d))?`, m => is(onDay(today, monthNo(m[2]), +m[1], m[3] && +m[3])))
         || take('(?:(?:due|by|on)\\s+){1,2}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)', m => is(dayOfMonth(today, +m[1])), true)
-        // Beside a time it needs no "on": "flight 6am the 2nd".
-        || take('(?:(?:for|from)\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => out.at ? is(dayOfMonth(today, +m[1])) : false, true)
+        // Beside a time, or after something that has a day, it needs no "on": "flight 6am the 2nd", "bday party the 16th".
+        || take('(?:(?:for|from)\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => out.at || EVENT.test(t.slice(0, m.index)) ? is(dayOfMonth(today, +m[1])) : false, true)
         || take(`${lead}(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, m => /\d\/\d{1,2}\s*(?:[-–]|to|through|thru|until|till)\s*$/i.test(t.slice(0, m.index)) ? false : slashed(m), true) // not the end of a range
         // Before a time, or after "due", it's a date wherever it is: "dentist 1/5 2:30", "due 12/31 taxes".
         || take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?=\\s+(?:(?:at\\s+)?\\d{1,2}:[0-5]\\d[\\s,.;!?]*$|from\\s+\\d|\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?\\s*(?:[-–]|to\\s)\\s*\\d{1,2}(?::\\d\\d|\\s*[ap]\\.?m\\b)|\\d{1,2}:\\d\\d\\s*(?:[-–]|to\\s)\\s*\\d))', slashed)
@@ -445,6 +453,7 @@
     if (d && out.at && !out.repeat && sameDay) d = sameDay(d);
     if (d) t = t.replace(/\s(?:starting|beginning)(?:\s+on)?\s*$/i, ' ');
     if (out.repeat && d) t = t.replace(/\s(?:starting|beginning|from)(?:\s+on)?\s*$/i, ' '); // "every fri starting jan 8"
+    if (out.at) t = t.replace(/\s@\s*$/, ' '); // "meet sam @ 4:30"
     const text = t.replace(/\ue010/g, '').replace(/\s+([,.;!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,;]+|(?:[\s,;]|\s[-–])+$/g, '');
     // Only a date and nothing else: it was the thing itself.
     if (!/[^\s,.;!?-]/.test(text)) return { text: raw.trim(), due: '', at: '', pri: 0, repeat: null, topic: '', long: 0 };
@@ -456,6 +465,8 @@
       const [h, m] = out.at.split(':');
       if (out.at && ymd(d) === ymd(today) && new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m) <= now) d = out.repeat.unit === 'week' && out.repeat.days.length ? firstOf(out.repeat, plus(d, 1)) : plus(d, 1);
     }
+    // "pack bag in the morning": the next one. The words stay.
+    if (!d && !out.at && !out.repeat && !not.includes('date') && SOON.test(text) && !/\b(?:every|each|always|usually|why|how|what|when|if|best|better|early|routine)\b/i.test(text)) d = new Date(now).getHours() < 6 ? today : plus(today, 1);
     if (out.at && !d) { const [h, m] = out.at.split(':'); d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m) > now ? today : plus(today, 1); }
     if (d) out.due = ymd(d);
     return out;
