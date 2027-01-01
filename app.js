@@ -346,7 +346,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       <div class="task"><h1 tabindex="-1">${over ? r ? `Ready for round ${r.k}?` : on ? esc(i.text) : 'Ready for the next thing?' : 'Taking a break'}</h1>
       ${over ? on && !r ? '<p>Ready when you are.</p>' : '' : `<p>${REST[Math.floor(s.rest.at / 1000) % REST.length]}</p>`}
       <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${r ? `Start round ${r.k}` : over ? `Start ${len(i)} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${r ? 'Stop for now' : over ? on ? 'Something else' : 'Pick something' : 'Stop for now'}</button></div>
-      </div></section>`;
+      ${nearly() ? ahead() : ''}</div></section>`;
   }
   function running(t) {
     const f = s.focus, i = L.get(s, f.id), over = L.left(f, t) <= 0, held = f.since === null, all = i.tally && i.tally.n >= i.tally.of, r = f.r, line = along(i), met = line?.met && !all, more = i.tally ? !all : !!i.steps?.some(x => !x.done), one = i.tally && !all ? oneDone(i, 'line') : more ? stepOne(i, 'line') : '', got = over ? Pace.gained(i, f.was, L.spreading(i) && line) : '';
@@ -712,9 +712,9 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   let problems = {};
   const entry = e => `<li><span class="item">${esc(e.title)}<small>${esc([e.from === 'calendar' && e.at ? (e.allDay ? new Date(e.at).toLocaleDateString([], { weekday: 'long' }) : whenText(e.at)) : dueText(e), e.about].filter(Boolean).join(' · '))}</small></span><button class="line" id="o-${esc(e.key)}" data-a="take" data-key="${esc(e.key)}" aria-label="Add: ${esc(e.title)}">Add</button><button class="quiet" data-a="wave" data-key="${esc(e.key)}" aria-label="Hide: ${esc(e.title)}">Hide</button></li>`;
   // The next event or to-do with a time today, with how long there is until it. Kept up to date by tick(). In its last ten minutes it stays in sight.
-  const nextUp = (i = L.get(s, s.focus?.id) || current()) => L.nextUp(s, i?.id, Date.now(), Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null);
+  const nextUp = (i = L.get(s, s.focus?.id || s.rest?.id) || current()) => L.nextUp(s, i?.id, Date.now(), Auth.has('calendar') ? Google.nextUp(Google.feed().calendar, Date.now()) : null);
   // What to show for it: one that has just begun goes first.
-  const atHand = () => L.justBegun(s, (L.get(s, s.focus?.id) || current())?.id, Date.now()) || nextUp();
+  const atHand = () => L.justBegun(s, (L.get(s, s.focus?.id || s.rest?.id) || current())?.id, Date.now()) || nextUp();
   // It would begin before going on for another turn was over.
   const pressing = () => { const e = atHand(); return !!e && e.at - Date.now() < ((s.focus?.r?.mins || 5) + 1) * 6e4; };
   function soonText(e) {
@@ -810,7 +810,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const m = Math.floor(Date.now() / 6e4);
     if (m === looked) return;
     looked = m;
-    if ((tab === 'home' || (tab === 'timer' && s.focus && s.focus.since !== null && L.left(s.focus, Date.now()) <= 0) || (tab === 'todo' && !upcoming() && !picking && !seeking && !view.querySelector('.run,details[open]'))) && !sheet.open && !typing() && drawnBy !== byNow()) render();
+    if ((tab === 'home' || (tab === 'timer' && (s.focus ? s.focus.since !== null && L.left(s.focus, Date.now()) <= 0 : s.rest)) || (tab === 'todo' && !upcoming() && !picking && !seeking && !view.querySelector('.run,details[open]'))) && !sheet.open && !typing() && drawnBy !== byNow()) render();
   }
   function render(focusTop) {
     if (early()) return;
@@ -1295,13 +1295,23 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
     if (ms <= 0 && !rang) { rang = true; chime(t, t + ms); if (ms > -FRESH) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
+    headsUp(nextUp(), t); // a break is when it's easiest to lose track
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
   let cued = '';
+  function headsUp(e, t, act = '') {
+    if (!e || e.at - t > 5 * 6e4 || cued === e.title + e.at) return;
+    cued = e.title + e.at;
+    if (s.sound) Sounds.play('pick');
+    navigator.vibrate?.(120);
+    const m = Math.ceil((e.at - t) / 6e4);
+    say([`${e.title} in ${m} min`]);
+    toast(`${cut(e.title)} in ${m} min`, null, act);
+  }
   // How many minutes are left, beside Timer, while another tab is showing. A break counts too.
   // How many there are to do can wait until then.
   function leftover() {
-    const t = Date.now(), ms = tab === 'timer' ? null : s.focus ? L.left(s.focus, t) : s.rest ? restLeft(t) : null, n = ms === null ? '' : String(Math.max(0, Math.ceil(ms / 6e4))), e = $('minsleft');
+    const t = Date.now(), ms = tab === 'timer' ? null : s.focus ? L.left(s.focus, t) : s.rest ? restLeft(t) : null, n = ms === null || ms <= 0 ? '' : String(Math.ceil(ms / 6e4)), e = $('minsleft');
     if ((e.dataset.n || '') !== n) { e.dataset.n = n; e.innerHTML = n && `<span aria-hidden="true">\u00a0${n > 99 ? `${Math.round(n / 60)}h` : n}</span><span class="sr">, ${n} min left</span>`; $('count').hidden = !!n; }
   }
   function tick() {
@@ -1322,7 +1332,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (!f) return;
     const ms = L.left(f, t), coming = nextUp();
     // Said once, five minutes before the next thing, while there's still time to stop.
-    if (coming && f.since !== null && ms > 0 && coming.at - t <= 5 * 6e4 && cued !== coming.title + coming.at) { cued = coming.title + coming.at; if (s.sound) Sounds.play('pick'); navigator.vibrate?.(120); const m = Math.ceil((coming.at - t) / 6e4); say([`${coming.title} in ${m} min`]); toast(`${cut(coming.title)} in ${m} min`, null, '<button data-a="stop">Stop here</button>'); }
+    if (f.since !== null && ms > 0) headsUp(coming, t, '<button data-a="stop">Stop here</button>');
     document.title = ms > 0 ? `${Math.ceil(ms / 6e4)} min · Just This` : 'Time’s up · Just This';
     // Between rounds the break starts by itself, from when the round ended.
     const up = ms <= 0 && f.since !== null && Pace.next(f.r);

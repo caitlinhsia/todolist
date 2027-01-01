@@ -959,3 +959,13 @@ test('Home suggests what can be started, not an appointment hours away or gone b
     await p.clock.setFixedTime(new Date(2027, 5, 2, 10)); await t.again(); await t.to('todo'); assert.match((await p.locator('.todo').filter({ hasText: 'Dentist' }).first().innerText()).replace(/\s+/g, ' '), /Was yesterday, 4:00/);
   });
 });
+test('a break says what is about to start, and the Timer tab doesn’t count down to 0', opts, async () => {
+  const d = (h, m, s = 0) => new Date(2027, 5, 1, h, m, s), items = [it('a', 'Essay', { due: '2027-06-01' }), it('b', 'Dentist', { due: '2027-06-01', at: '16:00', state: 'later' })];
+  await app({ day: '2027-06-01', items }, async t => {
+    const { p } = t, says = x => p.waitForFunction(x => new RegExp(x).test(document.body.innerText), x, { timeout: 4000 });
+    await p.clock.setFixedTime(d(15, 53)); await t.again(); for (const [a, id] of [['start', 'a'], ['rest', '']]) await p.evaluate(([a, id]) => { const b = document.createElement('button'); b.dataset.a = a; b.dataset.id = id; document.querySelector('main').append(b); b.click(); b.remove(); }, [a, id]);
+    await t.to('timer'); await says('Taking a break'); assert.match(await p.locator('#ahead').innerText(), /Dentist\s+4:00.PM, in 7 min/);
+    await p.clock.setFixedTime(d(15, 55, 30)); await p.waitForFunction(() => /Dentist in 5 min/.test(document.getElementById('toast').innerText));
+    await t.to('home'); assert.match(await p.locator('#minsleft').innerText(), /3/); await p.clock.setFixedTime(d(15, 59)); await p.waitForFunction(() => !document.getElementById('minsleft').textContent);
+  });
+});
