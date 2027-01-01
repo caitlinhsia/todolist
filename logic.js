@@ -262,9 +262,20 @@
     return at ? { due: i.due, at } : null;
   }
   // opts.day: the day it's typed under. That's when it's for, unless the words name another ("eggs by friday"). A time by itself is on that day.
-  function capture(s, text, now, set = {}, { day, ...opts } = {}) {
+  // "pills 8am and 8pm daily" is two to-dos, so each one gets its own reminder and its own tick.
+  function doses(line) {
+    const T = '(?:(?:1[0-2]|[1-9])(?::[0-5]\\d)?(?:\\s*[ap]\\.?m\\b\\.?)?|noon)', m = new RegExp(`^(.*?\\S)\\s+((?:at|@)\\s*)?(${T}(?:(?:\\s*[,/&+]\\s*(?:and\\s+)?|\\s+and\\s+)(?:at\\s+)?${T})+)(?=\\s*$|\\s+(?:on|every|each|daily|today|tonight|tomorrow|tmrw?|until|for|this|next|mon|tue|wed|thu|fri|sat|sun))(.*)$`, 'i').exec(line.replace(new RegExp(`^\\s*(${T}(?:\\s*(?:[,/&+]|and)\\s*${T})+)\\s+(?!(?:on|every|each|daily|today|tomorrow)\\b)(\\S.*)$`, 'i'), '$2 $1')); // "8am and 8pm pills"
+    if (!m) return [line];
+    const all = m[3].match(new RegExp(T, 'gi')), half = t => /noon|[ap]\.?m/i.test(t);
+    if (!half(all.at(-1)) || (!m[2] && !all.every(half))) return [line];
+    // "at 8 and 10pm" are both in the evening. "At 9 and 1pm" aren't.
+    const hour = t => /noon/i.test(t) ? 12 : parseInt(t) % 12 + (/p/i.test(t) ? 12 : 0), end = all.at(-1), same = /p/i.test(end) ? 'pm' : 'am';
+    const at = [...new Set(all.map(t => (half(t) ? t : hour(t + same) < hour(end) ? t + same : `${t}am`).toLowerCase()))];
+    return at.length > 1 && at.length < 7 ? at.map(t => `${m[1]}${/noon/.test(t) ? ' at' : ''} ${t}${m[4]}`) : [line];
+  }
+  function capture(s, text, now, set = {}, { day, each, ...opts } = {}) {
     const not = cleared(set);
-    return text.split('\n').flatMap(line => {
+    return text.split('\n').flatMap(l => each && !('at' in set) && !not.includes('date') ? doses(l) : [l]).flatMap(line => {
       const made = add(s, line, now);
       for (const i of made) {
         const r = W.parse(i.text, now, { ...opts, not }), on = day && suits(i.text, r, day, { ...opts, not }) ? { due: day } : {};

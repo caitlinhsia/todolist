@@ -132,3 +132,14 @@ test('an appointment is not something to start early or catch up on, but a misse
   assert.equal(names(at(4, 9)).at(-1) !== 'lab report' && names(at(4, 9))[0], 'lab report'); assert.equal(names(at(4, 16))[0], 'dentist', 'while it is on'); assert.equal(names(at(5, 9)).at(-1), 'dentist');
   assert.equal(L.bygone(d, at(5, 9)), true); assert.equal(L.bygone(s.items.find(i => /grandma/.test(i.text)), at(5, 9)), false); assert.equal(L.waits(s.items.find(i => /lab/.test(i.text)), at(5, 9)), false);
 });
+
+test('two times a day makes a to-do for each, so neither reminder is lost', () => {
+  const now = new Date(2027, 0, 4, 16, 10).getTime(), add = (x, set = {}, each = true) => L.capture(L.empty(now), x, now, set, { each }).map(i => [i.text, i.due.slice(5), i.at, !!i.repeat].join(' '));
+  assert.deepEqual(add('pills 8am and 8pm daily'), ['pills 01-05 08:00 true', 'pills 01-04 20:00 true']);
+  assert.deepEqual(add('meds 9am, 1pm and 6pm every day'), ['meds 01-05 09:00 true', 'meds 01-05 13:00 true', 'meds 01-04 18:00 true']);
+  assert.deepEqual(add('meds at 8 and 10pm'), ['meds 01-04 20:00 false', 'meds 01-04 22:00 false']); assert.deepEqual(add('meds at 9 and 1pm'), ['meds 01-05 09:00 false', 'meds 01-05 13:00 false']);
+  assert.deepEqual(add('8am and 8pm pills'), ['pills 01-05 08:00 false', 'pills 01-04 20:00 false']);
+  for (const x of ['class 8am and lab 10am fri', 'sam 5pm and mia 6pm', 'read chapters 3 and 4', 'meet 9am-10am', 'vote 11/3 8pm', 'call mom 3 or 4pm']) assert.equal(add(x).length, 1, x);
+  assert.deepEqual(add('call mom 3 or 4pm'), ['call mom 3-4pm 01-05 15:00 false']);
+  assert.equal(add('pills 8am and 8pm daily', { at: '09:00' }).length, 1, 'a time picked by hand wins'); assert.equal(add('pills 8am and 8pm daily', {}, false).length, 1);
+});

@@ -259,7 +259,7 @@
       if (f.dataset.day) return A.onto(f.dataset.day, text, box.id);
       box.value = '';
       let made = [];
-      A.change(s => { made = addTo(s, id, sec, text, now(), { dmy: A.dmy }); A.alarm(made.filter(open)); }, () => {
+      A.change(s => { made = addTo(s, id, sec, text, now(), { each: true, dmy: A.dmy }); A.alarm(made.filter(open)); }, () => {
         // "#work" sends it to another list. Without a word, it would seem to be gone.
         const away = made.filter(i => i.parent && i.parent !== id), [to] = away;
         return !to ? '' : away.some(i => i.parent !== to.parent) ? 'Added to other lists' : `Added to ${A.cut(nameOf(to.parent))}`;

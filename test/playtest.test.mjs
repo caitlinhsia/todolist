@@ -969,3 +969,9 @@ test('a break says what is about to start, and the Timer tab doesn’t count dow
     await t.to('home'); assert.match(await p.locator('#minsleft').innerText(), /3/); await p.clock.setFixedTime(d(15, 59)); await p.waitForFunction(() => !document.getElementById('minsleft').textContent);
   });
 });
+test('"pills 8am and 8pm daily", typed into Add, makes both', opts, async () => {
+  await app({ day: '2027-06-01', items: [] }, async t => {
+    const { p } = t; await t.to('todo'); await p.locator('#new').fill('pills 8am and 8pm daily'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => /8:00.AM and 8:00.PM/.test(document.getElementById('toast').innerText), null, { timeout: 4000 });
+  });
+});

@@ -80,6 +80,7 @@
         const off = /^w\w*end/i.test(out) ? [0, 6] : out.match(new RegExp(DAY, 'gi')).map(dayNo);
         return `every ${NAMES.filter((_, k) => !off.includes(k)).join(', ')}`;
       });
+    t = t.replace(/(?<=\s)(1[0-2]|[1-9])(?:\s*([ap])\.?m)?\s+or\s+(?=(?:1[0-2]|[1-9])(?::[0-5]\d)?\s*[ap]\.?m\b)/i, (m, h, half) => `${h}${half ? `${half}m` : ''}-`); // "call mom 3 or 4pm"
     // "trip mon to thurs" happens once, and starts on the Monday. "Mon-fri" could be every week, so it's left alone.
     if (!/^\s*(?:move|change|switch|swap|reschedule|push|shift)\b/i.test(t)) t = t.replace(new RegExp(`(?<=\\S\\s+)(?<!\\bevery\\s+)(?:(?:from|on)\\s+)?(${DAY})\\s*(?:-|–|to|thru|through)\\s*(${DAY})(?=[\\s,.;!?]*$)`, 'i'), (m, a, b) => dayNo(a) === dayNo(b) || (dayNo(a) === 1 && dayNo(b) === 5 && /[-–]/.test(m)) ? m : `${a}-${b} on ${a}`);
     // "every day for 10 days": the last one, from today.

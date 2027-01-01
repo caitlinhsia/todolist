@@ -397,6 +397,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       + (v.est && id === 'n' ? pick('est', 'How long', id, String(v.est), lengths(v.est)) : '');
   }
   const dmy = !/^en-US$|^en$/i.test(navigator.language);
+  // "pills 8am and 8pm" became one to-do for each time, which is worth saying.
+  const manyTimes = made => made.length < 4 && made.every(i => i.at && i.text === made[0].text) && `Added for ${made.map(atText).join(' and ')}`;
   // What the words in the add box would become, with anything chosen by hand on top.
   function draft() {
     const x = L.empty(0), [i] = L.capture(x, s.draft.split('\n')[0], Date.now(), chosen, { dmy, keep: Ink.plain() });
@@ -1396,7 +1398,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   // Typed under a day on Upcoming or the calendar. If the words named another day, it says where it went.
   function addUnder(day, text) {
     let made, away = '';
-    change(() => alarm(made = L.capture(s, text, Date.now(), {}, { dmy, day })), () => { const off = made.filter(i => i.due !== day); return away = off.length ? off.length > 1 ? `${off.length} went to other days` : `Added for ${whenDay(off[0])}` : ''; });
+    change(() => alarm(made = L.capture(s, text, Date.now(), {}, { each: true, dmy, day })), () => { const off = made.filter(i => i.due !== day); return away = off.length ? off.length > 1 ? `${off.length} went to other days` : `Added for ${whenDay(off[0])}` : ''; });
     return away;
   }
   // Before four in the morning, "tomorrow" often means the day that has already begun. It isn't guessed: the day is named, and the other one is a press away.
@@ -1409,14 +1411,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function put(text, day = '') {
     if (!text.trim()) return;
     let made = [];
-    change(() => { made = L.capture(s, text, Date.now(), chosen, { dmy, keep: Ink.plain() }); if (day && !('due' in chosen)) for (const i of made) if (!i.due) L.plan(i, { due: day }, Date.now()); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
+    change(() => { made = L.capture(s, text, Date.now(), chosen, { each: true, dmy, keep: Ink.plain() }); if (day && !('due' in chosen)) for (const i of made) if (!i.due) L.plan(i, { due: day }, Date.now()); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
       const [i] = made, timed = made.length === 1 && L.moment(i) > Date.now() && !i.remind;
       if (made.length === 1 && unslept(i, text)) return [`Added for ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, `<button data-a="daybefore" data-id="${esc(i.id)}">Make it ${weekday(L.addDays(Date.now(), 0))}</button>`];
-      return made.length > 1 ? `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
+      return made.length > 1 ? manyTimes(made) || `Added ${made.length} things` : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
     });
     play('add');
     // Heard back, so what was said or typed can be checked without reading it.
-    say(made.length > 1 ? [`Added ${made.length} things`] : [`Added: ${made[0]?.text}`, made[0]?.due && whenDay(made[0])], true);
+    say(made.length > 1 ? [manyTimes(made) || `Added ${made.length} things`] : [`Added: ${made[0]?.text}`, made[0]?.due && whenDay(made[0])], true);
     $('new')?.focus({ preventScroll: true });
   }
   // Several thoughts at once, one on each line. What's typed is kept until it's added, even if this is closed by accident.
@@ -1445,7 +1447,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     try { localStorage.removeItem(HEAD); } catch {}
     sheet.close();
     // Shown where all of them can be seen, or a page with only today's could look as if they were lost.
-    change(() => { made = L.capture(s, text, Date.now(), {}, { dmy }); alarm(made); if (tab === 'todo' && ['today', 'soon'].includes(Lists.view()) && made.some(i => i.due !== L.addDays(Date.now(), 0))) Lists.to('all'); }, () => `Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`);
+    change(() => { made = L.capture(s, text, Date.now(), {}, { each: true, dmy }); alarm(made); if (tab === 'todo' && ['today', 'soon'].includes(Lists.view()) && made.some(i => i.due !== L.addDays(Date.now(), 0))) Lists.to('all'); }, () => `Added ${made.length} ${made.length === 1 ? 'thing' : 'things'}`);
     play('add');
   }
   const whenDay = i => { const d = dayText(i.due).replace(/^From /, ''); return (/^To/.test(d) ? d.toLowerCase() : d) + (i.at ? `, ${atText(i)}` : ''); };
@@ -1471,13 +1473,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   const send = (id, st, msg) => { sheet.close(); change(() => L.move(s, id, st, Date.now()), msg); };
   Ink.use(() => ({ dmy, not: L.cleared(chosen) }));
   Stickies.use({ bin: BIN, half: typed, s: () => s, tab: () => tab, esc, open, change, save, toast, newId: () => L.newId(Date.now()), left: f => L.left(f, Date.now()),
-    todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { dmy })); then(s); }, 'Now on your to-do list') });
+    todo: (text, then) => change(() => { alarm(L.capture(s, text, Date.now(), {}, { each: true, dmy })); then(s); }, 'Now on your to-do list') });
   // An Undo still on offer keeps whatever has been written in a note since.
   Lists.use({ s: () => s, esc, open, change, save, toast, render, strip, cut, dayText, about, under, links, linked, row: todoRow, bin: binOf, alarm, play, dmy, due: () => L.groups(s, Date.now()).find(g => g.key === 'today')?.items.length || 0, leave: () => { query = ''; seeking = false; picking = null; adding = ''; },
     // Added to a day in Upcoming. Its box stays, for the next one.
     onto: (day, text, box) => { addUnder(day, text); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
     busy: () => drag.busy(), here: () => tab === 'todo' });
-  Notes.use({ ready: () => allHere, s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), 'Now on your to-do list') });
+  Notes.use({ ready: () => allHere, s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { each: true, dmy })), 'Now on your to-do list') });
   Routines.use({ half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js, binned.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.
@@ -1962,7 +1964,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       if (!inBox(box).trim()) return;
       const text = inBox(box);
       box.value = ''; typed.set('park');
-      change(() => alarm(L.capture(s, text, Date.now(), {}, { dmy })), s.focus ? 'Parked. Back to it.' : 'Added to your list');
+      change(() => alarm(L.capture(s, text, Date.now(), {}, { each: true, dmy })), s.focus ? 'Parked. Back to it.' : 'Added to your list');
       play('add');
     } else if (f.id === 'add') {
       put(inBox($('new')), f.dataset.day);
