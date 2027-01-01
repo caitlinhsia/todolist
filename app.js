@@ -692,8 +692,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function found(q = query, notesFirst = false, mended = false) {
     const hits = matches(q);
     const pages = Notes.search(q), todos = hits.length ? `<section class="list"><h2>To-dos <span class="n">${hits.length}</span>${tab === 'todo' && !mended && hits.some(i => !where[i.state]) ? `<span class="h-acts">${pickBtn}</span>` : ''}</h2><ul role="list">${hits.slice(0, 50).map(i => where[i.state] ? li(i, `<small>${where[i.state]}</small>`) : todoRow(i)).join('')}</ul></section>` : '';
-    const all = (notesFirst ? pages + todos : todos + pages) + Stickies.search(x => Notes.match(x, q)), near = !all && !mended && Notes.mend(q, [...s.items.map(wordsOf()).filter(Boolean), ...Notes.texts(), ...Stickies.texts()]), again = near && found(near, notesFirst, true);
-    return all || (again && `<section class="list"><p>Nothing for “${esc(q.trim())}”. Showing “${esc(near)}”.</p></section>${again}`) || (mended ? '' : '<section class="list"><p>Nothing found.</p></section>');
+    const all = (notesFirst ? pages + todos : todos + pages) + Stickies.search(x => Notes.match(x, q)), gone = mended ? '' : globalThis.Binned?.among?.(x => Notes.match(x, q)) || '', near = !all && !gone && !mended && Notes.mend(q, [...s.items.map(wordsOf()).filter(Boolean), ...Notes.texts(), ...Stickies.texts()]), again = near && found(near, notesFirst, true);
+    return all + gone || (again && `<section class="list"><p>Nothing for “${esc(q.trim())}”. Showing “${esc(near)}”.</p></section>${again}`) || (mended ? '' : '<section class="list"><p>Nothing found.</p></section>');
   }
 
   /* Notes, and the maps among them */

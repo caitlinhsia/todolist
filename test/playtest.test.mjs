@@ -943,3 +943,10 @@ test('typed after midnight, "tomorrow" says which day that is, and the one alrea
   for (const x of ['quiz wed', 'bus tomorrow 12:30am', 'stretch every day from tomorrow', 'read today']) { await add(x); assert.equal(await p.locator('#toast [data-a=daybefore]').count(), 0, x); }
   await p.clock.setFixedTime(new Date(2027, 5, 1, 9)); await t.again(); await t.to('todo'); await add('gym tomorrow'); assert.equal(await p.locator('#toast [data-a=daybefore]').count(), 0);
 }));
+test('Find is right on Lists, and says when what you want was deleted', opts, () => app({ items: [...some(6), it('q', 'Learn the ukulele')] }, async t => {
+  const { p } = t, says = async x => { await p.fill('#find', x); await p.waitForTimeout(400); return (await p.locator('#found').innerText()).replace(/\s+/g, ' ').trim(); };
+  await t.to('todo'); await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'drop'; b.dataset.id = 'q'; document.querySelector('main').append(b); b.click(); b.remove(); });
+  await p.click('#as-lists'); await p.click('#l-find'); assert.equal(await p.evaluate(() => document.activeElement.id), 'find');
+  assert.equal(await says('ukulele'), 'One match was deleted. Recently deleted'); assert.equal(await says('zzzz'), 'Nothing found.'); assert.doesNotMatch(await says('Thing 1'), /deleted/);
+  await says('ukulele'); await p.click('#found [data-a=binned]'); assert.match(await p.locator('dialog[open]').innerText(), /ukulele/);
+}));

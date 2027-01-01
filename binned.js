@@ -54,6 +54,11 @@
   function saw(was, now) { const e = taken(was, now, Date.now()); if (e) write([e, ...tidy(read(), was, Date.now())]); } // by the list as it was: something deleted, undone and deleted again is there once
   const ago = at => { const n = Math.round((new Date().setHours(12, 0, 0, 0) - new Date(at).setHours(12, 0, 0, 0)) / DAY); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
   // The way in, on Done and Notes. In Notes only for what was kept there.
+  // For a search: how many of the deleted have these words.
+  const among = fits => {
+    const n = list().filter(e => all(e).some(x => fits([x.text, x.a, x.desc, x.body].filter(v => typeof v === 'string').join('\n')))).length;
+    return n ? `<section class="list"><p>${n === 1 ? 'One match was deleted.' : `${n} matches were deleted.`}</p><button type="button" class="quiet flush" data-a="binned">Recently deleted</button></section>` : '';
+  };
   const link = (notes = false) => list().some(e => !notes || e.pages || e.items?.some(i => i.hub)) ? '<section class="list"><button type="button" class="quiet flush" data-a="binned">Recently deleted</button></section>' : '';
   function show(said = '') {
     const { esc } = A, has = list();
@@ -78,5 +83,5 @@
       write([]); show('Cleared');
     }
   };
-  root.Binned = { ...pure, saw, link, actions, use: tools => { A = tools; } };
+  root.Binned = { ...pure, saw, link, among, actions, use: tools => { A = tools; } };
 })(globalThis);

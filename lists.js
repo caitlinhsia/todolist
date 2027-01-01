@@ -188,7 +188,7 @@
     const todo = lists.filter(l => !l.keep), part = (title, some, sr) => some.length ? `<section class="list lnames"><h2${sr ? ' class="sr"' : ''}>${title}</h2><ul role="list">${some.map(row).join('')}</ul></section>` : '';
     if (none) todo.push({ id: NONE, text: nameOf(NONE), n: none });
     return `${part('To do', todo, true)}${part('Notes', lists.filter(l => l.keep).map(l => ({ ...l, n: 0 })))}
-      <section class="list lmore">${lists.length ? '' : '<p>A list for each part of your life, or for things you only want to keep.</p>'}<div class="tools"><button class="quiet" id="l-new" data-a="listnew" aria-haspopup="dialog">New list</button><button class="quiet" id="l-all" data-a="list" data-k="all"${cur === 'all' ? ' aria-current="true"' : ''}>Everything</button>${lists.length ? '' : '<button class="quiet" data-a="moving">From Todoist</button>'}</div></section>`;
+      <section class="list lmore">${lists.length ? '' : '<p>A list for each part of your life, or for things you only want to keep.</p>'}<div class="tools"><button class="quiet" id="l-new" data-a="listnew" aria-haspopup="dialog">New list</button>${A.s().items.filter(i => ['inbox', 'today', 'later'].includes(i.state)).length > 5 ? '<button class="quiet" id="l-find" data-a="seek">Find</button>' : ''}<button class="quiet" id="l-all" data-a="list" data-k="all"${cur === 'all' ? ' aria-current="true"' : ''}>Everything</button>${lists.length ? '' : '<button class="quiet" data-a="moving">From Todoist</button>'}</div></section>`;
   }
   // Small steps and smaller to-dos, under what they belong to.
   function under(n) {
