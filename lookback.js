@@ -19,6 +19,11 @@
     for (const d of days) d.items.sort((a, b) => b.doneAt - a.doneAt);
     return days;
   }
+  // What was worked on today and isn't finished, the longest first: [{ item, ms }]. A long thing can take days, and those count too.
+  function going(s, now) {
+    const day = L.dayOf(now), now0 = i => s.focus?.id === i.id ? L.used(s.focus, now) : 0;
+    return s.items.filter(i => i.state !== 'done').map(i => ({ item: i, ms: (i.days?.[day] || 0) + now0(i) })).filter(x => x.ms >= MIN).sort((a, b) => b.ms - a.ms);
+  }
   function minutes(ms) {
     const m = Math.round(ms / MIN), h = Math.floor(m / 60);
     return m < 1 ? '' : [h && `${h} hr`, (m % 60 || !h) && `${m % 60} min`].filter(Boolean).join(' ');
@@ -41,7 +46,7 @@
     // On a full day, what took longest is what's named.
     return { key: keys[6], often: [...often.values()].slice(0, 2), days: days.map(({ key, all }) => { const items = [...all].sort((a, b) => (b.spent || 0) - (a.spent || 0) || a.doneAt - b.doneAt).slice(0, most).sort((a, b) => a.doneAt - b.doneAt); return { key, items, more: all.length - items.length }; }) };
   }
-  const pure = { week, minutes, words, recap };
+  const pure = { week, minutes, words, recap, going };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   /* The page */
@@ -62,8 +67,10 @@
     past = { older, row, esc };
     const day = (d, k) => { const title = name(d.key, now), ul = `<ul role="list">${d.items.map(i => row(i)).join('')}</ul>`;
       return k && !short ? `<section class="list fold">${fold(`done-${d.key}`, title, 0, d.items.map(i => i.text), ul)}</section>` : `<section class="list"><h2${k ? '' : ' class="lead"'}>${esc(title)}</h2>${ul}</section>`; };
-    if (words(s)) return `${strip('Done')}<section class="list blank">${TICK}<p>${words(s)}</p></section>`;
-    return `${strip('Done')}<div id="found">${lists.length ? picture(days, now, esc) : ''}${lists.map(day).join('')
+    const on = going(s, now), worked = !on.length ? '' : `<section class="list" id="worked"><h2${lists[0]?.key === days[6].key ? '' : ' class="lead"'}>${days[6].key === L.addDays(now, 0) ? 'Worked on today' : 'Worked on'}</h2><ul role="list">${on.map(x => row(x.item, x.ms)).join('')}</ul></section>`;
+    const at = lists[0]?.key === days[6].key ? 1 : 0, drawn = lists.map(day); drawn.splice(at, 0, worked);
+    if (words(s)) return worked ? `${strip('Done')}<div id="found">${worked}</div>` : `${strip('Done')}<section class="list blank">${TICK}<p>${words(s)}</p></section>`;
+    return `${strip('Done')}<div id="found">${lists.length ? picture(days, now, esc) : ''}${drawn.join('')
       }${older.length ? `<section class="list fold"><details id="look-past" ${shown ? 'open' : ''}><summary><span><h2>Earlier</h2></span></summary><div>${shown ? earlier() : ''}</div></details></section>` : ''}</div>`;
   }
   // Each day by name, with a tick for each thing finished, and how long it took if that's known. lasted(ms) draws that, as on the lists.

@@ -805,7 +805,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   /* Done */
   // How long it took: in words, and as a line of light right after them, in every scene. Nothing if it wasn't timed.
   const lasted = ms => LookBack.minutes(ms) ? `<small>${LookBack.minutes(ms)}</small>${shine(ms / 6e4)}` : '';
-  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: i => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(i.spent)}</button></li>` }) + (allHere ? Binned.link() : '');
+  const done = () => LookBack.render(s, Date.now(), { esc, strip, fold, row: (i, ms) => `<li class="finished"><button class="item" data-a="edit" data-id="${esc(i.id)}"><i class="donetick${ms ? ' partly' : ''}" aria-hidden="true"></i><span>${esc(i.text)}</span>${lasted(ms || i.spent)}</button></li>` }) + (allHere ? Binned.link() : '');
 
   let scene = '';
   function look() {

@@ -73,3 +73,11 @@ test('your week: there on Sunday and Monday, without totals, and not after a wee
   const one = L.empty(sun); add(one, 'Only this', { state: 'done', doneAt: sun }); assert.equal(B.recap(one, sun), null); assert.deepEqual(B.recap(one, sun, true).days.map(d => d.items.length), [1], 'and however little they held');
   assert.equal(L.clean({ ...s, recap: w.key }, sun).recap, w.key); assert.ok(!('recap' in L.clean({ ...s, recap: 'x' }, sun)));
 });
+test('work on something unfinished shows for the day it was done', () => {
+  const s = L.empty(NOW), i = add(s, 'essay'), j = add(s, 'reading'), k = add(s, 'email'); add(s, 'untouched');
+  spend(s, i, 15, NOW); spend(s, j, 25, NOW + 20 * MIN); spend(s, k, 5, NOW + 50 * MIN); L.move(s, k.id, 'done', NOW + 56 * MIN);
+  assert.deepEqual(B.going(s, NOW + 60 * MIN).map(x => [x.item.text, x.ms / MIN]), [['reading', 25], ['essay', 15]]);
+  L.move(s, i.id, 'today', NOW + 60 * MIN); L.start(s, i.id, 15, NOW + 60 * MIN);
+  assert.equal(B.going(s, NOW + 75 * MIN)[0].ms, 30 * MIN, 'a running timer counts');
+  L.stop(s, NOW + 75 * MIN); assert.deepEqual(B.going(s, NOW + DAY), []);
+});

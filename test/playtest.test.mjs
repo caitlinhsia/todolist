@@ -1018,3 +1018,7 @@ test('time running out is said on an open menu too', opts, () => app({ items: [i
   await p.clock.setFixedTime(f.since + f.total + 1000); await p.waitForFunction(() => document.getElementById('sheetnote')?.innerText === 'Time’s up', null, { timeout: 4000 });
   assert.ok(await p.evaluate(() => { const r = document.getElementById('sheetnote').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#sheetnote'); }).then(Boolean) || await p.locator('#sheetnote').isVisible()); assert.ok(await t.open(), 'the menu stays');
 }));
+test('Done shows what was worked on today, even with nothing finished', opts, () => app({ items: [it('a', 'Essay', { spent: 18e5, days: { [new Date(now).toLocaleDateString('sv')]: 9e5 } })] }, async t => {
+  const { p } = t; await p.click('nav [data-to=done]'); await p.waitForTimeout(300);
+  const said = await p.locator('main').innerText(); assert.match(said, /Worked on today\s+Essay\s+15 min/); assert.doesNotMatch(said, /shows up here/);
+}));
