@@ -1022,3 +1022,9 @@ test('Done shows what was worked on today, even with nothing finished', opts, ()
   const { p } = t; await p.click('nav [data-to=done]'); await p.waitForTimeout(300);
   const said = await p.locator('main').innerText(); assert.match(said, /Worked on today\s+Essay\s+15 min/); assert.doesNotMatch(said, /shows up here/);
 }));
+test('picking something else finds it by any of its words, and past a typo', opts, () => app({ items: [it('a', 'Finish the history essay'), it('b', 'Lab report', { steps: [{ text: 'draw the graph', done: false }] }), it('c', 'Laundry')] }, async t => {
+  const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'choose'; document.querySelector('main').append(b); b.click(); b.remove(); });
+  const finds = async q => { await p.fill('#chosen', q); return p.locator('#options .option[data-id]').evaluateAll(l => l.map(e => e.dataset.id).sort().join('')); };
+  assert.equal(await finds('essay history'), 'a'); assert.equal(await finds('histroy'), 'a'); assert.equal(await finds('graph'), 'b'); assert.equal(await finds('zebra'), '');
+  assert.match(await p.locator('#options .new').innerText(), /^Add “zebra”/); await finds('laundry'); assert.equal(await p.locator('#options .new').count(), 0);
+}));

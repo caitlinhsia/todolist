@@ -322,7 +322,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   const option = (i, sub, now) => `<button type="button" class="option p${i.pri}" data-a="${s.focus && i.id !== s.focus.id ? 'start' : 'take-up'}" data-id="${esc(i.id)}"${i.id === now ? ' aria-current="true"' : ''}>${face(i)}<span>${esc(i.text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
   function options(q) {
-    const now = s.focus?.id || current()?.id, find = q.trim().toLowerCase(), all = L.groups(s, Date.now()).map(g => ({ ...g, items: g.items.filter(i => i.text.toLowerCase().includes(find)) })).filter(g => g.items.length);
+    const now = s.focus?.id || current()?.id, find = q.trim().toLowerCase(), words = wordsOf(), groups = L.groups(s, Date.now());
+    // The same finding as on Notes: the words in any order, in its steps or list too, and a slip of the finger forgiven.
+    const having = w => groups.map(g => ({ ...g, items: w ? g.items.filter(i => Notes.match(words(i) || '', w)) : g.items })).filter(g => g.items.length);
+    let all = having(find);
+    if (find && !all.length) { const near = Notes.mend(find, groups.flatMap(g => g.items.map(i => words(i) || ''))); if (near) all = having(near); }
     if (!find && !everything) {
       const some = list().filter(i => i.id !== now && !L.rested(i, Date.now()) && !L.early(i, Date.now())).slice(0, FEW - 1);
       return some.map(i => option(i, about(i, 'some'), now)).join('') + '<button type="button" class="quiet rest" data-a="choose-all">Show everything</button>';
