@@ -271,6 +271,8 @@
   function doses(line) {
     const two = /^(.*?\S)\s+(?:every\s+morning\s+(?:and|&)\s+(?:every\s+)?(night|evening)|(?:every\s+day|daily|each\s+day)\s+(?:in\s+the\s+)?morning\s+(?:and|&)\s+(?:at\s+)?(night|evening)|(?:in\s+the\s+)?morning\s+(?:and|&)\s+(?:at\s+)?(night|evening)\s+(?:every\s*day|daily))\s*$/i.exec(line);
     if (two) return [`${two[1]} every morning`, `${two[1]} every ${(two[2] || two[3] || two[4]).toLowerCase()}`];
+    const both = /^(.*?\S)\s+(?:(?:twice|2\s?x|2\s+times|two\s+times)\s+(?:a|per|each|every)\s+day|twice\s+daily)(\s+(?:for|until|till)\s.+?)?\s*$/i.exec(line);
+    if (both) return ['morning', 'night'].map(x => `${both[1]} every ${x}${both[2] || ''}`);
     const T = '(?:(?:1[0-2]|[1-9])(?::[0-5]\\d)?(?:\\s*[ap]\\.?m\\b\\.?)?|noon)', m = new RegExp(`^(.*?\\S)\\s+((?:at|@)\\s*)?(${T}(?:(?:\\s*[,/&+]\\s*(?:and\\s+)?|\\s+and\\s+)(?:at\\s+)?${T})+)(?=\\s*$|\\s+(?:on|every|each|daily|today|tonight|tomorrow|tmrw?|until|for|this|next|mon|tue|wed|thu|fri|sat|sun))(.*)$`, 'i').exec(line.replace(new RegExp(`^\\s*(${T}(?:\\s*(?:[,/&+]|and)\\s*${T})+)\\s+(?!(?:on|every|each|daily|today|tomorrow)\\b)(\\S.*)$`, 'i'), '$2 $1')); // "8am and 8pm pills"
     if (!m) return [line];
     const all = m[3].match(new RegExp(T, 'gi')), half = t => /noon|[ap]\.?m/i.test(t);

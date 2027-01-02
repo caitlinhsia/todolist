@@ -1028,3 +1028,7 @@ test('picking something else finds it by any of its words, and past a typo', opt
   assert.equal(await finds('essay history'), 'a'); assert.equal(await finds('histroy'), 'a'); assert.equal(await finds('graph'), 'b'); assert.equal(await finds('zebra'), '');
   assert.match(await p.locator('#options .new').innerText(), /^Add “zebra”/); await finds('laundry'); assert.equal(await p.locator('#options .new').count(), 0);
 }));
+test('twice a day is added as a morning one and a night one, and says so', opts, () => app({}, async t => {
+  const { p } = t; await p.fill('#new', 'brush teeth twice a day'); await p.press('#new', 'Enter'); await p.waitForTimeout(300);
+  assert.match(await p.locator('#toast').innerText(), /^Added for every morning and night/); assert.equal((await t.saved()).items.length, 2);
+}));

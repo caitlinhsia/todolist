@@ -402,3 +402,11 @@ test('priorities in words, lengths in hours and minutes, and "by tonight"', () =
   ]) assert.deepEqual(p(t), want, t);
   { const r = W.parse('birthday sam every march 3 high priority', new Date(2027, 0, 4).getTime(), { not: ['pri'] }); assert.deepEqual([r.text, r.pri, !!r.repeat], ['birthday sam high priority', 0, true]); }
 });
+test('loose ways of saying when: this week, in a few days, twice a day', () => {
+  const L = require('../logic.js'), mon = new Date(2026, 11, 28, 15).getTime(), one = (x, now = mon) => { const s = L.empty(now); return L.capture(s, x, now, {}, { each: true }).map(i => [i.text, i.due, i.repeat?.unit || ''].join('|')); };
+  for (const [said, want] of [['clean room this week', 'clean room|2027-01-01|'], ['essay due this month', 'essay|2026-12-31|'], ['email mr lee in a few days', 'email mr lee|2026-12-31|'], ['call mom in a couple of weeks', 'call mom|2027-01-11|'], ['project due the day after tomorrow', 'project|2026-12-30|'],
+    ['plan this week', 'plan this week||'], ['meals for this week', 'meals for this week||'], ['what is due this week', 'what is due this week||'], ['buy a few things', 'buy a few things||']]) assert.deepEqual(one(said), [want]);
+  assert.deepEqual(one('clean room this week', new Date(2027, 0, 2, 15).getTime()), ['clean room|2027-01-03|']);
+  assert.deepEqual(one('brush teeth twice a day'), ['brush teeth in the morning|2026-12-28|day', 'brush teeth at night|2026-12-28|day']);
+  const s = L.empty(mon); assert.deepEqual(L.capture(s, 'meds twice daily for 10 days', mon, {}, { each: true }).map(i => i.repeat.end), ['2027-01-06', '2027-01-06']);
+});

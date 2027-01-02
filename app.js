@@ -413,7 +413,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   const dmy = !/^en-US$|^en$/i.test(navigator.language);
   // "pills 8am and 8pm" became one to-do for each time, which is worth saying.
-  const manyTimes = made => made.length < 4 && made.every(i => i.at && i.text === made[0].text) && `Added for ${made.map(atText).join(' and ')}`;
+  const manyTimes = made => made.length < 4 && made.every(i => i.at && i.text === made[0].text) && `Added for ${made.map(atText).join(' and ')}`
+    || made.length === 2 && made.every(i => i.repeat) && (m => m && made[1].text.startsWith(m[1]) && /^ (?:at night|in the evening)$/.test(made[1].text.slice(m[1].length)) && `Added for every morning and ${/night$/.test(made[1].text) ? 'night' : 'evening'}`)(/^(.*) in the morning$/.exec(made[0].text));
   // What the words in the add box would become, with anything chosen by hand on top.
   function draft() {
     const x = L.empty(0), [i] = L.capture(x, s.draft.split('\n')[0], Date.now(), chosen, { dmy, keep: Ink.plain() });

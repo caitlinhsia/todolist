@@ -116,6 +116,9 @@
     t = t.replace(new RegExp(`^\\s*due\\s+(?=(?:${DAY})\\s*:)`, 'i'), '').replace(new RegExp(`^(\\s*)(?:due\\s+)?(today|tonight|${TOMORROW})\\s*:\\s+(?=\\S)`, 'i'), '$1$2 ');
     if (new RegExp(`(?<=\\s)(?:due|${DAY}|today|tonight|${TOMORROW})(?=\\s)`, 'i').test(t)) t = t.replace(/(?<=\s)11:59(?=[\s,.;!?]*$)/, '11:59pm'); // when homework is due
     t = t.replace(/(?<=\sin\s+\d{1,2}\s+)wks?(?=[\s,.;!?]|$)/i, 'weeks');
+    t = t.replace(/(?<=\s)in\s+a\s+(few|couple(?:\s+of)?)\s+(days|weeks|months)(?=[\s,.;!?]*$)/i, (_, n, u) => `in ${/few/i.test(n) ? 3 : 2} ${u}`);
+    // "clean room this week" has until Friday, or Sunday once that's gone. "Meals for this week" and "plan this week" are about the week itself.
+    t = t.replace(/(?<=\S\s+\S+\s+)(?<!\b(?:for|of|about|from|in|during|all|is|was|has|hours|money)\s+)(?:sometime\s+|(?:due|by)\s+)?this\s+(week|month)(?=[\s,.;!?]*$)/i, (m, u) => /^\s*(?:what|who|how|why|when|where|which)\b/i.test(t) ? m : /w/i.test(u) && new Date(now).getDay() === 6 ? 'tomorrow' : `end of the ${u}`);
     if (new RegExp(`(?<=\\s)(?:${DAY}|today|tonight|${TOMORROW})(?=[\\s,.;!?]|$)`, 'i').test(t)) t = t.replace(new RegExp(`(?<=\\s)by\\s+(?=(?:1[0-2]|[1-9])(?:[\\s,.;!?]*$|\\s+(?:on\\s+)?(?:${DAY}|today|tonight|${TOMORROW})[\\s,.;!?]*$))`, 'i'), 'at '); // "slides tonight by 10"
     // Or 9 in the morning by "movie at 9".
     if (/\b(?:dinner|movies?|concert)\b/i.test(t) && !/\b(?:morning|breakfast|brunch|tickets?|buy|book)\b/i.test(t)) t = t.replace(/(?<=\sat\s+)((?:8|9|10)(?::[0-5]\d)?)(?=[\s,.;!?]|$)(?!\s*[ap]\.?m\b|\s+(?:in\s+the\s+morning|min|hour|people|kids))/i, '$1pm');
@@ -422,7 +425,7 @@
         // The part of the day goes too, but not from the middle: in "book tomorrow evening class" it may belong to the class.
         || dayPart(`${by}${TOMORROW}`, 1)
         || dayPart('(?:this|today)', 0)
-        || take('(?:the\\s+)?day\\s+after\\s+tomorrow', () => is(plus(today, 2)))
+        || take('(?:(?:due|by)\\s+){0,2}(?:the\\s+)?day\\s+after\\s+tomorrow', () => is(plus(today, 2)))
         || take(`${by}${TOMORROW}`, () => is(plus(today, 1)))
         || take(`${lead}next\\s+(${DAY})`, m => is(plus(monday(today), (dayNo(m[1]) + 6) % 7)))
         || take(`${lead}next\\s+week(?!end)`, () => is(monday(today)))
