@@ -1045,3 +1045,11 @@ test('making to-dos from a note says the day, knows what’s on the list, and ca
   await go(); assert.match(await row('quiz').innerText(), /On your list/); await p.getByRole('button', { name: 'Add all' }).click(); await p.waitForTimeout(500);
   assert.equal(await n(), 5); assert.match(await p.locator('#toast').innerText(), /^Added 3 things/); await p.locator('#toast [data-a=undo]').click(); await p.waitForTimeout(300); assert.equal(await n(), 2);
 }));
+test('Safari users are told once that their list could be cleared, and how to keep it', opts, () => app({ items: some(4) }, async t => {
+  const { p } = t; assert.equal(await p.locator('#keepsafe').count(), 0, 'not in other browsers');
+  await p.addInitScript(() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' }); navigator.storage.persisted = () => Promise.resolve(!!sessionStorage.agreed); });
+  await t.again(); await p.locator('#keepsafe [data-a=keep-how]').click(); assert.match(await p.locator('dialog[open]').innerText(), /Add to Home Screen/);
+  await p.locator('dialog[open] [data-a=copy]').click(); await p.waitForFunction(() => /cop/i.test(document.getElementById('copied').innerText));
+  await t.again(); assert.equal(await p.locator('#keepsafe').count(), 0, 'only once');
+  await p.evaluate(() => { localStorage.removeItem('just-this-keep'); sessionStorage.agreed = 1; }); await t.again(); await p.waitForTimeout(200); await t.to('todo'); await t.to('home'); assert.equal(await p.locator('#keepsafe').count(), 0, 'not once the browser has agreed to keep it');
+}));

@@ -27,6 +27,14 @@
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; flag(false); });
   addEventListener('appinstalled', () => { ask = null; flag(true); document.getElementById('w-install')?.remove(); });
   const mine = () => way({ standalone: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, installed: flag(), asks: !!ask, ua: navigator.userAgent, touch: navigator.maxTouchPoints });
+  // Safari clears what a site has kept once it hasn't been opened for a week, unless it's on the device or has agreed to keep it. That's worth saying once, on Home.
+  const TOLD = 'just-this-keep';
+  let agreed = false;
+  const looked = () => navigator.storage?.persisted?.().then(ok => { agreed = ok; }, () => {});
+  looked();
+  const atRisk = () => { try { return !agreed && ['ios', 'mac'].includes(mine()) && localStorage.getItem(TOLD) !== '1'; } catch { return false; } };
+  const told = () => { try { localStorage.setItem(TOLD, '1'); } catch {} };
+  const how = () => HOW[mine()] || [];
   // The line in Settings, or nothing.
   function row() {
     const w = mine();
@@ -82,5 +90,5 @@
     d.showModal();
     draw();
   }
-  root.Welcome = { row, greet };
+  root.Welcome = { row, greet, atRisk, told, how };
 })(globalThis);

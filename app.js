@@ -666,7 +666,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       <div class="row">${act('carry', i, 'Carry on', 'main')}${s.focus ? '<button class="line" data-a="stop">Stop for now</button>' : '<button class="line" data-a="choose">Something else</button>'}</div></div>`;
   }
   // One line at most, so Home never fills up with them. What belongs to this hour comes first. The rest wait, and aren't counted as shown until they are.
-  const aside = () => !s.focus && !s.rest && Routines.offer() || weekLine() || slid() || spreadOffer();
+  const aside = () => !s.focus && !s.rest && Routines.offer() || weekLine() || slid() || spreadOffer() || safeOffer();
+  const safeOffer = () => list().length < 3 || Auth.has('sync') || !Welcome.atRisk() ? '' : '<section class="part spread" id="keepsafe"><p>Keep your list safe<small>This browser may clear it if you don’t open it for a week</small></p><button class="quiet" data-a="keep-no" aria-label="Not now: keep your list safe">Not now</button><button class="line" data-a="keep-how" aria-label="Show me how to keep your list safe">Show me</button></section>';
   // Your week, once it's over. Opened once, it's gone from here. Done always has the last seven days.
   const lately = () => { const w = !s.focus && !s.rest && LookBack.recap(s, Date.now()); return w && w.key !== s.recap ? w : null; };
   const weekLine = () => lately() ? `<section class="part spread" id="recap"><p>Your week<small>What you got done</small></p><button class="line" data-a="recap" aria-label="See your week">See it</button></section>` : '';
@@ -1792,11 +1793,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
         : 'The test couldn’t be sent. Try again in a minute.')
         + ` (For fixing problems: shown ${yes(r.shown)}, direct ${yes(r.direct)}, code ${r.code}, queued ${yes(r.queued)}, scheduled ${yes(r.scheduled)})`;
     }),
+    'keep-no': () => { Welcome.told(); render(); },
+    // On the Home Screen it starts empty, so the list is copied first and pasted there.
+    'keep-how': () => { const how = Welcome.how(); open(`<div class="stackup"><h1 tabindex="-1" autofocus>Keep your list safe</h1><ol class="w-how"><li>Copy your list with the button below.</li>${how.map(x => `<li>${x}</li>`).join('')}<li>There, open the last line of Settings, then Your data, and paste it under Restore a backup.</li></ol>
+      <div class="row"><button class="main" data-a="copy">Copy my list</button><button class="quiet" data-a="close">Close</button></div><p id="copied" role="status"></p><textarea id="restore" rows="3" aria-label="Your list, to copy" hidden></textarea></div>`); Welcome.told(); },
     copy: async () => {
       const text = JSON.stringify(s);
       try { await navigator.clipboard.writeText(text); backedUp('Copied. Paste it somewhere safe.'); }
       catch { if (!$('restore')) return; // closed in the meantime
-        $('restore').value = text; $('restore').select(); backedUp('Couldn’t copy. Copy it from the box below.'); }
+        $('restore').hidden = false; $('restore').value = text; $('restore').select(); backedUp('Couldn’t copy. Copy it from the box below.'); }
     },
     // Phones get their own share menu, to put it in Files or send it. Plain text, as that's the one kind they all take.
     savefile: async () => {
