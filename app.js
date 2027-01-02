@@ -155,6 +155,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     return by(date.toLocaleDateString([], o));
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // Where picking a reminder's time starts, so there's little left to change: its own time, 9 on its day, or the next whole hour. Late at night, that's 9 tomorrow.
+  function firstGuess(i, t) {
+    const own = L.moment(i);
+    if (own > t) return own;
+    const nine = day => When.date(day).setHours(9, 0, 0, 0), soon = new Date(t + 30 * 6e4);
+    if (i.due > L.addDays(t, 0)) return nine(i.due);
+    if (soon.getMinutes()) soon.setHours(soon.getHours() + 1, 0, 0, 0);
+    const h = soon.getHours();
+    return L.ymd(soon) !== L.addDays(t, 0) || h > 21 ? nine(L.addDays(t, 1)) : h < 7 ? nine(L.addDays(t, 0)) : soon.getTime();
+  }
   function whenText(t) {
     const now = Date.now(), day = L.ymd(new Date(t));
     if (day === L.addDays(now, 0)) return `today, ${clock(t)}`;
@@ -1103,7 +1113,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const t = Date.now();
     open(`<form id="remindform" data-id="${esc(i.id)}"><h1>Remind me</h1><p>${esc(i.text)}</p>
       <div class="ways">${L.times(i, t).map(([label, at]) => `<button type="button" class="split" data-a="setremind" data-id="${esc(i.id)}" data-at="${at}">${label}<small>${esc(whenText(at))}</small></button>`).join('')}</div>
-      <label>Or pick a time<span class="join"><input id="remindat" aria-label="Or pick a time" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${i.remind > t ? local(i.remind) : ''}" required><button class="line">Set</button></span></label>
+      <label>Or pick a time<span class="join"><input id="remindat" aria-label="Or pick a time" type="datetime-local" min="${local(t)}" max="${local(t + 350 * L.DAY)}" value="${local(i.remind > t ? i.remind : firstGuess(i, t))}" required><button class="line">Set</button></span></label>
       <label class="check"><input type="checkbox" id="follow" ${(i.remind ? i.follow : s.follow) ? 'checked' : ''}><span>Check on me if I don’t start<small>${L.moment(i) > t ? 'Once, at its time or 15 minutes after' : 'Once, after 15 minutes'}</small></span></label>
       <p id="said" role="status"></p>
       <div class="row">${i.remind ? `<button type="button" class="line" data-a="noremind" data-id="${esc(i.id)}">Remove reminder</button>` : ''}${from ? `<button type="button" class="quiet back" data-a="edit" data-id="${esc(i.id)}">Back</button>` : '<button type="button" class="quiet" data-a="close">Cancel</button>'}</div></form>`);

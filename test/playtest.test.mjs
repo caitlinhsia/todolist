@@ -1032,3 +1032,8 @@ test('twice a day is added as a morning one and a night one, and says so', opts,
   const { p } = t; await p.fill('#new', 'brush teeth twice a day'); await p.press('#new', 'Enter'); await p.waitForTimeout(300);
   assert.match(await p.locator('#toast').innerText(), /^Added for every morning and night/); assert.equal((await t.saved()).items.length, 2);
 }));
+test('picking a reminder\u2019s time starts somewhere sensible', opts, () => app({ items: [it('a', 'Loose'), it('b', 'Later', { due: '2027-06-20' }), it('c', 'Timed', { due: '2027-06-20', at: '14:30' })] }, async t => {
+  const { p } = t, starts = async (id, at) => { await p.clock.setFixedTime(new Date(...at)); await p.evaluate(id => { const b = document.createElement('button'); b.dataset.a = 'remind'; b.dataset.id = id; document.querySelector('main').append(b); b.click(); b.remove(); }, id); const v = await p.inputValue('#remindat'); await p.keyboard.press('Escape'); await p.waitForTimeout(400); return v; };
+  assert.equal(await starts('a', [2027, 5, 10, 15, 10]), '2027-06-10T16:00'); assert.equal(await starts('a', [2027, 5, 10, 15, 40]), '2027-06-10T17:00');
+  assert.equal(await starts('a', [2027, 5, 10, 22, 30]), '2027-06-11T09:00'); assert.equal(await starts('b', [2027, 5, 10, 15, 10]), '2027-06-20T09:00'); assert.equal(await starts('c', [2027, 5, 10, 15, 10]), '2027-06-20T14:30');
+}));
