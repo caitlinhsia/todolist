@@ -1064,3 +1064,12 @@ test('what’s coming up is in sight on the Timer, running or paused, on a small
   const clear = () => p.evaluate(() => { scrollTo(0, 0); return document.getElementById('thought').closest('form').getBoundingClientRect().top - document.getElementById('ahead').getBoundingClientRect().bottom; });
   for (const held of [false, true]) { if (held) await p.click('main button:text-is("Pause")'); for (const [width, height] of [[390, 844], [375, 667], [360, 740], [1280, 800]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(250); const gap = await clear(); assert.ok(gap >= 0, `${width} by ${height}, ${held ? 'paused' : 'running'}: ${gap}`); } }
 }));
+test('with larger text set in the browser, the tabs and the top line never run into each other', opts, () => app({ items: some(12) }, async t => {
+  const { p } = t, cdp = await p.context().newCDPSession(p);
+  for (const standard of [16, 20, 24, 32]) { await cdp.send('Page.setFontSizes', { fontSizes: { standard } }); for (const width of [320, 375, 412]) {
+    await p.setViewportSize({ width, height: 740 }); await p.waitForTimeout(150); assert.equal(await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)), standard);
+    const hit = await p.evaluate(() => ['nav button', 'header button'].flatMap(q => { const a = [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).map(e => { const w = document.createTreeWalker(e, 4), b = []; while (w.nextNode()) { const on = w.currentNode.parentElement; if (!on.checkVisibility() || getComputedStyle(on).clipPath !== 'none') continue; const r = document.createRange(); r.selectNodeContents(w.currentNode); const x = r.getBoundingClientRect(); if (x.width) b.push(x); } const g = e.getBoundingClientRect(); return [e.innerText.trim(), ...b.length ? [Math.min(...b.map(x => x.left)), Math.max(...b.map(x => x.right))] : [g.left, g.right], Math.round(g.top)]; }); return a.slice(1).filter((x, k) => x[3] === a[k][3] && x[1] < a[k][2] + 1 || x[2] > innerWidth).map(x => x[0]); }));
+    assert.deepEqual(hit, [], `${width} wide, text at ${standard}`);
+    for (const tab of ['todo', 'timer', 'home']) { await p.evaluate(k => { document.querySelector(`nav [data-to=${k}]`).click(); }, tab); await p.waitForTimeout(150); assert.ok(await p.evaluate(() => { scrollTo(0, 0); return [...document.querySelectorAll('nav button')].every(e => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }); }), `the tabs are in reach on ${tab}: ${width} wide, text at ${standard}`); }
+  } }
+}));
