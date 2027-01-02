@@ -1117,14 +1117,15 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       return false;
     }
   }
-  const setRemind = (id, at) => {
+  // also: others added with it, each at its own time. "pills 8am and 8pm" is two.
+  const setRemind = (id, at, also = []) => {
     if (!(at > Date.now())) { $('said').textContent = 'That time has passed. Pick a later one.'; return; }
     const follow = $('follow') ? $('follow').checked : L.get(s, id)?.follow;
     withNotices(() => {
       if ($('follow')) s.follow = follow;
       sheet.close();
       Remind.clear('i-' + id);
-      change(() => { const i = L.get(s, id); if (i) { delete i.late; i.remind = at; i.follow = !!follow; i.touched = Date.now(); } }, `Reminder set for ${whenText(at)}`);
+      change(() => { const i = L.get(s, id); if (i) { delete i.late; i.remind = at; i.follow = !!follow; i.touched = Date.now(); } for (const x of also) { const j = L.get(s, x); if (j && L.moment(j) > Date.now()) { j.remind = L.moment(j); j.touched = Date.now(); } } }, also.length ? `Reminders set for ${[id, ...also].map(x => atText(L.get(s, x))).join(' and ')}` : `Reminder set for ${whenText(at)}`);
     }).then(ok => { if (!ok && $('remindform')?.dataset.id === id) $('remindat').value = local(at); }); // what was picked stays picked
   };
   // Opened from a notification.
@@ -1417,7 +1418,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     change(() => { made = L.capture(s, text, Date.now(), chosen, { each: true, dmy, keep: Ink.plain() }); if (day && !('due' in chosen)) for (const i of made) if (!i.due) L.plan(i, { due: day }, Date.now()); alarm(made); s.draft = ''; chosen = {}; wider = false; }, () => {
       const [i] = made, timed = made.length === 1 && L.moment(i) > Date.now() && !i.remind;
       if (made.length === 1 && unslept(i, text)) return [`Added for ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, `<button data-a="daybefore" data-id="${esc(i.id)}">Make it ${weekday(L.addDays(Date.now(), 0))}</button>`];
-      return made.length > 1 ? manyTimes(made) || `Added ${made.length} things` : parts.length > 2 ? ['Added 1 thing', splitUp(parts, x => put(x, day))] : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
+      const many = made.length > 1 && manyTimes(made), ask = many && made.every(x => L.moment(x) > Date.now() && !x.remind);
+      return many ? [many, ask ? `<button data-a="remind" data-id="${esc(i.id)}" data-at="${L.moment(i)}" data-also="${esc(made.slice(1).map(x => x.id).join(' '))}">Remind me</button>` : ''] : made.length > 1 ? `Added ${made.length} things` : parts.length > 2 ? ['Added 1 thing', splitUp(parts, x => put(x, day))] : !i?.due ? 'Added' : [`Added for ${whenDay(i)}`, timed ? askRemind(i) : ''];
     });
     play('add');
     // Heard back, so what was said or typed can be checked without reading it.
@@ -1734,7 +1736,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     stepoff: d => { const i = L.get(s, d.id), n = +d.n, list = L.stepsOf(i); resteps(i, list.filter((x, k) => k !== n), 'Removed'); stepBtn('stepoff', Math.min(n, list.length - 2)); },
     way: d => way(d.k, L.get(s, d.id)),
     spice: d => spice(d.k, d.id),
-    remind: d => { remind(L.get(s, d.id), sheet.open && $('e-text')?.dataset.id === d.id); if (d.at) setRemind(d.id, +d.at); },
+    remind: d => { remind(L.get(s, d.id), sheet.open && $('e-text')?.dataset.id === d.id); if (d.at) setRemind(d.id, +d.at, d.also?.split(' ')); },
     setremind: d => setRemind(d.id, +d.at),
     unlump: () => { const x = lump; lump = []; if (x.length < 2 || !undoTo) return; actions.undo(); lumpBy(x.join('\n')); },
     daybefore: d => change(() => { const i = L.get(s, d.id); if (i) L.plan(i, { due: L.addDays(Date.now(), 0) }, Date.now()); }, () => { const i = L.get(s, d.id); return i ? [`Moved to today, ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, L.moment(i) > Date.now() && !i.remind ? askRemind(i) : ''] : ''; }),

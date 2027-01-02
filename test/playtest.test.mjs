@@ -999,3 +999,9 @@ test('several chosen at once can go to any date', opts, () => app({ items: some(
   await p.click('[data-a=movedate]'); await p.waitForTimeout(300); assert.equal(await dues(), '2030-05-17,-,2030-05-17,-'); assert.match(await p.locator('#toast').innerText(), /^Moved 2 to /);
   await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); assert.equal(await dues(), '-,-,-,-');
 }));
+test('one Remind me covers every time that was typed', opts, () => app({ day: '2027-06-01', items: [] }, async t => {
+  const { p } = t; await p.clock.setFixedTime(new Date(2027, 5, 1, 12, 0)); await p.evaluate(() => { let on = false; Object.assign(Remind, { isOn: () => on, enable: async () => { on = true; }, sync: async () => {} }); });
+  await t.to('todo'); await p.locator('#new').fill('pills 8am and 8pm daily'); await p.keyboard.press('Enter'); await p.locator('#toast [data-a=remind]').click();
+  await p.waitForFunction(() => /Reminders set for 8:00.AM and 8:00.PM/.test(document.getElementById('toast').innerText), null, { timeout: 4000 });
+  const at = (await t.saved()).items.map(i => i.remind); assert.deepEqual(at, [new Date(2027, 5, 2, 8).getTime(), new Date(2027, 5, 1, 20).getTime()]);
+}));
