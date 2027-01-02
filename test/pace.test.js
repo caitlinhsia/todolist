@@ -26,7 +26,7 @@ test('a round books the break after it, the last one does not', () => {
   L.start(s, i.id, 10, NOW, r);
   let { jobs, words } = L.notices(s, NOW, 'UTC');
   assert.equal(jobs.find(j => j.key === 'timer').at, NOW + 10 * MIN); assert.equal(jobs.find(j => j.key === 'rest').at, NOW + 13 * MIN);
-  assert.equal(words.timer.title, 'Time for a break'); assert.match(words.rest.body, /round 2/);
+  assert.equal(words.timer.title, 'Time for a break'); assert.equal(words.rest.body, 'Round 2: Essay');
   L.start(s, i.id, 10, NOW, P.next(P.next(r)));
   ({ jobs, words } = L.notices(s, NOW, 'UTC'));
   assert.ok(!jobs.some(j => j.key === 'rest')); assert.equal(words.timer.title, '3 rounds done');

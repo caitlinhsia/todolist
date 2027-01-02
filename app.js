@@ -364,12 +364,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   }
   const REST = ['Stand up and stretch.', 'Get some water.', 'Look at something far away.', 'Take a slow breath.', 'Walk to another room and back.'];
   const restLeft = t => s.rest.at + s.rest.total - t;
+  // After a break it's easy to have lost the place, so it says what this was and what comes next.
+  const nextOf = i => i.tally ? '' : i.steps?.find(x => !x.done)?.text || i.step || '';
   function resting(t) {
     const ms = restLeft(t), i = L.get(s, s.rest.id), on = i && i.state !== 'done', over = ms <= 0, r = on && s.rest.r;
     return `<section class="band now going">
       <div class="clock">${dial(Math.max(0, ms), Math.min(1, 1 - ms / s.rest.total), `<p class="ends" id="ends">${over ? 'Break’s over' : endsAt(ms)}</p>`)}${r ? Pace.dots(r, r.k - 1, 0) : ''}</div>
       <div class="task"><h1 tabindex="-1">${over ? r ? `Ready for round ${r.k}?` : on ? esc(i.text) : 'Ready for the next thing?' : 'Taking a break'}</h1>
-      ${over ? on && !r ? '<p>Ready when you are.</p>' : '' : `<p>${REST[Math.floor(s.rest.at / 1000) % REST.length]}</p>`}
+      ${over ? on ? `<p class="backto">${r ? esc(i.text) : 'Ready when you are.'}${nextOf(i) ? `<small>Next: ${esc(nextOf(i))}</small>` : ''}</p>` : '' : `<p>${REST[Math.floor(s.rest.at / 1000) % REST.length]}</p>`}
       <div class="row">${on ? `<button class="${over ? 'main' : 'line'}" data-a="start" data-id="${esc(i.id)}">${r ? `Start round ${r.k}` : over ? `Start ${len(i)} min` : 'Back to it now'}</button>` : ''}<button class="${on ? 'quiet' : over ? 'main' : 'line'}" data-a="unrest">${r ? 'Stop for now' : over ? on ? 'Something else' : 'Pick something' : 'Stop for now'}</button></div>
       ${nearly() ? ahead() : ''}</div></section>`;
   }

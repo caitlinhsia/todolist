@@ -1053,3 +1053,8 @@ test('Safari users are told once that their list could be cleared, and how to ke
   await t.again(); assert.equal(await p.locator('#keepsafe').count(), 0, 'only once');
   await p.evaluate(() => { localStorage.removeItem('just-this-keep'); sessionStorage.agreed = 1; }); await t.again(); await p.waitForTimeout(200); await t.to('todo'); await t.to('home'); assert.equal(await p.locator('#keepsafe').count(), 0, 'not once the browser has agreed to keep it');
 }));
+test('after a break it says what this was, and what comes next', opts, () => app({ items: [it('a', 'Essay', { steps: [{ text: 'Open a page', done: true }, { text: 'Write the title', done: false }], step: 'Write the title' })], sets: { on: true, of: 3, mins: 10, rest: 3 } }, async t => {
+  const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'start'; b.dataset.id = 'a'; document.querySelector('main').append(b); b.click(); b.remove(); }); await p.waitForTimeout(300); await t.to('timer');
+  const f = (await t.saved()).focus; await p.clock.setFixedTime(f.since + 14 * 6e4); await p.getByText('Ready for round 2?').waitFor();
+  assert.match(await p.locator('.backto').innerText(), /^Essay\s+Next: Write the title$/);
+}));

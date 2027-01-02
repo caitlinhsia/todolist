@@ -970,7 +970,7 @@
       words.timer = up ? { title: 'Time for a break', body: `Round ${r.k} of ${r.of} done.`, at: end } : { title: r ? `${r.of} rounds done` : 'Time’s up', body: get(s, s.focus.id).text, at: end };
       if (left(s.focus, now) > 0) jobs.push({ key: 'timer', at: end });
       // The break starts by itself, so its end is booked too, in case the app is closed by then.
-      if (up && end + r.rest * MIN > now) { words.rest = { title: 'Break’s over', body: `Ready for round ${up.k}?`, at: end + r.rest * MIN }; jobs.push({ key: 'rest', at: end + r.rest * MIN }); }
+      if (up && end + r.rest * MIN > now) { words.rest = { title: 'Break’s over', body: `Round ${up.k}: ${get(s, s.focus.id).text}`, at: end + r.rest * MIN }; jobs.push({ key: 'rest', at: end + r.rest * MIN }); }
       if (s.midway && s.focus.total >= 10 * MIN) {
         const at = s.focus.since + s.focus.total / 2 - s.focus.used;
         words.mid = { title: 'Still on it?', body: `${get(s, s.focus.id).text}. If you drifted off, just come back.`, at };
@@ -980,7 +980,7 @@
     const over = s.rest ? s.rest.at + s.rest.total : 0;
     if (over) {
       const i = get(s, s.rest.id);
-      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Ready for round ${s.rest.r.k}?` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.', at: over };
+      words.rest = { title: 'Break’s over', body: i && i.state !== 'done' ? s.rest.r ? `Round ${s.rest.r.k}: ${i.text}` : `Ready when you are: ${i.text}` : 'Pick one thing. One is plenty.', at: over };
       if (over > now) jobs.push({ key: 'rest', at: over });
     }
     if (s.nudge) { jobs.push({ key: 'daily', time: s.nudge, tz, sig: `daily ${s.nudge} ${tz}` }); words.daily = { title: 'What would help today?', body: 'Pick one thing. One is plenty.' }; }

@@ -96,7 +96,7 @@ body:has(footer[hidden]){--foot:0px}
 .icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
 .task{width:min(440px,100%);display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:start}
 .task h1{font-size:1.125rem;font-weight:400;letter-spacing:0;line-height:1.35}.going .task h1{font-size:clamp(1.3125rem,2vw,1.625rem)}
-.task p{text-wrap:pretty}
+.task p{text-wrap:pretty}.backto{overflow-wrap:anywhere}.backto small{display:block;margin-top:2px;color:var(--soft)}
 /* What you're doing, picked from the list */
 .doing{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;text-align:start;font-size:1.125rem;line-height:1.35;overflow-wrap:anywhere;font-weight:400;border-bottom:1px solid color-mix(in srgb,currentColor 55%,transparent)}
 .doing small{display:block;opacity:.94}
