@@ -149,3 +149,10 @@ test('"every morning and night" is two to-dos', () => {
   for (const x of ['meds every morning and night', 'meds morning and night every day', 'meds in the morning and at night every day', 'meds daily morning and night']) assert.deepEqual(add(x), ['meds in the morning R', 'meds at night R'], x);
   assert.equal(add('meds morning and night').length, 1); assert.equal(add('run every morning and fri').length, 1);
 });
+test('a backup still opens after a trip through email', () => {
+  const now = Date.now(), s = L.empty(now); L.capture(s, 'call “mom” about the dentist\nbuy milk', now); s.pages = [{ id: 'n1', text: 'Bio', a: 'one\ntwo' }];
+  const t = JSON.stringify(s), wrapped = t.replace(/(.{40,60}) /g, '$1\n'), same = x => { const r = L.rescue(x); assert.deepEqual([r.items.map(i => i.text), r.pages[0].a], [['call “mom” about the dentist', 'buy milk'], 'one\ntwo']); };
+  assert.ok(wrapped.includes('\n')); for (const x of [t, `Here:\n${t}\n\nSent from my iPhone`, wrapped, wrapped.replace(/\n/g, '\r\n'), wrapped.replace(/\n/g, '\n> ')]) same(x);
+  assert.equal(L.rescue(t.replace(/[“”]/g, '').replace(/"/g, '”')).items.length, 2);
+  for (const x of ['', 'hello', '{}', '[]', t.slice(0, -30), undefined]) assert.equal(L.rescue(x), null);
+});

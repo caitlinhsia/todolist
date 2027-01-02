@@ -1817,11 +1817,12 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     openfile: () => $('backupfile')?.click(),
     restore: () => {
       let next = null;
-      try { next = L.clean(JSON.parse($('restore').value), Date.now()); } catch {}
-      if (!next) { $('restored').textContent = 'That doesn’t look like a backup. Nothing changed.'; return; }
+      const raw = L.rescue($('restore').value);
+      try { next = L.clean(raw, Date.now()); } catch {}
+      if (!next) { $('restored').textContent = /"items"\s*:/.test($('restore').value) ? 'Part of that backup is missing. Nothing changed.' : 'That doesn’t look like a backup. Nothing changed.'; return; }
       // Replacing everything takes a second press.
-      const b = sheet.querySelector('[data-a=restore]'), n = ['items', 'pages', 'stickies', 'routines'].reduce((sum, k) => sum + (s[k]?.length || 0), 0);
-      if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('restored').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ones in the backup.`; return; }
+      const b = sheet.querySelector('[data-a=restore]'), count = x => ['items', 'pages', 'stickies', 'routines'].reduce((sum, k) => sum + (x[k]?.length || 0), 0), n = count(s), has = count(next), when = raw.seen > 0 && raw.seen <= Date.now() ? `, ${(w => /^From/.test(w) ? `f${w.slice(1)}` : 'from today')(dayText(L.ymd(new Date(raw.seen))))}` : '';
+      if (n && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Yes, replace all ${n}`; $('restored').textContent = `This swaps the ${n} thing${n === 1 ? '' : 's'} you have now for the ${has} in the backup${when}.`; return; }
       sheet.close();
       next.focus = null; delete next.rest; delete next.run; delete next.ran; // a timer from back then isn't running now
       change(() => s = next, 'Backup restored');

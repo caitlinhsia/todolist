@@ -74,6 +74,13 @@
   }
 
   // Accepts anything (old saves, pasted backups) and returns a state that is safe to use, or null.
+  // A backup as it was pasted. One sent through email or a message can have been broken into lines, had its quotes curled or words put around it.
+  function rescue(text) {
+    const t = String(text || ''), own = t.slice(Math.max(0, t.indexOf('{')), t.lastIndexOf('}') + 1), lined = own.replace(/[ \t]*\r?\n(?:>[ \t]?)*/g, ' ').replace(/[\u200b\ufeff]/g, '');
+    const tries = [() => t, () => own, () => lined, () => lined.replace(/\u00a0/g, ' '), () => lined.includes('"') ? '' : lined.replace(/[“”]/g, '"')];
+    for (const f of tries) try { const r = JSON.parse(f()); if (r && Array.isArray(r.items)) return r; } catch {}
+    return null;
+  }
   function clean(raw, now) {
     if (!raw || !Array.isArray(raw.items)) return null;
     const num = (x, d) => Number.isFinite(x) ? x : d, str = x => typeof x === 'string' ? x : '';
@@ -996,7 +1003,7 @@
   // A call that was missed can still be made.
   const bygone = (i, now) => meets(i) && !/^\s*(?:call|phone|facetime)\b/i.test(i.text) && now - moment(i) >= 60 * MIN, waits = (i, now) => bygone(i, now) || (meets(i) && moment(i) > now);
 
-  const api = { waits, bygone, justBegun, meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
+  const api = { rescue, waits, bygone, justBegun, meets, skipDay, lead, timed, apart, moveOn, nextUp, fits, slipped, lapsed, portioned, spreading, rested, reshare, shareOut, pile, spreadable, offer, spreadOut, unspread, perDay, since, usual, early, enough, rest, skip, LONGEST, newId, stepsOf, setSteps, addSteps, tickStep, doNext, untangle, capture, cleared, plan, moment, topics, topic, topicOf, remove, onMap, clear, wipe, link, linkOf, relabel, unlink, groups, refuses, put, sorted, between, moveAll, toDay, unmark, plainly, step, planDay, DAY, MAX_TODAY, ymd, dayOf, addDays, empty, clean, get, inState, add, move, first, rollover, dueSoon, pressing, resting, bringUp, times, checkIn, idOf, notices, suggest, pickForMe, spentOn, lastTime, swap, used, left, start, pause, stop, drift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
   Object.assign(api, { slim, fill, packed, join, hush, tonight, rung, pressed }); // for saving and reminders
