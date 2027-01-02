@@ -366,7 +366,8 @@
     // Words already picked out are the to-do.
     if (said && said.length <= 200 && !said.includes('\n')) { own.setSelectionRange(to, to); return A.todo(said); }
     const some = picks(p);
-    A.open(`<div class="stackup"><h1 tabindex="-1">Make a to-do</h1>${some.length ? `<ul class="n-lines">${some.map((x, k) => `<li><span>${A.esc(x.slice(0, 200))}</span><button type="button" class="line" data-a="note-todo" data-k="${k}" aria-label="Add to my list: ${A.esc(x.slice(0, 80))}">Add</button></li>`).join('')}</ul>` : '<p>Write something first, then pick a line here.</p>'}<div class="row"><button type="button" class="main" data-a="close">Done</button></div></div>`);
+    const on = some.map(x => A.onList(x)), left = on.filter(x => !x).length;
+    A.open(`<div class="stackup"><h1 tabindex="-1">Make a to-do</h1>${some.length ? `<ul class="n-lines">${some.map((x, k) => `<li><span>${A.esc(x.slice(0, 200))}</span>${on[k] ? '<small>On your list</small>' : `<button type="button" class="line" data-a="note-todo" data-k="${k}" aria-label="Add to my list: ${A.esc(x.slice(0, 80))}">Add</button>`}</li>`).join('')}</ul>` : '<p>Write something first, then pick a line here.</p>'}<div class="row"><button type="button" class="main" data-a="close">Done</button>${left > 2 ? '<button type="button" class="line" data-a="note-todos">Add all</button>' : ''}</div></div>`);
     sheet.querySelector('h1').focus();
   }
   function drop({ nid, kind }) {
@@ -400,7 +401,9 @@
     'note-turn': () => { deal.up = true; to('n-answer'); hear('a'); },
     'note-knew': () => { deal.left.shift(); deal.up = false; start(); hear('q'); }, 'note-again': () => { deal.left.push(deal.left.shift()); deal.up = false; start(); hear('q'); },
     'note-stop': () => { deal = null; to('n-go'); },
-    'note-todo': d => { const x = picks(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; A.todo(x); b.textContent = 'Added'; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', 'Added'); }
+    'note-todo': d => { const x = picks(page() || draft)[+d.k], b = sheet.querySelector(`[data-a=note-todo][data-k="${d.k}"]`); if (!x || b.getAttribute('aria-disabled')) return; const made = A.todo(x), said = made?.length === 1 && A.day(made[0]) ? `Added for ${A.day(made[0])}` : 'Added'; b.textContent = said; b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', said); },
+    // Everything that isn't on the list yet. Undo takes them all back.
+    'note-todos': () => { const all = picks(page() || draft).filter(x => !A.onList(x)); sheet.close(); if (all.length) A.todos(all); }
   };
   root.Notes = { ...pure, actions, at: id => { map = id; }, screen, after, home: () => { shut(); find = ''; }, unfind: () => { find = ''; }, search, texts, inside: () => map !== null || !!cur, use: tools => { A = tools; } };
 })(globalThis);

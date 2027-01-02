@@ -1498,6 +1498,11 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (p.due && !i.due) { L.plan(i, { due: p.due, at: p.at, repeat: p.repeat }, now); alarm([i]); }
   }
   // Something on the list already, by its name, so doing it doesn't add it twice. "essay for 45 min" is the essay, and 45 minutes is how long it takes. With another day or a repeat it's a new thing.
+  // Whether a line from a note is waiting on the list already. Nothing is changed.
+  const onList = text => {
+    const low = x => x.trim().replace(/\s+/g, ' ').toLowerCase(), made = L.capture(L.empty(Date.now()), text, Date.now(), {}, { each: true, dmy }), all = list();
+    return made.length > 0 && made.every(m => all.some(i => low(i.text) === low(m.text) && (!m.due || m.due === i.due || !!(m.repeat && i.repeat))));
+  };
   function sameAs(text) {
     const t = Date.now(), low = x => x.trim().replace(/\s+/g, ' ').toLowerCase(), all = list(), exact = text.trim() && all.find(i => low(i.text) === low(text));
     if (exact || !text.trim()) return exact || null;
@@ -1517,7 +1522,8 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     // Added to a day in Upcoming. Its box stays, for the next one.
     onto: (day, text, box) => { addUnder(day, text); play('add'); $(box).value = ''; $(box).focus({ preventScroll: true }); },
     busy: () => drag.busy(), here: () => tab === 'todo' });
-  Notes.use({ ready: () => allHere, s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => change(() => alarm(L.capture(s, text, Date.now(), {}, { each: true, dmy })), 'Now on your to-do list') });
+  Notes.use({ ready: () => allHere, s: () => s, bin: BIN, typed: fn => { if (undoTo) fn(undoTo); }, esc, open, change, save, toast, render, strip, loose, alone, found, here: () => { tab = 'notes'; query = ''; }, newId: () => L.newId(Date.now()), todo: text => { let made; change(() => alarm(made = L.capture(s, text, Date.now(), {}, { each: true, dmy })), 'Now on your to-do list'); return made; },
+    todos: all => change(() => { for (const x of all) alarm(L.capture(s, x, Date.now(), {}, { each: true, dmy })); }, `Added ${all.length} things`), onList, day: i => i?.due ? whenDay(i) : '' });
   Routines.use({ soon: () => nearly() ? ahead() : '', warn: () => headsUp(nextUp(), Date.now()), half: typed, s: () => s, here: () => { tab = 'todo'; query = ''; }, esc, open, change, save, render, dial, glow: () => Scene.glow(), play: (k, on = true) => { if (on) play(k); }, say, hush: Voice.quiet,
     paint: (e, d, ms, gone) => { e.dataset.n = Math.ceil(ms / 1000); e.className = 'time' + long(ms); setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring(d, gone); } });
   // Home opens before the last few files are here (map.js, kits.js, dayplan.js, tidy.js, todoist.js, binned.js and some styles). Typing works straight away. A press is held until they are (first.js), then goes ahead.

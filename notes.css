@@ -52,7 +52,7 @@
 /* A flashcard */
 .n-face{min-height:min(44dvh,320px);display:grid;align-content:center;justify-items:center;gap:18px;padding:28px 22px;text-align:center;border:1px solid var(--soft);color:var(--ink);border-radius:var(--r)}
 .n-face :is(h1,p){white-space:pre-line;overflow-wrap:anywhere;max-width:100%}.n-face p{font-size:1.25rem;outline:0;padding-top:18px;border-top:1px solid var(--rule)}
-.n-lines li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;border-top:1px solid var(--rule)}.n-lines span{overflow-wrap:anywhere}.n-lines button{flex:none}.n-lines [aria-disabled]{opacity:.6}
+.n-lines li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:8px;border-top:1px solid var(--rule)}.n-lines span{overflow-wrap:anywhere}.n-lines button{flex:none}.n-lines small{flex:none;color:var(--soft);line-height:44px;padding-right:12px}.n-lines [aria-disabled]{opacity:.6}
 @media(forced-colors:active){.n-dots{opacity:1}.n-card,.n-face,.n-cover{border:1px solid ButtonBorder}}
 /* Below the row of maps, which “All notes” pushes down */
 @media(max-width:759px){body:has(.n-over+h1+#map .map-tabs) #toast{top:calc(162px + env(safe-area-inset-top))}}

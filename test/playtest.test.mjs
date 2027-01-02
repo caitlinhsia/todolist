@@ -1037,3 +1037,11 @@ test('picking a reminder\u2019s time starts somewhere sensible', opts, () => app
   assert.equal(await starts('a', [2027, 5, 10, 15, 10]), '2027-06-10T16:00'); assert.equal(await starts('a', [2027, 5, 10, 15, 40]), '2027-06-10T17:00');
   assert.equal(await starts('a', [2027, 5, 10, 22, 30]), '2027-06-11T09:00'); assert.equal(await starts('b', [2027, 5, 10, 15, 10]), '2027-06-20T09:00'); assert.equal(await starts('c', [2027, 5, 10, 15, 10]), '2027-06-20T14:30');
 }));
+test('making to-dos from a note says the day, knows what’s on the list, and can add the rest at once', opts, () => app({ items: [it('a', 'Study guide')], pages: [{ id: 'nx', kind: 'page', text: 'Bio', a: 'study guide\nquiz in 2 days\nbuy index cards\nask ms ray\nclean binder', made: 1, touched: 1 }] }, async t => {
+  const { p } = t, n = async () => (await t.saved()).items.length, go = () => p.getByRole('button', { name: 'Make a to-do' }).first().click();
+  await p.click('nav [data-to=notes]'); await p.getByText('Bio').first().click(); await go();
+  const row = x => p.locator('.n-lines li').filter({ hasText: x }); assert.match(await row('study guide').innerText(), /On your list/);
+  await row('quiz').locator('button').click(); assert.match(await row('quiz').innerText(), /Added for /); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await go(); assert.match(await row('quiz').innerText(), /On your list/); await p.getByRole('button', { name: 'Add all' }).click(); await p.waitForTimeout(500);
+  assert.equal(await n(), 5); assert.match(await p.locator('#toast').innerText(), /^Added 3 things/); await p.locator('#toast [data-a=undo]').click(); await p.waitForTimeout(300); assert.equal(await n(), 2);
+}));
