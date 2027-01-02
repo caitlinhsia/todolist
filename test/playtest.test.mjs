@@ -1005,3 +1005,10 @@ test('one Remind me covers every time that was typed', opts, () => app({ day: '2
   await p.waitForFunction(() => /Reminders set for 8:00.AM and 8:00.PM/.test(document.getElementById('toast').innerText), null, { timeout: 4000 });
   const at = (await t.saved()).items.map(i => i.remind); assert.deepEqual(at, [new Date(2027, 5, 2, 8).getTime(), new Date(2027, 5, 1, 20).getTime()]);
 }));
+test('what a plan leaves out is still said on Home, even on its last thing', opts, () => app({ items: 'abcde'.split('').map(x => it(x, 'Task ' + x, { due: new Date(now).toLocaleDateString('sv'), state: 'later' })) }, async t => {
+  const { p } = t; await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'planday'; document.body.append(b); b.click(); b.remove(); }); await p.click('#dp-go'); await p.waitForTimeout(300);
+  assert.match(await p.locator('#toast').innerText(), /^Planned\. 2 more for today, if there’s time\./); assert.equal(await p.locator('#due-spare').innerText(), '2 more if there’s time');
+  for (let k = 0; k < 2; k++) { await p.locator('.upnext .tick').first().click(); await p.waitForTimeout(1500); }
+  const said = await p.locator('#due-list').innerText(); assert.match(said, /Nothing else in your plan\.\s+2 more if there’s time/); assert.doesNotMatch(said, /for today\./);
+  await p.click('#due-spare'); await p.waitForTimeout(300); assert.ok(await p.locator('main .todo').filter({ hasText: 'Task e' }).isVisible());
+}));

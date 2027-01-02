@@ -657,12 +657,16 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
         <section class="part"><form id="add" class="adder"><label class="sr" for="new">Add something to do</label><span class="ink" aria-hidden="true"></span><input id="new" value="${esc(s.draft)}" placeholder="Add something…" autocomplete="off" enterkeyhint="done"><button class="main">Add</button></form><div class="pills" id="plan">${s.draft || !every.length ? plan(0) : ''}</div></section>
         ${aside()}
         ${every.length < 2 && !every.some(x => x.due) ? '' : `<section class="part"><div class="due" role="group" aria-label="What to show"><button id="due-now" aria-pressed="true">Today</button><button id="due-soon" data-a="due" aria-pressed="false">Upcoming</button></div>
-          <div id="due-list">${forToday(now, every.filter(x => x !== i && !x.due))}</div></section>`}</div>`;
+          <div id="due-list">${forToday(now, every.filter(x => x !== i && !x.due), leftOut(mine, today, i))}</div></section>`}</div>`;
   }
   // With nothing else for today, things without a day are there to pick from.
-  function forToday(now, loose) {
+  // What a plan left out is still said, as some of it may be due today.
+  const leftOut = (plan, today, i) => plan.length ? today.filter(x => x !== i && !plan.includes(x)).length : 0;
+  function forToday(now, loose, out = 0) {
+    const ifTime = out ? `<button class="quiet" id="due-spare" data-a="sparetime">${out} more if there’s time</button>` : '';
+    if (out && !now.length) return `<p class="none">Nothing else in your plan.</p>${ifTime}`;
     const from = now.length ? now : loose, more = from.length - 3;
-    return `${now.length ? '' : '<p class="none">Nothing else for today.</p>'}${from.length ? `${now.length ? '' : '<h3>Any time</h3>'}<ul role="list">${from.slice(0, 3).map(x => todoRow(x, 'today')).join('')}</ul>` : ''}${more > 0 ? `<button class="quiet" id="due-all" data-a="go" data-to="todo">${more} more</button>` : ''}`;
+    return `${now.length ? '' : '<p class="none">Nothing else for today.</p>'}${from.length ? `${now.length ? '' : '<h3>Any time</h3>'}<ul role="list">${from.slice(0, 3).map(x => todoRow(x, 'today')).join('')}</ul>` : ''}${more > 0 ? `<button class="quiet" id="due-all" data-a="go" data-to="todo">${more} more</button>` : ''}${ifTime}`;
   }
   // What falls on a day, counting the days a repeat will come round to.
   const falls = (i, day) => {
@@ -1562,7 +1566,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     lengths: lengthForm,
     mins: d => { sheet.close(); change(() => setLen(+d.m)); },
     // With rounds on, each to-do is a whole set of them. What's kept is the usual length, for when rounds are off again.
-    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, when: whenTag, meets: L.meets, due: id => { const i = L.get(s, id); return i ? L.moment(i) : 0; }, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), 'Planned. The rest can wait.'); play('pick'); scrollTo(0, 0); } }); },
+    planday: () => { const r = rounds(), set = r && Math.min(180, r.of * (r.mins + r.rest) - r.rest); DayPlan.open({ items: list(), picked: (planned().length ? planned() : (L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []).slice(0, 3)).map(i => r && i.mins === s.mins ? { ...i, mins: 0 } : i), mins: set || s.mins, exact: !!r, events: Auth.has('calendar') ? Google.feed().calendar : [], face, when: whenTag, meets: L.meets, due: id => { const i = L.get(s, id); return i ? L.moment(i) : 0; }, open, sheet, clock, done: picks => { tab = 'home'; scrollTo(0, 0); change(() => L.planDay(s, picks.map(p => p.mins === set ? { ...p, mins: s.mins } : p), Date.now()), () => { const n = leftOut(planned(), L.groups(s, Date.now()).find(g => g.key === 'today')?.items || []); return n ? `Planned. ${n} more for today, if there’s time.` : 'Planned'; }); play('pick'); scrollTo(0, 0); } }); },
     start: d => +d.m ? begin(d.id, +d.m) : go(d.id),
     float: async () => {
       if (Float.isOpen()) return Float.close();
@@ -1739,6 +1743,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     remind: d => { remind(L.get(s, d.id), sheet.open && $('e-text')?.dataset.id === d.id); if (d.at) setRemind(d.id, +d.at, d.also?.split(' ')); },
     setremind: d => setRemind(d.id, +d.at),
     unlump: () => { const x = lump; lump = []; if (x.length < 2 || !undoTo) return; actions.undo(); lumpBy(x.join('\n')); },
+    sparetime: () => { opened.add('spare'); Lists.to('today'); actions.go({ to: 'todo' }); $('f-spare')?.scrollIntoView({ block: 'center' }); },
     daybefore: d => change(() => { const i = L.get(s, d.id); if (i) L.plan(i, { due: L.addDays(Date.now(), 0) }, Date.now()); }, () => { const i = L.get(s, d.id); return i ? [`Moved to today, ${weekday(i.due)}${i.at ? `, ${atText(i)}` : ''}`, L.moment(i) > Date.now() && !i.remind ? askRemind(i) : ''] : ''; }),
     noremind: d => { sheet.close(); change(() => { const i = L.get(s, d.id); i.remind = 0; delete i.again; }, 'Reminder removed'); },
     didit: d => { sheet.close(); actions.finish(d); },
