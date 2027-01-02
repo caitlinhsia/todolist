@@ -1012,3 +1012,9 @@ test('what a plan leaves out is still said on Home, even on its last thing', opt
   const said = await p.locator('#due-list').innerText(); assert.match(said, /Nothing else in your plan\.\s+2 more if there’s time/); assert.doesNotMatch(said, /for today\./);
   await p.click('#due-spare'); await p.waitForTimeout(300); assert.ok(await p.locator('main .todo').filter({ hasText: 'Task e' }).isVisible());
 }));
+test('time running out is said on an open menu too', opts, () => app({ items: [it('a', 'Essay')] }, async t => {
+  const { p } = t, press = a => p.evaluate(a => { const b = document.createElement('button'); b.dataset.a = a; b.dataset.id = 'a'; document.querySelector('main').append(b); b.click(); b.remove(); }, a);
+  await press('start'); await p.waitForTimeout(300); await press('stuck'); assert.ok(await t.open()); const f = (await t.saved()).focus;
+  await p.clock.setFixedTime(f.since + f.total + 1000); await p.waitForFunction(() => document.getElementById('sheetnote')?.innerText === 'Time’s up', null, { timeout: 4000 });
+  assert.ok(await p.evaluate(() => { const r = document.getElementById('sheetnote').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#sheetnote'); }).then(Boolean) || await p.locator('#sheetnote').isVisible()); assert.ok(await t.open(), 'the menu stays');
+}));

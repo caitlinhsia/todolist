@@ -131,6 +131,17 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     toastTimer = setTimeout(() => toast(''), ms);
   }
 
+  // An open sheet covers that message. What can't wait (time's up, something about to begin) is said on the sheet as well.
+  let noteTimer = 0;
+  function overSheet(msg) {
+    if (!sheet.open) return;
+    clearTimeout(noteTimer); $('sheetnote')?.remove();
+    const e = document.createElement('p');
+    e.id = 'sheetnote'; e.className = 'toast'; e.setAttribute('role', 'status');
+    sheet.append(e); e.innerHTML = `<span>${esc(msg)}</span>`;
+    noteTimer = setTimeout(() => e.remove(), 8000);
+  }
+
   /* Words */
   function dueText(i) {
     if (!i.due) return '';
@@ -1303,7 +1314,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
   function tickRest(t) {
     const ms = restLeft(t), e = $('time'), n = String(Math.max(0, Math.ceil(ms / 1000)));
     document.title = ms > 0 ? `Break, ${Math.ceil(ms / 6e4)} min · Just This` : 'Break’s over · Just This';
-    if (ms <= 0 && !rang) { rang = true; chime(t, t + ms); if (ms > -FRESH) say(['Break’s over'], true); if (tab === 'timer') render(); else toast('Break’s over'); return; }
+    if (ms <= 0 && !rang) { rang = true; chime(t, t + ms); if (ms > -FRESH) say(['Break’s over'], true); overSheet('Break’s over'); if (tab === 'timer') render(); else toast('Break’s over'); return; }
     headsUp(nextUp(), t); // a break is when it's easiest to lose track
     if (tab === 'timer' && e && e.dataset.n !== n) { e.dataset.n = n; setTime(e, ms); e.setAttribute('aria-label', spoken(ms)); Motion.ring($('dial'), Math.min(1, 1 - ms / s.rest.total)); }
   }
@@ -1315,7 +1326,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     navigator.vibrate?.(120);
     const m = Math.ceil((e.at - t) / 6e4);
     say([`${e.title} in ${m} min`]);
-    toast(`${cut(e.title)} in ${m} min`, null, act);
+    toast(`${cut(e.title)} in ${m} min`, null, act); overSheet(`${cut(e.title)} in ${m} min`);
   }
   // How many minutes are left, beside Timer, while another tab is showing. A break counts too.
   // How many there are to do can wait until then.
@@ -1348,13 +1359,13 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     if (up) {
       const end = endOf(f);
       chime(t, end);
-      if (t - end < FRESH) say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true);
+      if (t - end < FRESH) { say(['Round done', `Take a break for ${Voice.minutes(up.rest)}`], true); overSheet('Round done. Time for a break.'); }
       rang = false;
       L.rest(s, f.id, up.rest, t, end, up); save(); render();
       if (tab !== 'timer') toast(restLeft(t) > 0 ? 'Round done. Time for a break.' : 'Round done');
       return;
     }
-    if (ms <= 0 && !rang) { const end = endOf(f) || t; rang = true; chime(t, end); if (t - end < FRESH) say(['Time’s up'], true); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
+    if (ms <= 0 && !rang) { const end = endOf(f) || t; rang = true; chime(t, end); if (t - end < FRESH) say(['Time’s up'], true); overSheet('Time’s up'); if (tab === 'timer') render(); else { if (tab === 'home' && !sheet.open && !typing()) render(); toast('Time’s up'); } return; }
     // Enough minutes for today: said once, when it happens.
     const now = L.get(s, f.id), line = now?.enough && along(now), el = $('enoughline');
     if (line?.met && line.n && Pace.kind(now) === 'mins' && !view.querySelector('.met') && tab === 'timer') { play('done'); render(); return; }
