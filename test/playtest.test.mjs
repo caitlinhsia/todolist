@@ -1058,3 +1058,9 @@ test('after a break it says what this was, and what comes next', opts, () => app
   const f = (await t.saved()).focus; await p.clock.setFixedTime(f.since + 14 * 6e4); await p.getByText('Ready for round 2?').waitFor();
   assert.match(await p.locator('.backto').innerText(), /^Essay\s+Next: Write the title$/);
 }));
+test('what’s coming up is in sight on the Timer, running or paused, on a small phone too', opts, () => app({ items: [it('a', 'Finish the history essay', { steps: ['Open a blank page and write the title', 'Write'].map(text => ({ text, done: false })), step: 'Open a blank page and write the title' }), it('b', 'Call grandma', { state: 'later', due: '2027-06-10', at: '19:30' })] }, async t => {
+  const { p } = t; await p.clock.setFixedTime(new Date(2027, 5, 10, 15)); await t.again();
+  await p.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'start'; b.dataset.id = 'a'; document.querySelector('main').append(b); b.click(); b.remove(); }); await t.to('timer');
+  const clear = () => p.evaluate(() => { scrollTo(0, 0); return document.getElementById('thought').closest('form').getBoundingClientRect().top - document.getElementById('ahead').getBoundingClientRect().bottom; });
+  for (const held of [false, true]) { if (held) await p.click('main button:text-is("Pause")'); for (const [width, height] of [[390, 844], [375, 667], [360, 740], [1280, 800]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(250); const gap = await clear(); assert.ok(gap >= 0, `${width} by ${height}, ${held ? 'paused' : 'running'}: ${gap}`); } }
+}));

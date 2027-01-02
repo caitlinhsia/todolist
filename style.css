@@ -319,6 +319,8 @@ nav button{white-space:nowrap}@media(max-width:380px){nav{padding-inline:2px}nav
 .upnext .row button{white-space:nowrap}
 /* Time's up, or a break: no box for stray thoughts, but more to choose from */
 body:has(footer[hidden]) .now.going{--rest:300px;padding-bottom:20px}
+/* What's coming up has to be seen, or it gets missed: the dial makes room for it, paused or not. */
+@media not all and (max-height:500px) and (min-width:560px){.now.going:has(.ahead){--dial:clamp(150px,min(78vw,100svh - var(--rest) - var(--nav) - var(--foot) - 72px),400px)}}
 /* Long names keep to a couple of lines here; the whole of it is a tap away. */
 .clip,.doing small,.going .task h1,.upnext h2,.upnext p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .doing small{-webkit-line-clamp:1}.upnext h2{-webkit-line-clamp:3;padding-bottom:.08em}
