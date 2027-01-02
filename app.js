@@ -554,7 +554,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     const lists = Lists.all(s).lists.filter(l => l.keep === keep && l.id !== here).map(l => ['in:' + l.id, l.text]);
     if (lists.length && here !== Lists.NONE && !keep) lists.push(['in:' + Lists.NONE, 'Not in a list']);
     const group = (name, all) => all.length ? `<optgroup label="${name}">${all.map(opt).join('')}</optgroup>` : '';
-    return keep && !lists.length ? '' : `<label class="pill"><span class="sr">Move to</span><span aria-hidden="true">Move</span><select id="pick-move"><option value="" selected>Move to…</option>${keep ? '' : group('Day', [...soonest().slice(1), ['none', 'No date']])}${group('List', lists)}</select></label>`;
+    return keep && !lists.length ? '' : `<label class="pill"><span class="sr">Move to</span><span aria-hidden="true">Move</span><select id="pick-move"><option value="" selected>Move to…</option>${keep ? '' : group('Day', [...soonest().slice(1), ['pick', 'Pick a date…'], ['none', 'No date']])}${group('List', lists)}</select></label>`;
   }
   function pickPage() {
     const all = pickable(), ids = all.flatMap(g => g.items.map(i => i.id)), n = (picking = new Set(ids.filter(id => picking.has(id)))).size;
@@ -1652,6 +1652,7 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
     choice: d => { if (!picking.delete(d.id)) picking.add(d.id); render(); },
     chooseall: () => { const ids = pickable().flatMap(g => g.items.map(i => i.id)); picking = new Set(ids.every(id => picking.has(id)) ? [] : ids); render(); },
     choosegroup: d => { const ids = (pickable().find(g => g.key === d.k)?.items || []).map(i => i.id), all = ids.every(id => picking.has(id)); for (const id of ids) picking[all ? 'delete' : 'add'](id); render(); },
+    movedate: () => { const d = $('pick-date'); if (d?.value >= '2000') actions.movechosen({ day: d.value }); else d?.focus(); },
     movechosen: ({ day }) => {
       const list = day.startsWith('in:') && day.slice(3), chosen = [...picking];
       if (list !== false) {
@@ -1844,7 +1845,14 @@ if (missing(['Arrange', 'Auth', 'Daylight', 'Float', 'Google', 'Held', 'Ink', 'K
       if (file) file.text().then(text => { if (!$('restore')) return; $('restore').value = text; $('restored').textContent = `Ready: ${file.name}. Press “Replace everything”.`; $('restored').scrollIntoView({ block: 'nearest' }); const b = sheet.querySelector('[data-a=restore]'); delete b.dataset.sure; b.textContent = 'Replace everything'; }).catch(() => { $('restored').textContent = 'That file couldn’t be opened.'; });
       return;
     }
-    else if (el.id === 'pick-move') { if (el.value) actions.movechosen({ day: el.value }); return; }
+    else if (el.id === 'pick-move') {
+      if (el.value !== 'pick') { if (el.value) actions.movechosen({ day: el.value }); return; }
+      // It waits for Move, because a date typed in counts as picked after its first number.
+      el.closest('.row').innerHTML = `<input type="date" id="pick-date" aria-label="Move to" value="${L.addDays(Date.now(), 0)}"><button class="main" data-a="movedate">Move</button>`;
+      const d = $('pick-date'); d.focus(); d.addEventListener('keydown', x => { if (x.key === 'Enter') { x.preventDefault(); actions.movedate(); } });
+      try { d.showPicker(); } catch {}
+      return;
+    }
     else if (el.id === 'sound') { s.sound = el.checked; play('done'); }
     else if (el.id === 'voice') {
       if (!el.checked) { delete s.voice; Voice.quiet(); }

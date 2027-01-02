@@ -993,3 +993,9 @@ test('a run-on added in one go can still be split, from the message', opts, asyn
     await p.locator('#toast [data-a=undo]').click(); await p.waitForFunction(() => !document.getElementById('toast').innerText.includes('3 things')); assert.equal(await names(), '');
   });
 });
+test('several chosen at once can go to any date', opts, () => app({ items: some(4) }, async t => {
+  const { p } = t, dues = async () => (await t.saved()).items.map(i => i.due || '-').join(); await t.to('todo'); await p.click('#select'); await p.click('#p-i0'); await p.click('#p-i2');
+  await p.selectOption('#pick-move', { label: 'Pick a date…' }); await p.locator('#pick-date').fill('2030-05-17'); await p.waitForTimeout(200); assert.equal(await dues(), '-,-,-,-', 'nothing moves before Move');
+  await p.click('[data-a=movedate]'); await p.waitForTimeout(300); assert.equal(await dues(), '2030-05-17,-,2030-05-17,-'); assert.match(await p.locator('#toast').innerText(), /^Moved 2 to /);
+  await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); assert.equal(await dues(), '-,-,-,-');
+}));
